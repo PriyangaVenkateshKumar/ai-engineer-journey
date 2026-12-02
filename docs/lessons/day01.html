@@ -65,6 +65,12 @@ input[type=range]{width:100%;accent-color:var(--ink);height:28px}
 .steps b{display:block}
 a{color:inherit;text-decoration-thickness:1px;text-underline-offset:3px}
 ol,ul{padding-left:1.3em}li{margin:.3em 0}
+.dia{display:block;width:100%;height:auto;border:1px solid var(--line);border-radius:8px;margin:14px 0;background:#fff}
+.links{display:flex;flex-wrap:wrap;gap:10px;margin:14px 0}
+.links a{display:inline-block;padding:8px 14px;border:1px solid var(--ink);border-radius:6px;text-decoration:none;font-weight:500;min-height:44px;line-height:26px}
+.links a.pri{background:var(--ink);color:var(--bg)}
+details{border:1px solid var(--line);border-radius:6px;padding:10px 14px;margin:8px 0;background:var(--bg)}
+summary{cursor:pointer;font-weight:500}
 .foot{font-family:"JetBrains Mono",monospace;font-size:15px;background:var(--ink);color:var(--bg);padding:12px 14px;border-radius:6px;overflow-wrap:anywhere}
 @media(prefers-reduced-motion:reduce){.tok-anim{animation:none!important}}
 @media(max-width:600px){table{font-size:13px}th,td{padding:6px 4px}}
@@ -79,6 +85,20 @@ ol,ul{padding-left:1.3em}li{margin:.3em 0}
   <p>An LLM API is a REST call to a very smart, slightly unreliable microservice that bills you per token. Today you call it from Python, count the tokens, and print the bill.</p>
   <div class="fig" id="journey" style="min-height:240px" aria-label="Animated diagram of one LLM request"></div>
   <p class="why">Watch one request: your question is chopped into tokens, POSTed to the API, the model generates answer tokens one at a time, and the meter ticks for both.</p>
+  <div class="links">
+   <a class="pri" href="https://colab.research.google.com/github/PriyangaVenkateshKumar/ai-engineer-journey/blob/main/notebooks/week01/day01_first_llm_call.ipynb">Open the notebook in Colab</a>
+   <a href="https://github.com/PriyangaVenkateshKumar/ai-engineer-journey/blob/main/notebooks/week01/day01_first_llm_call.ipynb">Notebook on GitHub</a>
+   <a href="https://github.com/PriyangaVenkateshKumar/ai-engineer-journey/tree/main/weekly/week01-askcli">Lab code</a>
+  </div>
+  <h3>By the end of today you can</h3>
+  <ol>
+   <li>Explain an LLM API call in REST terms you already know.</li>
+   <li>Count tokens before you send a request.</li>
+   <li>Make a real call from Python and read the exact bill from <code>response.usage</code>.</li>
+   <li>Estimate a feature's cost per call, per day and per month.</li>
+   <li>Choose between a generation model and a reasoning model, and say why.</li>
+   <li>Survive the three day-one failures: bad key, rate limit, timeout.</li>
+  </ol>
  </div>
 </section>
 
@@ -202,12 +222,66 @@ Step 6. Who pays the bill
 </section>
 
 <section class="band">
+ <div class="wrap">
+  <h2>3b. Under the hood: the next-token loop</h2>
+  <p>An LLM does exactly one thing: given all the tokens so far, it gives a probability for every possible next token. One is picked, appended, and the loop runs again. That one fact explains why output is slow, why it costs more, and why answers change between runs.</p>
+  <img class="dia" src="../assets/diagrams/next-token-loop.svg" alt="Diagram: tokens so far go into the model, which outputs a probability for every next token; one is picked using temperature and appended, and the loop repeats.">
+  <div class="grid2">
+   <div>
+    <h3>Three consequences you'll use daily</h3>
+    <ol>
+     <li><b>Output is slow and pricey.</b> Input tokens go through the model in one parallel pass. Each output token is a full pass of its own.</li>
+     <li><b>Output is random by design.</b> <code>temperature</code> reshapes the bars: 0 means the tallest bar nearly always wins; 1 or more gives short bars a chance.</li>
+     <li><b>The model only knows what's in the tokens.</b> No memory between calls, no access to your database, unless you put it in the prompt. That's what RAG does in Week 7.</li>
+    </ol>
+   </div>
+   <div>
+    <h3>The request, parameter by parameter</h3>
+    <div class="scroll"><table>
+     <tr><th>Parameter</th><th>Your world</th><th>Advice</th></tr>
+     <tr><td><code>model</code></td><td>Which service version</td><td>Cheapest one that passes your tests</td></tr>
+     <tr><td><code>instructions</code></td><td>Server config</td><td>Short: it's paid every call</td></tr>
+     <tr><td><code>input</code></td><td>Request body</td><td>String, or a list of role-tagged messages</td></tr>
+     <tr><td><code>max_output_tokens</code></td><td>Response size limit</td><td>Always set it: your cost and latency cap</td></tr>
+     <tr><td><code>temperature</code></td><td>Randomness dial</td><td>0–0.3 extraction, 0.7 chat, higher for ideas</td></tr>
+    </table></div>
+   </div>
+  </div>
+
+  <h2 style="margin-top:1.6em">3c. Which model? Base, chat and reasoning</h2>
+  <img class="dia" src="../assets/diagrams/model-types.svg" alt="Diagram: pretraining makes a base model, instruction tuning makes a chat model, preference tuning makes an assistant, and reinforcement learning on checkable problems makes a reasoning model.">
+  <div class="scroll"><table>
+   <tr><th>Question about your task</th><th>Lean generation (gpt-4o-mini)</th><th>Lean reasoning (o4-mini)</th></tr>
+   <tr><td>Is the answer mostly writing?</td><td>✅</td><td></td></tr>
+   <tr><td>Many dependent steps or rules to check?</td><td></td><td>✅</td></tr>
+   <tr><td>Must respond in under ~2 seconds?</td><td>✅</td><td></td></tr>
+   <tr><td>Is a wrong answer very expensive?</td><td></td><td>✅</td></tr>
+   <tr><td>Millions of calls a day?</td><td>✅</td><td></td></tr>
+  </table></div>
+  <p><b>Banking example.</b> "Draft a friendly summary of this customer's spending" is writing: a generation model. "Check this loan application against 7 policy rules in 3 jurisdictions" is multi-step checking: a reasoning model, or a generation model where <i>you</i> spell out every step. Reasoning models also bill hidden <b>reasoning tokens</b> as output, so a 50-word answer can cost 1,000+ output tokens. The notebook measures this for you.</p>
+  <div class="jb"><b>Base model</b> Trained only to continue text. It answers a question with more questions. You fine-tune from it; you rarely call it.</div>
+  <div class="jb"><b>Reasoning tokens</b> Hidden "thinking" a reasoning model does before answering. Not shown, but billed as output.</div>
+
+  <h2 style="margin-top:1.6em">3d. Case study: "Explain this transaction" at scale</h2>
+  <p>500 input tokens (rules + transaction details), 120 output tokens per explanation. Monthly cost at 30 days:</p>
+  <div class="scroll"><table>
+   <tr><th>Explanations a day</th><th>gpt-4.1-nano</th><th>gpt-4o-mini</th><th>o4-mini (before reasoning tokens)</th></tr>
+   <tr><td>1,000</td><td>$3</td><td>$4</td><td>$32</td></tr>
+   <tr><td>10,000</td><td>$29</td><td>$44</td><td>$323</td></tr>
+   <tr><td>100,000</td><td>$294</td><td>$441</td><td>$3,234</td></tr>
+  </table></div>
+  <p>Cost grows in a straight line with traffic, so the model choice sets the slope. The notebook draws this as a chart from your own <code>cost_usd()</code> function, which is a complete answer to the design-review question.</p>
+ </div>
+</section>
+
+<section class="band">
  <div class="wrap grid2">
   <div>
    <h2>4. Watch (about 30 minutes)</h2>
    <ul>
     <li><a href="https://www.youtube.com/watch?v=zjkBMFhNj_g">Andrej Karpathy, Intro to Large Language Models</a>. Watch the first ~12 minutes: "an LLM is two files" and "next-word prediction". Look for why the model is a lossy compression of the internet, which explains hallucinations.</li>
     <li><a href="https://tiktokenizer.vercel.app/">Tiktokenizer</a> (interactive). Pick <code>o200k_base</code>, paste English, then code, then Tamil or Hindi text. Look for how non-English text costs more tokens for the same meaning.</li>
+    <li><a href="https://www.youtube.com/watch?v=wjZofJX0v4M">3Blue1Brown, But what is a GPT?</a> First ~10 minutes. Look for the bar chart of "probability of the next word": it's the loop diagram above, animated.</li>
     <li><a href="https://platform.openai.com/docs/quickstart">OpenAI quickstart</a>. Skim the Python tab. Look for the <code>responses.create</code> call you'll write in the lab.</li>
    </ul>
   </div>
@@ -221,7 +295,7 @@ Step 6. Who pays the bill
 <section class="band alt">
  <div class="wrap">
   <h2>6. Lab (60 min): AskCLI piece 1, the core call and cost counter</h2>
-  <p>All files are attached to this lesson as <code>day01-askcli/</code>. Tests use a fake client, so they pass with no key and no network.</p>
+  <p>Work through the <a href="https://colab.research.google.com/github/PriyangaVenkateshKumar/ai-engineer-journey/blob/main/notebooks/week01/day01_first_llm_call.ipynb">Day 1 notebook</a> first (it runs with no key in DRY_RUN mode and adds temperature, reasoning-model and retry experiments), then the package in <a href="https://github.com/PriyangaVenkateshKumar/ai-engineer-journey/tree/main/weekly/week01-askcli"><code>weekly/week01-askcli/</code></a>. Tests use a fake client, so they pass with no key and no network.</p>
   <h3>Step 1. Setup (10 min)</h3>
 <pre>python3 -m venv .venv && source .venv/bin/activate   # private node_modules
 pip install -r requirements.txt                      # npm install
@@ -295,6 +369,11 @@ model=gpt-4o-mini  in=31 tok (local estimate 9)  out=74 tok  cost=$0.000049  lat
     <li>Inject the client so tests never call the paid API.</li>
    </ul>
    <p><b>Stretch:</b> make the CLI print the cost at your expected 10k users a day, using the formula.</p>
+   <h3>Assignment</h3>
+   <p>Write <code>estimate.py</code> that takes <code>--calls-per-day</code>, <code>--in-tokens</code>, <code>--out-tokens</code> and prints the monthly cost for every model, cheapest first. <b>Done when</b> 50,000 calls at 500 in / 300 out shows gpt-4o-mini at about $383 a month, and a pytest checks one row.</p>
+   <h3>Post-read (15 min)</h3>
+   <p><a href="https://platform.openai.com/docs/guides/production-best-practices">OpenAI, Production best practices</a>: the sections on cost and latency. Note one idea for NoteGenie.</p>
+   <details><summary>Answer check: 20,000 calls a day, 800 in / 200 out, gpt-4o-mini?</summary>Input 16M × $0.15 = $2.40. Output 4M × $0.60 = $2.40. Total $4.80 a day, about $144 a month.</details>
    <p><b>Tomorrow builds on this:</b> you'll replace the loose config with typed dataclasses and Pydantic, so a wrong model name fails at startup, not at 2 a.m.</p>
    <p><b>Commit:</b></p>
    <pre>feat(askcli): first LLM call with token and cost counter</pre>
