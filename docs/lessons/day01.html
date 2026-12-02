@@ -1,0 +1,401 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Day 1 First LLM Call</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday learning, calm and exact
+   IDEA a metered API call: a taxi meter that ticks per token
+   PICTURE the request journey drawn large: question -> tokens -> POST -> model -> answer, with a live meter
+   COLOUR white ground, black ink, concrete planes, safety yellow on the meter
+   TYPE Hanken Grotesk 500/700 + Hanken Grotesk, JetBrains Mono for code
+   LAYOUT title across the top, journey picture full width beneath; phone stacks title, picture, try-it */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#1a1a19);--ink:light-dark(#141414,#ecebe6);--mut:light-dark(#5b5b57,#a9a8a1);--pl:light-dark(#d8d8d4,#2c2c2a);--pl2:light-dark(#efefec,#232321);--y:#ffe600;--yi:#141414;--ok:light-dark(#1e7a3c,#6ad08a);--bad:light-dark(#b3261e,#ff8a80);--line:light-dark(#c9c9c4,#3a3a37)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Hanken Grotesk",system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(28px,4vw,56px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1100px;margin:0 auto}
+.alt{background:var(--pl2)}
+h1{font-size:clamp(34px,5vw,50px);line-height:1.05;letter-spacing:-.02em;margin:.1em 0 .2em;font-weight:700}
+h2{font-size:clamp(24px,3vw,30px);line-height:1.15;letter-spacing:-.01em;margin:0 0 .5em;font-weight:700}
+h3{font-size:18px;margin:1.2em 0 .3em}
+p{margin:.5em 0;max-width:70ch}
+.meta{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;color:var(--mut);font-size:15px}
+.bar{height:8px;background:var(--pl);border-radius:4px;overflow:hidden;width:220px;max-width:100%}
+.bar i{display:block;height:100%;background:var(--ink)}
+.fig{position:relative;min-height:300px;margin-top:18px;background:var(--pl2);border:1px solid var(--line);border-radius:6px}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+.alt .fig{background:var(--bg)}
+code,pre,.mono{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:14px}
+pre{overflow-x:auto;background:var(--pl2);border:1px solid var(--line);border-radius:6px;padding:14px;line-height:1.5}
+.alt pre{background:var(--bg)}
+:not(pre)>code{background:var(--pl);padding:1px 5px;border-radius:3px;font-size:.9em}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:24px 40px}
+.jb{border-left:4px solid var(--y);background:var(--pl2);padding:10px 14px;margin:12px 0;border-radius:0 6px 6px 0}
+.alt .jb{background:var(--bg)}
+.jb b{display:inline-block;min-width:8em}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:700}
+.chips{display:flex;flex-wrap:wrap;gap:3px;min-height:40px;padding:10px;border:1px solid var(--line);border-radius:6px;background:var(--bg)}
+.chip{font-family:"JetBrains Mono",monospace;font-size:14px;padding:2px 4px;border-radius:3px;white-space:pre}
+.ctl{display:grid;gap:14px}
+label{font-weight:500;display:block;margin-bottom:4px}
+input[type=text],textarea,select{width:100%;font:16px "Hanken Grotesk",sans-serif;padding:10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink)}
+input[type=range]{width:100%;accent-color:var(--ink);height:28px}
+.big{font-size:clamp(34px,5vw,48px);font-weight:700;letter-spacing:-.02em;line-height:1;white-space:nowrap}
+.meter{background:var(--yi);color:var(--y);border-radius:8px;padding:18px;display:grid;gap:6px}
+.meter small{color:#f3f0c8;font-size:14px}
+.nums{display:grid;grid-template-columns:repeat(auto-fit,minmax(9em,1fr));gap:12px}
+.q{border:1px solid var(--line);border-radius:6px;padding:14px;margin:12px 0;background:var(--bg)}
+.q button{display:block;width:100%;text-align:left;font:16px "Hanken Grotesk",sans-serif;padding:10px 12px;margin:6px 0;border:1px solid var(--line);border-radius:6px;background:var(--pl2);color:var(--ink);cursor:pointer;min-height:44px}
+.q button:hover{border-color:var(--ink)}
+.q button.right{border-color:var(--ok);outline:2px solid var(--ok)}
+.q button.wrong{border-color:var(--bad);outline:2px solid var(--bad)}
+.why{color:var(--mut);font-size:15px}
+.steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:14px 0}
+.steps div{border:1px solid var(--line);border-radius:6px;padding:10px 12px;background:var(--bg);font-size:15px}
+.steps div.now{background:var(--y);color:var(--yi);border-color:var(--y)}
+.steps b{display:block}
+a{color:inherit;text-decoration-thickness:1px;text-underline-offset:3px}
+ol,ul{padding-left:1.3em}li{margin:.3em 0}
+.foot{font-family:"JetBrains Mono",monospace;font-size:15px;background:var(--ink);color:var(--bg);padding:12px 14px;border-radius:6px;overflow-wrap:anywhere}
+@media(prefers-reduced-motion:reduce){.tok-anim{animation:none!important}}
+@media(max-width:600px){table{font-size:13px}th,td{padding:6px 4px}}
+</style>
+</head>
+<body>
+
+<section class="band">
+ <div class="wrap">
+  <div class="meta"><span>Week 1 of 26 · Phase 0: Setup and Python for AI</span><span class="bar" aria-label="Day 1 of 182"><i style="width:.55%"></i></span><span>Day 1 of 182</span></div>
+  <h1>Day 1: your first LLM call, and what it costs</h1>
+  <p>An LLM API is a REST call to a very smart, slightly unreliable microservice that bills you per token. Today you call it from Python, count the tokens, and print the bill.</p>
+  <div class="fig" id="journey" style="min-height:240px" aria-label="Animated diagram of one LLM request"></div>
+  <p class="why">Watch one request: your question is chopped into tokens, POSTed to the API, the model generates answer tokens one at a time, and the meter ticks for both.</p>
+ </div>
+</section>
+
+<section class="band alt">
+ <div class="wrap grid2">
+  <div>
+   <h2>Warm-up</h2>
+   <p>It's Day 1, so there's nothing to recall yet. From tomorrow, each lesson opens with two questions from 1, 3 and 7 days ago. For now, guess (no wrong answers):</p>
+   <ol><li>Is "unbelievably" one token or several?</li><li>Which costs more: reading 1,000 words or writing 1,000 words?</li></ol>
+   <p>You'll find both answers below.</p>
+  </div>
+  <div>
+   <h2>This week: AskCLI</h2>
+   <p>A command-line Q&amp;A tool with a token and cost counter. Each lab adds one piece; Day 7 is the demo.</p>
+   <div class="steps">
+    <div class="now"><b>Day 1</b>Core call + token and cost counter</div>
+    <div><b>Day 2</b>Typed config with dataclasses and Pydantic</div>
+    <div><b>Day 3</b>Streaming answers with async</div>
+    <div><b>Day 4</b>Chat history saved to a JSON file</div>
+    <div><b>Day 5</b>FastAPI endpoint wrapping the CLI</div>
+    <div><b>Day 6</b>Cost report from the usage log with pandas</div>
+    <div><b>Day 7</b>Assemble, demo, review, quiz</div>
+   </div>
+   <p class="why">A production project, <b>NoteGenie</b>, also starts this 2-week block in your own time. Type <code>/ai-project</code> for its brief. It never shortens these lessons.</p>
+  </div>
+ </div>
+</section>
+
+<section class="band">
+ <div class="wrap">
+  <h2>1. Why it matters</h2>
+  <p>Your product lead says: "Add an 'Explain this transaction' button to the banking app." Before you write any prompt, the first two questions in the design review will be: <b>how slow is it</b> and <b>how much will it cost at 10,000 users a day?</b> By the end of today you can answer both with real numbers from your own code.</p>
+
+  <h2 style="margin-top:1.4em">2. Intuition: a microservice with a taxi meter</h2>
+  <p>You already call REST APIs every day. An LLM call is the same shape: JSON in, JSON out, an API key in a header. Two things are new.</p>
+  <p><b>It's fuzzy.</b> The same request can return different words each time. Treat it like a smart colleague, not a database: useful, fast, sometimes confidently wrong.</p>
+  <p><b>It's metered per token.</b> Like a taxi, there's a fee for the distance you bring (input tokens) and a bigger fee for the distance it drives (output tokens), because generating is the hard part.</p>
+  <div class="jb"><b>LLM</b> Large Language Model: a program that predicts the next token, again and again.</div>
+  <div class="jb"><b>Token</b> A chunk of text, often a word or part of one. About 4 English characters, or ¾ of a word.</div>
+  <div class="jb"><b>Prompt</b> What you send. Like the request body of your API call.</div>
+  <div class="jb"><b>System prompt</b> Standing rules for the model ("be concise"). Like server config the user never sees.</div>
+  <div class="jb"><b>SDK</b> The official client library (<code>pip install openai</code>), like an npm client for a REST API.</div>
+ </div>
+</section>
+
+<section class="band alt">
+ <div class="wrap">
+  <h2>3. How it works: try the meter</h2>
+  <p>Type anything. The coloured chips are a rough imitation of how a tokenizer chops text (common words stay whole, long or rare words split). Real counts come from <code>tiktoken</code> in the lab.</p>
+  <div class="grid2">
+   <div class="ctl">
+    <div><label for="txt">Your prompt</label><textarea id="txt" rows="3">Explain this transaction: UNBELIEVABLY-LONG-MERCHANT-NAME paid £42.50 on 2026-12-01.</textarea></div>
+    <div class="chips" id="chips" aria-live="polite"></div>
+    <div><label for="model">Model</label><select id="model"></select></div>
+    <div><label for="outTok">Answer length: <span id="outV"></span> output tokens</label><input type="range" id="outTok" min="20" max="2000" step="10" value="300"></div>
+    <div><label for="rpd">Traffic: <span id="rpdV"></span> calls a day</label><input type="range" id="rpd" min="0" max="6" step="0.01" value="4.7"></div>
+   </div>
+   <div class="meter">
+    <small>This one call</small>
+    <div class="big" id="one">$0</div>
+    <small id="oneSub"></small>
+    <div class="nums" style="margin-top:10px">
+     <div><small>Per day</small><div style="font-size:26px;font-weight:700" id="day"></div></div>
+     <div><small>Per month</small><div style="font-size:26px;font-weight:700" id="mon"></div></div>
+    </div>
+    <small style="margin-top:8px">Prices per 1M tokens, from OpenAI's pricing page at time of writing. Check <a href="https://openai.com/api/pricing" style="color:var(--y)">openai.com/api/pricing</a>.</small>
+   </div>
+  </div>
+
+  <h3>The cost formula (the only math today)</h3>
+  <pre>cost = input_tokens / 1,000,000 × input_price
+     + output_tokens / 1,000,000 × output_price</pre>
+
+  <h3>Worked examples (gpt-4o-mini: $0.15 in, $0.60 out)</h3>
+  <div class="scroll"><table>
+   <tr><th>Scenario</th><th>In</th><th>Out</th><th>Cost</th></tr>
+   <tr><td>Tiny: "Explain Kubernetes to a 5 year old"</td><td>30</td><td>80</td><td style="white-space:nowrap">$0.00005</td></tr>
+   <tr><td>Realistic: summarise a 1-page support email</td><td>600</td><td>150</td><td style="white-space:nowrap">$0.00018</td></tr>
+   <tr><td>At scale: 10,000 users × 5 questions a day, 500 in / 300 out</td><td>25M</td><td>15M</td><td><span style="white-space:nowrap">$12.75 a day</span><br><b style="white-space:nowrap">≈ $383 a month</b></td></tr>
+  </table></div>
+  <h3>The "At scale" row, worked out step by step</h3>
+<pre>Step 1. Calls per day
+  10,000 users × 5 questions          = 50,000 calls/day
+
+Step 2. Tokens per day
+  Input:  50,000 calls × 500 tokens   = 25,000,000  (25M)
+  Output: 50,000 calls × 300 tokens   = 15,000,000  (15M)
+  Total:  25M + 15M                   = 40,000,000  (40M)
+
+Step 3. Cost per day
+  Input:  25M ÷ 1M × $0.15            = $3.75
+  Output: 15M ÷ 1M × $0.60            = $9.00
+  Total:  $3.75 + $9.00               = $12.75/day
+
+Step 4. Bigger time windows
+  Per month: $12.75 × 30              = $382.50  (≈ $383)
+  Per year:  $12.75 × 365             = $4,653.75
+
+Step 5. Per unit (what product managers ask)
+  Per call:  $12.75 ÷ 50,000          = $0.000255
+  Per user per month: $382.50 ÷ 10,000 = $0.038  (about 4 cents)
+
+Step 6. Who pays the bill
+              Tokens         Share of tokens   Cost     Share of bill
+  Input       25M            62.5%             $3.75    29.4%
+  Output      15M            37.5%             $9.00    70.6%</pre>
+  <p>Notice the flip in Step 6: input is most of the tokens but less than a third of the bill. Output is fewer tokens but over two thirds of the bill. That's your answer to warm-up question 2: <b>writing costs more than reading</b>. Halving the answer length (300 → 150 tokens) would save $4.50 a day; halving the prompt (500 → 250) saves only $1.88.</p>
+
+  <h3>Your world, in Python</h3>
+  <div class="scroll"><table>
+   <tr><th>You know (JS/TS)</th><th>Python</th></tr>
+   <tr><td><code>npm install</code>, <code>node_modules</code></td><td><code>pip install</code> inside a <code>venv</code></td></tr>
+   <tr><td><code>package.json</code></td><td><code>requirements.txt</code> (later <code>pyproject.toml</code>)</td></tr>
+   <tr><td><code>`Hi ${name}`</code></td><td><code>f"Hi {name}"</code></td></tr>
+   <tr><td><code>{a: 1}</code> object</td><td><code>{"a": 1}</code> dict</td></tr>
+   <tr><td><code>interface</code> + constructor</td><td><code>@dataclass</code></td></tr>
+   <tr><td><code>throw new Error()</code></td><td><code>raise ValueError()</code></td></tr>
+   <tr><td>Jest</td><td>pytest</td></tr>
+  </table></div>
+ </div>
+</section>
+
+<section class="band">
+ <div class="wrap grid2">
+  <div>
+   <h2>4. Watch (about 30 minutes)</h2>
+   <ul>
+    <li><a href="https://www.youtube.com/watch?v=zjkBMFhNj_g">Andrej Karpathy, Intro to Large Language Models</a>. Watch the first ~12 minutes: "an LLM is two files" and "next-word prediction". Look for why the model is a lossy compression of the internet, which explains hallucinations.</li>
+    <li><a href="https://tiktokenizer.vercel.app/">Tiktokenizer</a> (interactive). Pick <code>o200k_base</code>, paste English, then code, then Tamil or Hindi text. Look for how non-English text costs more tokens for the same meaning.</li>
+    <li><a href="https://platform.openai.com/docs/quickstart">OpenAI quickstart</a>. Skim the Python tab. Look for the <code>responses.create</code> call you'll write in the lab.</li>
+   </ul>
+  </div>
+  <div>
+   <h2>5. Quick check</h2>
+   <div id="quiz"></div>
+  </div>
+ </div>
+</section>
+
+<section class="band alt">
+ <div class="wrap">
+  <h2>6. Lab (60 min): AskCLI piece 1, the core call and cost counter</h2>
+  <p>All files are attached to this lesson as <code>day01-askcli/</code>. Tests use a fake client, so they pass with no key and no network.</p>
+  <h3>Step 1. Setup (10 min)</h3>
+<pre>python3 -m venv .venv && source .venv/bin/activate   # private node_modules
+pip install -r requirements.txt                      # npm install
+cp .env.example .env                                 # paste OPENAI_API_KEY here, never commit it</pre>
+  <h3>Step 2. Pricing module (10 min): <code>askcli/pricing.py</code></h3>
+<pre>PRICES_PER_MILLION = {            # dict ≈ JS object: model -> (input $, output $)
+    "gpt-4o-mini": (0.15, 0.60),
+    "gpt-4.1-nano": (0.10, 0.40),
+}
+
+def cost_usd(model: str, input_tokens: int, output_tokens: int) -> float:
+    in_price, out_price = PRICES_PER_MILLION[model]     # tuple unpacking ≈ destructuring
+    return input_tokens / 1_000_000 * in_price + output_tokens / 1_000_000 * out_price</pre>
+  <h3>Step 3. The call (20 min): <code>askcli/ask.py</code></h3>
+<pre>def ask(question: str, client, model: str = "gpt-4o-mini") -> Answer:
+    start = time.perf_counter()                  # like performance.now()
+    response = client.responses.create(          # POST /v1/responses
+        model=model,
+        instructions=SYSTEM_PROMPT,              # system prompt: the rules
+        input=question,                          # user message
+        max_output_tokens=300,                   # cap what you pay for
+    )
+    usage = response.usage                       # the server's bill, exact
+    return Answer(text=response.output_text, model=model,
+                  input_tokens=usage.input_tokens, output_tokens=usage.output_tokens,
+                  cost=cost_usd(model, usage.input_tokens, usage.output_tokens),
+                  latency_s=time.perf_counter() - start)</pre>
+  <p>The client is passed in, not created inside. That's dependency injection, so the test can hand in a fake, like mocking <code>fetch</code> in Jest. <code>main()</code> also counts tokens locally with <code>tiktoken</code> first and refuses questions over 2,000 tokens.</p>
+  <h3>Step 4. Run it (10 min)</h3>
+<pre>python -m askcli.ask "Explain Kubernetes to a 5 year old"
+python -m askcli.ask "Explain Kubernetes to a 5 year old" --model gpt-4.1-nano</pre>
+  <p>Expected (your words will differ, the shape won't):</p>
+<pre>Kubernetes is like a helpful robot that looks after lots of toy boxes...
+------------------------------------------------------------
+model=gpt-4o-mini  in=31 tok (local estimate 9)  out=74 tok  cost=$0.000049  latency=1.42s</pre>
+  <p>Why is <code>in=31</code> but the estimate 9? The system prompt and message wrapping are tokens too. You pay for the rules every single call.</p>
+  <h3>Step 5. Test it (10 min)</h3>
+<pre>pytest -q
+.....s     5 passed, 1 skipped   # 6 passed once tiktoken has downloaded its vocabulary</pre>
+  <h3>The 3 errors you'll most likely hit</h3>
+  <div class="scroll"><table>
+   <tr><th>Error</th><th>Why</th><th>Fix</th></tr>
+   <tr><td><code>Missing OPENAI_API_KEY</code> or <code>AuthenticationError 401</code></td><td><code>.env</code> not created, or the key has a stray space or quote</td><td>Copy <code>.env.example</code> to <code>.env</code>, paste the key with no quotes, run from the folder that holds <code>.env</code></td></tr>
+   <tr><td><code>ModuleNotFoundError: No module named 'askcli'</code></td><td>You ran <code>python askcli/ask.py</code> from inside the package, or the venv isn't active</td><td>Run <code>python -m askcli.ask</code> from the project root, with <code>.venv</code> activated</td></tr>
+   <tr><td><code>RateLimitError 429</code> or <code>insufficient_quota</code></td><td>Too many calls a minute, or no credit on this project's key</td><td>Wait and retry; check billing and the project the key belongs to</td></tr>
+  </table></div>
+  <p><b>Cost of today's lab:</b> about 30 calls at roughly $0.00005 each, so about <b>$0.002</b>. Less than a cent.</p>
+  <p><b>Level-ups if you have time:</b> (1) add <code>--repeat 5</code> and print the average latency; (2) run the same question at two models and print which was cheaper; (3) append each call to <code>usage.csv</code> (Day 6 will read it).</p>
+ </div>
+</section>
+
+<section class="band">
+ <div class="wrap grid2">
+  <div>
+   <h2>7. Production lens</h2>
+   <ul>
+    <li><b>Cost:</b> cap <code>max_output_tokens</code>, keep system prompts short (paid every call), log tokens per user so one user can't burn the budget.</li>
+    <li><b>Latency:</b> 1 to 3 seconds is normal, and it grows with output length. Tomorrow's streaming makes it feel instant.</li>
+    <li><b>Reliability:</b> expect 429s and timeouts. Retries with backoff and a fallback model come in Week 20.</li>
+    <li><b>Security:</b> the key lives in env or a secret store (Azure Key Vault in prod), never in Git or the React bundle. The browser calls your backend; your backend calls OpenAI.</li>
+    <li><b>PII:</b> anything you send leaves your network. At a bank, mask account numbers and names before the call.</li>
+   </ul>
+  </div>
+  <div>
+   <h2>8. Recap</h2>
+   <ul>
+    <li>An LLM API is a fuzzy, metered microservice: JSON in, text out, billed per token.</li>
+    <li>A token is a chunk, about ¾ of a word. "Unbelievably" is several tokens.</li>
+    <li>Output tokens cost about 4× input tokens on gpt-4o-mini.</li>
+    <li><code>response.usage</code> is the exact bill; <code>tiktoken</code> estimates it before you call.</li>
+    <li>Inject the client so tests never call the paid API.</li>
+   </ul>
+   <p><b>Stretch:</b> make the CLI print the cost at your expected 10k users a day, using the formula.</p>
+   <p><b>Tomorrow builds on this:</b> you'll replace the loose config with typed dataclasses and Pydantic, so a wrong model name fails at startup, not at 2 a.m.</p>
+   <p><b>Commit:</b></p>
+   <pre>feat(askcli): first LLM call with token and cost counter</pre>
+  </div>
+ </div>
+</section>
+
+<section class="band alt">
+ <div class="wrap">
+  <p class="foot">quiz me · go deeper · project brief · menu</p>
+  <p>After you finish: mark <b>AskCLI</b> as In progress in the Project Tracker, then commit and push.</p>
+  <p style="font-size:18px;font-weight:500">You just measured your first AI feature in dollars and seconds. Most people who "use AI" never do that, and it's exactly what gets asked in design reviews.</p>
+ </div>
+</section>
+
+<script>
+{
+const PRICES={"gpt-4o-mini":[0.15,0.60],"gpt-4.1-nano":[0.10,0.40],"gpt-4.1-mini":[0.40,1.60],"gpt-5-nano":[0.05,0.40],"gpt-5-mini":[0.25,2.00]};
+const $=id=>document.getElementById(id);
+const esc=s=>s.replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const COLS=["#ffe60099","#9ad1ff99","#b6f0b199","#ffc2d199","#d7c4ff99"];
+const COMMON=new Set("the a an is are was to of and in on for this that it you i we be with as at by from or not explain paid".split(" "));
+function tokenize(t){
+  const parts=t.match(/\s?[A-Za-z]+|\s?\d{1,3}|\s?[^\sA-Za-z\d]|\s+/g)||[];
+  const out=[];
+  for(const p of parts){
+    const w=p.trim();
+    if(/^[A-Za-z]+$/.test(w)&&w.length>6&&!COMMON.has(w.toLowerCase())){
+      const lead=p.startsWith(" ")?" ":"";let rest=w;let first=true;
+      while(rest.length){const n=rest.length>5?4:rest.length;out.push((first?lead:"")+rest.slice(0,n));rest=rest.slice(n);first=false}
+    } else out.push(p);
+  }
+  return out;
+}
+const fmt=v=>v<0.01?"$"+v.toFixed(6):v<100?"$"+v.toFixed(2):"$"+Math.round(v).toLocaleString();
+const sel=$("model");sel.innerHTML=Object.keys(PRICES).map(m=>`<option>${m}</option>`).join("");
+function update(){
+  const toks=tokenize($("txt").value);
+  $("chips").innerHTML=toks.map((t,i)=>`<span class="chip" style="background:${COLS[i%5]}">${esc(t)}</span>`).join("")||'<span class="why">Type something above.</span>';
+  const sys=20,inT=toks.length+sys,outT=+$("outTok").value,rpd=Math.round(10**+$("rpd").value);
+  const [pi,po]=PRICES[sel.value];
+  const one=inT/1e6*pi+outT/1e6*po;
+  $("outV").textContent=outT;$("rpdV").textContent=rpd.toLocaleString();
+  $("one").textContent=fmt(one);
+  $("oneSub").textContent=`~${toks.length} prompt tokens + ~${sys} system tokens in, ${outT} out`;
+  $("day").textContent=fmt(one*rpd);$("mon").textContent=fmt(one*rpd*30);
+}
+["txt","outTok","rpd","model"].forEach(id=>$(id).addEventListener("input",update));
+update();
+
+/* Journey picture */
+const s=document.createElementNS("http://www.w3.org/2000/svg","svg");$("journey").appendChild(s);
+const Q=["Explain"," Kube","rnet","es"," to"," a"," 5"," year"," old"];
+const A=["It","'s"," a"," robot"," that"," keeps"," apps"," running","."];
+let tick=0;
+function draw(){
+  const W=s.clientWidth,H=s.clientHeight,narrow=W<620;
+  const st=narrow?[["You","CLI",.5,.1],["Tokenizer","chops text",.5,.3],["HTTPS POST","/v1/responses",.5,.5],["Model","next token, again",.5,.7],["Meter","usage → $",.5,.9]]
+    :[["You","CLI",.08,.5],["Tokenizer","chops text",.29,.5],["HTTPS POST","/v1/responses",.5,.5],["Model","next token, again",.71,.5],["Meter","usage → $",.92,.5]];
+  const bw=narrow?Math.min(220,W*.7):Math.min(150,W*.15),bh=narrow?40:64;
+  let g="";
+  for(let i=0;i<st.length-1;i++){const [,,x1,y1]=st[i],[,,x2,y2]=st[i+1];
+    g+=narrow?`<line x1="${x1*W}" y1="${y1*H+bh/2}" x2="${x2*W}" y2="${y2*H-bh/2}" stroke="var(--line)" stroke-width="2"/>`
+      :`<line x1="${x1*W+bw/2}" y1="${y1*H}" x2="${x2*W-bw/2}" y2="${y2*H}" stroke="var(--line)" stroke-width="2"/>`}
+  st.forEach(([t,sub,x,y],i)=>{const meter=i==4;
+    g+=`<rect x="${x*W-bw/2}" y="${y*H-bh/2}" width="${bw}" height="${bh}" rx="6" fill="${meter?"#141414":"var(--bg)"}" stroke="${meter?"#141414":"var(--ink)"}" stroke-width="1.5"/>`;
+    g+=`<text x="${x*W}" y="${y*H+(narrow?5:-4)}" text-anchor="middle" font-weight="700" font-size="14" fill="${meter?"#ffe600":"var(--ink)"}">${narrow?t+" · "+sub:t}</text>`;
+    if(!narrow)g+=`<text x="${x*W}" y="${y*H+16}" text-anchor="middle" font-size="13" fill="${meter?"#ffe600":"var(--mut)"}">${sub}</text>`;});
+  const phase=tick%40,qn=Math.min(Q.length,phase),an=Math.max(0,Math.min(A.length,phase-18));
+  const inTok=31,outTok=Math.round(an/A.length*74),cost=(inTok*0.15+outTok*0.6)/1e6;
+  if(!narrow){
+    g+=`<text x="${.29*W}" y="${.5*H-56}" text-anchor="middle" font-size="14" fill="var(--ink)">${Q.slice(0,qn).map(x=>"["+x.trim()+"]").join("")}</text>`;
+    g+=`<text x="${.71*W}" y="${.5*H+66}" text-anchor="middle" font-size="14" fill="var(--ink)">${esc(A.slice(0,an).join(""))}</text>`;
+    g+=`<text x="${.92*W}" y="${.5*H-52}" text-anchor="middle" font-size="14" font-weight="700" fill="var(--ink)">$${cost.toFixed(6)}</text>`;
+    g+=`<text x="${.92*W}" y="${.5*H+58}" text-anchor="middle" font-size="13" fill="var(--mut)">in ${phase>9?inTok:0} · out ${outTok}</text>`;
+    const tx=phase<10?.08+phase/10*.21:phase<14?.29+(phase-10)/4*.21:phase<18?.5+(phase-14)/4*.21:.71;
+    if(phase<18)g+=`<circle cx="${tx*W}" cy="${.5*H}" r="7" fill="#ffe600" stroke="#141414"/>`;
+  } else {
+    g+=`<text x="${W/2}" y="${.2*H+4}" text-anchor="middle" font-size="13" fill="var(--mut)">${Q.slice(0,qn).map(x=>"["+x.trim()+"]").join("")}</text>`;
+    g+=`<text x="${W/2}" y="${.8*H+4}" text-anchor="middle" font-size="13" fill="var(--ink)">${esc(A.slice(0,an).join(""))} · $${cost.toFixed(6)}</text>`;
+  }
+  s.innerHTML=g;
+}
+const ro=new ResizeObserver(draw);ro.observe($("journey"));
+const still=matchMedia("(prefers-reduced-motion: reduce)").matches;
+if(still){tick=39;draw()}else setInterval(()=>{tick++;draw()},350);
+
+/* Quiz */
+const QS=[
+ ["Your app sends 1,000 input tokens and gets 1,000 output tokens on gpt-4o-mini. Which part costs more?",["The input","The output","They cost the same"],1,"Output is $0.60 per million vs $0.15 for input: 4× more. Generating is harder than reading."],
+ ["Roughly how many tokens is 750 English words?",["About 250","About 1,000","About 3,000"],1,"Rule of thumb: 1 token ≈ ¾ of a word, so 750 words ≈ 1,000 tokens."],
+ ["Where should the OpenAI API key live in your React + backend app?",["In the React bundle, hidden","In a backend env var or secret store","In the Git repo, encrypted"],1,"Anything in the browser bundle is public. Only your backend calls OpenAI."],
+ ["Why does ask() take the client as a parameter?",["It's faster","So tests can pass in a fake and never hit the paid API","OpenAI requires it"],1,"Dependency injection, the same idea as mocking fetch in Jest."],
+ ["usage.input_tokens is higher than your tiktoken count of the question. Why?",["A bug in tiktoken","The system prompt and message wrapping are counted too","OpenAI rounds up"],1,"You pay for the instructions on every call, so keep system prompts tight."]
+];
+$("quiz").innerHTML=QS.map((q,i)=>`<div class="q"><b>${i+1}. ${q[0]}</b>${q[1].map((o,j)=>`<button data-q="${i}" data-o="${j}">${o}</button>`).join("")}<p class="why" id="w${i}" hidden>${q[3]}</p></div>`).join("");
+$("quiz").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;const i=+b.dataset.q,o=+b.dataset.o;
+  b.parentElement.querySelectorAll("button").forEach(x=>x.classList.remove("right","wrong"));
+  b.classList.add(o===QS[i][2]?"right":"wrong");$("w"+i).hidden=false;});
+}
+</script>
+
+</body>
+</html>
