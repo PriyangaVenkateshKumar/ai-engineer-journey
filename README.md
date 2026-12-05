@@ -56,6 +56,12 @@ Plus a **production-grade project every 2 weeks** (NoteGenie, DocuBank, ChatDock
 | --- | --- | --- | --- |
 | 1 | [Your first LLM call, and what it costs](https://priyangavenkateshkumar.github.io/ai-engineer-journey/lessons/day01.html) | [Colab](https://colab.research.google.com/github/PriyangaVenkateshKumar/ai-engineer-journey/blob/main/notebooks/week01/day01_first_llm_call.ipynb) · [GitHub](notebooks/week01/day01_first_llm_call.ipynb) | [AskCLI piece 1](weekly/week01-askcli) |
 
+### Weekend projects
+
+| Weekend | Lessons | Notebook | Code |
+| --- | --- | --- | --- |
+| BriefMe summarizer | [Day 1: tokens, prompts, chunking, map-reduce](https://priyangavenkateshkumar.github.io/ai-engineer-journey/lessons/weekend-briefme-day1.html) · [Day 2: structured output, streaming, evals, deploy](https://priyangavenkateshkumar.github.io/ai-engineer-journey/lessons/weekend-briefme-day2.html) | [Colab](https://colab.research.google.com/github/PriyangaVenkateshKumar/ai-engineer-journey/blob/main/notebooks/weekend01/briefme_summarizer.ipynb) | [weekend01-briefme](weekly/weekend01-briefme) |
+
 ## Repository layout
 
 ```

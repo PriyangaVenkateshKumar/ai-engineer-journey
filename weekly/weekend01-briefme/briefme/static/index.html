@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BriefMe</title>
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#1a1a19);--ink:light-dark(#141414,#ecebe6);--mut:light-dark(#5b5b57,#a9a8a1);--line:light-dark(#d8d8d4,#3a3a37);--pl:light-dark(#efefec,#232321);--y:#ffe600}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 system-ui,sans-serif;padding:24px max(4vw,16px)}
+.wrap{max-width:1100px;margin:0 auto}
+h1{margin:0;font-size:34px;letter-spacing:-.02em}
+.mut{color:var(--mut)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:20px;margin-top:16px}
+textarea,select,input{width:100%;font:15px system-ui;padding:10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink)}
+textarea{min-height:340px;resize:vertical}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+.row>*{flex:1 1 140px}
+button{font:600 15px system-ui;padding:10px 14px;border:1px solid var(--ink);border-radius:6px;background:var(--bg);color:var(--ink);cursor:pointer;min-height:44px}
+button.pri{background:var(--ink);color:var(--bg)}
+button:disabled{opacity:.5;cursor:wait}
+#out{min-height:340px;border:1px solid var(--line);border-radius:6px;padding:14px;background:var(--pl);white-space:pre-wrap;overflow-wrap:anywhere}
+#log{font:13px ui-monospace,monospace;color:var(--mut);min-height:1.5em}
+.meter{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px;margin-top:10px}
+.meter div{background:#141414;color:var(--y);border-radius:6px;padding:8px 10px}
+.meter b{display:block;font-size:20px}.meter small{color:#f3f0c8}
+</style>
+</head>
+<body><div class="wrap">
+<h1>BriefMe</h1>
+<p class="mut">Paste a meeting transcript, report or article. Long documents are chunked and summarized with map-reduce.</p>
+
+<div class="grid">
+ <section>
+  <label for="text"><b>Document</b> <span id="count" class="mut"></span></label>
+  <textarea id="text" placeholder="Paste text here, or load a .txt / .md file below"></textarea>
+  <div class="row">
+   <input type="file" id="file" accept=".txt,.md,text/plain" aria-label="Load a text file">
+  </div>
+  <div class="row">
+   <select id="style" aria-label="Style">
+    <option value="bullets">5 bullets</option><option value="tldr">TL;DR</option>
+    <option value="executive">Executive brief</option><option value="eli5">Explain like I'm 12</option>
+   </select>
+   <input id="audience" value="a busy professional" aria-label="Audience">
+  </div>
+  <div class="row">
+   <button id="bEst">Estimate cost</button>
+   <button id="bSum" class="pri">Summarize (stream)</button>
+   <button id="bBrief">Structured brief</button>
+  </div>
+ </section>
+ <section>
+  <b>Summary</b>
+  <div id="out" aria-live="polite"></div>
+  <div id="log"></div>
+  <div class="meter">
+   <div><small>calls</small><b id="mCalls">0</b></div>
+   <div><small>tokens in / out</small><b id="mTok">0 / 0</b></div>
+   <div><small>cost</small><b id="mCost">$0</b></div>
+   <div><small>first token</small><b id="mTtft">–</b></div>
+  </div>
+ </section>
+</div>
+</div>
+<script>
+const $ = id => document.getElementById(id);
+const body = () => JSON.stringify({text: $('text').value, style: $('style').value, audience: $('audience').value});
+const H = {'Content-Type': 'application/json'};
+
+$('text').addEventListener('input', () => $('count').textContent = `≈ ${Math.ceil($('text').value.length / 4).toLocaleString()} tokens`);
+$('file').addEventListener('change', async e => { $('text').value = await e.target.files[0].text(); $('text').dispatchEvent(new Event('input')); });
+
+function meter(u, ttft) {
+  $('mCalls').textContent = u.calls + (u.cache_hits ? ` (+${u.cache_hits} cached)` : '');
+  $('mTok').textContent = `${u.input_tokens.toLocaleString()} / ${u.output_tokens.toLocaleString()}`;
+  $('mCost').textContent = '$' + u.cost_usd.toFixed(5);
+  if (ttft !== undefined) $('mTtft').textContent = ttft.toFixed(2) + 's';
+}
+function busy(on) { for (const b of ['bEst', 'bSum', 'bBrief']) $(b).disabled = on; }
+async function fail(r) { $('out').textContent = `Error ${r.status}: ${await r.text()}`; }
+
+$('bEst').onclick = async () => {
+  const r = await fetch('/api/estimate', {method: 'POST', headers: H, body: body()});
+  if (!r.ok) return fail(r);
+  const e = await r.json();
+  $('log').textContent = `${e.tokens.toLocaleString()} tokens → ${e.strategy}, ${e.calls} call(s), about $${e.est_cost_usd}`;
+};
+
+// Streaming: fetch() + a reader. EventSource only does GET, and we need to POST the text.
+$('bSum').onclick = async () => {
+  busy(true); $('out').textContent = ''; $('log').textContent = '';
+  const t0 = performance.now(); let ttft;
+  const r = await fetch('/api/summarize/stream', {method: 'POST', headers: H, body: body()});
+  if (!r.ok) { busy(false); return fail(r); }
+  const reader = r.body.pipeThrough(new TextDecoderStream()).getReader();
+  let buf = '';
+  while (true) {
+    const {value, done} = await reader.read();
+    if (done) break;
+    buf += value;
+    const parts = buf.split('\n\n'); buf = parts.pop();   // SSE events end with a blank line
+    for (const p of parts) {
+      if (!p.startsWith('data: ')) continue;
+      const ev = JSON.parse(p.slice(6));
+      if (ev.type === 'progress') $('log').textContent = ev.message;
+      if (ev.type === 'delta') { ttft ??= (performance.now() - t0) / 1000; $('out').textContent += ev.text; }
+      if (ev.type === 'done') meter(ev.usage, ttft);
+      if (ev.type === 'error') $('out').textContent += `\n\n[error] ${ev.message}`;
+    }
+  }
+  busy(false);
+};
+
+$('bBrief').onclick = async () => {
+  busy(true); $('out').textContent = 'Thinking…';
+  const r = await fetch('/api/brief', {method: 'POST', headers: H, body: body()});
+  busy(false);
+  if (!r.ok) return fail(r);
+  const b = await r.json();
+  $('out').textContent = [
+    b.title.toUpperCase(), '', b.tldr, '', 'KEY POINTS', ...b.key_points.map(p => '• ' + p),
+    ...(b.decisions.length ? ['', 'DECISIONS', ...b.decisions.map(d => '• ' + d)] : []),
+    ...(b.action_items.length ? ['', 'ACTION ITEMS', ...b.action_items.map(a => `☐ ${a.owner}: ${a.task} (due ${a.due})`)] : []),
+    ...(b.open_questions.length ? ['', 'OPEN QUESTIONS', ...b.open_questions.map(q => '• ' + q)] : []),
+    '', `Sentiment: ${b.sentiment}`].join('\n');
+};
+</script>
+</body>
+</html>

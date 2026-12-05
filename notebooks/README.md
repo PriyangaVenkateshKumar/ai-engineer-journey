@@ -9,3 +9,4 @@ One Colab-ready notebook per lesson day, grouped by week. Each mixes theory (wit
 | Week | Day | Notebook | Open |
 | --- | --- | --- | --- |
 | 1 | 1 | [First LLM call, tokens and cost](week01/day01_first_llm_call.ipynb) | [Colab](https://colab.research.google.com/github/PriyangaVenkateshKumar/ai-engineer-journey/blob/main/notebooks/week01/day01_first_llm_call.ipynb) |
+| weekend | 1–2 | [BriefMe summarizer (both days)](weekend01/briefme_summarizer.ipynb) | [Colab](https://colab.research.google.com/github/PriyangaVenkateshKumar/ai-engineer-journey/blob/main/notebooks/weekend01/briefme_summarizer.ipynb) |
