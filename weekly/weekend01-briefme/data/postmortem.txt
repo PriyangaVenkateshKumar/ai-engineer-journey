@@ -1,0 +1,120 @@
+Incident postmortem: Payments outage at Pantry Rocket. Synthetic document for learning purposes.
+Severity: SEV-1. Duration: 2 hours 47 minutes. Status: resolved. Author: Site Reliability team.
+
+Summary
+
+On Saturday, between 10:12 and 12:59 local time, about 38% of checkout attempts on the Pantry Rocket app failed with the error "Payment could not be processed". The root cause was connection pool exhaustion in the payments service, triggered by a configuration change that lowered a database timeout. Roughly 21,400 orders failed during the window. We estimate 6,900 of those customers did not retry, which is about $412,000 in lost gross order value. No card data was exposed and no customer was charged twice.
+
+This document follows our blameless format. The goal is to understand how our systems and processes made this failure possible, not to find someone to blame.
+
+Background
+
+The payments service is a Python service that sits between the checkout API and our external card processor. For every checkout it writes a payment intent row to a Postgres database, calls the processor, and then updates the row with the result. It runs on 12 pods in our main Kubernetes cluster. Each pod keeps a pool of 20 database connections, so the service can hold at most 240 connections. The database itself allows 300.
+
+A week before the incident, the payments team began a project to reduce tail latency. One of the changes was to lower the statement timeout on the payment intent update from 30 seconds to 2 seconds. The reasoning was sound: a payment update should take milliseconds, and a long-hanging query usually means something is wrong, so failing fast frees the connection for other work.
+
+That change was merged on Friday at 16:40 and deployed automatically by our continuous delivery pipeline at 17:05. It passed all tests and canary checks. Friday evening traffic is low, and nothing unusual was observed overnight.
+
+Timeline (all times local)
+
+10:00. Saturday morning traffic begins its normal ramp. Saturday is our busiest day, and 10:00 to 13:00 is the peak.
+
+10:12. The card processor starts to respond slowly. Their status page later confirmed a partial degradation in one region, with median response times rising from 300 milliseconds to around 4 seconds.
+
+10:14. Because the processor call happens while a database transaction is open, each slow processor call now holds a database connection for 4 seconds instead of 0.3 seconds. The update statement that follows starts hitting the new 2 second timeout when the row is locked by a retrying request.
+
+10:15. Timed-out statements raise an exception. Our retry logic retries the whole payment flow up to 3 times, each time opening a new transaction while the old connection is still being cleaned up. Connection usage climbs quickly.
+
+10:19. All 240 pool connections are in use. New checkout requests wait for a connection, then fail after 5 seconds. The checkout error rate alert fires at 10:21 and pages the on-call engineer, Priya from the payments team.
+
+10:26. Priya acknowledges and opens the incident channel. Initial dashboards show the database CPU at 35%, which is normal, so the database is ruled out as the cause. This turned out to be misleading: the database was healthy, but the pool in front of it was full.
+
+10:40. The incident commander, Daniel, joins and declares a SEV-1. The team suspects the card processor because their latency graph is visibly elevated. A ticket is opened with the processor.
+
+10:58. The team scales the payments service from 12 to 24 pods, hoping more pods will absorb the load. This makes things worse. 24 pods with 20 connections each would need 480 connections, but the database allows only 300. New pods fail their readiness checks, and the database begins rejecting connections for other services, including the order history service.
+
+11:10. Customer support reports a spike in contacts. Within the hour, support receives 3,100 chats and 860 calls about failed payments.
+
+11:16. The team rolls back the scaling change to 12 pods. Order history recovers. Checkout errors remain around 38%.
+
+11:35. Ana from the database team notices that the number of statements cancelled due to timeout has jumped from near zero to over 900 per minute. She links this to Friday's timeout change.
+
+11:52. The team decides to revert the timeout change. The revert goes through the normal pipeline, which takes 34 minutes, including a mandatory canary stage of 20 minutes.
+
+12:26. The revert reaches all pods. Errors drop, but slowly, because the pool is still clogged with retrying requests.
+
+12:41. The team restarts the payments pods in batches of four to clear stuck connections.
+
+12:59. Checkout error rate returns to the normal baseline of 0.4%. The incident is marked as mitigated. The processor reports their own degradation resolved at 13:20.
+
+14:30. The incident is formally closed after an hour of monitoring.
+
+Root cause
+
+No single change caused this outage. It needed three conditions at the same time.
+
+First, the payments service held a database transaction open while it waited for the external card processor. This is the underlying design flaw. Any slowdown at the processor turns directly into longer connection hold times.
+
+Second, the new 2 second statement timeout was shorter than the time a row could stay locked during a slow processor call. Under normal conditions this never happens. Under processor slowness, it happened constantly.
+
+Third, the retry policy retried the entire flow, including opening a new transaction, without backoff and without checking whether the previous attempt had released its connection. Each timeout therefore created up to three more connection holders. This is a classic retry storm.
+
+When the processor slowed down at 10:12, these three conditions combined and exhausted the connection pool in about seven minutes.
+
+What went well
+
+The alerting worked. The checkout error rate alert paged the on-call engineer within 2 minutes of the error rate crossing its threshold.
+
+The blameless incident process worked. Roles were assigned quickly, and the incident channel stayed focused.
+
+The idempotency keys on payment intents did their job. Even with heavy retries, no customer was charged twice. Finance confirmed this on Monday after reconciling all 21,400 failed attempts.
+
+Support moved quickly to a status banner in the app at 11:25, which reduced new contacts by about 40% in the following hour.
+
+What went poorly
+
+It took 83 minutes from the first page to connect the outage to the timeout change. Our dashboards showed database CPU and processor latency, but not connection pool usage or cancelled statements. The team chased the processor because it was the most visible symptom.
+
+Scaling out made things worse. Nobody on the call knew that the database connection limit was lower than the total pool size of 24 pods. There was no guardrail to prevent it.
+
+The revert took 34 minutes because emergency rollbacks go through the same pipeline as normal deploys, including the 20 minute canary. We have no fast path for reverting a known-bad config change.
+
+The timeout change was tested only under normal conditions. Our load tests do not simulate a slow dependency.
+
+Customer impact
+
+About 38% of checkout attempts failed for 2 hours 47 minutes. 21,400 orders failed in total. Based on retry data, around 14,500 customers retried successfully later in the day, and about 6,900 did not. At our average order value of $59.70, the 6,900 lost orders represent about $412,000 in gross order value.
+
+We issued a $10 credit to every customer with a failed payment attempt during the window, at a cost of about $214,000. Customer satisfaction scores for Saturday orders dropped from 4.6 to 3.9 and recovered to 4.5 by Tuesday.
+
+No personal or card data was exposed. No duplicate charges occurred.
+
+Action items
+
+1. Move the card processor call outside the database transaction. Write the payment intent, commit, call the processor, then write the result in a second short transaction. Owner: payments team (Priya). Due: end of next month. Priority: P0.
+
+2. Add exponential backoff with jitter to payment retries, and cap total retries per checkout at 2. Owner: payments team (Marcus). Due: in two weeks. Priority: P0.
+
+3. Add connection pool usage, wait time and cancelled statements to the payments dashboard, with an alert at 80% pool usage. Owner: SRE (Daniel). Due: next Friday. Priority: P1.
+
+4. Add a guardrail so the payments deployment cannot scale beyond the database connection budget. Use PgBouncer in transaction mode to multiplex connections. Owner: database team (Ana). Due: end of quarter. Priority: P1.
+
+5. Create an emergency rollback path that skips the canary stage for config-only reverts, with incident commander approval. Owner: platform team (Wei). Due: end of next month. Priority: P1.
+
+6. Add a slow-dependency scenario to the weekly load test, where the processor mock responds in 4 seconds for 10 minutes. Owner: SRE (Daniel). Due: end of quarter. Priority: P2.
+
+7. Update the on-call runbook: before scaling a database-backed service, check the connection budget. Owner: payments team (Priya). Due: next Friday. Priority: P2.
+
+Open questions
+
+Should statement timeouts be set per query type rather than per service? The database team and the payments team disagree, and we will discuss it at the next architecture review.
+
+Do we need a second card processor for failover? Finance estimates the integration would cost about $180,000 per year. Leadership will decide in the next quarterly planning.
+
+Lessons learned
+
+A change can be correct in isolation and dangerous in combination. The 2 second timeout was a good idea on its own. It became harmful only because of a design flaw that had existed for two years and a retry policy that amplified every failure.
+
+The symptoms we could see pointed at the wrong component. Observability needs to cover the resources between services, such as pools and queues, not only the services themselves.
+
+Rolling back must be faster than rolling forward. When we know which change is bad, every minute in a canary stage is a minute of customer impact.
