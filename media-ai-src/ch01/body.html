@@ -1,0 +1,206 @@
+<section class="band">
+ <div class="wrap">
+  <div class="meta"><span>Beyond text · Chapter 1 of 9</span><span>core path about 3 hours · everything about 5 hours</span><span>5 tested exercises</span></div>
+  <h1>Audio is numbers: sampling, frequencies and bits</h1>
+  <p>A model never hears sound. It reads a <b>tensor</b>: a long list of numbers. Almost every audio bug in production is a bug in how that list was made: the wrong sample rate, the wrong shape, the wrong range of values. This chapter builds just enough signal intuition to debug those bugs, with no calculus and no Fourier derivations. You will use the FFT as a tool, the way you use a hash function without proving it.</p>
+  <p class="src">Built from <b>Agentic AI 09 · Audio for GenAI engineers, from samples to a talking agent</b> (§1 audio is an array of numbers, §1A sound as a sum of frequencies, §1B sampling and the Nyquist limit, §1C a man's voice vs a woman's: pitch, formants, RMS and ZCR, §1D bit depth, §2 loading audio without footguns) and <b>Advanced Agents 13 · Speech modality primer</b> (§1 digital foundations, §2 anatomy of a speech signal). Extra material added: worked numbers for every rule, the fold-back formula, an FFT resampler you build yourself, and real systems (phone lines, CDs, Whisper).</p>
+  <div class="fig" aria-label="Sampling and aliasing explorer">
+   <div style="padding:14px 14px 0"><div class="ctl">
+    <div><label for="smF">Tone frequency: <span id="smFv"></span></label><input type="range" id="smF" min="100" max="7900" step="50" value="1000"></div>
+    <div><label for="smS">Sample rate</label><select id="smS" class="sel"><option value="2000">2 kHz</option><option value="4000">4 kHz</option><option value="8000" selected>8 kHz (phone)</option><option value="16000">16 kHz (speech AI)</option></select></div>
+    <div><label for="smB">Bit depth</label><select id="smB" class="sel"><option value="16" selected>16 (CD, WAV)</option><option value="8">8</option><option value="4">4</option><option value="3">3</option><option value="2">2</option></select></div>
+   </div></div>
+   <div id="smSvg" style="padding:6px 14px"></div>
+   <div class="kv" id="smOut"></div>
+   <div class="rd" id="smRead"></div>
+   <div class="cap">Four milliseconds of a pure tone. Blue = the real air-pressure wave. Black dots = the samples the microphone keeps. Red = the slower wave the same dots also fit (only when the tone is too fast for the sample rate). Slide the tone to 5,000 Hz at 8 kHz: you hear 3,000 Hz. Then drop the bit depth to 3.</div>
+  </div>
+ </div>
+</section>
+<div class="tocwrap"><nav class="toc" aria-label="Sections"><a href="#p1">1 · An array of numbers</a><a href="#p2">2 · A sum of frequencies</a><a href="#p3">3 · Nyquist and aliasing</a><a href="#p4">4 · Voices: pitch and formants</a><a href="#p5">5 · RMS and ZCR</a><a href="#p6">6 · Bit depth</a><a href="#p7">7 · Loading without footguns</a><a href="#vids">Videos</a><a href="#quiz">Quick check</a><a href="#lab">Lab</a></nav></div>
+
+<section class="band alt" id="p1"><div class="wrap">
+ <h2>1 · Audio is an array of numbers</h2>
+ <p>Sound is air pressure wobbling over time. A microphone turns that pressure into a voltage, and a converter <b>measures the voltage many times per second</b>. Each measurement is one number. Line them up and you have a 1-D array. That is all digital audio is.</p>
+ <div class="kid"><b>Like you're ten</b>Imagine a friend bouncing on a trampoline and you take a photo every half second, writing down how high they are in each photo: 0.2 m, 1.1 m, 1.8 m, 1.0 m... That list is "sampled bouncing". Take photos more often and the list follows the bounce more faithfully. Audio is the same, except you take 16,000 photos per second of the air.</div>
+ <p>Only two settings decide what the array means:</p>
+ <div class="scroll"><table class="stack"><thead><tr><th>Knob</th><th>Controls</th><th>Typical values</th><th>Who cares</th></tr></thead><tbody>
+  <tr><td><b>Sample rate</b> (sr, in Hz)</td><td>How often you measured: the time axis</td><td>8 kHz phone · <b>16 kHz speech AI</b> · 24 kHz TTS · 44.1 or 48 kHz music</td><td>Everyone. The number one bug.</td></tr>
+  <tr><td><b>Amplitude type</b> (dtype)</td><td>How each value is stored</td><td><code>float32</code> in [−1, 1] for models · <code>int16</code> in files</td><td>Loaders and normalisation</td></tr>
+ </tbody></table></div>
+ <div class="worked"><h4>Worked example: reading an array</h4>
+ <ol>
+  <li>A loader hands you a mono array of shape <code>(48000,)</code>. How long is it? You can't say yet. The length alone means nothing.</li>
+  <li>You're told it's 3 seconds. Sample rate = samples ÷ seconds = 48,000 ÷ 3 = <b>16,000 Hz</b>.</li>
+  <li>If someone tells the model it's 48 kHz instead, the model thinks the clip is 1 second long and every frequency is 3× higher. It doesn't crash. It returns garbage or text at the wrong speed.</li>
+ </ol></div>
+ <div class="trap"><b>Trap</b>A wrong sample rate never raises an error. Whisper wants 16 kHz, most TTS models emit 24 kHz, and audio-embedding models like CLAP want 48 kHz. Hand a model the wrong rate and it quietly fails. Burn this in now.</div>
+ <div class="jb"><b>Jargon buster</b><b>Hz</b> (hertz): "times per second". <b>Sample</b>: one measurement. <b>Sample rate</b>: samples per second. <b>Mono / stereo</b>: one channel or two. <b>dtype</b>: the number type, like int16 or float32.</div>
+ <div class="net"><b>.NET bridge</b>An audio buffer is a <code>float[]</code> plus a <code>WaveFormat</code> (sample rate, bits per sample, channels), exactly like NAudio's <code>WaveFormat</code> class. Lose the format and the bytes are meaningless, the same way a <code>byte[]</code> without its encoding isn't text.</div>
+ <div class="recap"><h4>Recap</h4><ul><li>Audio = a 1-D array of pressure measurements.</li><li>Sample rate and dtype decide what it means; the array never carries them.</li><li>A wrong sample rate fails silently.</li></ul></div>
+</div></section>
+
+<section class="band" id="p2"><div class="wrap">
+ <h2>2 · A sound is a sum of frequencies</h2>
+ <p>The single idea that makes everything later obvious: <b>any sound is many simple sine waves added together</b>, each with its own frequency and loudness. A flute note, a vowel, a chord, an orchestra: all one big sum of pure tones.</p>
+ <p>A <b>pure tone</b> is one frequency: <code>sin(2π·f·t)</code>. f is how many times per second it wobbles; you hear it as <b>pitch</b>. A440 (the orchestra tuning note) wobbles 440 times per second.</p>
+ <div class="worked"><h4>Worked example: building a sound from a recipe</h4>
+ <p>Recipe: 220 Hz at loudness 1.0, 440 Hz at 0.5, 3,000 Hz at 0.25. At t = 0.001 s:</p>
+ <ul>
+  <li>sin(2π × 220 × 0.001) = sin(1.382) = 0.982, times 1.0 = 0.982</li>
+  <li>sin(2π × 440 × 0.001) = sin(2.765) = 0.368, times 0.5 = 0.184</li>
+  <li>sin(2π × 3000 × 0.001) = sin(18.85) ≈ −0.000, times 0.25 ≈ 0.000</li>
+  <li>Sum: about 1.166. Do that 16,000 times per second and you have the sound.</li>
+ </ul></div>
+ <h3>The FFT reads the recipe back</h3>
+ <p>Going the other way, "given this messy wave, which tones were added?", is the job of the <b>Fast Fourier Transform</b>. You give it N samples and it gives back N/2 + 1 "bins". Bin k measures how much of the frequency <code>k × sr ÷ N</code> is in the signal.</p>
+ <div class="worked"><h4>Worked example: which bin is which frequency?</h4>
+ <ol>
+  <li>1 second at 16 kHz: N = 16,000. Bin spacing = sr ÷ N = 16,000 ÷ 16,000 = <b>1 Hz</b>. Bin 220 is 220 Hz.</li>
+  <li>25 ms at 16 kHz (one speech frame, Chapter 2): N = 400. Spacing = 16,000 ÷ 400 = <b>40 Hz</b>. 220 Hz falls between bin 5 (200 Hz) and bin 6 (240 Hz): short windows see frequencies blurrily.</li>
+  <li>The amplitude of a sine shows up as 2 × |X[k]| ÷ N. A sine of loudness 0.5 gives |X| = 0.5 × 16,000 ÷ 2 = 4,000 at its bin. You check this in Exercise a2.</li>
+ </ol></div>
+ <div class="kid"><b>Like you're ten</b>A smoothie has banana, strawberry and milk mixed so you can't see them. The FFT is a magic machine that pours the smoothie back into three glasses and tells you how much of each went in.</div>
+ <div class="prod"><b>Real use</b>Shazam's original algorithm (Avery Wang, 2003) took FFTs of short windows, kept only the strongest peaks, and hashed pairs of peaks with their time gap. A few seconds of a song in a noisy bar is enough to match it, because loud peaks survive noise. Same idea as Exercise a2's <code>top_freqs</code>.</div>
+ <div class="recap"><h4>Recap</h4><ul><li>Every sound = a sum of sines with different frequencies and loudness.</li><li>FFT bin k = k × sr ÷ N Hz; more samples = finer frequency detail.</li><li>Use the FFT as a tool, like a hash function.</li></ul></div>
+</div></section>
+
+<section class="band alt" id="p3"><div class="wrap">
+ <h2>3 · Sampling and the Nyquist limit</h2>
+ <p>How fast must you sample? One rule governs everything: <b>at least two samples per cycle of the highest frequency you want to keep</b>. So a sample rate sr can only capture frequencies up to <b>sr ÷ 2</b>, the <b>Nyquist limit</b>.</p>
+ <div class="scroll"><table class="stack"><thead><tr><th>Sample rate</th><th>Nyquist limit</th><th>Where you meet it</th></tr></thead><tbody>
+  <tr><td>8 kHz</td><td>4 kHz</td><td>Classic phone lines (G.711). Why phone voices sound muffled and "s" and "f" blur together.</td></tr>
+  <tr><td>16 kHz</td><td>8 kHz</td><td>Whisper and most speech models. Speech intelligibility lives below 8 kHz.</td></tr>
+  <tr><td>24 kHz</td><td>12 kHz</td><td>Most TTS output: more sparkle than 16 kHz.</td></tr>
+  <tr><td>44.1 kHz</td><td>22.05 kHz</td><td>CDs. Human hearing tops out near 20 kHz, so 44.1 leaves a little room for the filter.</td></tr>
+ </tbody></table></div>
+ <h3>Aliasing: the tone that was never played</h3>
+ <p>With fewer than two samples per cycle, the dots also fit a <b>slower</b> wave. The fast tone is recorded as a slow one. That false tone is <b>aliasing</b>, and once it's in the samples, nothing can remove it.</p>
+ <div class="worked"><h4>Worked example: a 5 kHz tone sampled at 8 kHz</h4>
+ <ol>
+  <li>Nyquist = 8,000 ÷ 2 = 4,000 Hz. 5,000 is above it: trouble.</li>
+  <li>Fold: 5,000 mod 8,000 = 5,000. That's above 4,000, so the heard frequency is 8,000 − 5,000 = <b>3,000 Hz</b>.</li>
+  <li>Another: 9,000 Hz at 8 kHz. 9,000 mod 8,000 = 1,000, which is below 4,000, so you hear <b>1,000 Hz</b>.</li>
+  <li>Picture the hero chart: set 5,000 Hz at 8 kHz. Each black dot sits exactly on the red 3 kHz wave too.</li>
+ </ol></div>
+ <div class="kid"><b>Like you're ten</b>In films, car wheels sometimes seem to spin slowly backwards. The camera takes 24 pictures a second, and the wheel turns almost a full spoke between pictures, so each picture looks like it moved a little backwards. That's aliasing with your eyes.</div>
+ <div class="prod"><b>Production lens</b>That's why every proper resampler applies a <b>low-pass filter</b> (an anti-alias filter) before throwing samples away. <code>librosa.resample</code>, <code>torchaudio.functional.resample</code> and ffmpeg all do. <code>wav[::3]</code> doesn't, and produces a metallic buzz. You build a filtering resampler in Exercise a5.</div>
+ <div class="recap"><h4>Recap</h4><ul><li>Max frequency kept = sr ÷ 2.</li><li>Above it, f folds to |sr − (f mod sr)| or f mod sr.</li><li>Filter before downsampling; never slice.</li></ul></div>
+</div></section>
+
+<section class="band" id="p4"><div class="wrap">
+ <h2>4 · A man's voice vs a woman's: pitch and formants</h2>
+ <p>Speech is "sum of frequencies" applied to a human. The <b>source–filter model</b> splits it into two parts:</p>
+ <ul>
+  <li><b>Source = pitch.</b> The vocal folds open and close at the <b>fundamental frequency, F0</b>. Typical men ≈ 90–150 Hz, women ≈ 170–250 Hz. F0 and its multiples (harmonics: 2×F0, 3×F0, …) are the frequencies present.</li>
+  <li><b>Filter = vowel.</b> The shape of the mouth and throat boosts certain bands called <b>formants</b>. They decide <i>which vowel</i> you hear, roughly the same whoever speaks.</li>
+ </ul>
+ <div class="worked"><h4>Worked example: the same "ah" from two speakers</h4>
+ <ol>
+  <li>A man at F0 = 120 Hz: harmonics at 120, 240, 360, 480 … Hz.</li>
+  <li>A woman at F0 = 210 Hz: harmonics at 210, 420, 630, 840 … Hz. Her voice literally repeats almost twice as often.</li>
+  <li>Both say "ah", so the mouth boosts roughly the same regions (first formant near 700–800 Hz, second near 1,100–1,300 Hz). The harmonics that land in those regions get louder.</li>
+  <li>Raise only F0 and leave the mouth alone: pitch goes up, the vowel stays "ah". Change the mouth and keep F0: same pitch, different vowel.</li>
+ </ol></div>
+ <h3>Voiced vs unvoiced</h3>
+ <p><b>Voiced</b> sounds (vowels, m, n, l) are periodic: they have an F0 and clear harmonics. <b>Unvoiced</b> sounds (s, f, sh, t) are turbulent air: noise spread across many frequencies, no pitch. In the source–filter view, the source switches from pulses to noise while the same vocal tract shapes it.</p>
+ <p>The notebook low-pass filters both voices: keep everything below about 1 kHz and they turn into muffled "telephone voices", still recognisable, because pitch and the first formant survive. You do this with an FFT in Exercise a2.</p>
+ <div class="prod"><b>Production lens</b>Pitch is where voice cloning, speaker identification and emotion detection get their signal, and why a speech model trained mostly on deep voices can perform worse on high voices and children. Check your eval set covers the F0 range of your real users (Chapter 2's WER broken down by group).</div>
+ <div class="recap"><h4>Recap</h4><ul><li>F0 (source) = pitch; formants (filter) = vowel.</li><li>Men ≈ 90–150 Hz, women ≈ 170–250 Hz.</li><li>Voiced = periodic; unvoiced = noise.</li></ul></div>
+</div></section>
+
+<section class="band alt" id="p5"><div class="wrap">
+ <h2>5 · Two cheap features: RMS and zero-crossing rate</h2>
+ <p>Cut the audio into short <b>frames</b> (25 ms, moved along 10 ms at a time) and compute two numbers per frame.</p>
+ <h3>RMS: how loud is this piece?</h3>
+ <p>Root Mean Square: square every sample, take the mean, take the square root. High RMS = loud; low RMS = silence or background.</p>
+ <div class="worked"><h4>Worked example: RMS of four samples</h4>
+ <p>Frame [0.3, −0.4, 0.5, −0.2]. Squares: 0.09, 0.16, 0.25, 0.04. Mean = 0.54 ÷ 4 = 0.135. √0.135 = <b>0.367</b>. A silent frame like [0.001, −0.002, 0.001, 0.000] gives about 0.0012.</p></div>
+ <h3>ZCR: how often does the wave cross zero?</h3>
+ <p>Count adjacent pairs whose signs differ, divide by the number of pairs. Smooth periodic sounds cross rarely; hiss crosses constantly.</p>
+ <div class="worked"><h4>Worked example: ZCR for a vowel vs an "s"</h4>
+ <ol>
+  <li>A 150 Hz vowel crosses zero twice per cycle: 300 crossings per second. At 16 kHz that's 300 ÷ 16,000 ≈ <b>0.02</b> of sample pairs.</li>
+  <li>White noise flips sign about half the time: ZCR ≈ <b>0.5</b>.</li>
+  <li>Rule of thumb: loud + low ZCR = voiced; loud + high ZCR = unvoiced; quiet = silence. You build this labeller in Exercise a4.</li>
+ </ol></div>
+ <div class="trap"><b>Trap</b>RMS + ZCR is a teaching heuristic. Real voice activity detection uses learned models such as Silero VAD (Chapter 2), because a fan, a keyboard or music can be loud and smooth too. Don't ship this one.</div>
+ <div class="recap"><h4>Recap</h4><ul><li>RMS = loudness per frame; ZCR = noisiness per frame.</li><li>25 ms frames with a 10 ms hop are the speech default.</li><li>Use learned VAD in production.</li></ul></div>
+</div></section>
+
+<section class="band" id="p6"><div class="wrap">
+ <h2>6 · The other axis: bit depth and quantization</h2>
+ <p>Sample rate is resolution along <b>time</b>. <b>Bit depth</b> is resolution along <b>amplitude</b>: how precisely each measurement is stored. With B bits there are only 2<sup>B</sup> allowed levels, so every sample is rounded to the nearest one. The rounding error sounds like hiss: <b>quantization noise</b>.</p>
+ <div class="worked"><h4>Worked example: the 6 dB per bit rule</h4>
+ <ol>
+  <li>Signal-to-noise ratio in decibels: SNR = 10 × log10(signal power ÷ noise power).</li>
+  <li>Each extra bit doubles the number of levels, which halves the rounding step. Noise power goes with the step squared, so it drops by 4×.</li>
+  <li>10 × log10(4) = <b>6.02 dB</b> better per bit. For a full-scale sine the formula is SNR ≈ 6.02 × B + 1.76 dB.</li>
+  <li>16-bit (CD): 6.02 × 16 + 1.76 ≈ <b>98 dB</b>. Effectively silent noise.</li>
+  <li>16 → 12 bits: lose 4 × 6 ≈ <b>24 dB</b>. Sample rate is untouched.</li>
+ </ol></div>
+ <div class="worked"><h4>Worked example: file size</h4>
+ <p>One minute of mono 16 kHz, 16-bit: 16,000 samples × 2 bytes × 60 = 1,920,000 bytes ≈ <b>1.9 MB</b>. The same as float32: 3.8 MB. That's why files ship as int16 and models get float32: half the bytes on disk, same quality for speech.</p></div>
+ <div class="kid"><b>Like you're ten</b>Draw a wave with dots. Sample rate decides how many dots you place left to right. Bit depth decides how many heights each dot may sit at, like a staircase. A staircase with 4 steps makes a bumpy wave; with 65,536 steps you can't see the bumps.</div>
+ <div class="net"><b>.NET bridge</b>Quantization here is the same idea as storing a <code>decimal</code> price in an <code>int</code> of cents: fewer allowed values, small rounding error, much less storage. Chapter 14 of the Agentic AI course did it to model weights (INT8, INT4); here it's done to sound.</div>
+ <div class="recap"><h4>Recap</h4><ul><li>B bits = 2<sup>B</sup> levels; rounding = quantization noise.</li><li>About 6 dB SNR per bit; 16-bit ≈ 98 dB.</li><li>Files are int16; models want float32 in [−1, 1].</li></ul></div>
+</div></section>
+
+<section class="band alt" id="p7"><div class="wrap">
+ <h2>7 · Loading audio without shooting yourself in the foot</h2>
+ <p>This section saves days of debugging. Five things go wrong in production, roughly in this order of frequency:</p>
+ <div class="scroll"><table class="stack"><thead><tr><th>#</th><th>Bug</th><th>What happens</th><th>Fix</th></tr></thead><tbody>
+  <tr><td>1</td><td><b>Sample-rate mismatch</b></td><td>You load a 44.1 kHz podcast and pass <code>sampling_rate=16000</code>, or resample but tell the model the old rate. Silently misread.</td><td>Resample to the model's rate <b>and</b> pass that same rate everywhere.</td></tr>
+  <tr><td>2</td><td>Stereo vs mono</td><td>Files are <code>(samples, 2)</code>; models want <code>(samples,)</code>.</td><td><b>Average</b> the channels. Don't drop one: some recordings put a speaker only on the right.</td></tr>
+  <tr><td>3</td><td>int16 vs float</td><td>WAV stores −32,768 … 32,767; models expect −1 … 1. Raw <code>np.frombuffer</code> keeps the big numbers.</td><td><code>librosa.load</code> or <code>soundfile.read(dtype="float32")</code>, or divide by 32,768.</td></tr>
+  <tr><td>4</td><td>Format and codec</td><td>.mp3, .m4a, .webm need a decoder. New <code>datasets</code> versions decode via torchcodec/ffmpeg, which breaks on many machines.</td><td>Load with <code>Audio(decode=False)</code> and decode the bytes yourself with soundfile.</td></tr>
+  <tr><td>5</td><td>Clipping</td><td>Values outside [−1, 1] are chopped flat: harsh distortion.</td><td>Normalise toward about −1 dBFS when concatenating clips.</td></tr>
+ </tbody></table></div>
+ <div class="worked"><h4>Worked example: why <code>wav[::3]</code> is wrong for 48 → 16 kHz</h4>
+ <ol>
+  <li>The 48 kHz file may contain energy up to 24 kHz (cymbals, a 12 kHz whine from a monitor).</li>
+  <li>New Nyquist at 16 kHz is 8 kHz. A 12 kHz whine folds to 16,000 − 12,000 = <b>4 kHz</b>, right in the speech band.</li>
+  <li>A proper resampler removes everything above 8 kHz <i>first</i>, then decimates. The whine disappears instead of moving. Exercise a5 measures both.</li>
+ </ol></div>
+ <div class="prod"><b>Production lens</b>Put a single <code>prepare_audio()</code> at the edge of your service that returns <code>(tensor, rate)</code> together, and assert the rate at every model call. The notebook's troubleshooting table sums it up: "Transcript empty or wrong speed → sample-rate mismatch → resample to 16 kHz <b>and</b> pass <code>sampling_rate=16000</code>."</div>
+ <div class="recap"><h4>Recap</h4><ul><li>Mono, float32 in [−1, 1], at the model's rate, before any model.</li><li>Resample with a filter, never by slicing.</li><li>Decode compressed formats with soundfile or ffmpeg, and carry the rate with the array.</li></ul></div>
+</div></section>
+
+<section class="band" id="vids"><div class="wrap">
+ <h2>Videos and reading</h2>
+ <ul class="vids">
+  <li><a href="https://www.youtube.com/watch?v=spUNpyF58BY">3Blue1Brown · But what is the Fourier Transform? A visual introduction</a> (linked in the notebook): the best 20 minutes on "sum of frequencies".</li>
+  <li><a href="https://www.youtube.com/watch?v=r6sGWTCMz2k">3Blue1Brown · But what is a Fourier series?</a> (also linked in the notebook).</li>
+  <li><a href="https://pudding.cool/2018/02/waveforms/">Josh Comeau · Let's learn about waveforms</a>: interactive, plays the sounds while you drag.</li>
+  <li><a href="https://librosa.org/doc/latest/tutorial.html">librosa tutorial</a>: loading, resampling and features in Python.</li>
+  <li><a href="https://huggingface.co/learn/audio-course/chapter1/audio_data">Hugging Face Audio course · Unit 1, working with audio data</a> (free).</li>
+ </ul>
+</div></section>
+
+<section class="band alt" id="quiz"><div class="wrap quiz">
+ <h2>Quick check</h2>
+ <details><summary>1. To capture a 12 kHz sound, what's the minimum sample rate?</summary><div>24 kHz: two samples per cycle, 12,000 × 2.</div></details>
+ <details><summary>2. A mono array has shape (48000,) and the clip is 3 seconds. Sample rate?</summary><div>48,000 ÷ 3 = 16,000 Hz.</div></details>
+ <details><summary>3. A 5 kHz tone is sampled at 8 kHz with no filter. What do you hear?</summary><div>3 kHz: 5,000 mod 8,000 = 5,000 is above 4,000, so 8,000 − 5,000.</div></details>
+ <details><summary>4. You raise F0 and keep the vocal tract the same. What changes?</summary><div>The pitch goes up; the vowel stays the same.</div></details>
+ <details><summary>5. 16-bit to 12-bit: how much SNR is lost?</summary><div>About 4 × 6 = 24 dB.</div></details>
+ <details><summary>6. Which of these is NOT a silent corruption: wrong declared rate, stereo into a mono model, float32 in [−1, 1], slicing x[::2]?</summary><div>float32 in [−1, 1] is exactly what models expect. The other three corrupt the input silently.</div></details>
+ <details><summary>7. Why average stereo channels instead of keeping the left one?</summary><div>Content may be only on one side (an interviewer panned right), and averaging keeps both at equal weight.</div></details>
+</div></section>
+
+<section class="band" id="lab"><div class="wrap">
+ <h2>Lab: units, the FFT, bit depth, frame features and a model-ready loader</h2>
+ {{EX:a1}}
+ {{EX:a2}}
+ {{EX:a3}}
+ {{EX:a4}}
+ {{EX:a5}}
+ <h3>Homework (laptop, no GPU)</h3>
+ <ol>
+  <li><code>pip install librosa soundfile</code>. Record yourself saying one sentence on your phone, load it with <code>librosa.load(path, sr=None)</code>, and print its shape, rate, dtype and min/max. Then load it again with <code>sr=16000</code> and compare.</li>
+  <li>Find your own F0 with <code>librosa.pyin</code> and compare with the 90–250 Hz ranges above.</li>
+  <li>Make the <code>wav[::3]</code> aliasing audible: add a 12 kHz tone to your recording at 48 kHz, decimate both ways, and listen.</li>
+ </ol>
+ <div class="foot">git commit -m "media ch01: sample-rate units and alias folding, FFT recipe and low-pass, bit depth SNR, RMS/ZCR labeller, model-ready audio loader"</div>
+ {{FOOTNAV}}
+</div></section>

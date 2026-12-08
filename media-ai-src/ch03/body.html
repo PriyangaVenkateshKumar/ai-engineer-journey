@@ -1,0 +1,201 @@
+<section class="band">
+ <div class="wrap">
+  <div class="meta"><span>Beyond text · Chapter 3 of 9</span><span>core path about 3 hours · everything about 5 hours</span><span>5 tested exercises</span></div>
+  <h1>Voice agents: TTS, the cascade and the 800 ms budget</h1>
+  <p>Chapter 2 turned speech into text. This chapter goes the other way, text into speech, and then joins everything into the product people actually want: something you can <b>talk to</b>. Every voice product (phone bots, meeting assistants, in-car helpers, talking apps) is the same chain of parts. The hard part is never one box. It's the <b>latency budget</b>: people notice when a reply takes more than about 800 ms to start, and naive pipelines take four seconds.</p>
+  <p class="src">Built from <b>Agentic AI 09 · Audio for GenAI engineers</b> (§6 giving it a voice: TTS options, knobs, the 24 kHz hand-off, §7 the voice-agent loop: cascade, latency table, streaming, barge-in, cascade vs audio-native, §8 the production gotcha list and exercises). Extra material added: endpointing maths, a sentence chunker for streaming TTS, a barge-in state machine, telephony audio, echo cancellation, voice-cloning law and a cost model.</p>
+  <div class="fig" aria-label="Latency waterfall">
+   <div style="padding:14px 14px 0"><div class="ctl">
+    <div><label for="lwE">Endpointing silence: <span id="lwEv"></span></label><input type="range" id="lwE" min="150" max="1000" step="50" value="300"></div>
+    <div><label for="lwL">LLM time to first sentence: <span id="lwLv"></span></label><input type="range" id="lwL" min="150" max="1500" step="50" value="350"></div>
+    <div><label><input type="checkbox" id="lwS"> stream and overlap stages</label></div>
+    <div><label><input type="checkbox" id="lwN"> audio-native model instead</label></div>
+   </div></div>
+   <div id="lwSvg" style="padding:6px 14px"></div>
+   <div class="kv" id="lwOut"></div>
+   <div class="rd" id="lwRead"></div>
+   <div class="cap">What happens after the user stops talking, with typical numbers from the notebook's table. Start with streaming off (each stage waits for the previous one to finish), then tick it. Then shorten endpointing and the LLM's first sentence, and compare with an audio-native model.</div>
+  </div>
+ </div>
+</section>
+<div class="tocwrap"><nav class="toc" aria-label="Sections"><a href="#p1">1 · Text-to-speech</a><a href="#p2">2 · The hand-off bug</a><a href="#p3">3 · The cascade</a><a href="#p4">4 · The latency budget</a><a href="#p5">5 · Endpointing</a><a href="#p6">6 · Barge-in</a><a href="#p7">7 · Cascade or audio-native</a><a href="#p8">8 · Shipping voice</a><a href="#vids">Videos</a><a href="#quiz">Quick check</a><a href="#lab">Lab</a></nav></div>
+
+<section class="band alt" id="p1"><div class="wrap">
+ <h2>1 · Giving it a voice: text-to-speech</h2>
+ <p>ASR was audio → text. <b>TTS</b> is text → audio, the other half of every voice product. Modern TTS models predict a spectrogram-like representation (or audio codec tokens) from text and then a <b>vocoder</b> turns that into a waveform. You mostly choose between two families:</p>
+ <div class="scroll"><table class="stack"><thead><tr><th>Option</th><th>Examples (from the notebook)</th><th>When</th></tr></thead><tbody>
+  <tr><td>Open local models</td><td>Kokoro, Piper, Coqui XTTS, MMS-TTS, Parler-TTS</td><td>No per-call cost, on-prem or private, you own the latency and the GPU</td></tr>
+  <tr><td>APIs</td><td>OpenAI TTS, ElevenLabs, Cartesia, PlayHT</td><td>Best quality and voices, streaming built in, zero infrastructure</td></tr>
+ </tbody></table></div>
+ <h3>The knobs that matter</h3>
+ <ul>
+  <li><b>Voice</b>: speaker identity. Pick one and keep it: a support bot that changes voice mid-call feels broken.</li>
+  <li><b>Speed</b>: words per minute. Conversational English is around 150 wpm; reading out a tracking number needs slower.</li>
+  <li><b>Output format and sample rate</b>: often <b>24 kHz</b>. Remember that number for the next section.</li>
+  <li><b>Streaming</b>: start playing before the whole sentence is synthesised. The key to low latency.</li>
+ </ul>
+ <div class="worked"><h4>Worked example: how long is the reply, in audio?</h4>
+ <ol>
+  <li>LLM reply: 60 words. At 150 words per minute: 60 ÷ 150 = 0.4 min = <b>24 seconds</b> of speech.</li>
+  <li>That's long for a phone conversation. People interrupt long replies (section 6), so voice prompts usually ask the LLM for one or two short sentences.</li>
+  <li>Characters (what most TTS APIs bill): about 5.5 per word including spaces → 330 characters.</li>
+ </ol></div>
+ <div class="trap"><b>Trap</b>Text that reads well can sound terrible. "SOL-581586" may be read as "sol five hundred eighty-one thousand…". "$1,250.00" and "12/03" are ambiguous. Normalise text for speech before TTS: spell out ids digit by digit, say dates in words, drop markdown asterisks and bullet symbols the LLM likes to emit.</div>
+ <div class="recap"><h4>Recap</h4><ul><li>TTS = text → audio; open models for control and privacy, APIs for quality and speed.</li><li>Voice, speed, sample rate and streaming are the knobs.</li><li>Normalise text for the ear, and keep replies short.</li></ul></div>
+</div></section>
+
+<section class="band" id="p2"><div class="wrap">
+ <h2>2 · The TTS → ASR hand-off bug</h2>
+ <p>A classic test: generate speech with TTS, feed it to ASR, check you get the same text back (a "round trip"). It fails mysteriously when the rates don't match.</p>
+ <div class="worked"><h4>Worked example: 24 kHz audio declared as 16 kHz</h4>
+ <ol>
+  <li>TTS returns 2 seconds at 24 kHz: 48,000 samples.</li>
+  <li>You pass it to Whisper with <code>sampling_rate=16000</code>. Whisper believes it's 48,000 ÷ 16,000 = <b>3 seconds</b> long.</li>
+  <li>Everything is stretched by 3 ÷ 2 = 1.5×: every frequency drops by a third. A 210 Hz voice becomes 140 Hz, and the formants shift too. Transcription degrades or fails, with no error.</li>
+  <li>Fix: one line, <code>librosa.resample(y, orig_sr=24000, target_sr=16000)</code>, then pass 16,000. Nothing fixes this automatically.</li>
+ </ol></div>
+ <div class="net"><b>.NET bridge</b>It's the same bug as reading a UTF-16 file as UTF-8: the bytes are valid, the decoder doesn't throw, and the output is nonsense. The cure is the same too: carry the format with the data (Chapter 1's <code>(tensor, rate)</code> pair) and check it at every boundary.</div>
+ <div class="recap"><h4>Recap</h4><ul><li>TTS usually emits 24 kHz; ASR wants 16 kHz.</li><li>Declaring the wrong rate stretches time and shifts pitch silently.</li><li>Resample at the boundary and assert the rate.</li></ul></div>
+</div></section>
+
+<section class="band alt" id="p3"><div class="wrap">
+ <h2>3 · The voice-agent loop: the cascade</h2>
+ <div class="flow"><span>🎤 mic</span><i>→</i><span>VAD: is someone speaking, and did they stop?</span><i>→</i><span>ASR: speech → words</span><i>→</i><span class="hot">LLM: decide what to say (and call tools)</span><i>→</i><span>TTS: words → audio</span><i>→</i><span>🔊 speaker</span></div>
+ <ul>
+  <li><b>VAD</b> finds speech and, crucially, decides when the user has <b>finished</b> (endpointing, section 5).</li>
+  <li><b>ASR</b> turns the user's turn into text (Chapter 2).</li>
+  <li><b>LLM</b> is the agent from the Agentic AI course: same prompts, same tools, same loop. Voice is just a different input and output device.</li>
+  <li><b>TTS</b> speaks the reply.</li>
+ </ul>
+ <div class="kid"><b>Like you're ten</b>A phone call with a friend who speaks another language, through three helpers: one listens and writes down what you said, one reads the note and writes an answer, one reads the answer out loud. Each helper is quick, but if each waits for the previous one to completely finish, the pause feels forever.</div>
+ <div class="net"><b>.NET bridge</b>The cascade is a pipeline of <code>IAsyncEnumerable&lt;T&gt;</code> stages, or a TPL Dataflow mesh: <code>BufferBlock&lt;AudioFrame&gt;</code> → VAD → <code>TransformBlock</code> ASR → LLM token stream → TTS → playback. The latency trick in the next section is exactly Dataflow's point: each block starts on the first item instead of waiting for the whole batch.</div>
+ <div class="recap"><h4>Recap</h4><ul><li>mic → VAD → ASR → LLM → TTS → speaker.</li><li>The LLM part is a normal agent.</li><li>The engineering is in the hand-offs and the timing.</li></ul></div>
+</div></section>
+
+<section class="band" id="p4"><div class="wrap">
+ <h2>4 · The latency budget</h2>
+ <p>Humans take turns in conversation remarkably fast: the typical gap between speakers is a few hundred milliseconds. A reply that takes more than about 800 ms to <i>start</i> feels laggy. The notebook's table:</p>
+ <div class="scroll"><table class="stack"><thead><tr><th>Stage</th><th>Typical latency</th><th>How to cut it</th></tr></thead><tbody>
+  <tr><td>VAD / endpointing</td><td>10–50 ms to detect, plus the silence you wait for</td><td>Tune the silence threshold; don't over-wait to decide the user stopped</td></tr>
+  <tr><td>ASR</td><td>100–500 ms</td><td>Streaming / partial transcripts; a smaller model</td></tr>
+  <tr><td>LLM</td><td>300 ms to seconds</td><td><b>Stream tokens</b>; start TTS on the first sentence</td></tr>
+  <tr><td>TTS</td><td>100–400 ms to first audio</td><td><b>Streaming TTS</b>; synthesise per sentence, not per paragraph</td></tr>
+ </tbody></table></div>
+ <div class="worked"><h4>Worked example: the same models, two ways (Exercise c1)</h4>
+ <p>Endpointing 300 ms. ASR: 150 ms to a final transcript when streaming, 400 ms for the whole utterance. LLM: 350 ms to the first sentence, 2,200 ms for the whole reply. TTS: 120 ms to the first audio, 900 ms for everything.</p>
+ <ol>
+  <li><b>Sequential</b> (each waits for the previous to finish): 300 + 400 + 2,200 + 900 = <b>3,800 ms</b>. Broken.</li>
+  <li><b>Streamed and overlapped</b> (each starts on the previous one's first output): 300 + 150 + 350 + 120 = <b>920 ms</b>. Laggy, but close.</li>
+  <li>The biggest slice is the LLM's first sentence (350). Then endpointing (300). Cut endpointing to 150 ms and you're at <b>770 ms</b>: OK.</li>
+ </ol></div>
+ <h3>Two senior-level ideas from the notebook</h3>
+ <ol>
+  <li><b>Stream everything and overlap stages.</b> Don't wait for the full transcript to call the LLM, or the full reply to start TTS. Exercise c3 builds the piece in the middle: a chunker that turns the LLM's token stream into speakable sentences.</li>
+  <li><b>Barge-in.</b> When the user starts talking, stop the TTS immediately (section 6).</li>
+ </ol>
+ <div class="prod"><b>Production lens</b>Also stream from the LLM's very first words: prompt it to open with a short acknowledgement ("Sure, let me check that order.") before any tool call. TTS speaks that while the tool runs. It buys a second or two of natural-sounding time for free. Many production voice agents also play a soft "thinking" sound if a tool call goes over about a second.</div>
+ <div class="recap"><h4>Recap</h4><ul><li>Budget ≈ 800 ms to first sound.</li><li>Sequential sums the full times; streaming sums the first-output times.</li><li>Biggest levers: stream, shorten the LLM's first sentence, tune endpointing.</li></ul></div>
+</div></section>
+
+<section class="band alt" id="p5"><div class="wrap">
+ <h2>5 · Endpointing: deciding the user has finished</h2>
+ <p>VAD says, every 20 ms or so, whether there's speech. Endpointing turns that into a decision: "the user's turn is over". The core rule is "after speech, wait for N ms of silence". N is the hardest number to choose in a voice agent.</p>
+ <div class="worked"><h4>Worked example: "I'd like to … cancel my order"</h4>
+ <ol>
+  <li>The user speaks for 800 ms ("I'd like to"), pauses 400 ms to think, speaks 1,000 ms ("cancel my order"), then stops.</li>
+  <li>With N = 300 ms: during the thinking pause, 300 ms of silence arrives → the agent jumps in at 800 + 300 = <b>1,100 ms</b>, cutting the user off mid-sentence.</li>
+  <li>With N = 500 ms: the 400 ms pause doesn't trigger; the end is declared 500 ms after the real end: 800 + 400 + 1,000 + 500 = <b>2,700 ms</b>. Correct, but those 500 ms are added to every single reply's latency.</li>
+  <li>Exercise c2 tunes N on a set of real-looking turns: the smallest N that never cuts anyone off.</li>
+ </ol></div>
+ <p>Better endpointers combine silence with other evidence: did the transcript so far end with a complete sentence? Did the pitch fall at the end, as it does at the end of a statement? Several voice-agent frameworks ship small "turn detection" models that use the words, not just the silence, so they can answer quickly after "Yes." but wait after "My account number is…".</p>
+ <div class="recap"><h4>Recap</h4><ul><li>Endpointing = speech, then N ms of silence.</li><li>Small N interrupts thinkers; large N adds lag to every turn.</li><li>Tune N on real recordings; use semantic turn detection when you can.</li></ul></div>
+</div></section>
+
+<section class="band" id="p6"><div class="wrap">
+ <h2>6 · Barge-in: letting people interrupt</h2>
+ <p>People interrupt. "No, not that order, the other one!" If the agent keeps talking over them, it feels like a broken IVR. When the user starts speaking during playback, VAD must detect it and the agent must <b>stop audio at once</b> and <b>cancel the in-flight LLM call</b>, then listen.</p>
+ <div class="worked"><h4>Worked example: the state machine (Exercise c4)</h4>
+ <ol>
+  <li>listening → (user stops) → thinking: call the LLM.</li>
+  <li>thinking → (first audio ready) → speaking: play.</li>
+  <li>speaking + user speech for ≥ 250 ms → listening: stop audio, cancel the LLM. A 120 ms "mm-hm" or a cough is ignored.</li>
+  <li>Log how much of each reply the user heard. If they hear 25% of a 6-second reply on average, your replies are too long.</li>
+ </ol></div>
+ <div class="trap"><b>Trap</b>The agent can hear itself. On a speakerphone, the TTS audio comes back into the microphone, VAD says "speech!", and the agent interrupts itself. You need <b>acoustic echo cancellation</b> (AEC): subtract what you're playing from what the mic hears. Browsers do it for WebRTC calls (<code>echoCancellation: true</code>); on phone lines the carrier often does; on custom hardware it's your job.</div>
+ <div class="prod"><b>Production lens</b>When cancelling, also fix the conversation history: the LLM's message should contain only what was actually <i>spoken</i> before the interruption, not the full text it planned to say. Otherwise the agent "remembers" telling the user something they never heard.</div>
+ <div class="recap"><h4>Recap</h4><ul><li>Detect user speech during playback, stop audio, cancel the LLM.</li><li>Ignore short blips with a minimum duration.</li><li>Echo cancellation, and truncate history to what was heard.</li></ul></div>
+</div></section>
+
+<section class="band alt" id="p7"><div class="wrap">
+ <h2>7 · Cascade vs audio-native models</h2>
+ <p>The cascade uses three models. The newer alternative is an <b>audio-native</b> multimodal model, such as GPT-4o's audio and realtime variants or Gemini's live audio, that takes audio directly as input, and some return audio directly (speech-to-speech). No ASR and TTS glue, lower latency, and it can use the <b>tone</b> and emphasis that a transcript throws away.</p>
+ <div class="scroll"><table class="stack"><thead><tr><th></th><th>Cascade</th><th>Audio-native</th></tr></thead><tbody>
+  <tr><td>Latency</td><td>Sum of stages; needs streaming work</td><td>Usually lowest</td></tr>
+  <tr><td>Hears tone, sarcasm, hesitation</td><td>No: the transcript drops it</td><td>Yes</td></tr>
+  <tr><td>Per-stage logs (transcript, prompt, reply text)</td><td><b>Yes</b>, each step is inspectable</td><td>Harder: you get audio in, audio out</td></tr>
+  <tr><td>Swap one vendor</td><td>Yes, any box</td><td>No, one model does it all</td></tr>
+  <tr><td>Debugging a wrong answer</td><td>Was it ASR, the LLM or TTS? You can tell</td><td>Harder to localise</td></tr>
+  <tr><td>Cost</td><td>Often cheaper per minute with small models</td><td>Audio tokens are usually priced higher than text</td></tr>
+ </tbody></table></div>
+ <p>The notebook's rule of thumb: <b>cascade when you need control, observability or cheap parts; audio-native when you need the lowest latency and tone-awareness.</b> Exercise c5 turns that into a cost model and a decision function. Note that prices are inputs there, never constants: they change every few months.</p>
+ <div class="prod"><b>Regulated domains</b>A bank or hospital usually needs an exact transcript of what the customer said and what the agent said, for audit. A cascade gives you that for free. With an audio-native model you'll often still run ASR on both sides in parallel, just for the record.</div>
+ <div class="recap"><h4>Recap</h4><ul><li>Audio-native = fewer hand-offs, lower latency, hears tone.</li><li>Cascade = control, logs, swappable parts.</li><li>Model costs per call with your own current prices.</li></ul></div>
+</div></section>
+
+<section class="band" id="p8"><div class="wrap">
+ <h2>8 · Shipping voice: telephony, safety and the gotcha list</h2>
+ <h3>Phone lines are 8 kHz</h3>
+ <p>Most voice agents answer phone calls. Telephone audio is usually 8 kHz, 8-bit μ-law (G.711); Twilio's Media Streams, for example, send audio in that format over a WebSocket. Chapter 1 told you what that means: nothing above 4 kHz survives, so "f" and "s" blur. Resample 8 → 16 kHz for Whisper (it won't invent the missing highs, but the model gets the rate it expects), and expect higher WER than on headset audio. Test on phone audio, not on studio recordings.</p>
+ <h3>Voice cloning and the law</h3>
+ <p>Modern TTS can clone a voice from seconds of audio. In January 2024 a robocall imitating President Biden's voice told New Hampshire voters not to vote in the primary; in February 2024 the US FCC ruled that AI-generated voices in robocalls count as "artificial" voices under the Telephone Consumer Protection Act, making such calls illegal without prior consent. Rules for a voice product: only clone with documented consent, disclose that the caller is an AI, and keep a record of every outbound call's generated audio.</p>
+ <h3>The production gotcha list (from the notebook)</h3>
+ <ol>
+  <li>Sample rate must match each model (16 kHz ASR, 24 kHz TTS, 48 kHz music and audio models), and be passed consistently.</li>
+  <li>Mono, float32 in [−1, 1] before any model.</li>
+  <li>VAD before ASR: it kills most Whisper hallucinations.</li>
+  <li>Always set <code>language</code> if you know it.</li>
+  <li>Long audio: chunk with stride, never hard-cut at 30 s.</li>
+  <li>Report normalised WER.</li>
+  <li>Decode compressed audio with ffmpeg or soundfile.</li>
+  <li>Latency = stream and overlap stages; handle barge-in.</li>
+ </ol>
+ <div class="recap"><h4>Recap</h4><ul><li>Phone audio is 8 kHz μ-law: test on it.</li><li>Clone only with consent; disclose the AI.</li><li>Keep the gotcha list next to your desk.</li></ul></div>
+</div></section>
+
+<section class="band alt" id="vids"><div class="wrap">
+ <h2>Videos and reading</h2>
+ <ul class="vids">
+  <li><a href="https://platform.openai.com/docs/guides/text-to-speech">OpenAI · Text-to-speech guide</a> and <a href="https://platform.openai.com/docs/guides/realtime">Realtime API guide</a> (speech-to-speech, turn detection, interruption).</li>
+  <li><a href="https://docs.livekit.io/agents/">LiveKit Agents docs</a> and <a href="https://docs.pipecat.ai/">Pipecat docs</a>: two open-source frameworks for exactly this cascade, with VAD, turn detection and barge-in built in.</li>
+  <li><a href="https://huggingface.co/hexgrad/Kokoro-82M">Kokoro-82M model card</a>: a tiny open TTS model that runs on a laptop.</li>
+  <li><a href="https://huggingface.co/learn/audio-course/chapter6/introduction">Hugging Face Audio course · Unit 6, from text to speech</a> (free).</li>
+  <li><a href="https://www.fcc.gov/document/fcc-makes-ai-generated-voices-robocalls-illegal">FCC · AI-generated voices in robocalls ruling</a> (February 2024).</li>
+ </ul>
+</div></section>
+
+<section class="band" id="quiz"><div class="wrap quiz">
+ <h2>Quick check</h2>
+ <details><summary>1. Which single change most directly cuts time to first sound: a bigger ASR model, streaming TTS, 48 kHz output, or buffering the whole reply?</summary><div>Streaming TTS: playback starts before the reply is finished. The others add delay or do nothing for it.</div></details>
+ <details><summary>2. Your TTS emits 24 kHz and you pass it to ASR declared as 16 kHz. What happens?</summary><div>The ASR reads it 1.5× slower and a third lower in pitch: corrupted input, no error. Resample first.</div></details>
+ <details><summary>3. Stages: endpoint 300, ASR first 150, LLM first sentence 350, TTS first 120. Streamed time to first sound?</summary><div>300 + 150 + 350 + 120 = 920 ms.</div></details>
+ <details><summary>4. Why not set endpointing silence to 150 ms everywhere?</summary><div>People pause mid-sentence to think; a short threshold makes the agent interrupt them.</div></details>
+ <details><summary>5. The agent keeps interrupting itself on speakerphone. Cause?</summary><div>It hears its own TTS through the microphone. Add acoustic echo cancellation.</div></details>
+ <details><summary>6. A hospital wants a voice intake agent. Cascade or audio-native?</summary><div>Usually a cascade, for exact per-stage transcripts and audit; or audio-native plus a parallel transcript for the record.</div></details>
+</div></section>
+
+<section class="band alt" id="lab"><div class="wrap">
+ <h2>Lab: latency maths, endpointing, streaming chunks, barge-in and a cost model</h2>
+ {{EX:c1}}
+ {{EX:c2}}
+ {{EX:c3}}
+ {{EX:c4}}
+ {{EX:c5}}
+ <h3>Homework (laptop)</h3>
+ <ol>
+  <li>Generate one sentence with an open TTS model (Kokoro or MMS-TTS) or an API. Check its sample rate, then do the round trip into Whisper twice: once with the wrong declared rate and once resampled.</li>
+  <li>Build the notebook's exercise 4: replace the stand-in "LLM" with a real model call, so your laptop answers a spoken question out loud. Time each stage with <code>time.perf_counter()</code> and draw your own waterfall.</li>
+  <li>Add streaming: feed your c3 chunker from the LLM's token stream and measure time to first sound again.</li>
+ </ol>
+ <div class="foot">git commit -m "media ch03: time-to-first-sound model, endpointing tuner, streaming TTS chunker, barge-in state machine, cascade vs audio-native cost model"</div>
+ {{FOOTNAV}}
+</div></section>

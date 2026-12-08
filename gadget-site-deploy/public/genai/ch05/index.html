@@ -1,0 +1,887 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GenAI Foundations · 5 · Embeddings deep dive</title>
+<meta name="claude:search" content="Chapter 5 of a beginner GenAI course: what embeddings are, cosine, dot product, L2 and L1 distance, normalisation, bi-encoders vs cross-encoders, SBERT training, retrieval metrics (precision, recall, MRR, nDCG) and fine-tuning with triplet loss and hard negatives. Drag-the-query embedding map.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* VOICE patient teacher, workbook density; simple words, deep content
+   IDEA a lab notebook: every idea is a drawing you can poke, then code you can run
+   PICTURE one live mechanism per chapter (sampler, attention grid, chunker, judge)
+   COLOUR white ground, black ink, safety-yellow "you are here" accents, same as Python for AI
+   TYPE Hanken Grotesk + JetBrains Mono
+   LAYOUT nav strip, hero with the live picture, sticky section links, alternating bands */
+
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#1a1a19);--ink:light-dark(#141414,#ecebe6);--mut:light-dark(#5b5b57,#a9a8a1);--pl:light-dark(#d8d8d4,#2c2c2a);--pl2:light-dark(#efefec,#232321);--y:#ffe600;--yi:#141414;--ok:light-dark(#1e7a3c,#6ad08a);--bad:light-dark(#b3261e,#ff8a80);--line:light-dark(#c9c9c4,#3a3a37);--blue:light-dark(#1d4ed8,#8ab4ff)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Hanken Grotesk",system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(28px,4vw,56px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1100px;margin:0 auto}
+.alt{background:var(--pl2)}
+h1{font-size:clamp(34px,5vw,50px);line-height:1.05;letter-spacing:-.02em;margin:.1em 0 .2em;font-weight:700;text-wrap:balance}
+h2{font-size:clamp(24px,3vw,30px);line-height:1.15;letter-spacing:-.01em;margin:0 0 .5em;font-weight:700}
+h3{font-size:19px;margin:1.4em 0 .3em}
+p{margin:.5em 0;max-width:75ch}
+.meta{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;color:var(--mut);font-size:15px}
+code,pre,.mono{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:14px}
+pre{overflow-x:auto;background:var(--pl2);border:1px solid var(--line);border-radius:6px;padding:14px;line-height:1.5;margin:10px 0}
+.alt pre{background:var(--bg)}
+:not(pre)>code{background:var(--pl);padding:1px 5px;border-radius:3px;font-size:.9em;overflow-wrap:anywhere}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(320px,100%),1fr));gap:18px 36px}
+.jb{border-left:4px solid var(--y);background:var(--pl2);padding:10px 14px;margin:12px 0;border-radius:0 6px 6px 0}
+.alt .jb{background:var(--bg)}
+.trap{border-left:4px solid var(--bad);background:var(--pl2);padding:10px 14px;margin:12px 0;border-radius:0 6px 6px 0}
+.alt .trap{background:var(--bg)}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:700}
+td code{white-space:nowrap}
+a{color:inherit;text-decoration-thickness:1px;text-underline-offset:3px}
+ol,ul{padding-left:1.3em}li{margin:.3em 0}
+details{border:1px solid var(--line);border-radius:6px;padding:10px 14px;margin:8px 0;background:var(--bg)}
+summary{cursor:pointer;font-weight:500}
+.why{color:var(--mut);font-size:15px}
+.links{display:flex;flex-wrap:wrap;gap:10px;margin:14px 0}
+.links a{display:inline-block;padding:8px 14px;border:1px solid var(--ink);border-radius:6px;text-decoration:none;font-weight:500;min-height:44px;line-height:26px}
+.tocwrap{background:var(--bg);border-bottom:1px solid var(--line)}
+.toc{display:flex;gap:8px;overflow-x:auto;padding:8px max(5vw,16px)}.toc a{flex:none;padding:6px 12px;border:1px solid var(--line);border-radius:16px;text-decoration:none;font-size:14px}
+@media(min-width:900px){.tocwrap{position:sticky;top:0;z-index:5}}
+.tag{display:inline-block;font-size:12px;font-weight:700;padding:2px 8px;border-radius:10px;margin-left:6px;vertical-align:middle}
+.core{background:#141414;color:#ffe600}.stretch{background:#ffe600;color:#141414}.boss{background:#b3261e;color:#fff}
+:root[data-theme=dark] .core,.x{outline:1px solid #555}
+.lab{border:2px solid var(--ink);border-radius:8px;padding:14px 16px;margin:18px 0;background:var(--bg)}
+.lab h4{margin:0 0 6px;font-size:17px}
+.lab .mins{color:var(--mut);font-size:14px;font-weight:400}
+.ed{width:100%;min-height:220px;font:14px/1.5 "JetBrains Mono",monospace;padding:12px;border:1px solid var(--line);border-radius:6px;background:var(--pl2);color:var(--ink);tab-size:4;resize:vertical;white-space:pre;overflow:auto}
+.btns{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
+.btn{font:500 15px "Hanken Grotesk",sans-serif;padding:8px 14px;border:1px solid var(--ink);border-radius:6px;background:var(--bg);color:var(--ink);cursor:pointer;min-height:44px}
+.btn.pri{background:var(--ink);color:var(--bg)}
+.btn:focus-visible,.ed:focus-visible,a:focus-visible{outline:3px solid var(--y);outline-offset:2px}
+.out{margin:6px 0 0;min-height:0;white-space:pre-wrap;display:none}
+.out.show{display:block}.out.ok{border-color:var(--ok)}.out.err{border-color:var(--bad)}
+.fig{position:relative;border:1px solid var(--line);border-radius:8px;background:var(--bg);margin:14px 0;overflow:hidden}
+.alt .fig{background:var(--bg)}
+.fig svg{display:block;width:100%;height:auto}
+.fig svg text{font-family:"Hanken Grotesk",system-ui,sans-serif;fill:var(--ink)}
+.fig svg .mono{font-family:"JetBrains Mono",monospace}
+.cap{padding:8px 14px;border-top:1px solid var(--line);font-size:15px;color:var(--mut)}
+.stepper{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);gap:0}
+@media(max-width:700px){.stepper{grid-template-columns:1fr}}
+.codecol{padding:14px;border-right:1px solid var(--line);font:14px/1.9 "JetBrains Mono",monospace}
+.codecol div{padding:0 8px;border-radius:4px}
+.codecol div.now{background:var(--y);color:var(--yi)}
+.codecol div.done{color:var(--mut)}
+.ruler{display:flex;flex-wrap:wrap;gap:4px;margin:10px 0}
+.cell{width:44px;text-align:center;border:1px solid var(--line);border-radius:6px;padding:4px 0;font:14px "JetBrains Mono",monospace}
+.cell b{display:block;font-size:20px;line-height:1.4}
+.cell small{display:block;color:var(--mut);font-size:12px}
+.cell.on{background:var(--y);color:var(--yi);border-color:var(--yi)}
+.cell.on small{color:var(--yi)}
+.ctl{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin:10px 0}
+label{font-weight:500;display:block;margin-bottom:4px;font-size:15px}
+input[type=text]{width:100%;font:16px "JetBrains Mono",monospace;padding:10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink)}
+input[type=range]{width:100%;accent-color:var(--ink);height:28px}
+.res{font:18px "JetBrains Mono",monospace;padding:10px 14px;background:var(--ink);color:var(--bg);border-radius:6px;overflow-wrap:anywhere}
+.pace{display:grid;gap:6px;margin:14px 0}
+.pace div{display:grid;grid-template-columns:minmax(0,13em) minmax(0,1fr) 5.5em;gap:10px;align-items:center;font-size:15px}
+.pace i{display:block;height:14px;background:var(--ink);border-radius:3px}
+.pace i.s{background:var(--y);border:1px solid var(--yi)}
+.pace span:last-child{text-align:right;white-space:nowrap;color:var(--mut)}
+@media(max-width:600px){.pace div{grid-template-columns:minmax(0,1fr) 4.5em}.pace div i{grid-column:1/-1;grid-row:2}table{font-size:13px}th,td{padding:6px 4px}}
+.cmp{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.cmp pre{margin:0}
+.cmp h5{margin:0 0 4px;font-size:14px;color:var(--mut)}
+@media(max-width:600px){.cmp{grid-template-columns:1fr}}
+.c1{color:#c2410c}.c2{color:var(--blue)}.c3{color:#15803d}.c4{color:#9333ea}
+:root[data-theme=dark] .c1{color:#fb923c}:root[data-theme=dark] .c3{color:#4ade80}:root[data-theme=dark] .c4{color:#c084fc}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .c1{color:#fb923c}:root:not([data-theme=light]) .c3{color:#4ade80}:root:not([data-theme=light]) .c4{color:#c084fc}}
+.anat{font:clamp(15px,2.6vw,22px)/1.6 "JetBrains Mono",monospace;padding:16px;overflow-x:auto;white-space:nowrap}
+.pipe{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:10px 0}
+.stage{border:1px solid var(--line);border-radius:8px;padding:10px;min-height:96px;background:var(--pl2)}
+.stage b{display:block;font-size:14px}
+.stage .slot{font:13px "JetBrains Mono",monospace;margin-top:8px;min-height:22px;padding:2px 6px;border-radius:4px;transition:background .2s}
+.stage .slot.hot{background:var(--y);color:var(--yi)}
+.memrow{display:grid;grid-template-columns:8em minmax(0,1fr) 6em;gap:10px;align-items:center;font-size:15px;margin:4px 0}
+.memrow i{display:block;height:16px;border-radius:3px;background:var(--ink);transition:width .3s}
+.memrow span:last-child{text-align:right;white-space:nowrap}
+@media(max-width:600px){.pipe{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+.foot{font-family:"JetBrains Mono",monospace;font-size:15px;background:var(--ink);color:var(--bg);padding:12px 14px;border-radius:6px;overflow-wrap:anywhere}
+.status{font-size:14px;color:var(--mut);margin-left:4px;align-self:center}
+select.sel{width:100%;font:16px "Hanken Grotesk",sans-serif;padding:10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);min-height:44px}
+.gantt{display:grid;gap:6px;margin:12px 0}
+.grow{display:grid;grid-template-columns:4.5em minmax(0,1fr);gap:8px;align-items:center;font:13px "JetBrains Mono",monospace}
+.gtrack{position:relative;height:22px;background:var(--pl2);border-radius:4px}
+.gbar{position:absolute;top:2px;bottom:2px;background:var(--ink);border-radius:3px;transition:left .4s,width .4s}
+.gbar.q{background:transparent;border:1px dashed var(--mut)}
+.nums{display:grid;grid-template-columns:repeat(auto-fit,minmax(10em,1fr));gap:10px}
+.nums div{border:1px solid var(--line);border-radius:6px;padding:8px 12px}
+.nums b{display:block;font-size:clamp(22px,3vw,30px);line-height:1.1;white-space:nowrap}
+.nums span{color:var(--mut);font-size:14px}
+
+.bcrow{display:flex;flex-wrap:wrap;gap:18px;align-items:center;margin:14px 0}
+.bgrid{display:grid;gap:3px}
+.bgrid i{width:26px;height:26px;border-radius:4px;background:var(--ink);display:block}
+.bgrid i.v{background:transparent;border:2px dashed var(--mut)}
+.bgrid i.r{background:var(--y);border:1px solid var(--yi)}
+.bop{font:700 22px "JetBrains Mono",monospace}
+.blab{font:13px "JetBrains Mono",monospace;color:var(--mut);text-align:center;margin-top:4px}
+.axisdemo{padding:14px;display:flex;flex-wrap:wrap;gap:24px;align-items:center;font:15px "JetBrains Mono",monospace}
+.axisdemo table{width:auto;border-collapse:separate;border-spacing:4px}
+.axisdemo td{border:1px solid var(--line);border-radius:4px;text-align:center;min-width:36px;padding:6px}
+.axisdemo td.hl{background:var(--y);color:var(--yi)}
+.bars{display:grid;gap:5px;margin-top:12px}
+.bar{display:grid;grid-template-columns:7em minmax(0,1fr) 4.5em;gap:8px;align-items:center;font-size:15px}
+.bar i{display:block;height:18px;background:var(--ink);border-radius:3px;transition:width .2s}
+.bar.off i{background:var(--pl)}.bar.off{color:var(--mut)}
+.bar span:last-child{text-align:right;font-family:"JetBrains Mono",monospace;font-size:13px}
+.attgrid{display:grid;grid-template-columns:5.5em repeat(6,minmax(0,1fr));gap:3px;font-size:13px;max-width:560px}
+.attgrid div{aspect-ratio:1/1;border-radius:3px;display:flex;align-items:center;justify-content:center;font:11px "JetBrains Mono",monospace}
+.attgrid .lab2{aspect-ratio:auto;justify-content:flex-start;font:13px "Hanken Grotesk",sans-serif}
+.attgrid .top{aspect-ratio:auto;font:12px "Hanken Grotesk",sans-serif;overflow:hidden}
+
+.sac{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1.3fr) minmax(0,1fr);gap:12px;margin-top:12px}
+@media(max-width:700px){.sac{grid-template-columns:1fr}}
+.sac h5{margin:0 0 6px;font-size:14px;color:var(--mut)}
+.sac .col{border:1px solid var(--line);border-radius:8px;padding:8px;min-height:120px;background:var(--bg)}
+.rowc{display:grid;grid-template-columns:3em 1fr 4.5em;gap:6px;font:13px "JetBrains Mono",monospace;padding:3px 6px;border-radius:4px;margin:2px 0;transition:opacity .3s}
+.rowc span:last-child{text-align:right}
+.k-luna{background:color-mix(in srgb,var(--y) 70%,transparent)}.k-pro{background:color-mix(in srgb,var(--blue) 25%,transparent)}.k-mini{background:color-mix(in srgb,var(--ok) 25%,transparent)}
+.grp{border:1px dashed var(--line);border-radius:6px;padding:4px;margin:6px 0}
+.dim{opacity:.25}
+.jt table{font:13px "JetBrains Mono",monospace}.jt td,.jt th{padding:4px 8px}
+.jt tr.keep td{background:color-mix(in srgb,var(--y) 55%,transparent)}
+.jt td.na{color:var(--mut)}
+
+.fig svg .pb{fill:var(--ink);opacity:.75}
+.fig svg .mb{fill:var(--y);stroke:var(--yi);stroke-width:.5}
+.fig svg .pick{stroke:var(--bad);stroke-width:2}
+.fig svg .mu,.fig svg .truth{stroke:var(--bad);stroke-width:2}
+.fig svg .grid{stroke:var(--line);stroke-width:1}
+.fig svg .ciOk{stroke:var(--ink);stroke-width:2.2}.fig svg .ciBad{stroke:var(--bad);stroke-width:3}
+.fig svg .dotOk{fill:var(--ink)}.fig svg .dotBad{fill:var(--bad)}
+.rd{font-size:15px;padding:10px 14px;border-top:1px solid var(--line)}
+.bygrid{display:grid;grid-template-columns:repeat(40,1fr);gap:2px;padding:12px 14px}
+.bygrid i{display:block;aspect-ratio:1/1;border-radius:1px}
+.tp{background:var(--y);outline:1px solid var(--yi)}.fn{background:transparent;outline:2px solid var(--yi);outline-offset:-2px}
+.fp{background:var(--bad)}.tn{background:var(--pl)}
+:root[data-theme=dark] .fn{outline-color:var(--y)}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .fn{outline-color:var(--y)}}
+.kf{display:inline-block;width:12px;height:12px;vertical-align:-1px;border-radius:2px}
+.chips{display:flex;flex-wrap:wrap;gap:4px;padding:12px 14px 0}
+.chip{font:13px "JetBrains Mono",monospace;padding:3px 7px;border-radius:12px;border:1px solid var(--line)}
+.chip.A{background:var(--pl2)}.chip.B{background:var(--y);color:var(--yi);border-color:var(--yi)}
+.figs img{display:block;max-width:100%;height:auto;margin:8px 0;border:1px solid var(--line);border-radius:6px;background:#fff}
+.anat2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0}
+@media(max-width:700px){.anat2{grid-template-columns:1fr}}
+
+.fig svg .lvl{fill:none;stroke:var(--line);stroke-width:1.2}
+.fig svg .minpt{fill:var(--ok)}
+.fig svg .gdpath{fill:none;stroke:var(--bad);stroke-width:2}
+.fig svg .ball{fill:var(--y);stroke:var(--yi);stroke-width:2}
+.fig svg .startpt{fill:var(--ink)}
+.fig svg .grid0{stroke:var(--pl);stroke-width:1}
+.fig svg .tgrid{stroke:var(--blue);stroke-width:1;opacity:.45}
+.fig svg .usq{fill:color-mix(in srgb,var(--y) 60%,transparent);stroke:var(--yi);stroke-width:1}
+.fig svg .vu{stroke:#c2410c;stroke-width:3}.fig svg .vv{stroke:var(--blue);stroke-width:3}
+.fig svg .fu{fill:#c2410c}.fig svg .fv{fill:var(--blue)}
+.fig svg .hdl{fill:transparent;stroke:var(--mut);stroke-dasharray:3 3;cursor:grab;touch-action:none}
+.fig svg .proj{stroke:var(--ink);stroke-width:6;opacity:.5}.fig svg .projl{stroke:var(--mut);stroke-dasharray:4 4}
+.fig svg .curve{fill:none;stroke:var(--ink);stroke-width:2.5}
+.fig svg .tang{stroke:var(--ok);stroke-width:2.5}.fig svg .sec{stroke:var(--bad);stroke-width:2;stroke-dasharray:6 4}
+#gdSvg,#vecSvg{cursor:crosshair;touch-action:none}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0;align-items:start}
+@media(max-width:700px){.two{grid-template-columns:1fr}}
+.two .side{padding:14px;font-size:15px;border-left:1px solid var(--line)}
+@media(max-width:700px){.two .side{border-left:0;border-top:1px solid var(--line)}}
+.mut{color:var(--mut)}.cu{color:#c2410c;font-weight:700}.cv{color:var(--blue);font-weight:700}
+.pres{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.pres .btn{min-height:40px;padding:6px 10px}
+#cgSvg .nd rect{fill:var(--pl2);stroke:var(--ink);stroke-width:1.5}
+#cgSvg .nd.now rect{fill:var(--y);stroke:var(--yi)}
+#cgSvg .nd.now text{fill:var(--yi)}
+#cgSvg .gr{fill:var(--bad);font-weight:700}
+#cgSvg .hid{opacity:.12}
+#cgSvg .gr.hid{opacity:0}
+#cgSvg .edge{stroke:var(--mut);stroke-width:1.5;fill:none}
+.topnav{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between;padding:10px max(5vw,16px);border-bottom:1px solid var(--line);font-size:15px}
+.topnav a{text-decoration:none}.topnav a:hover{text-decoration:underline}
+.kid{border-left:4px solid var(--blue);background:var(--pl2);padding:10px 14px;margin:12px 0;border-radius:0 6px 6px 0}
+.net{border-left:4px solid #9333ea;background:var(--pl2);padding:10px 14px;margin:12px 0;border-radius:0 6px 6px 0}
+.prod{border-left:4px solid var(--ok);background:var(--pl2);padding:10px 14px;margin:12px 0;border-radius:0 6px 6px 0}
+.alt .kid,.alt .net,.alt .prod,.alt .recap,.alt .worked{background:var(--bg)}
+.kid>b:first-child,.net>b:first-child,.prod>b:first-child,.jb>b:first-child,.trap>b:first-child{display:block;font-size:14px;margin-bottom:2px}
+.worked{border:1px solid var(--line);border-radius:8px;padding:12px 16px;margin:14px 0;background:var(--pl2)}
+.worked h4{margin:0 0 6px;font-size:16px}
+.recap{border:2px solid var(--ink);border-radius:8px;padding:10px 16px;margin:20px 0 6px;background:var(--pl2)}
+.recap h4{margin:0 0 4px;font-size:15px}
+.recap ul{margin:4px 0}
+.src{font-size:14px;color:var(--mut);margin:6px 0 14px}
+.src b{color:var(--ink)}
+.vids li{margin:.5em 0}
+.quiz details summary{font-weight:500}
+.quiz details>div{padding-top:6px}
+.pillrow{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
+.pill{font:13px "JetBrains Mono",monospace;padding:4px 9px;border-radius:14px;border:1px solid var(--line);background:var(--bg)}
+.pill.on{background:var(--y);color:var(--yi);border-color:var(--yi)}
+.tok{display:inline-block;font:14px "JetBrains Mono",monospace;padding:2px 6px;margin:2px;border-radius:4px;border:1px solid var(--line);cursor:pointer;background:var(--bg)}
+.tok.sel{outline:3px solid var(--y)}
+.chunkview{font:14px/1.9 "JetBrains Mono",monospace;padding:12px 14px;white-space:pre-wrap;overflow-wrap:anywhere}
+.chunkview span{border-radius:3px;padding:1px 0}
+.k0{background:color-mix(in srgb,#2f6fde 25%,transparent)}.k1{background:color-mix(in srgb,#ffe600 55%,transparent)}.k2{background:color-mix(in srgb,#15803d 25%,transparent)}.k3{background:color-mix(in srgb,#c2410c 25%,transparent)}
+.ov{text-decoration:underline wavy var(--bad);text-underline-offset:4px}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(260px,100%),1fr));gap:12px;margin:14px 0}
+.cards>div{border:1px solid var(--line);border-radius:8px;padding:12px 14px;background:var(--bg)}
+.cards h5{margin:0 0 4px;font-size:15px}
+.cards p{font-size:15px;margin:.3em 0}
+textarea.box{width:100%;min-height:110px;font:15px/1.5 "JetBrains Mono",monospace;padding:10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink)}
+.meter{display:grid;grid-template-columns:minmax(0,11em) minmax(0,1fr) 4.5em;gap:8px;align-items:center;font-size:15px;margin:4px 0}
+.meter i{display:block;height:16px;background:var(--ink);border-radius:3px;transition:width .2s}
+.meter i.hot{background:var(--bad)}
+.meter span:last-child{text-align:right;font-family:"JetBrains Mono",monospace;font-size:13px}
+.chnav{display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between;margin-top:18px}
+
+</style>
+</head>
+<body>
+<nav class="topnav"><a href="/genai/">GenAI Foundations · all chapters</a><span><a href="/genai/ch04/">← Ch 4</a> · Chapter 5 of 9 · <a href="/genai/ch06/">Ch 6 →</a></span></nav>
+<section class="band">
+ <div class="wrap">
+  <div class="meta"><span>GenAI Foundations · Chapter 5 of 9</span><span>core path about 3.5 hours · everything about 7 hours</span><span>5 tested NumPy exercises</span></div>
+  <h1>Embeddings deep dive: turning meaning into coordinates</h1>
+  <p>Search, RAG, recommendations, de-duplication, clustering and "find similar tickets" all run on one idea: turn each piece of text into a list of numbers so that <b>similar meanings land near each other</b>. This chapter shows how that works, how to measure "near" (four distance metrics and their traps), why there are two kinds of encoders, how to score a retriever, and how to fine-tune one for your own domain.</p>
+  <p class="src">Built from <b>GenAI notebook 11 · Embeddings deep dive</b> (sentence transformers, distance metrics, bi- vs cross-encoders, SBERT training, retrieval metrics, fine-tuning with triplet loss and hard negatives), with worked numbers, a draggable map and exercises added.</p>
+  <div class="fig" aria-label="Embedding map with draggable query">
+   <div class="two">
+    <svg id="emSvg" viewBox="0 0 420 340" role="img" aria-label="Two-dimensional embedding map: document points and a draggable query point"></svg>
+    <div class="side"><div class="ctl" style="grid-template-columns:1fr"><div><label for="emMetric">Rank by</label><select id="emMetric" class="sel"><option value="cos">cosine similarity</option><option value="dot">dot product</option><option value="l2">Euclidean distance (L2)</option></select></div><div><label><input type="checkbox" id="emNorm"> Normalize all vectors to length 1</label></div></div><div id="emRank"></div></div>
+   </div>
+   <div class="cap">Each dot is a document's embedding squeezed to 2 numbers (real ones have 384 to 3,072). The yellow dot is your query: <b>drag it</b>. Cosine only cares about <i>direction</i> (the angle from the centre); dot product also rewards <i>long</i> vectors, so the long "SALE!!!" spam vector can win; L2 cares about straight-line distance. Tick "normalize" and all three give the same order: that's why most vector databases normalize.</div>
+  </div>
+ </div>
+</section>
+<div class="tocwrap"><nav class="toc" aria-label="Sections"><a href="#p1">1 · What embeddings are</a><a href="#p2">2 · Measuring "near"</a><a href="#p3">3 · Making embeddings</a><a href="#p4">4 · Bi- vs cross-encoders</a><a href="#p5">5 · How SBERT is trained</a><a href="#p6">6 · Scoring a retriever</a><a href="#p7">7 · Fine-tuning</a><a href="#vids">Videos</a><a href="#quiz">Quick check</a><a href="#lab">Lab</a></nav></div>
+
+<section class="band alt" id="p1"><div class="wrap">
+ <h2>1 · What an embedding is</h2>
+ <div class="kid"><b>Like you're ten</b>Imagine a giant library where books are shelved not by title but by what they're about: all the dinosaur books in one corner, space books in another, and "dinosaurs in space" right between them. An embedding is a book's shelf address. To find books like yours, you walk to your book's address and look at its neighbours.</div>
+ <p>An <b>embedding model</b> reads a text and outputs a fixed-length vector, e.g. 384 numbers for <code>all-MiniLM-L6-v2</code> or 1,536 for OpenAI's <code>text-embedding-3-small</code>. No single number means "animal" or "money"; meaning lives in the <i>pattern</i>, and only <b>distances between vectors</b> matter.</p>
+<pre><code>from sentence_transformers import SentenceTransformer
+model = SentenceTransformer("all-MiniLM-L6-v2")          # 80 MB, runs on a laptop CPU
+vecs = model.encode(["I love my dog", "My puppy is adorable", "Stock prices fell"],
+                    normalize_embeddings=True)            # shape (3, 384)
+print(vecs @ vecs.T)        # similarity matrix: dog/puppy ≈ 0.6+, dog/stocks ≈ 0.0</code></pre>
+ <div class="worked"><h4>Worked example: the famous analogy</h4><p>In older word embeddings (word2vec), <b>king − man + woman ≈ queen</b>. Toy 3-number version with axes [royalty, maleness, person]: king = [0.9, 0.9, 1], man = [0.1, 0.9, 1], woman = [0.1, 0.1, 1]. king − man + woman = [0.9 − 0.1 + 0.1, 0.9 − 0.9 + 0.1, 1 − 1 + 1] = [0.9, 0.1, 1]: high royalty, low maleness, a person. That's where "queen" sits. Real models learn such directions from data without anyone naming the axes.</p></div>
+ <h3>What you can build with them</h3>
+ <div class="cards">
+  <div><h5>Semantic search</h5><p>"affordable laptops" finds "budget notebooks" with zero shared words.</p></div>
+  <div><h5>RAG retrieval</h5><p>Find the 5 chunks nearest the question (Chapter 6).</p></div>
+  <div><h5>Dedup and clustering</h5><p>Group 50,000 support tickets into themes; flag near-duplicate documents.</p></div>
+  <div><h5>Classification</h5><p>Embed, then a tiny logistic regression on top: cheap and fast compared with an LLM call per item.</p></div>
+ </div>
+ <div class="recap"><h4>Recap</h4><ul><li>Embedding = fixed-length vector of a text; similar meaning → nearby vectors.</li><li>Individual numbers have no meaning; distances do.</li><li>Powers search, RAG, clustering, dedup and cheap classifiers.</li></ul></div>
+</div></section>
+
+<section class="band" id="p2"><div class="wrap">
+ <h2>2 · Four ways to measure "near", with their traps</h2>
+ <p>Use a = [3, 4] and b = [4, 3] throughout, plus c = [30, 40] (same direction as a, ten times longer).</p>
+ <div class="scroll"><table class="stack"><thead><tr><th>Metric</th><th>Formula</th><th>a vs b</th><th>a vs c</th><th>Intuition and trap</th></tr></thead><tbody>
+  <tr><td>Cosine similarity</td><td>a·b ÷ (‖a‖‖b‖)</td><td>24 ÷ (5×5) = <b>0.96</b></td><td>250 ÷ (5×50) = <b>1.0</b></td><td>Angle only. Default for text. Trap: ignores length, which sometimes carries information (confidence, popularity).</td></tr>
+  <tr><td>Dot product</td><td>Σ aᵢbᵢ</td><td>12 + 12 = <b>24</b></td><td>90 + 160 = <b>250</b></td><td>Angle × lengths. Fast. Trap: long vectors win everything (the spam dot in the picture).</td></tr>
+  <tr><td>Euclidean (L2)</td><td>√Σ(aᵢ−bᵢ)²</td><td>√(1 + 1) = <b>1.414</b></td><td>√(729 + 1296) = <b>45</b></td><td>Straight-line distance; smaller = closer. Trap: a and c mean the same thing but are "far".</td></tr>
+  <tr><td>Manhattan (L1)</td><td>Σ|aᵢ−bᵢ|</td><td>1 + 1 = <b>2</b></td><td>27 + 36 = <b>63</b></td><td>City-block distance. Robust to one big outlier dimension; rarely used for text.</td></tr>
+ </tbody></table></div>
+ <h3>Normalization makes the argument go away</h3>
+ <p>Divide every vector by its length so ‖v‖ = 1. Then cosine = dot product exactly, and <b>‖a − b‖² = 2 − 2·cos(a, b)</b>, so L2 ranks in the same order too.</p>
+ <div class="worked"><h4>Worked check</h4><p>â = [0.6, 0.8], b̂ = [0.8, 0.6]. Dot = 0.48 + 0.48 = 0.96 = cosine. ‖â − b̂‖² = 0.2² + 0.2² = 0.08, and 2 − 2×0.96 = 0.08. ✓ Most embedding APIs (including OpenAI's) already return unit-length vectors, so use the dot product: it's the cheapest to compute.</p></div>
+ <div class="trap"><b>Trap</b>Never compare embeddings from two different models, or two versions of one model. Their coordinate systems are unrelated; the similarity numbers are meaningless. Changing the model means re-embedding every document.</div>
+ <div class="recap"><h4>Recap</h4><ul><li>Cosine = angle; dot = angle × length; L2 and L1 = distances.</li><li>Normalize, and cosine, dot and L2 all agree; then use dot.</li><li>One embedding model per index, always.</li></ul></div>
+</div></section>
+
+<section class="band alt" id="p3"><div class="wrap">
+ <h2>3 · Making embeddings: local or hosted</h2>
+ <div class="scroll"><table class="stack"><thead><tr><th></th><th>Sentence Transformers (local)</th><th>Hosted API (OpenAI, Cohere, Voyage, Azure)</th></tr></thead><tbody>
+  <tr><td>Example</td><td><code>all-MiniLM-L6-v2</code> (384 dims), <code>bge-base</code>, <code>e5</code></td><td><code>text-embedding-3-small</code> (1,536), <code>-3-large</code> (3,072)</td></tr>
+  <tr><td>Cost</td><td>Your CPU/GPU time</td><td>Per token, cheap (a fraction of chat prices)</td></tr>
+  <tr><td>Privacy</td><td>Text never leaves</td><td>Sent to the provider</td></tr>
+  <tr><td>Fine-tunable</td><td>Yes (Part 7)</td><td>Usually no</td></tr>
+  <tr><td>Where to compare</td><td colspan="2">The <a href="https://huggingface.co/spaces/mteb/leaderboard">MTEB leaderboard</a>: scores per task type (retrieval, clustering, …) and language. Look at the <i>retrieval</i> column for RAG.</td></tr>
+ </tbody></table></div>
+ <div class="worked"><h4>Worked example: storage maths for 1 million chunks</h4>
+  <ul>
+   <li>1,536 dims × 4 bytes (float32) = 6,144 bytes per chunk. × 1,000,000 = <b>6.1 GB</b> of raw vectors (plus index overhead, often 1.5 to 2×).</li>
+   <li>OpenAI's v3 models let you ask for fewer dimensions (<code>dimensions=512</code>) with a small quality loss: 512 × 4 × 1M = <b>2.0 GB</b>.</li>
+   <li>int8 quantization (1 byte per number): 1,536 × 1 × 1M = <b>1.5 GB</b>, typically keeping most of the retrieval quality.</li>
+  </ul>
+  <p>Memory is money in a vector database: these choices can be a 4× cost difference.</p></div>
+ <div class="recap"><h4>Recap</h4><ul><li>Local models: private, fine-tunable, free per call. Hosted: easy, strong, per-token.</li><li>Choose with MTEB's retrieval scores, then test on your own data.</li><li>Dimensions × bytes × count = your RAM bill.</li></ul></div>
+</div></section>
+
+<section class="band" id="p4"><div class="wrap">
+ <h2>4 · Bi-encoders vs cross-encoders</h2>
+ <div class="fig"><svg viewBox="0 0 760 200" role="img" aria-label="Bi-encoder encodes query and document separately and compares vectors; cross-encoder reads query and document together and outputs one relevance score">
+  <g font-size="14" text-anchor="middle">
+   <text x="190" y="20" font-weight="700">Bi-encoder</text>
+   <rect x="30" y="35" width="130" height="34" rx="6" fill="var(--pl2)" stroke="var(--line)"/><text x="95" y="57">query</text>
+   <rect x="220" y="35" width="130" height="34" rx="6" fill="var(--pl2)" stroke="var(--line)"/><text x="285" y="57">document</text>
+   <rect x="30" y="95" width="130" height="34" rx="6" fill="var(--ink)"/><text x="95" y="117" style="fill:var(--bg)">encoder</text>
+   <rect x="220" y="95" width="130" height="34" rx="6" fill="var(--ink)"/><text x="285" y="117" style="fill:var(--bg)">encoder</text>
+   <rect x="120" y="155" width="140" height="34" rx="6" fill="var(--y)" stroke="var(--yi)"/><text x="190" y="177" style="fill:var(--yi)">cosine(u, v)</text>
+   <g stroke="var(--mut)" stroke-width="2"><line x1="95" y1="69" x2="95" y2="93"/><line x1="285" y1="69" x2="285" y2="93"/><line x1="95" y1="129" x2="160" y2="153"/><line x1="285" y1="129" x2="220" y2="153"/></g>
+   <text x="570" y="20" font-weight="700">Cross-encoder</text>
+   <rect x="450" y="35" width="240" height="34" rx="6" fill="var(--pl2)" stroke="var(--line)"/><text x="570" y="57">[CLS] query [SEP] document</text>
+   <rect x="480" y="95" width="180" height="34" rx="6" fill="var(--ink)"/><text x="570" y="117" style="fill:var(--bg)">one encoder, full attention</text>
+   <rect x="500" y="155" width="140" height="34" rx="6" fill="var(--y)" stroke="var(--yi)"/><text x="570" y="177" style="fill:var(--yi)">score 0.93</text>
+   <g stroke="var(--mut)" stroke-width="2"><line x1="570" y1="69" x2="570" y2="93"/><line x1="570" y1="129" x2="570" y2="153"/></g>
+  </g></svg><div class="cap">Left: documents are encoded once, ahead of time, and stored; a search is one query encoding plus fast vector maths. Right: every (query, document) pair is read together, so words in the query can attend to words in the document. More accurate, but nothing can be precomputed.</div></div>
+ <div class="worked"><h4>Worked example: why you need both</h4>
+  <p>1,000,000 documents. A cross-encoder takes maybe 2 ms per pair on a GPU: scoring all of them for one query = 2,000 s, over half an hour. A bi-encoder search over a prebuilt index takes ~10 ms. So production uses a <b>two-stage pipeline</b>: the bi-encoder fetches the top 100 candidates (10 ms), the cross-encoder reranks those 100 (100 × 2 ms = 200 ms, less when batched), and the top 5 go to the LLM. Cheap recall first, expensive precision second.</p></div>
+ <div class="net"><b>.NET bridge</b>Like a database query plan: an index seek narrows millions of rows to a hundred (bi-encoder + vector index), then an expensive per-row predicate runs only on those (cross-encoder).</div>
+ <div class="recap"><h4>Recap</h4><ul><li>Bi-encoder: separate vectors, precomputable, fast, good recall.</li><li>Cross-encoder: reads the pair together, slow, best precision.</li><li>Retrieve with a bi-encoder, rerank with a cross-encoder.</li></ul></div>
+</div></section>
+
+<section class="band alt" id="p5"><div class="wrap">
+ <h2>5 · From BERT to Sentence-BERT: how embedding models are trained</h2>
+ <p>BERT (2018) produced great <i>word</i> vectors, but naive sentence vectors from it (average its outputs, or take the [CLS] token) were poor for similarity: sometimes worse than averaging old GloVe word vectors. And comparing sentences with BERT as a cross-encoder was hopeless at scale: finding the most similar pair among 10,000 sentences takes about 50 million pair comparisons, roughly 65 hours.</p>
+ <p><b>Sentence-BERT (2019)</b> fixed it with a <b>siamese</b> setup: the same BERT encodes both sentences, outputs are mean-pooled into one vector each, and training pushes vectors of similar pairs together and dissimilar ones apart. The 65-hour job dropped to about 5 seconds.</p>
+ <h3>The loss functions, in words and numbers</h3>
+ <div class="cards">
+  <div><h5>Contrastive</h5><p>Pairs labelled similar/dissimilar. Pull similar pairs together; push dissimilar ones apart until at least a margin away.</p></div>
+  <div><h5>Triplet</h5><p>(anchor, positive, negative): loss = max(0, d(a,p) − d(a,n) + margin). Zero once the negative is at least <i>margin</i> further than the positive.</p></div>
+  <div><h5>Multiple negatives ranking (in-batch)</h5><p>A batch of (query, positive) pairs; every other positive in the batch is a free negative. Softmax over similarities, cross-entropy on the right one. The most used loss today.</p></div>
+ </div>
+ <div class="worked"><h4>Worked example: one triplet</h4><p>Distances: d(anchor, positive) = 0.40, d(anchor, negative) = 0.55, margin = 0.30. Loss = max(0, 0.40 − 0.55 + 0.30) = <b>0.15</b>: the negative isn't far enough yet, so gradients push it away and pull the positive closer. If d(a, n) were 0.80: max(0, 0.40 − 0.80 + 0.30) = max(0, −0.10) = <b>0</b>, nothing to learn from this triplet. That's why easy negatives are wasted compute (Part 7).</p></div>
+ <div class="recap"><h4>Recap</h4><ul><li>SBERT = siamese BERT + pooling + similarity training.</li><li>Triplet, contrastive and in-batch (MNRL) losses shape the space.</li><li>Easy negatives give zero loss; hard ones teach.</li></ul></div>
+</div></section>
+
+<section class="band" id="p6"><div class="wrap">
+ <h2>6 · Scoring a retriever: six metrics on one example</h2>
+ <p>Query: "refund for damaged item". The relevant documents are <b>A</b> and <b>C</b>. Your retriever returns, in order: <b>B, A, D, C, E</b>.</p>
+ <div class="scroll"><table class="stack"><thead><tr><th>Metric</th><th>Question it answers</th><th>Calculation</th><th>Value</th></tr></thead><tbody>
+  <tr><td>Precision@3</td><td>Of the top 3, how many are relevant?</td><td>A only → 1 ÷ 3</td><td>0.333</td></tr>
+  <tr><td>Recall@3</td><td>Of all relevant docs, how many are in the top 3?</td><td>A of {A, C} → 1 ÷ 2</td><td>0.5</td></tr>
+  <tr><td>Hits@3</td><td>Is at least one relevant doc in the top 3?</td><td>yes</td><td>1</td></tr>
+  <tr><td>Reciprocal rank</td><td>How high is the first relevant doc?</td><td>first hit at rank 2 → 1 ÷ 2</td><td>0.5</td></tr>
+  <tr><td>Average precision</td><td>Precision at each hit, averaged</td><td>hits at ranks 2 and 4: (1/2 + 2/4) ÷ 2</td><td>0.5</td></tr>
+  <tr><td>nDCG@5</td><td>Are relevant docs near the top, with a log discount?</td><td>DCG = 1/log₂3 + 1/log₂5 = 0.631 + 0.431 = 1.062; ideal = 1/log₂2 + 1/log₂3 = 1.631; 1.062 ÷ 1.631</td><td>0.651</td></tr>
+ </tbody></table></div>
+ <p>Average RR over many queries = <b>MRR</b>; average AP = <b>MAP</b>. Which to use: for RAG, <b>Recall@k</b> (did the right chunk make it into the prompt at all?) and <b>MRR</b> (is it near the top?) matter most. nDCG shines when relevance is graded (2 = perfect, 1 = partial).</p>
+ <div class="recap"><h4>Recap</h4><ul><li>Precision@k: purity of the top k. Recall@k: coverage. Hits@k: any hit.</li><li>MRR: rank of the first hit. MAP and nDCG: whole-ranking quality.</li><li>For RAG, watch Recall@k and MRR.</li></ul></div>
+</div></section>
+
+<section class="band alt" id="p7"><div class="wrap">
+ <h2>7 · Fine-tuning embeddings for your domain</h2>
+ <p>General models learned from the web. In a bank, "charge" means a fee, "statement" is a document, and "HPI" might be your internal product code. The notebook shows retrieval quality dropping on a specialised dataset (human-rights documents) and recovering after fine-tuning a bi-encoder with <b>triplet loss</b> and a cross-encoder with <b>binary cross-entropy</b>, comparing both with Opik.</p>
+ <h3>Hard negatives: the secret ingredient</h3>
+ <ul>
+  <li><b>Easy negative</b>: a random document. "Refund policy" vs "Holiday calendar". The model already separates them; loss ≈ 0.</li>
+  <li><b>Hard negative</b>: looks relevant but isn't. "Refund for damaged item" vs "Refund for late delivery". This is where the model learns.</li>
+  <li><b>Mining</b>: run your current retriever, take high-ranked results that are <i>not</i> labelled positive. Danger: some are unlabelled positives (false negatives). Common guard: skip candidates scoring above ~95% of the true positive's score.</li>
+ </ul>
+ <div class="worked"><h4>Worked example: the fine-tuning recipe</h4>
+  <ol>
+   <li>Collect 1,000 to 10,000 (query, relevant chunk) pairs: from search logs, from support tickets, or generate questions per chunk with an LLM (synthetic queries).</li>
+   <li>Hold out 20% as an eval set. Measure the base model's Recall@5 and MRR on it.</li>
+   <li>Mine 1 to 3 hard negatives per pair with the base model.</li>
+   <li>Train with MNRL or triplet loss for 1 to 3 epochs (minutes on a Colab GPU for MiniLM).</li>
+   <li>Re-measure. A typical domain result is several to 10+ points of Recall@5. If it doesn't improve, check your labels before tuning further.</li>
+   <li>Re-embed the whole corpus with the new model; version the index name with the model version.</li>
+  </ol></div>
+ <div class="prod"><b>Production lens</b>Store the embedding model name and version next to every vector. A model upgrade is a migration: build a new index in the background, evaluate, then switch traffic, exactly like a blue-green database migration.</div>
+ <div class="recap"><h4>Recap</h4><ul><li>Fine-tune when your domain's language differs from the web's and the eval shows a gap.</li><li>Hard negatives drive learning; guard against false negatives.</li><li>New model = re-embed everything; version your indexes.</li></ul></div>
+</div></section>
+
+<section class="band" id="vids"><div class="wrap">
+ <h2>Videos and reading</h2>
+ <ul class="vids">
+  <li><a href="https://www.youtube.com/watch?v=wjZofJX0v4M">3Blue1Brown · Transformers (the embedding section, minutes 12 to 22)</a>: directions in embedding space, animated.</li>
+  <li><a href="https://weaviate.io/blog/vector-embeddings-explained">Weaviate · Vector embeddings explained</a> and <a href="https://weaviate.io/blog/distance-metrics-in-vector-search">distance metrics</a>, both cited by the notebook.</li>
+  <li><a href="https://www.pinecone.io/learn/series/nlp/sentence-embeddings/">Pinecone · Sentence embeddings (SBERT)</a>, the notebook's training reference.</li>
+  <li><a href="https://weaviate.io/blog/retrieval-evaluation-metrics">Weaviate · Retrieval evaluation metrics</a> and <a href="https://huggingface.co/blog/train-reranker">Hugging Face · Training rerankers (hard negatives)</a>.</li>
+  <li><a href="https://projector.tensorflow.org/">TensorFlow Embedding Projector</a>: fly through real word embeddings in 3D.</li>
+  <li><a href="https://www.sbert.net/">sbert.net</a>: docs for everything in Parts 3 to 7.</li>
+ </ul>
+</div></section>
+
+<section class="band alt" id="quiz"><div class="wrap quiz">
+ <h2>Quick check</h2>
+ <details><summary>1. Two unit vectors have cosine 0.8. What is their L2 distance?</summary><div>‖a − b‖² = 2 − 2×0.8 = 0.4, so distance = √0.4 ≈ <b>0.632</b>.</div></details>
+ <details><summary>2. Relevant = {X}. Ranking: Y, Z, X, W. Precision@3, Recall@3, RR?</summary><div>P@3 = 1/3, R@3 = 1/1 = 1, RR = 1/3.</div></details>
+ <details><summary>3. 5 million chunks at 768 dims float32. Raw vector memory?</summary><div>768 × 4 × 5,000,000 = 15.36 GB.</div></details>
+ <details><summary>4. Triplet with d(a,p) = 0.5, d(a,n) = 0.6, margin 0.2. Loss? What if margin = 0.05?</summary><div>max(0, 0.5 − 0.6 + 0.2) = <b>0.1</b>. With margin 0.05: max(0, −0.05) = 0.</div></details>
+ <details><summary>5. You upgraded the embedding model for new documents only. Search quality collapses. Why?</summary><div>Old and new vectors live in different coordinate systems; queries embedded with the new model are compared with old-model vectors. Re-embed everything.</div></details>
+</div></section>
+
+<section class="band" id="lab"><div class="wrap">
+ <h2>Lab: an embedding toolkit in NumPy</h2>
+ 
+<div class="lab" data-id="e1">
+ <h4>Exercise e1 · Four metrics and the normalization identity <span class="tag core">CORE</span> <span class="mins">about 30 min</span></h4>
+ <p>Write <code>cosine(a, b)</code>, <code>dot(a, b)</code>, <code>l2(a, b)</code>, <code>l1(a, b)</code> and <code>normalize(v)</code> (unit length; a zero vector stays zero) for NumPy vectors. Then <code>rank(query, docs, metric)</code> where <code>docs</code> is a dict name → vector and metric is one of <code>"cos", "dot", "l2", "l1"</code>: return names best first (highest similarity, or lowest distance). The tests check Part 2's table and the identity ‖â − b̂‖² = 2 − 2·cos.</p>
+ <textarea class="ed" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Code editor for exercise e1">import numpy as np
+
+def cosine(a, b):
+    raise NotImplementedError
+
+def dot(a, b):
+    raise NotImplementedError
+
+def l2(a, b):
+    raise NotImplementedError
+
+def l1(a, b):
+    raise NotImplementedError
+
+def normalize(v):
+    raise NotImplementedError
+
+def rank(query, docs, metric):
+    raise NotImplementedError
+
+# ---------- tests: leave these below, press Run ----------
+a, b, c = [3, 4], [4, 3], [30, 40]
+assert abs(cosine(a, b) - 0.96) &lt; 1e-12 and abs(cosine(a, c) - 1) &lt; 1e-12
+assert dot(a, b) == 24 and dot(a, c) == 250
+assert abs(l2(a, b) - 2 ** 0.5) &lt; 1e-12 and abs(l2(a, c) - 45) &lt; 1e-12
+assert l1(a, b) == 2 and l1(a, c) == 63
+assert np.allclose(normalize([3, 4]), [0.6, 0.8]) and np.allclose(normalize([0, 0]), [0, 0])
+rng = np.random.default_rng(3)
+u, v = normalize(rng.normal(size=50)), normalize(rng.normal(size=50))
+assert abs(l2(u, v) ** 2 - (2 - 2 * cosine(u, v))) &lt; 1e-12
+docs = {&quot;refund&quot;: [3, 1], &quot;spam&quot;: [6.2, 4.6], &quot;shipping&quot;: [0.5, 3]}
+q = [2.2, 0.9]
+assert rank(q, docs, &quot;cos&quot;)[0] == &quot;refund&quot; and rank(q, docs, &quot;dot&quot;)[0] == &quot;spam&quot;, (rank(q, docs, &quot;cos&quot;), rank(q, docs, &quot;dot&quot;))
+nd = {k: normalize(v) for k, v in docs.items()}
+assert rank(normalize(q), nd, &quot;cos&quot;) == rank(normalize(q), nd, &quot;dot&quot;) == rank(normalize(q), nd, &quot;l2&quot;)
+print(&quot;✅ e1 passed&quot;)
+</textarea>
+ <div class="btns"><button class="btn pri run">Run tests</button><button class="btn reset">Reset</button><button class="btn copy" data-l="Copy code">Copy code</button><span class="status" aria-live="polite"></span></div>
+ <pre class="out" aria-live="polite"></pre>
+ <details><summary>Show solution (try for 20 minutes first)</summary>
+  <div class="btns"><button class="btn copysol" data-l="Copy solution">Copy solution</button></div>
+  <pre class="sol"><code>import numpy as np
+
+def cosine(a, b):
+    a, b = np.asarray(a, float), np.asarray(b, float)
+    na, nb = np.linalg.norm(a), np.linalg.norm(b)
+    return 0.0 if na == 0 or nb == 0 else float(a @ b / (na * nb))
+
+def dot(a, b):
+    return float(np.asarray(a, float) @ np.asarray(b, float))
+
+def l2(a, b):
+    return float(np.linalg.norm(np.asarray(a, float) - np.asarray(b, float)))
+
+def l1(a, b):
+    return float(np.abs(np.asarray(a, float) - np.asarray(b, float)).sum())
+
+def normalize(v):
+    v = np.asarray(v, float)
+    n = np.linalg.norm(v)
+    return v if n == 0 else v / n
+
+def rank(query, docs, metric):
+    f = {&quot;cos&quot;: cosine, &quot;dot&quot;: dot, &quot;l2&quot;: l2, &quot;l1&quot;: l1}[metric]
+    higher_better = metric in (&quot;cos&quot;, &quot;dot&quot;)
+    items = sorted(docs.items(), key=lambda kv: (-f(query, kv[1]) if higher_better else f(query, kv[1]), kv[0]))
+    return [k for k, _ in items]</code></pre>
+ </details>
+</div>
+ 
+<div class="lab" data-id="e2">
+ <h4>Exercise e2 · Batched semantic search with one matrix multiply <span class="tag core">CORE</span> <span class="mins">about 30 min</span></h4>
+ <p>Looping over documents in Python is slow. Write <code>search(Q, D, k)</code> where Q is (n_queries, dim) and D is (n_docs, dim): normalize rows of both, compute all similarities with <b>one</b> matrix product (n_queries, n_docs), and return <code>(idx, scores)</code>, each of shape (n_queries, k), best first. Use <code>np.argpartition</code> to grab the top k without fully sorting all docs (then sort just those k). Raise <code>ValueError</code> if the dimensions differ (different embedding models!) or k &gt; n_docs.</p>
+ <textarea class="ed" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Code editor for exercise e2">import numpy as np
+
+def search(Q, D, k):
+    raise NotImplementedError
+
+# ---------- tests: leave these below, press Run ----------
+rng = np.random.default_rng(4)
+D = rng.normal(size=(1000, 32)); Q = D[[10, 500]] + 0.01 * rng.normal(size=(2, 32))
+idx, sc = search(Q, D, 5)
+assert idx.shape == (2, 5) and idx[0, 0] == 10 and idx[1, 0] == 500
+assert np.all(np.diff(sc, axis=1) &lt;= 1e-12), &quot;scores must be sorted descending&quot;
+Dn = D / np.linalg.norm(D, axis=1, keepdims=True); qn = Q[0] / np.linalg.norm(Q[0])
+brute = np.argsort(-(Dn @ qn))[:5]
+assert list(idx[0]) == list(brute)
+for bad in [(Q[:, :16], D, 3), (Q, D[:3], 5)]:
+    try:
+        search(*bad); raise AssertionError(&quot;should raise&quot;)
+    except ValueError:
+        pass
+print(&quot;✅ e2 passed&quot;)
+</textarea>
+ <div class="btns"><button class="btn pri run">Run tests</button><button class="btn reset">Reset</button><button class="btn copy" data-l="Copy code">Copy code</button><span class="status" aria-live="polite"></span></div>
+ <pre class="out" aria-live="polite"></pre>
+ <details><summary>Show solution (try for 20 minutes first)</summary>
+  <div class="btns"><button class="btn copysol" data-l="Copy solution">Copy solution</button></div>
+  <pre class="sol"><code>import numpy as np
+
+def search(Q, D, k):
+    Q, D = np.atleast_2d(np.asarray(Q, float)), np.atleast_2d(np.asarray(D, float))
+    if Q.shape[1] != D.shape[1]:
+        raise ValueError(f&quot;dim mismatch {Q.shape[1]} vs {D.shape[1]}&quot;)
+    if k &gt; D.shape[0]:
+        raise ValueError(&quot;k larger than number of docs&quot;)
+    Qn = Q / np.maximum(np.linalg.norm(Q, axis=1, keepdims=True), 1e-12)
+    Dn = D / np.maximum(np.linalg.norm(D, axis=1, keepdims=True), 1e-12)
+    S = Qn @ Dn.T
+    part = np.argpartition(-S, k - 1, axis=1)[:, :k]
+    ps = np.take_along_axis(S, part, axis=1)
+    order = np.argsort(-ps, axis=1, kind=&quot;stable&quot;)
+    idx = np.take_along_axis(part, order, axis=1)
+    return idx, np.take_along_axis(S, idx, axis=1)</code></pre>
+ </details>
+</div>
+ 
+<div class="lab" data-id="e3">
+ <h4>Exercise e3 · Retrieval metrics: P@k, R@k, Hits@k, MRR, MAP, nDCG <span class="tag stretch">STRETCH</span> <span class="mins">about 45 min</span></h4>
+ <p>Implement, for one query, with <code>ranked</code> a list of doc ids and <code>relevant</code> a set (or, for nDCG, a dict id → graded relevance):</p>
+<ul>
+<li><code>precision_at_k</code>, <code>recall_at_k</code>, <code>hits_at_k</code> (1 or 0), <code>reciprocal_rank</code> (0 if none found),</li>
+<li><code>average_precision(ranked, relevant)</code>: mean of precision at each rank where a relevant doc appears, divided by the <b>total number of relevant docs</b> (missing ones count as 0),</li>
+<li><code>ndcg_at_k(ranked, gains, k)</code>: DCG = Σ gain/log₂(rank+1) over the top k; divide by the DCG of the ideal ordering of all gains; 0 if no gains.</li>
+<li><code>mean_over(queries, fn)</code>: average a metric over a list of (ranked, relevant) pairs.</li>
+</ul>
+<p>Check with Part 6: ranking B, A, D, C, E with relevant {A, C} → 0.333, 0.5, 1, 0.5, 0.5, 0.651.</p>
+ <textarea class="ed" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Code editor for exercise e3">import math
+
+def precision_at_k(ranked, relevant, k):
+    raise NotImplementedError
+
+def recall_at_k(ranked, relevant, k):
+    raise NotImplementedError
+
+def hits_at_k(ranked, relevant, k):
+    raise NotImplementedError
+
+def reciprocal_rank(ranked, relevant):
+    raise NotImplementedError
+
+def average_precision(ranked, relevant):
+    raise NotImplementedError
+
+def ndcg_at_k(ranked, gains, k):
+    raise NotImplementedError
+
+def mean_over(queries, fn):
+    raise NotImplementedError
+
+# ---------- tests: leave these below, press Run ----------
+r, rel = [&quot;B&quot;, &quot;A&quot;, &quot;D&quot;, &quot;C&quot;, &quot;E&quot;], {&quot;A&quot;, &quot;C&quot;}
+assert abs(precision_at_k(r, rel, 3) - 1 / 3) &lt; 1e-12 and recall_at_k(r, rel, 3) == 0.5
+assert hits_at_k(r, rel, 3) == 1 and hits_at_k(r, rel, 1) == 0
+assert reciprocal_rank(r, rel) == 0.5 and reciprocal_rank(r, {&quot;Z&quot;}) == 0.0
+assert average_precision(r, rel) == 0.5
+assert average_precision([&quot;A&quot;, &quot;X&quot;], {&quot;A&quot;, &quot;C&quot;}) == 0.5, &quot;missing relevant counts as 0&quot;
+assert abs(ndcg_at_k(r, {&quot;A&quot;: 1, &quot;C&quot;: 1}, 5) - 0.651) &lt; 1e-3, ndcg_at_k(r, {&quot;A&quot;: 1, &quot;C&quot;: 1}, 5)
+assert ndcg_at_k([&quot;A&quot;, &quot;C&quot;], {&quot;A&quot;: 1, &quot;C&quot;: 1}, 2) == 1.0
+assert ndcg_at_k([&quot;C&quot;, &quot;A&quot;], {&quot;A&quot;: 2, &quot;C&quot;: 1}, 2) &lt; ndcg_at_k([&quot;A&quot;, &quot;C&quot;], {&quot;A&quot;: 2, &quot;C&quot;: 1}, 2)
+qs = [(r, rel), ([&quot;X&quot;, &quot;Y&quot;, &quot;Z&quot;], {&quot;Z&quot;})]
+assert abs(mean_over(qs, reciprocal_rank) - (0.5 + 1 / 3) / 2) &lt; 1e-12
+print(&quot;✅ e3 passed&quot;)
+</textarea>
+ <div class="btns"><button class="btn pri run">Run tests</button><button class="btn reset">Reset</button><button class="btn copy" data-l="Copy code">Copy code</button><span class="status" aria-live="polite"></span></div>
+ <pre class="out" aria-live="polite"></pre>
+ <details><summary>Show solution (try for 20 minutes first)</summary>
+  <div class="btns"><button class="btn copysol" data-l="Copy solution">Copy solution</button></div>
+  <pre class="sol"><code>import math
+
+def precision_at_k(ranked, relevant, k):
+    return sum(d in relevant for d in ranked[:k]) / k
+
+def recall_at_k(ranked, relevant, k):
+    return sum(d in relevant for d in ranked[:k]) / len(relevant) if relevant else 0.0
+
+def hits_at_k(ranked, relevant, k):
+    return int(any(d in relevant for d in ranked[:k]))
+
+def reciprocal_rank(ranked, relevant):
+    for i, d in enumerate(ranked, 1):
+        if d in relevant:
+            return 1 / i
+    return 0.0
+
+def average_precision(ranked, relevant):
+    if not relevant:
+        return 0.0
+    hits, total = 0, 0.0
+    for i, d in enumerate(ranked, 1):
+        if d in relevant:
+            hits += 1
+            total += hits / i
+    return total / len(relevant)
+
+def ndcg_at_k(ranked, gains, k):
+    dcg = sum(gains.get(d, 0) / math.log2(i + 1) for i, d in enumerate(ranked[:k], 1))
+    ideal = sorted(gains.values(), reverse=True)[:k]
+    idcg = sum(g / math.log2(i + 1) for i, g in enumerate(ideal, 1))
+    return dcg / idcg if idcg else 0.0
+
+def mean_over(queries, fn):
+    return sum(fn(r, rel) for r, rel in queries) / len(queries)</code></pre>
+ </details>
+</div>
+ 
+<div class="lab" data-id="e4">
+ <h4>Exercise e4 · Triplet loss and in-batch negatives (MNRL) <span class="tag stretch">STRETCH</span> <span class="mins">about 45 min</span></h4>
+ <p><code>triplet_loss(a, p, n, margin)</code>: rows of a, p, n are anchor/positive/negative vectors (batch, dim). Use Euclidean distance; return the <b>mean</b> of max(0, d(a,p) − d(a,n) + margin).</p>
+<p><code>mnrl_loss(q, d, scale=20.0)</code>: q and d are (batch, dim); row i of d is the positive for row i of q and every other row is a negative. Normalize rows, compute S = scale × q̂·d̂ᵀ (batch × batch), and return the mean cross-entropy where the correct class for row i is column i: mean over i of −log softmax(S[i])[i]. Make it numerically stable (log-sum-exp).</p>
+<p>Part 5's worked triplet: distances 0.40 and 0.55, margin 0.30 → 0.15.</p>
+ <textarea class="ed" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Code editor for exercise e4">import numpy as np
+
+def triplet_loss(a, p, n, margin):
+    raise NotImplementedError
+
+def mnrl_loss(q, d, scale=20.0):
+    raise NotImplementedError
+
+# ---------- tests: leave these below, press Run ----------
+a = [[0.0, 0.0]]; p = [[0.40, 0.0]]; n = [[0.0, 0.55]]
+assert abs(triplet_loss(a, p, n, 0.30) - 0.15) &lt; 1e-12
+assert triplet_loss(a, p, [[0.0, 0.80]], 0.30) == 0.0
+assert abs(triplet_loss([[0, 0], [0, 0]], [[0.4, 0], [0.4, 0]], [[0, 0.55], [0, 0.8]], 0.3) - 0.075) &lt; 1e-12
+rng = np.random.default_rng(5)
+q = rng.normal(size=(8, 16))
+good = mnrl_loss(q, q + 0.01 * rng.normal(size=q.shape))
+bad = mnrl_loss(q, rng.normal(size=(8, 16)))
+assert good &lt; 0.01 and bad &gt; 1.0, (good, bad)
+two = np.array([[1.0, 0.0], [0.0, 1.0]])
+expected = np.log(1 + np.exp(-20.0))
+assert abs(mnrl_loss(two, two) - expected) &lt; 1e-12
+print(&quot;MNRL aligned:&quot;, round(good, 5), &quot; random:&quot;, round(bad, 3))
+print(&quot;✅ e4 passed&quot;)
+</textarea>
+ <div class="btns"><button class="btn pri run">Run tests</button><button class="btn reset">Reset</button><button class="btn copy" data-l="Copy code">Copy code</button><span class="status" aria-live="polite"></span></div>
+ <pre class="out" aria-live="polite"></pre>
+ <details><summary>Show solution (try for 20 minutes first)</summary>
+  <div class="btns"><button class="btn copysol" data-l="Copy solution">Copy solution</button></div>
+  <pre class="sol"><code>import numpy as np
+
+def triplet_loss(a, p, n, margin):
+    a, p, n = (np.atleast_2d(np.asarray(x, float)) for x in (a, p, n))
+    dp = np.linalg.norm(a - p, axis=1)
+    dn = np.linalg.norm(a - n, axis=1)
+    return float(np.maximum(0, dp - dn + margin).mean())
+
+def mnrl_loss(q, d, scale=20.0):
+    q, d = np.asarray(q, float), np.asarray(d, float)
+    q = q / np.linalg.norm(q, axis=1, keepdims=True)
+    d = d / np.linalg.norm(d, axis=1, keepdims=True)
+    S = scale * q @ d.T
+    m = S.max(axis=1, keepdims=True)
+    lse = m[:, 0] + np.log(np.exp(S - m).sum(axis=1))
+    return float((lse - np.diag(S)).mean())</code></pre>
+ </details>
+</div>
+ 
+<div class="lab" data-id="e5">
+ <h4>Exercise e5 · Mine hard negatives without false negatives <span class="tag boss">BOSS</span> <span class="mins">about 45 min</span></h4>
+ <p>Write <code>mine_hard_negatives(Q, D, positives, n_neg=2, max_ratio=0.95, min_sim=0.0)</code>. Q (queries) and D (docs) are embedding matrices; <code>positives[i]</code> is the doc index that answers query i. For each query:</p>
+<ul>
+<li>compute cosine similarity to every doc and the positive's score s⁺;</li>
+<li>candidates = docs that are not the positive, with score ≥ <code>min_sim</code> (not trivially easy) and score ≤ <code>max_ratio × s⁺</code> (too close to the positive = probably an unlabelled positive);</li>
+<li>take the <code>n_neg</code> highest-scoring candidates (ties: lower index first) and emit triplets <code>(i, positives[i], neg)</code>.</li>
+</ul>
+<p>Return the list of triplets in query order, then negative rank order.</p>
+ <textarea class="ed" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Code editor for exercise e5">import numpy as np
+
+def mine_hard_negatives(Q, D, positives, n_neg=2, max_ratio=0.95, min_sim=0.0):
+    raise NotImplementedError
+
+# ---------- tests: leave these below, press Run ----------
+ang = lambda deg: [np.cos(np.radians(deg)), np.sin(np.radians(deg))]
+D = np.array([ang(0), ang(5), ang(20), ang(30), ang(60), ang(170)])
+Q = np.array([ang(0)])
+t = mine_hard_negatives(Q, D, [0], n_neg=2)
+assert t == [(0, 0, 2), (0, 0, 3)], t   # doc 1 (5 degrees, cos 0.996) is too close: likely a false negative
+t = mine_hard_negatives(Q, D, [0], n_neg=5, min_sim=0.0)
+assert [x[2] for x in t] == [2, 3, 4], t   # doc 5 is below min_sim (cos 170 deg &lt; 0)
+t = mine_hard_negatives(Q, D, [0], n_neg=3, max_ratio=1.0)
+assert [x[2] for x in t] == [1, 2, 3]
+Q2 = np.array([ang(0), ang(60)])
+t = mine_hard_negatives(Q2, D, [0, 4], n_neg=1)
+assert t == [(0, 0, 2), (1, 4, 3)], t
+print(&quot;✅ e5 passed&quot;)
+</textarea>
+ <div class="btns"><button class="btn pri run">Run tests</button><button class="btn reset">Reset</button><button class="btn copy" data-l="Copy code">Copy code</button><span class="status" aria-live="polite"></span></div>
+ <pre class="out" aria-live="polite"></pre>
+ <details><summary>Show solution (try for 20 minutes first)</summary>
+  <div class="btns"><button class="btn copysol" data-l="Copy solution">Copy solution</button></div>
+  <pre class="sol"><code>import numpy as np
+
+def mine_hard_negatives(Q, D, positives, n_neg=2, max_ratio=0.95, min_sim=0.0):
+    Q = np.asarray(Q, float); D = np.asarray(D, float)
+    Qn = Q / np.linalg.norm(Q, axis=1, keepdims=True)
+    Dn = D / np.linalg.norm(D, axis=1, keepdims=True)
+    S = Qn @ Dn.T
+    out = []
+    for i, pos in enumerate(positives):
+        sp = S[i, pos]
+        cands = [j for j in range(D.shape[0]) if j != pos and min_sim &lt;= S[i, j] &lt;= max_ratio * sp]
+        cands.sort(key=lambda j: (-S[i, j], j))
+        out += [(i, pos, j) for j in cands[:n_neg]]
+    return out</code></pre>
+ </details>
+</div>
+ <h3>Homework</h3>
+ <ol>
+  <li>In Colab, embed 20 sentences of your choice with MiniLM and with <code>text-embedding-3-small</code>. Plot each similarity matrix as a heatmap. Which pairs disagree?</li>
+  <li>Build a 30-query eval set for a document set you care about and compute Recall@5 and MRR with your e3 functions for both models.</li>
+  <li>Read the notebook's fine-tuning section and write down how many training pairs it used and how much Recall improved.</li>
+ </ol>
+ <div class="foot">git commit -m "genai ch05: distance metrics, batched semantic search, retrieval metrics, triplet + MNRL losses, hard negative miner"</div>
+ <div class="chnav"><a class="btn" href="/genai/ch04/">← Prompt engineering</a><a class="btn pri" href="/genai/ch06/">Next: RAG →</a></div>
+</div></section>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const KEYPREFIX = "genai-ch05-";
+/* ---------- hero: embedding map ---------- */
+{
+  const docs = [["Refund policy",[4.2,0.5]],["Return a damaged item",[3,2.5]],["Shipping times",[0.8,4.4]],["Track my parcel",[-2,3.4]],["Careers at our company",[-4.5,-1]],["Holiday calendar",[-2.2,-3.6]],["SALE!!! 70% off everything",[8,6.2]]];
+  let q = [3, 1.1], drag = false;
+  const W = 420, H = 340, S = 26, ox = 170, oy = 200;
+  const toS = p => [ox + p[0] * S, oy - p[1] * S];
+  const nrm = v => { const l = Math.hypot(...v); return l ? v.map(x => x / l) : v; };
+  function score(a, b, m){
+    if (m === "cos") return (a[0]*b[0]+a[1]*b[1]) / (Math.hypot(...a) * Math.hypot(...b) || 1);
+    if (m === "dot") return a[0]*b[0]+a[1]*b[1];
+    return Math.hypot(a[0]-b[0], a[1]-b[1]);
+  }
+  function draw(){
+    const m = $("emMetric").value, norm = $("emNorm").checked;
+    const P = docs.map(([n, v]) => [n, norm ? nrm(v) : v]), Q = norm ? nrm(q) : q;
+    const sc = P.map(([n, v]) => [n, score(Q, v, m)]);
+    sc.sort((a, b) => m === "l2" ? a[1] - b[1] : b[1] - a[1]);
+    const top = new Set(sc.slice(0, 3).map(s => s[0]));
+    let s = `<line class="grid" x1="0" x2="${W}" y1="${oy}" y2="${oy}"/><line class="grid" y1="0" y2="${H}" x1="${ox}" x2="${ox}"/>`;
+    if (norm) s += `<circle cx="${ox}" cy="${oy}" r="${S}" fill="none" stroke="var(--mut)" stroke-dasharray="3 3"/>`;
+    const [qx, qy] = toS(Q);
+    s += `<line x1="${ox}" y1="${oy}" x2="${qx}" y2="${qy}" stroke="var(--yi)" stroke-width="1.5" stroke-dasharray="4 3"/>`;
+    for (const [n, v] of P) {
+      const [x, y] = toS(v), on = top.has(n);
+      s += `<line x1="${ox}" y1="${oy}" x2="${x}" y2="${y}" stroke="var(--line)"/><circle cx="${x}" cy="${y}" r="${on ? 7 : 5}" fill="${on ? "var(--ink)" : "var(--pl)"}" stroke="var(--ink)"/>`;
+      const lx = Math.min(W - 4, Math.max(4, x + (x > W - 100 ? -11 : 11)));
+      s += `<text x="${lx}" y="${y + 4}" font-size="12" text-anchor="${x > W - 100 ? "end" : "start"}" font-weight="${on ? 700 : 400}">${esc(n)}</text>`;
+    }
+    s += `<circle cx="${qx}" cy="${qy}" r="10" fill="var(--y)" stroke="var(--yi)" stroke-width="2" style="cursor:grab" id="emQ"/><text x="${qx}" y="${qy - 16}" font-size="12" font-weight="700" text-anchor="middle">query</text>`;
+    $("emSvg").innerHTML = s;
+    $("emRank").innerHTML = `<b>Top results by ${m === "cos" ? "cosine (higher = closer)" : m === "dot" ? "dot product (higher = closer)" : "L2 distance (lower = closer)"}</b><ol style="font-size:15px">` +
+      sc.map(([n, v], i) => `<li style="${i < 3 ? "font-weight:700" : "color:var(--mut)"}">${esc(n)} <span class="mono" style="font-size:13px">${v.toFixed(2)}</span></li>`).join("") + "</ol>";
+  }
+  const svg = $("emSvg");
+  const pt = e => { const r = svg.getBoundingClientRect(); return [((e.clientX - r.left) / r.width * W - ox) / S, -((e.clientY - r.top) / r.height * H - oy) / S].map(v => Math.max(-7.5, Math.min(7.5, v))); };
+  svg.addEventListener("pointerdown", e => { drag = true; svg.setPointerCapture(e.pointerId); q = pt(e); draw(); e.preventDefault(); });
+  svg.addEventListener("pointermove", e => { if (drag) { q = pt(e); draw(); } });
+  svg.addEventListener("pointerup", () => drag = false);
+  svg.style.touchAction = "none"; svg.style.cursor = "crosshair";
+  $("emMetric").addEventListener("change", draw); $("emNorm").addEventListener("change", draw);
+  draw();
+}
+
+/* ---------- exercises: editor + Pyodide runner ---------- */
+const store = {
+  get(k){ try { return localStorage.getItem(k); } catch { return null; } },
+  set(k, v){ try { localStorage.setItem(k, v); } catch {} },
+  del(k){ try { localStorage.removeItem(k); } catch {} }
+};
+let pyPromise = null;
+function loadPy(){
+  if (!pyPromise) pyPromise = new Promise((res, rej) => {
+    const base = "https://cdn.jsdelivr.net/pyodide/v0.26.4/full/";
+    const s = document.createElement("script");
+    s.src = base + "pyodide.js";
+    s.onload = () => loadPyodide({ indexURL: base }).then(res, rej);
+    s.onerror = () => rej(new Error("Could not download Python. Run the code on your machine instead (copy it into a .py file)."));
+    document.head.appendChild(s);
+  }).catch(e => { pyPromise = null; throw e; });
+  return pyPromise;
+}
+let busy = false;
+async function runLab(lab){
+  if (busy) return;
+  const ed = lab.querySelector(".ed"), out = lab.querySelector(".out"), st = lab.querySelector(".status");
+  busy = true; out.className = "out show"; out.textContent = "";
+  st.textContent = pyPromise ? "running…" : "loading Python (about 10 MB, first time only)…";
+  let text = "", images = [];
+  let figs = lab.querySelector(".figs");
+  if (!figs) { figs = document.createElement("div"); figs.className = "figs"; out.after(figs); }
+  figs.innerHTML = "";
+  try {
+    const py = await loadPy();
+    st.textContent = "running…";
+    await new Promise(r => setTimeout(r, 20));
+    py.setStdout({ batched: s => { text += s + "\n"; } });
+    py.setStderr({ batched: s => { text += s + "\n"; } });
+    let code = ed.value;
+    const usesAsync = /asyncio\.run\(/.test(code);
+    if (usesAsync) code = code.replace(/^asyncio\.run\(/gm, "await (");
+    if (/^\s*(from|import)\s+(numpy|pandas|pydantic|matplotlib|scipy)/m.test(code)) { st.textContent = "loading libraries (first time only)…"; await py.loadPackagesFromImports(code); st.textContent = "running…"; }
+    py.runPython("import warnings; warnings.filterwarnings('ignore', category=DeprecationWarning)");
+    const ns = py.globals.get("dict")();
+    py.runPython(`import os, sys
+os.environ.setdefault("MPLBACKEND", "Agg")
+if "matplotlib.pyplot" in sys.modules:
+    sys.modules["matplotlib.pyplot"].close("all")
+__images__ = []
+def show(fig):
+    import io, base64
+    buf = io.BytesIO()
+    fig.savefig(buf, format="png", dpi=100)
+    __images__.append(base64.b64encode(buf.getvalue()).decode())
+`, { globals: ns });
+    try {
+      if (usesAsync) await py.runPythonAsync(code, { globals: ns }); else py.runPython(code, { globals: ns });
+      out.classList.add(text.includes("✅") ? "ok" : "show");
+    } catch (e) {
+      const lines = String(e.message).split("\n").filter(l => !l.includes("/lib/python3") || l.includes("<exec>"));
+      const tb = lines.filter(l => !/_pyodide|pyodide\/|^\s+\^+$|\.run\(globals|coroutine = eval/.test(l)).slice(-14).join("\n");
+      text += "\n" + tb.replace(/File "<exec>"/g, "your code");
+      out.classList.add("err");
+    } finally {
+      const im = ns.get("__images__");
+      if (im) { images = im.toJs(); im.destroy(); }
+      ns.destroy();
+    }
+    st.textContent = out.classList.contains("err") ? "not yet: read the last line of the error" : (text.includes("✅") ? "passed" : "ran");
+  } catch (e) {
+    text = e.message; st.textContent = ""; out.classList.add("err");
+  }
+  out.textContent = text.trim() || "(no output)";
+  for (const b64 of images) { const img = new Image(); img.src = "data:image/png;base64," + b64; img.alt = "Figure drawn by your code"; figs.appendChild(img); }
+  busy = false;
+}
+async function copyText(btn, txt){
+  try { await navigator.clipboard.writeText(txt); btn.textContent = "Copied"; }
+  catch { btn.textContent = "Select and copy manually"; }
+  setTimeout(() => btn.textContent = btn.dataset.l, 1500);
+}
+for (const lab of document.querySelectorAll(".lab[data-id]")) {
+  const id = lab.dataset.id, ed = lab.querySelector(".ed"), key = KEYPREFIX + id;
+  const orig = ed.value;
+  const saved = store.get(key); if (saved) ed.value = saved;
+  const fit = () => { ed.style.height = "auto"; ed.style.height = Math.min(ed.scrollHeight + 4, 640) + "px"; };
+  fit();
+  ed.addEventListener("input", () => { store.set(key, ed.value); fit(); });
+  ed.addEventListener("keydown", e => {
+    if (e.key === "Tab" && !e.shiftKey) { e.preventDefault(); ed.setRangeText("    ", ed.selectionStart, ed.selectionEnd, "end"); store.set(key, ed.value); }
+    if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); runLab(lab); }
+  });
+  lab.querySelector(".run").addEventListener("click", () => runLab(lab));
+  lab.querySelector(".reset").addEventListener("click", () => { ed.value = orig; store.del(key); fit(); lab.querySelector(".out").className = "out"; lab.querySelector(".status").textContent = ""; });
+  const cb = lab.querySelector(".copy"); cb.addEventListener("click", () => copyText(cb, ed.value));
+  const sb = lab.querySelector(".copysol"); sb.addEventListener("click", () => copyText(sb, lab.querySelector(".sol code").textContent));
+}
+
+}
+</script>
+<script src="/assets/site.js" defer></script>
+</body></html>

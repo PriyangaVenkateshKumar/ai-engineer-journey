@@ -1,0 +1,354 @@
+<section class="band">
+ <div class="wrap">
+  <div class="meta"><span>Beyond text · Chapter 7 of 9</span><span>core path about 3 hours · everything about 6 hours</span><span>5 tested exercises</span></div>
+  <h1>Diffusers in production: the brief-to-render playbook</h1>
+  <p>Chapter 6 took the machine apart. This chapter runs it like a studio would: load models safely, pick the right engine for the job (SD 1.5, SDXL, Turbo or a 2026 flagship), give it a house style without retraining everything, turn every knob one at a time with numbers, make every render reproducible, and finish a real client ticket end to end. The running example is still Larkspur Staging, now with <b>Job #114</b>: remove luggage from a hotel photo, restage a dated room, and deliver a print-ready poster with an audit trail.</p>
+  <p class="src">Built from <b>Agentic AI 26 · Diffusion models best practices, Parts 5–9 and the wrap</b>: what diffusers is (models, schedulers, pipelines, loaders), the first-render levers, best-practice loading, the memory and speed toolbox, call-level features, Larkspur's deploy checklist, SDXL and its fp16 VAE bug, Turbo and ADD, the 2026 open-weights map, UNet → DiT and flow matching, checkpoints vs LoRA vs embeddings and the decision table, prompt anatomy, the 77-token window, step tiers, the scheduler cheat sheet, the fine print on seeds, Job #114 (inpainting, strength, x4 upscaling, sidecars) and the "three organs" wrap. Extra material added: a render bill model, LoRA parameter maths, a config linter, a reproducibility checker and the paste-back rule.</p>
+  <div class="fig" aria-label="Render bill calculator">
+   <div style="padding:14px 14px 0"><div class="ctl">
+    <div><label for="rbM">Model</label><select id="rbM" class="sel"><option value="sd15">SD 1.5 (×1, 512²)</option><option value="sdxl" selected>SDXL (×3, 1024²)</option><option value="sd-turbo">SD-Turbo (×1, 512²)</option><option value="sdxl-turbo">SDXL-Turbo (×3, 512²)</option></select></div>
+    <div><label for="rbS">Steps: <span id="rbSv"></span></label><input type="range" id="rbS" min="1" max="60" step="1" value="25"></div>
+    <div><label for="rbG">Guidance: <span id="rbGv"></span></label><input type="range" id="rbG" min="0" max="15" step="0.5" value="7"></div>
+    <div><label for="rbR">Side (px)</label><select id="rbR" class="sel"><option value="512">512</option><option value="768">768</option><option value="1024" selected>1024</option><option value="1536">1536</option><option value="1000">1000 (not ÷ 8)</option></select></div>
+    <div><label for="rbN">Images per month: <span id="rbNv"></span></label><input type="range" id="rbN" min="100" max="50000" step="100" value="2000"></div>
+    <div><label for="rbP">GPU $ per hour</label><select id="rbP" class="sel"><option value="0.5">0.50</option><option value="1.2" selected>1.20</option><option value="2.5">2.50</option><option value="4">4.00</option></select></div>
+   </div></div>
+   <div id="rbSvg" style="padding:6px 14px"></div>
+   <div class="kv" id="rbOut"></div>
+   <div class="rd" id="rbRead"></div>
+   <div class="cap">Cost of one render ≈ steps × UNet passes (2 with guidance above 1) × model size × image area. The model multipliers and 0.04 GPU-seconds per unit are rough, illustrative inputs; measure your own hardware and plug them into Exercise g2.</div>
+  </div>
+ </div>
+</section>
+<div class="tocwrap"><nav class="toc" aria-label="Sections"><a href="#p1">1 · Diffusers, properly</a><a href="#p2">2 · SDXL and Turbo</a><a href="#p3">3 · The 2026 map</a><a href="#p4">4 · House style</a><a href="#p5">5 · The playbook</a><a href="#p6">6 · Seeds and sidecars</a><a href="#p7">7 · Job #114</a><a href="#p8">8 · Three organs</a><a href="#vids">Videos</a><a href="#quiz">Quick check</a><a href="#lab">Lab</a></nav></div>
+
+<section class="band alt" id="p1"><div class="wrap">
+ <h2>1 · Diffusers, properly</h2>
+ <p>The 🤗 diffusers library is small: <b>two kinds of part, and one thing built out of them</b>.</p>
+<pre>diffusers
+├─ the PARTS
+│  ├─ models       things that HAVE weights: neural networks you call on a tensor
+│  │               UNet2DModel · UNet2DConditionModel · AutoencoderKL
+│  └─ schedulers   things with NO weights: a noise table and a formula
+│                  DDPMScheduler · DDIMScheduler · DPMSolverMultistepScheduler
+└─ the ASSEMBLY
+   └─ pipelines    model(s) + ONE scheduler + the for-loop, behind __call__
+      │            DDPMPipeline · StableDiffusionPipeline · …Img2Img · …XL · …Inpaint
+      └─ loaders   NOT a fourth kind of object: extra METHODS mixed into a pipeline
+                   .load_lora_weights · .load_textual_inversion · .from_single_file</pre>
+ <p>The one structural idea to hold on to: <b>a pipeline is a model plus a scheduler plus the loop that runs them</b>. Everything else is a question of <i>which</i> model and <i>which</i> scheduler.</p>
+ <div class="net"><b>.NET bridge</b>Models are your EF Core entities with state (the weights); schedulers are stateless static helpers; a pipeline is a service class composed by dependency injection with a single <code>Execute()</code>; loaders are extension methods that bolt new capabilities onto an existing instance.</div>
+ <h3>Every argument of the first render is a lever</h3>
+ <div class="scroll"><table class="stack"><thead><tr><th>Lever</th><th>Meaning</th><th>Where it's explained</th></tr></thead><tbody>
+  <tr><td><code>stable-diffusion-v1-5</code></td><td>which pre-trained model</td><td>Ch 6 §6, this chapter §2–3</td></tr>
+  <tr><td><code>torch_dtype</code> / <code>variant="fp16"</code></td><td>half-precision loading</td><td>below</td></tr>
+  <tr><td><code>prompt</code></td><td>the brief</td><td>§5</td></tr>
+  <tr><td><code>negative_prompt</code></td><td>the anti-brief</td><td>Ch 6 §7, §5</td></tr>
+  <tr><td><code>num_inference_steps</code></td><td>how many denoising steps</td><td>Ch 6 §5, §5</td></tr>
+  <tr><td><code>guidance_scale</code></td><td>how hard to obey the brief</td><td>Ch 6 §7, §5</td></tr>
+  <tr><td><code>generator</code> (seed)</td><td>reproducibility</td><td>§6</td></tr>
+ </tbody></table></div>
+ <h3>Best-practice loading, line by line</h3>
+<pre>StableDiffusionPipeline.from_pretrained(
+    "stable-diffusion-v1-5/stable-diffusion-v1-5",
+    torch_dtype=torch.float16,   # half the memory, about 2× speed on GPU/MPS; quality loss ≈ nil
+    variant="fp16",              # download the fp16 FILES (half the bytes on disk)
+    use_safetensors=True,        # tensors-only format: no pickle, no code execution on load
+    revision="&lt;sha&gt;",            # pin the exact weights, forever
+    safety_checker=None,         # a DECISION: skips a ~600 MB NSFW classifier; document it,
+)                                #   and keep it ON for user-facing products</pre>
+ <ul>
+  <li><b>Pin things.</b> Package versions, and for the "enterprise" tier, the model <b>revision</b>. The Hub resolves <code>main</code> to a commit sha; a pinned sha is byte-stable forever.</li>
+  <li><b><code>HF_HUB_OFFLINE=1</code> in production.</b> Deploys must not depend on a Hub outage, and model updates should be deliberate.</li>
+  <li><b><code>AutoPipelineForText2Image</code></b> reads the checkpoint's <code>model_index.json</code> and picks the right class: handy when a checkpoint might be SD, SDXL or something newer.</li>
+  <li><b>Never load <code>.ckpt</code> pickles from strangers.</b> safetensors exists because model files were an arbitrary-code-execution vector.</li>
+  <li><b>Components are reusable.</b> <code>AutoPipelineForImage2Image.from_pipe(pipe15)</code> re-wraps the same weight objects into another task's pipeline for <b>0 extra bytes</b>. The capstone does exactly this.</li>
+  <li><b>Schedulers swap for free</b>: <code>pipe.scheduler = SomeScheduler.from_config(pipe.scheduler.config)</code>. No download, no reload, no GPU transfer.</li>
+ </ul>
+ <h3>The memory and speed toolbox</h3>
+ <div class="scroll"><table class="stack"><thead><tr><th>Helper</th><th>What it does</th><th>When you need it</th></tr></thead><tbody>
+  <tr><td><code>pipe.enable_attention_slicing()</code></td><td>attention in chunks</td><td>Apple MPS under 64 GB; big resolutions</td></tr>
+  <tr><td><code>pipe.enable_vae_slicing()</code> / <code>enable_vae_tiling()</code></td><td>decode in chunks or tiles</td><td>large batches; 2K–4K decodes</td></tr>
+  <tr><td><code>pipe.enable_model_cpu_offload()</code></td><td>park idle components in system RAM</td><td>CUDA cards with 6–12 GB VRAM</td></tr>
+  <tr><td><code>pipe.enable_sequential_cpu_offload()</code></td><td>extreme offload, slow</td><td>4 GB VRAM emergencies</td></tr>
+  <tr><td><code>torch.compile(pipe.unet)</code></td><td>kernel fusion, about 5–50% faster</td><td>CUDA, long-running services</td></tr>
+  <tr><td>fp16 / bf16 dtypes</td><td>half memory, about 2× speed</td><td>everywhere it doesn't produce NaNs (see §2)</td></tr>
+ </tbody></table></div>
+ <p>A 128 GB Mac needs none of them; an 8 GB laptop needs half the table. The skill is knowing they're <b>one line each</b>, so hardware problems stay config problems. Exercise g1 turns this table into a function.</p>
+ <p>Two call-level features people discover months too late:</p>
+ <ul>
+  <li><b><code>num_images_per_prompt=N</code> with a list of N generators</b> renders N images in one batched pass, each with its own seed: a contact sheet in one call.</li>
+  <li><b><code>callback_on_step_end=fn</code></b> fires after every <code>scheduler.step()</code>: the official hook into the loop. Live previews, early abort (<code>pipe._interrupt = True</code>) or edits to the latents mid-walk.</li>
+ </ul>
+ <div class="prod"><b>Larkspur's deploy checklist</b>Pin package versions and model revisions · safetensors only · <code>HF_HUB_OFFLINE=1</code> after warm-up · decide <code>safety_checker</code> deliberately · log every render's params (the sidecar, §6) · budget steps per product tier · watermark and disclose per market rules.</div>
+ <div class="recap"><h4>Recap</h4><ul><li>Pipeline = model(s) + scheduler + loop.</li><li>Load with fp16, safetensors, a pinned revision, offline mode.</li><li>Memory problems are one-line config changes.</li></ul></div>
+</div></section>
+
+<section class="band" id="p2"><div class="wrap">
+ <h2>2 · The flagships: SDXL and Turbo</h2>
+ <p>SD 1.5 (2022) is the teaching skeleton: small, open, hackable. Larkspur's deliverables ship on bigger engines. <b>SDXL (2023)</b> is the same anatomy from Chapter 6, upgraded where it hurt:</p>
+ <div class="scroll"><table class="stack"><thead><tr><th></th><th>SD 1.5</th><th>SDXL base</th></tr></thead><tbody>
+  <tr><td>UNet</td><td>860M</td><td><b>2.6B</b></td></tr>
+  <tr><td>Text encoders</td><td>1 × CLIP-L (123M)</td><td><b>CLIP-L + OpenCLIP-bigG</b> (about 1.7B in total): a richer reading of the brief</td></tr>
+  <tr><td>Native canvas</td><td>512²</td><td><b>1024²</b></td></tr>
+  <tr><td>Extra conditioning</td><td>none</td><td>micro-conditioning on original size, crop and target size (fewer awkward crops)</td></tr>
+  <tr><td>Famous gotcha</td><td>none</td><td>fp16 VAE NaNs → <b>solid black images</b></td></tr>
+ </tbody></table></div>
+ <div class="trap"><b>War story: the black images</b>The original SDXL VAE overflows in fp16, a number becomes NaN ("not a number"), and the decoded image is solid black. The community fix, <code>madebyollin/sdxl-vae-fp16-fix</code>, is a drop-in replacement VAE, installed by passing <code>vae=AutoencoderKL.from_pretrained("madebyollin/sdxl-vae-fp16-fix", torch_dtype=torch.float16)</code> to <code>from_pretrained</code>. Pipelines are assemblies; components swap.</div>
+ <p>SDXL also accepts a second brief, <code>prompt_2</code>, which feeds the big OpenCLIP encoder separately (terse tags for one, flowing art direction for the other). Pass only <code>prompt</code> and both encoders get the same text.</p>
+ <h3>Turbo models: one step</h3>
+ <p><b>SD-Turbo and SDXL-Turbo (2023)</b> are <b>distilled</b>: a student is trained to reproduce in <i>one</i> step what the 25-step teacher makes. Two networks supervise it: the teacher's output, and a <b>discriminator</b>, a classifier trained alongside whose only job is to say "real photo or generated?". The technique is <b>ADD</b>, adversarial diffusion distillation.</p>
+ <ul>
+  <li><code>num_inference_steps=1</code>: the walk is one stop long.</li>
+  <li><code>guidance_scale=0.0</code>: <b>CFG is off</b>. Obedience was baked into the student, and CFG's second UNet pass would double the cost of a model whose whole selling point is cost.</li>
+ </ul>
+ <div class="worked"><h4>Worked example: Turbo vs SDXL proof (Exercise g2)</h4>
+ <ol>
+  <li>SDXL proof: 25 steps × 2 passes = 50 UNet calls; × 3 (bigger UNet) × 4 (1024² is 4× the area of 512²) = <b>600 units</b>.</li>
+  <li>SD-Turbo thumbnail: 1 step × 1 pass × 1 × 1 = <b>1 unit</b>.</li>
+  <li>That's 600× cheaper per image. Turbo gives 512 px, less prompt nuance and occasional mush: perfect for live sales-call thumbnails, never for a final render.</li>
+ </ol></div>
+ <div class="recap"><h4>Recap</h4><ul><li>SDXL: 2.6B UNet, two text encoders, 1024² native.</li><li>Black images in fp16 → swap in the fixed VAE.</li><li>Turbo: 1 step, guidance 0, for previews.</li></ul></div>
+</div></section>
+
+<section class="band alt" id="p3"><div class="wrap">
+ <h2>3 · The 2026 open-weights map</h2>
+ <p>What Larkspur evaluates this quarter. Asterisk = gated on Hugging Face and/or restricted terms: legal review before commercial use.</p>
+ <div class="scroll"><table class="stack"><thead><tr><th>Model</th><th>Year</th><th>Core generator</th><th>Text encoders</th><th>Licence</th><th>Runs on</th><th>Verdict for Larkspur</th></tr></thead><tbody>
+  <tr><td>SD 1.5</td><td>2022</td><td>0.86B UNet</td><td>CLIP-L</td><td>OpenRAIL-M</td><td>any laptop</td><td>iteration and teaching</td></tr>
+  <tr><td>SDXL</td><td>2023</td><td>2.6B UNet</td><td>2 × CLIP</td><td>OpenRAIL++</td><td>8 GB+ GPU or Mac</td><td><b>today's workhorse</b></td></tr>
+  <tr><td>SD 3.5 Medium / Large</td><td>2024</td><td>2.5B / 8B <b>MMDiT</b></td><td>2 × CLIP + <b>T5-XXL</b></td><td>Stability Community*</td><td>10–24 GB</td><td>text-in-image, gated</td></tr>
+  <tr><td>FLUX.1 schnell / dev</td><td>2024</td><td>12B rectified-flow DiT</td><td>CLIP + T5</td><td>Apache / non-commercial*</td><td>24 GB (less if quantized)</td><td>quality ceiling, licence care</td></tr>
+  <tr><td>FLUX.2 dev / Klein</td><td>2025</td><td><b>32B</b> rectified flow (Klein: 9B / 4B)</td><td>VLM-based</td><td>non-commercial* / Apache VAE</td><td>24 GB+ quantized</td><td>multi-reference editing</td></tr>
+  <tr><td>Qwen-Image</td><td>2025</td><td>20B MMDiT</td><td>Qwen2.5-VL</td><td><b>Apache 2.0</b></td><td>24 GB+</td><td>best open text rendering</td></tr>
+  <tr><td>HunyuanImage 3.0</td><td>2025</td><td>about 80B MoE</td><td>built-in LLM</td><td>community*</td><td>multi-GPU</td><td>watch, not adopt</td></tr>
+  <tr><td>Sana</td><td>2024–25</td><td>0.6–4.8B linear DiT</td><td>small LLM</td><td>non-commercial*</td><td>8 GB laptop</td><td>speed experiments</td></tr>
+ </tbody></table></div>
+ <h3>Two architecture shifts to have opinions about</h3>
+ <ol>
+  <li><b>UNet → DiT / MMDiT.</b> The new flagships replace the convolutional UNet with transformer blocks over latent <b>patches</b> (exactly the patch idea from Chapter 5). In MMDiT ("multi-modal DiT"), image tokens and text tokens attend to each other jointly instead of through one-way cross-attention. It scales better, and text inside images finally works. Latents, schedulers, CFG and LoRA all carry over unchanged.</li>
+  <li><b>DDPM-style noise → flow matching.</b> Instead of predicting noise along a curved schedule, these models predict a <b>velocity</b>: the direction from noise to image along a straight path. Same contract as Chapter 6 ("predict the correction"), straighter route, fewer steps. DDIM was the first step down that road.</li>
+ </ol>
+ <div class="kid"><b>Like you're ten</b>Old models walked home from school along a curvy street, checking the map at every corner. Flow-matching models learned the straight-line shortcut across the park, so they need fewer map checks (steps) to get home.</div>
+ <p><b>Why still learn on SD 1.5 and SDXL?</b> Fully open, fits any hardware, and the concepts are the durable part. Swap the generator; keep the mental model.</p>
+ <div class="recap"><h4>Recap</h4><ul><li>Check the licence column before the quality column.</li><li>DiT/MMDiT replace the UNet; flow matching replaces noise prediction.</li><li>Everything else you learned carries over.</li></ul></div>
+</div></section>
+
+<section class="band" id="p4"><div class="wrap">
+ <h2>4 · House style: checkpoints, LoRA and embeddings</h2>
+ <p>New client requirement: <i>"Every Larkspur render should feel like Larkspur."</i> Prompting alone drifts. The ecosystem's answer comes in three sizes:</p>
+<pre> CHECKPOINT  (~2–7 GB)     every weight re-baked          a different ARTIST
+ LORA        (~20–300 MB)  low-rank nudge on attention    a STYLE the artist can wear
+ EMBEDDING   (~4–100 KB)   one new word for CLIP          a WORD in the artist's vocabulary</pre>
+ <h3>Checkpoints</h3>
+ <p>The notebook loads <b>DreamShaper 8</b>, a popular community full checkpoint: SD 1.5's exact architecture with retrained taste. It ships as a single <code>.safetensors</code> file (the Civitai convention), so it needs the third loading grammar: <code>StableDiffusionPipeline.from_single_file(path)</code>. Same prompt, same seed, same scheduler: a different photographer showed up.</p>
+ <ul>
+  <li><b>safetensors or walk away.</b> The old <code>.ckpt</code> format is a Python pickle: arbitrary code execution on load. Community files are where this bites.</li>
+  <li><b>"pruned" / "EMA-only"</b> = slimmed for inference. Training keeps a smoothed (EMA, exponential moving average) copy of the weights alongside the live ones; to render you only need one set.</li>
+  <li>Checkpoints are heavy to store, slow to swap, and they fork your quality baseline. Treat a checkpoint change like a <b>vendor</b> change.</li>
+ </ul>
+ <h3>LoRA in one picture</h3>
+<pre>frozen weight W (d × d)                      W is never modified
+learned:  A (d × r) · B (r × d),  r ≈ 8–64   you train a few % as many parameters
+effective weight  W' = W + α · (A · B)       α = a "scale" knob you set at RUNTIME
+injected into the UNet's attention layers    ← where style and composition live</pre>
+ <div class="worked"><h4>Worked example: how small is a LoRA? (Exercise g3)</h4>
+ <ol>
+  <li>One attention matrix in SD 1.5 is about 768 × 768 = <b>589,824</b> numbers.</li>
+  <li>A rank-8 LoRA adds A (768 × 8) + B (8 × 768) = 6,144 + 6,144 = <b>12,288</b> numbers.</li>
+  <li>12,288 ÷ 589,824 = <b>2.08%</b> of that layer.</li>
+  <li>A LoRA on 140 such matrices at rank 16, stored in fp16 (2 bytes): 140 × 2 × 768 × 16 × 2 = 6,881,280 bytes ≈ <b>6.9 MB</b>. Compare with a 2 GB checkpoint: about 300× smaller.</li>
+  <li>The change A·B has rank at most r. That's the "low-rank" in LoRA: a nudge along a few directions, not a rewrite.</li>
+ </ol></div>
+ <p>Faders, not paint. A LoRA is megabytes, <b>hot-swappable per request</b>, stackable, and trainable on 20–50 house images in under an hour on one GPU.</p>
+ <h3>Textual inversion (embeddings)</h3>
+ <p>Smallest of all: teach CLIP a <b>new word</b>. No UNet changes: gradient descent tunes a single 768-number token vector until it summons a concept. 768 numbers × 4 bytes = <b>3,072 bytes</b>, about 3 KB (the notebook says "about 4 KB" once file headers are counted). <code>pipe.load_textual_inversion(...)</code> adds one token to the tokenizer and one row to the text encoder's embedding table. It works only because the UNet re-reads the brief at every step. The same trick pointed backwards gives <b>negative embeddings</b> (like <code>EasyNegative</code>): "everything that looks amateur" packed into one word for <code>negative_prompt</code>.</p>
+ <h3>The house-style decision table</h3>
+ <div class="scroll"><table class="stack"><thead><tr><th></th><th>Full fine-tune</th><th>Checkpoint (someone's fine-tune)</th><th>DreamBooth</th><th>LoRA</th><th>Embedding (TI)</th></tr></thead><tbody>
+  <tr><td>Size</td><td>GBs</td><td>GBs</td><td>GBs (or LoRA-ized)</td><td><b>MBs</b></td><td><b>KBs</b></td></tr>
+  <tr><td>Training data</td><td>10k+ images</td><td>n/a (download)</td><td>3–20 images</td><td>20–200 images</td><td>3–10 images</td></tr>
+  <tr><td>Training cost</td><td>$$$$</td><td>free</td><td>$</td><td><b>$</b></td><td>¢</td></tr>
+  <tr><td>New subject</td><td>✓</td><td>no</td><td>✓✓ (identity)</td><td>✓</td><td>weak</td></tr>
+  <tr><td>New style</td><td>✓</td><td>✓</td><td>✓</td><td>✓✓</td><td>✓ (soft)</td></tr>
+  <tr><td>Hot-swap per request</td><td>✗</td><td>✗ (reload GBs)</td><td>✗</td><td><b>✓ (and compose)</b></td><td>✓</td></tr>
+  <tr><td>Larkspur uses it for…</td><td>never (yet)</td><td>base engine choice</td><td>a client's furniture line</td><td><b>house style</b></td><td>negatives, quick motifs</td></tr>
+ </tbody></table></div>
+ <p>Rule of thumb: <b>as much as possible in the prompt; a LoRA when the prompt stops being enough; a checkpoint when you're changing artists, not styles.</b> Chapter 9 goes deep on DreamBooth and identity.</p>
+ <div class="net"><b>.NET bridge</b>Checkpoint = a different NuGet package major version (a fork). LoRA = a decorator wrapped around one interface at runtime, swappable per request. Textual inversion = adding one entry to a resource dictionary that the existing code already knows how to look up.</div>
+ <div class="recap"><h4>Recap</h4><ul><li>GB checkpoint, MB LoRA, KB embedding.</li><li>LoRA: W' = W + α·A·B, a few percent of the parameters.</li><li>Prompt first, then LoRA, then checkpoint.</li></ul></div>
+</div></section>
+
+<section class="band alt" id="p5"><div class="wrap">
+ <h2>5 · The brief-to-render playbook (all the knobs, measured)</h2>
+ <p>Larkspur's SOP, the checklist a new hire runs on every job. Method discipline: <b>one brief, one seed, move ONE dial at a time</b>. Dials in order: the prompt → negatives → guidance → steps → the scheduler (one swap, not a sweep) → seed policy.</p>
+ <h3>Prompt anatomy: subject → style → lighting → camera → quality</h3>
+<pre>brief_114 = {
+    "subject":  "master bedroom with a low platform bed and two nightstands",
+    "style":    "japandi, warm minimalism, natural oak and cream linen",
+    "lighting": "soft morning light through sheer curtains",
+    "camera":   "wide angle interior editorial photograph, eye level",
+    "quality":  "high detail, professional color grading",
+}
+NEG_HOUSE = "cluttered, oversaturated, cartoon, illustration, blurry, watermark, text, deformed"</pre>
+ <ul>
+  <li>CLIP reads a prompt more like a <b>bag of concepts</b> than a sentence: presence beats grammar, and earlier tokens carry slightly more weight. Hence comma-separated clauses, subject first.</li>
+  <li><b>Photography vocabulary is control vocabulary.</b> "editorial photograph", "eye level", "soft morning light" activate coherent bundles from the training captions. In interior work, the lighting clause is the highest-leverage line.</li>
+  <li><b>Skip incantations.</b> "8k masterpiece best quality" is folklore from other models' training data. Test tags on <i>your</i> model before adopting them.</li>
+  <li><b>Prompts are assets.</b> Version brief templates like code. Exercise g4 builds <code>build_prompt</code>.</li>
+  <li><b>The 77-token window</b> (Chapter 6): CLIP reads 75 prompt tokens; the rest are silently dropped. The notebook proves it with the tokenizer's <code>truncation=True, max_length=77</code>.</li>
+ </ul>
+ <p>In the notebook, the lazy brief "a nice bedroom" and the structured brief, same seed 114, produce visibly different quality: structure is the cheapest improvement you'll ever make.</p>
+ <h3>Guidance and steps</h3>
+ <p>Guidance 6–8 is the working range (Chapter 6 §7). For steps, read the strip like an accountant: <b>4 steps is mush, 20–30 is the plateau</b> with a modern scheduler, and 50 pays double for a rounding-error improvement. Larkspur's tiers:</p>
+ <div class="scroll"><table class="stack"><thead><tr><th>Tier</th><th>Steps</th><th>Used for</th></tr></thead><tbody>
+  <tr><td>thumbnail</td><td>12</td><td>sales-call previews (or Turbo at 1 step)</td></tr>
+  <tr><td>proof</td><td>25</td><td>client proofs</td></tr>
+  <tr><td>print</td><td>40+</td><td>final print only</td></tr>
+ </tbody></table></div>
+ <h3>The scheduler cheat sheet (SD 1.5 and SDXL alike)</h3>
+ <div class="scroll"><table class="stack"><thead><tr><th>Scheduler</th><th>Family</th><th>Character</th><th>Grab it when</th></tr></thead><tbody>
+  <tr><td>PNDM</td><td>legacy</td><td>the 2022 shipping default; fine, dated</td><td>never on purpose</td></tr>
+  <tr><td>DDIM</td><td>deterministic</td><td>the original fast walk; clean, slightly soft</td><td>interpolations, papers</td></tr>
+  <tr><td>Euler</td><td>deterministic</td><td>crisp, reliable, simple</td><td>good default #2</td></tr>
+  <tr><td>Euler <b>a</b>ncestral</td><td><b>stochastic</b></td><td>re-injects noise each step: more creative variance; changing steps changes the image</td><td>exploration</td></tr>
+  <tr><td><b>DPM++ 2M Karras</b></td><td>deterministic</td><td>best quality at ≤ 25 steps; the community favourite</td><td><b>house default</b></td></tr>
+  <tr><td>UniPC</td><td>deterministic, fast</td><td>5–10 step specialist</td><td>speed experiments</td></tr>
+ </tbody></table></div>
+ <div class="trap"><b>Trap: ancestral samplers and "same seed"</b>An ancestral (or SDE) sampler draws fresh random numbers at every step, like DDPM. "Same seed" only reproduces if <i>every other setting</i> matches too, including the step count. Teams get bitten when someone changes 25 → 30 steps and the composition changes completely.</div>
+ <div class="worked"><h4>Worked example: the condensed playbook as numbers</h4>
+ <ol>
+  <li>Structured prompt + curated negative.</li>
+  <li>Guidance 7 → 2 UNet passes per step.</li>
+  <li>25 steps of DPM++ 2M Karras → 50 UNet calls.</li>
+  <li>A contact sheet of 4 seeds in one batched call (4 generators) → 200 UNet calls of work, one round-trip.</li>
+  <li>Sidecar everything (next section).</li>
+ </ol></div>
+ <div class="recap"><h4>Recap</h4><ul><li>Subject → style → lighting → camera → quality.</li><li>Guidance 6–8, 25 steps of DPM++ 2M Karras.</li><li>Ancestral samplers break "same seed" when anything changes.</li></ul></div>
+</div></section>
+
+<section class="band" id="p6"><div class="wrap">
+ <h2>6 · Seeds, sidecars and the fine print on reproducibility</h2>
+ <p>A seed pins the <b>starting noise</b>. The image is a function of everything:</p>
+<pre>image = f(noise(seed), prompt, negative, steps, guidance, scheduler, model, revision, width, height)</pre>
+ <p>Change any input and the guarantee is gone, which is why the sidecar stores all of them plus library versions:</p>
+<pre>def save_out(img, name, **params):
+    img.save(OUT / f"{name}.png")
+    (OUT / f"{name}.json").write_text(json.dumps({**params, "versions": VERSIONS}, indent=2))
+    return img</pre>
+ <ul>
+  <li><b>Bit-identity holds on the same device class with the same versions.</b> CUDA vs MPS vs CPU, or a diffusers/torch upgrade, can shift pixels subtly (same scene, different grain). So Larkspur archives the sidecar <i>and</i> the PNG: the params to regenerate, the pixels as ground truth.</li>
+  <li><b>Generators live on the CPU</b> even when the model runs on a GPU: <code>torch.Generator("cpu").manual_seed(114)</code>. Each device has its own random-number generator, so seed 114 on <code>cpu</code> and on <code>mps</code> are different numbers. CPU is the most portable, and it's the documented pattern for Apple silicon.</li>
+  <li>Galleries like Civitai share seed + params for the same reason: it's the community's version of the sidecar habit.</li>
+ </ul>
+ <div class="kid"><b>Like you're ten</b>A seed is the page number in a giant book of random scribbles. If you and your friend open the same page and follow the same recipe card exactly, you draw the same picture. Change one word on the recipe card, or use a different edition of the book (another device or version), and the pictures drift apart.</div>
+ <p>Exercise g4 builds the check that answers "should these two renders match?": <i>different inputs</i>, <i>pixels may shift</i> (same inputs, different device or versions) or <i>bit-identical</i>.</p>
+ <div class="net"><b>.NET bridge</b>A sidecar is a lock file plus a build manifest: <code>packages.lock.json</code> pins versions, and the JSON pins every argument. Reproducible builds need both, plus the same SDK, which is the "same device class" rule.</div>
+ <div class="recap"><h4>Recap</h4><ul><li>Seed pins noise, not the image.</li><li>Store params + versions + the PNG.</li><li>CPU generators for portable seeds.</li></ul></div>
+</div></section>
+
+<section class="band alt" id="p7"><div class="wrap">
+ <h2>7 · Capstone: Job #114, end to end</h2>
+ <p>The ticket from the account manager:</p>
+ <div class="worked"><h4>Job #114: Hillside Suites (boutique hotel)</h4>
+ <ol>
+  <li>The photographer left <b>luggage in the fireplace shot</b> (room B): remove it.</li>
+  <li>Room A photographs <i>dated</i>. Restage toward the approved <b>warm Japandi</b> concept (seed 115), keeping the room's geometry.</li>
+  <li>Deliver a <b>print-ready detail</b> for the lobby poster.</li>
+  <li>Package: before/after contact sheet + the params sidecar (their brand team re-orders).</li>
+ </ol>
+ <p>Photos: real rooms from Wikimedia Commons (A © Tess Mattew, CC BY-SA 4.0; B © jjmusgrove, CC BY 2.0).</p></div>
+ <h3>Task 1: inpainting, and the mask is scope</h3>
+ <p>The one new pipeline is <b>inpainting</b>: SD 1.5's sibling checkpoint, fine-tuned for masked edits. Its UNet reads <b>9 input channels</b> instead of 4: the noisy latent (4) + the mask (1) + the masked photo's latent (4). In plain English: "dream only inside the hole, and agree with everything outside it." The call takes <code>image</code> and <code>mask_image</code> (white = repaint, black = keep).</p>
+ <div class="trap"><b>Gotcha: the model dreams to the edge of its scope</b>The notebook's first attempt uses a lazy rectangle that spills over the TV cabinet, with a prompt saying "fireplace hearth". The model, perfectly reasonably, turns the television into a fireplace. Inside the mask, <i>anything the prompt suggests can happen anywhere the mask allows</i>.</div>
+ <p>Fix both halves of the contract:</p>
+ <ul>
+  <li><b>Mask hygiene.</b> Cover all the luggage (including the purse the first mask missed) with a margin, and <i>nothing you love</i>. In production the mask comes from a segmentation model (SAM, or the ones in Chapter 8) or a human lasso, feathered at the edges.</li>
+  <li><b>Prompt the replacement, not the removal.</b> Describe what should <i>be</i> there ("stone fireplace with black metal fire screen, empty hearth, clean bench seat") and park the removals in the negative ("fire, flames, smoke, luggage, bags, backpack, clutter"). The model paints nouns, not absences.</li>
+ </ul>
+ <p>Two honest observations: the model kept a <b>warm glow in the firebox</b> despite the negative, because the surrounding tungsten lighting is strong evidence and the model votes with the evidence; Larkspur accepts it as a staging upgrade. And everything outside the mask is meant to be untouched. In practice the VAE round trip shifts outside pixels very slightly, so production code <b>pastes the original back</b> outside the mask (Exercise g5). Then when legal asks "what did the AI change?", the mask <i>is</i> the answer. Archive it in the sidecar.</p>
+ <h3>Task 2: img2img, where strength is the forward process in a suit</h3>
+ <p><code>strength=0.55</code> means "noise the photo 55% of the way to static (t ≈ 0.55 × 1,000 = 550), then denoise back with the new brief". It's Chapter 6's one-line formula used as a product feature.</p>
+ <div class="worked"><h4>Worked example: the strength ladder (Exercise g5)</h4>
+ <ol>
+  <li>30 steps at strength 0.55: diffusers runs int(30 × 0.55) = int(16.5) = <b>16</b> denoising steps, starting from t ≈ 550.</li>
+  <li><b>0.3</b> → same furniture, new mood (safe for listings: geometry is evidence).</li>
+  <li><b>0.55</b> → new furnishings, same bones: the virtual-staging sweet spot. The account manager picks this one.</li>
+  <li><b>0.75+</b> → the photo becomes a suggestion: concept-board territory.</li>
+ </ol></div>
+ <p>The restage reuses the loaded SD 1.5 weights through <code>AutoPipelineForImage2Image.from_pipe(pipe15)</code>: zero extra memory.</p>
+ <h3>Task 3: the poster, and when not to use generative upscaling</h3>
+ <p><code>stabilityai/stable-diffusion-x4-upscaler</code> is a <b>conditioned</b> diffusion model: Chapter 6's machinery with the low-resolution image riding along as conditioning while noise turns into detail. It takes both a prompt (what kind of detail to invent) and an image.</p>
+ <div class="worked"><h4>Worked example: how big is the poster?</h4>
+ <ol>
+  <li>Crop 384 × 288 around the bed.</li>
+  <li>×4 per side → 1,536 × 1,152 pixels (16× the pixels, and slow).</li>
+  <li>At 300 dpi print quality: 1,536 ÷ 300 = <b>5.1</b> by 1,152 ÷ 300 = <b>3.8</b> inches.</li>
+ </ol></div>
+ <div class="prod"><b>Larkspur policy</b>Generative super-resolution <b>invents plausible texture</b>: perfect for fabric and wood, a liability for faces, logos and text. Generative SR for materials; classical upscalers for anything that is <i>evidence</i>.</div>
+ <h3>Task 4: the deliverable</h3>
+ <p>A proof sheet titled "virtually staged imagery", written to disk, plus a sidecar per asset: task, model, mask rectangle (the audit trail), prompt, negative, steps, guidance, seed, strength and versions.</p>
+ <div class="recap"><h4>Recap</h4><ul><li>Inpaint: 9 channels; the mask is scope; prompt the replacement.</li><li>Strength 0.55 = start at t ≈ 550, run 55% of the steps.</li><li>Generative upscaling for materials, never for evidence.</li></ul></div>
+</div></section>
+
+<section class="band" id="p8"><div class="wrap">
+ <h2>8 · What you actually learned: the three organs</h2>
+ <div class="scroll"><table class="stack"><thead><tr><th>Moment in the job</th><th>The concept behind it</th></tr></thead><tbody>
+  <tr><td>none of it was magic</td><td>one network predicting noise, mse(ε̂, ε)</td></tr>
+  <tr><td>"remove the luggage" worked at all</td><td>masked latents + the 9-channel inpaint UNet</td></tr>
+  <tr><td>strength 0.55 felt predictable</td><td>the forward process and its schedule</td></tr>
+  <tr><td>25–30 steps, DPM++ Karras, no debate</td><td>sampling economics and the scheduler choice</td></tr>
+  <tr><td>the prompt steered composition, not just style</td><td>cross-attention + CFG</td></tr>
+  <tr><td>seed 115 re-rendered the approved look</td><td>determinism + sidecars</td></tr>
+  <tr><td>the poster detail was affordable</td><td>latent diffusion (and its limits → x4 SR)</td></tr>
+  <tr><td>a laptop did all of it</td><td>fp16 loading, component reuse, memory hygiene</td></tr>
+  <tr><td>"make it feel like Larkspur" has three answers</td><td>checkpoint / LoRA / embedding</td></tr>
+  <tr><td>the client trusts the pixels</td><td>disclosure, licences, provenance</td></tr>
+ </tbody></table></div>
+<pre>a COMPRESSOR   (VAE)              makes the room small enough to work in
+a DENOISER     (UNet / DiT)       the only part that learned anything about images
+a READER       (CLIP / T5 / VLM)  turns your words into something the denoiser can attend to
+              + a SCHEDULER, which has no weights and decides the route</pre>
+ <p>Every model in this chapter (SD 1.5, SDXL, Turbo, the inpainter, the upscaler) is some arrangement of those three organs. The 2026 flagships swap organs (a transformer for the UNet, flow matching for noise, a VLM for CLIP), but the assembly is the one you took apart in Chapter 6.</p>
+ <div class="prod"><b>Production lens</b>Credits and licences travel with the work: LSUN Bedrooms (Yu et al. 2015), client photos under CC BY-SA 4.0 and CC BY 2.0, SD 1.5 and inpainting (CreativeML OpenRAIL-M), SDXL (OpenRAIL++), SD-Turbo (Stability AI licence), DreamShaper (Lykon). <i>All AI-modified listing imagery must be disclosed as virtually staged.</i></div>
+</div></section>
+
+<section class="band alt" id="vids"><div class="wrap">
+ <h2>Videos and reading</h2>
+ <ul class="vids">
+  <li><a href="https://huggingface.co/docs/diffusers/quicktour">diffusers docs · Quickstart</a>: models, schedulers and pipelines in a few lines, the same layering as Section 1.</li>
+  <li><a href="https://huggingface.co/docs/diffusers/using-diffusers/loading">diffusers docs · Load pipelines</a>: variants, revisions, safetensors, swapping components and schedulers.</li>
+  <li><a href="https://huggingface.co/docs/diffusers/stable_diffusion">diffusers docs · Basic performance</a>: fp16, schedulers, memory and speed levers, measured.</li>
+  <li><a href="https://huggingface.co/learn/diffusion-course/unit3/1">Hugging Face diffusion course · Unit 3: Stable Diffusion</a>: guidance, img2img and inpainting in Colab.</li>
+  <li>Papers in reading order: <a href="https://arxiv.org/abs/2307.01952">SDXL</a> → <a href="https://arxiv.org/abs/2311.17042">ADD / Turbo</a> → <a href="https://arxiv.org/abs/2106.09685">LoRA</a> → <a href="https://arxiv.org/abs/2208.01618">Textual Inversion</a> → <a href="https://arxiv.org/abs/2212.09748">DiT</a> → <a href="https://arxiv.org/abs/2210.02747">Flow Matching</a>.</li>
+ </ul>
+</div></section>
+
+<section class="band" id="quiz"><div class="wrap quiz">
+ <h2>Quick check</h2>
+ <details><summary>1. Is a "loader" a fourth kind of object in diffusers?</summary><div>No. Loaders are methods mixed into a pipeline (load_lora_weights, load_textual_inversion, from_single_file).</div></details>
+ <details><summary>2. Your SDXL renders come out solid black in fp16. Fix?</summary><div>Swap in the fp16-fixed VAE (madebyollin/sdxl-vae-fp16-fix) via vae= in from_pretrained.</div></details>
+ <details><summary>3. Why does SD-Turbo use guidance 0?</summary><div>Obedience was distilled into the model; CFG would double the cost (2 UNet passes) of a model sold on cost.</div></details>
+ <details><summary>4. A rank-8 LoRA on a 768 × 768 layer trains what share of it?</summary><div>2 × 768 × 8 ÷ 768² = 2.08%.</div></details>
+ <details><summary>5. Client wants the same style on every render, swappable per request. Which tool?</summary><div>A LoRA: MBs, hot-swappable, stackable, trained on 20–200 images.</div></details>
+ <details><summary>6. You changed Euler a from 25 to 30 steps with the same seed. Same composition?</summary><div>Not guaranteed: ancestral samplers draw fresh noise each step, so any setting change changes the image.</div></details>
+ <details><summary>7. Strength 0.55, 30 steps. How many steps run, from which t?</summary><div>int(16.5) = 16 steps, starting around t = 550.</div></details>
+ <details><summary>8. Should you upscale a client's logo with the x4 diffusion upscaler?</summary><div>No. It invents texture; use a classical upscaler for logos, text, faces and evidence.</div></details>
+ <details><summary>9. Legal asks what the AI changed in the declutter shot. What do you show?</summary><div>The mask (archived in the sidecar), and the paste-back guarantees nothing outside it changed.</div></details>
+</div></section>
+
+<section class="band alt" id="lab"><div class="wrap">
+ <h2>Lab: config linter, render bill, LoRA maths, sidecars and Job #114</h2>
+ {{EX:g1}}
+ {{EX:g2}}
+ {{EX:g3}}
+ {{EX:g4}}
+ {{EX:g5}}
+ <h3>Homework (free Colab GPU)</h3>
+ <ol>
+  <li>Load SD 1.5 with the full best-practice call (fp16, safetensors, a pinned revision). Run your g1 linter on the dict you passed.</li>
+  <li>Render the structured brief with seed 114 at 12, 25 and 40 steps on PNDM and on DPM++ 2M Karras. Time each and compare with your g2 bill.</li>
+  <li>Use <code>AutoPipelineForInpainting</code> on any room photo with a sloppy mask, then a careful mask. Paste the original back with g5 and write a g4 sidecar for each.</li>
+ </ol>
+ <div class="foot">git commit -m "media ch07: diffusers loading linter, render bill, LoRA maths and house-style decisions, sidecars and reproducibility, Job #114 strength, paste-back and poster maths"</div>
+ {{FOOTNAV}}
+</div></section>

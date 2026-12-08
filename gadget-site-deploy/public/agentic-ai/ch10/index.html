@@ -1,0 +1,1221 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Agentic AI · 10 · Agentic RAG and GraphRAG</title>
+<meta name="claude:search" content="Chapter 10 of a beginner agentic AI course: agentic RAG where the agent picks retrieval tools, routing between text-to-SQL, vector search and a knowledge graph, GraphRAG with Cypher multi-hop queries, hybrid search with BM25 and reciprocal rank fusion, reranking and document processing. Graph hop explorer and Python exercises.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* VOICE patient teacher, workbook density; simple words, deep content
+   IDEA a lab notebook: every idea is a drawing you can poke, then code you can run
+   PICTURE one live mechanism per chapter (agent loop stepper, router, memory scorer, supervisor)
+   COLOUR white ground, black ink, safety-yellow "you are here" accents, same as Python for AI
+   TYPE Hanken Grotesk + JetBrains Mono
+   LAYOUT nav strip, hero with the live picture, sticky section links, alternating bands */
+
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#1a1a19);--ink:light-dark(#141414,#ecebe6);--mut:light-dark(#5b5b57,#a9a8a1);--pl:light-dark(#d8d8d4,#2c2c2a);--pl2:light-dark(#efefec,#232321);--y:#ffe600;--yi:#141414;--ok:light-dark(#1e7a3c,#6ad08a);--bad:light-dark(#b3261e,#ff8a80);--line:light-dark(#c9c9c4,#3a3a37);--blue:light-dark(#1d4ed8,#8ab4ff)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Hanken Grotesk",system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(28px,4vw,56px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1100px;margin:0 auto}
+.alt{background:var(--pl2)}
+h1{font-size:clamp(34px,5vw,50px);line-height:1.05;letter-spacing:-.02em;margin:.1em 0 .2em;font-weight:700;text-wrap:balance}
+h2{font-size:clamp(24px,3vw,30px);line-height:1.15;letter-spacing:-.01em;margin:0 0 .5em;font-weight:700}
+h3{font-size:19px;margin:1.4em 0 .3em}
+p{margin:.5em 0;max-width:75ch}
+.meta{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;color:var(--mut);font-size:15px}
+code,pre,.mono{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:14px}
+pre{overflow-x:auto;background:var(--pl2);border:1px solid var(--line);border-radius:6px;padding:14px;line-height:1.5;margin:10px 0}
+.alt pre{background:var(--bg)}
+:not(pre)>code{background:var(--pl);padding:1px 5px;border-radius:3px;font-size:.9em;overflow-wrap:anywhere}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(320px,100%),1fr));gap:18px 36px}
+.jb{border-left:4px solid var(--y);background:var(--pl2);padding:10px 14px;margin:12px 0;border-radius:0 6px 6px 0}
+.alt .jb{background:var(--bg)}
+.trap{border-left:4px solid var(--bad);background:var(--pl2);padding:10px 14px;margin:12px 0;border-radius:0 6px 6px 0}
+.alt .trap{background:var(--bg)}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:700}
+td code{white-space:nowrap}
+a{color:inherit;text-decoration-thickness:1px;text-underline-offset:3px}
+ol,ul{padding-left:1.3em}li{margin:.3em 0}
+details{border:1px solid var(--line);border-radius:6px;padding:10px 14px;margin:8px 0;background:var(--bg)}
+summary{cursor:pointer;font-weight:500}
+.why{color:var(--mut);font-size:15px}
+.links{display:flex;flex-wrap:wrap;gap:10px;margin:14px 0}
+.links a{display:inline-block;padding:8px 14px;border:1px solid var(--ink);border-radius:6px;text-decoration:none;font-weight:500;min-height:44px;line-height:26px}
+.tocwrap{background:var(--bg);border-bottom:1px solid var(--line)}
+.toc{display:flex;gap:8px;overflow-x:auto;padding:8px max(5vw,16px)}.toc a{flex:none;padding:6px 12px;border:1px solid var(--line);border-radius:16px;text-decoration:none;font-size:14px}
+@media(min-width:900px){.tocwrap{position:sticky;top:0;z-index:5}}
+.tag{display:inline-block;font-size:12px;font-weight:700;padding:2px 8px;border-radius:10px;margin-left:6px;vertical-align:middle}
+.core{background:#141414;color:#ffe600}.stretch{background:#ffe600;color:#141414}.boss{background:#b3261e;color:#fff}
+:root[data-theme=dark] .core,.x{outline:1px solid #555}
+.lab{border:2px solid var(--ink);border-radius:8px;padding:14px 16px;margin:18px 0;background:var(--bg)}
+.lab h4{margin:0 0 6px;font-size:17px}
+.lab .mins{color:var(--mut);font-size:14px;font-weight:400}
+.ed{width:100%;min-height:220px;font:14px/1.5 "JetBrains Mono",monospace;padding:12px;border:1px solid var(--line);border-radius:6px;background:var(--pl2);color:var(--ink);tab-size:4;resize:vertical;white-space:pre;overflow:auto}
+.btns{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
+.btn{font:500 15px "Hanken Grotesk",sans-serif;padding:8px 14px;border:1px solid var(--ink);border-radius:6px;background:var(--bg);color:var(--ink);cursor:pointer;min-height:44px}
+.btn.pri{background:var(--ink);color:var(--bg)}
+.btn:focus-visible,.ed:focus-visible,a:focus-visible{outline:3px solid var(--y);outline-offset:2px}
+.out{margin:6px 0 0;min-height:0;white-space:pre-wrap;display:none}
+.out.show{display:block}.out.ok{border-color:var(--ok)}.out.err{border-color:var(--bad)}
+.fig{position:relative;border:1px solid var(--line);border-radius:8px;background:var(--bg);margin:14px 0;overflow:hidden}
+.alt .fig{background:var(--bg)}
+.fig svg{display:block;width:100%;height:auto}
+.fig svg text{font-family:"Hanken Grotesk",system-ui,sans-serif;fill:var(--ink)}
+.fig svg .mono{font-family:"JetBrains Mono",monospace}
+.cap{padding:8px 14px;border-top:1px solid var(--line);font-size:15px;color:var(--mut)}
+.stepper{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);gap:0}
+@media(max-width:700px){.stepper{grid-template-columns:1fr}}
+.codecol{padding:14px;border-right:1px solid var(--line);font:14px/1.9 "JetBrains Mono",monospace}
+.codecol div{padding:0 8px;border-radius:4px}
+.codecol div.now{background:var(--y);color:var(--yi)}
+.codecol div.done{color:var(--mut)}
+.ruler{display:flex;flex-wrap:wrap;gap:4px;margin:10px 0}
+.cell{width:44px;text-align:center;border:1px solid var(--line);border-radius:6px;padding:4px 0;font:14px "JetBrains Mono",monospace}
+.cell b{display:block;font-size:20px;line-height:1.4}
+.cell small{display:block;color:var(--mut);font-size:12px}
+.cell.on{background:var(--y);color:var(--yi);border-color:var(--yi)}
+.cell.on small{color:var(--yi)}
+.ctl{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin:10px 0}
+label{font-weight:500;display:block;margin-bottom:4px;font-size:15px}
+input[type=text]{width:100%;font:16px "JetBrains Mono",monospace;padding:10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink)}
+input[type=range]{width:100%;accent-color:var(--ink);height:28px}
+.res{font:18px "JetBrains Mono",monospace;padding:10px 14px;background:var(--ink);color:var(--bg);border-radius:6px;overflow-wrap:anywhere}
+.pace{display:grid;gap:6px;margin:14px 0}
+.pace div{display:grid;grid-template-columns:minmax(0,13em) minmax(0,1fr) 5.5em;gap:10px;align-items:center;font-size:15px}
+.pace i{display:block;height:14px;background:var(--ink);border-radius:3px}
+.pace i.s{background:var(--y);border:1px solid var(--yi)}
+.pace span:last-child{text-align:right;white-space:nowrap;color:var(--mut)}
+@media(max-width:600px){.pace div{grid-template-columns:minmax(0,1fr) 4.5em}.pace div i{grid-column:1/-1;grid-row:2}table{font-size:13px}th,td{padding:6px 4px}}
+.cmp{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.cmp pre{margin:0}
+.cmp h5{margin:0 0 4px;font-size:14px;color:var(--mut)}
+@media(max-width:600px){.cmp{grid-template-columns:1fr}}
+.c1{color:#c2410c}.c2{color:var(--blue)}.c3{color:#15803d}.c4{color:#9333ea}
+:root[data-theme=dark] .c1{color:#fb923c}:root[data-theme=dark] .c3{color:#4ade80}:root[data-theme=dark] .c4{color:#c084fc}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .c1{color:#fb923c}:root:not([data-theme=light]) .c3{color:#4ade80}:root:not([data-theme=light]) .c4{color:#c084fc}}
+.anat{font:clamp(15px,2.6vw,22px)/1.6 "JetBrains Mono",monospace;padding:16px;overflow-x:auto;white-space:nowrap}
+.pipe{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:10px 0}
+.stage{border:1px solid var(--line);border-radius:8px;padding:10px;min-height:96px;background:var(--pl2)}
+.stage b{display:block;font-size:14px}
+.stage .slot{font:13px "JetBrains Mono",monospace;margin-top:8px;min-height:22px;padding:2px 6px;border-radius:4px;transition:background .2s}
+.stage .slot.hot{background:var(--y);color:var(--yi)}
+.memrow{display:grid;grid-template-columns:8em minmax(0,1fr) 6em;gap:10px;align-items:center;font-size:15px;margin:4px 0}
+.memrow i{display:block;height:16px;border-radius:3px;background:var(--ink);transition:width .3s}
+.memrow span:last-child{text-align:right;white-space:nowrap}
+@media(max-width:600px){.pipe{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+.foot{font-family:"JetBrains Mono",monospace;font-size:15px;background:var(--ink);color:var(--bg);padding:12px 14px;border-radius:6px;overflow-wrap:anywhere}
+.status{font-size:14px;color:var(--mut);margin-left:4px;align-self:center}
+select.sel{width:100%;font:16px "Hanken Grotesk",sans-serif;padding:10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);min-height:44px}
+.gantt{display:grid;gap:6px;margin:12px 0}
+.grow{display:grid;grid-template-columns:4.5em minmax(0,1fr);gap:8px;align-items:center;font:13px "JetBrains Mono",monospace}
+.gtrack{position:relative;height:22px;background:var(--pl2);border-radius:4px}
+.gbar{position:absolute;top:2px;bottom:2px;background:var(--ink);border-radius:3px;transition:left .4s,width .4s}
+.gbar.q{background:transparent;border:1px dashed var(--mut)}
+.nums{display:grid;grid-template-columns:repeat(auto-fit,minmax(10em,1fr));gap:10px}
+.nums div{border:1px solid var(--line);border-radius:6px;padding:8px 12px}
+.nums b{display:block;font-size:clamp(22px,3vw,30px);line-height:1.1;white-space:nowrap}
+.nums span{color:var(--mut);font-size:14px}
+
+.bcrow{display:flex;flex-wrap:wrap;gap:18px;align-items:center;margin:14px 0}
+.bgrid{display:grid;gap:3px}
+.bgrid i{width:26px;height:26px;border-radius:4px;background:var(--ink);display:block}
+.bgrid i.v{background:transparent;border:2px dashed var(--mut)}
+.bgrid i.r{background:var(--y);border:1px solid var(--yi)}
+.bop{font:700 22px "JetBrains Mono",monospace}
+.blab{font:13px "JetBrains Mono",monospace;color:var(--mut);text-align:center;margin-top:4px}
+.axisdemo{padding:14px;display:flex;flex-wrap:wrap;gap:24px;align-items:center;font:15px "JetBrains Mono",monospace}
+.axisdemo table{width:auto;border-collapse:separate;border-spacing:4px}
+.axisdemo td{border:1px solid var(--line);border-radius:4px;text-align:center;min-width:36px;padding:6px}
+.axisdemo td.hl{background:var(--y);color:var(--yi)}
+.bars{display:grid;gap:5px;margin-top:12px}
+.bar{display:grid;grid-template-columns:7em minmax(0,1fr) 4.5em;gap:8px;align-items:center;font-size:15px}
+.bar i{display:block;height:18px;background:var(--ink);border-radius:3px;transition:width .2s}
+.bar.off i{background:var(--pl)}.bar.off{color:var(--mut)}
+.bar span:last-child{text-align:right;font-family:"JetBrains Mono",monospace;font-size:13px}
+.attgrid{display:grid;grid-template-columns:5.5em repeat(6,minmax(0,1fr));gap:3px;font-size:13px;max-width:560px}
+.attgrid div{aspect-ratio:1/1;border-radius:3px;display:flex;align-items:center;justify-content:center;font:11px "JetBrains Mono",monospace}
+.attgrid .lab2{aspect-ratio:auto;justify-content:flex-start;font:13px "Hanken Grotesk",sans-serif}
+.attgrid .top{aspect-ratio:auto;font:12px "Hanken Grotesk",sans-serif;overflow:hidden}
+
+.sac{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1.3fr) minmax(0,1fr);gap:12px;margin-top:12px}
+@media(max-width:700px){.sac{grid-template-columns:1fr}}
+.sac h5{margin:0 0 6px;font-size:14px;color:var(--mut)}
+.sac .col{border:1px solid var(--line);border-radius:8px;padding:8px;min-height:120px;background:var(--bg)}
+.rowc{display:grid;grid-template-columns:3em 1fr 4.5em;gap:6px;font:13px "JetBrains Mono",monospace;padding:3px 6px;border-radius:4px;margin:2px 0;transition:opacity .3s}
+.rowc span:last-child{text-align:right}
+.k-luna{background:color-mix(in srgb,var(--y) 70%,transparent)}.k-pro{background:color-mix(in srgb,var(--blue) 25%,transparent)}.k-mini{background:color-mix(in srgb,var(--ok) 25%,transparent)}
+.grp{border:1px dashed var(--line);border-radius:6px;padding:4px;margin:6px 0}
+.dim{opacity:.25}
+.jt table{font:13px "JetBrains Mono",monospace}.jt td,.jt th{padding:4px 8px}
+.jt tr.keep td{background:color-mix(in srgb,var(--y) 55%,transparent)}
+.jt td.na{color:var(--mut)}
+
+.fig svg .pb{fill:var(--ink);opacity:.75}
+.fig svg .mb{fill:var(--y);stroke:var(--yi);stroke-width:.5}
+.fig svg .pick{stroke:var(--bad);stroke-width:2}
+.fig svg .mu,.fig svg .truth{stroke:var(--bad);stroke-width:2}
+.fig svg .grid{stroke:var(--line);stroke-width:1}
+.fig svg .ciOk{stroke:var(--ink);stroke-width:2.2}.fig svg .ciBad{stroke:var(--bad);stroke-width:3}
+.fig svg .dotOk{fill:var(--ink)}.fig svg .dotBad{fill:var(--bad)}
+.rd{font-size:15px;padding:10px 14px;border-top:1px solid var(--line)}
+.bygrid{display:grid;grid-template-columns:repeat(40,1fr);gap:2px;padding:12px 14px}
+.bygrid i{display:block;aspect-ratio:1/1;border-radius:1px}
+.tp{background:var(--y);outline:1px solid var(--yi)}.fn{background:transparent;outline:2px solid var(--yi);outline-offset:-2px}
+.fp{background:var(--bad)}.tn{background:var(--pl)}
+:root[data-theme=dark] .fn{outline-color:var(--y)}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .fn{outline-color:var(--y)}}
+.kf{display:inline-block;width:12px;height:12px;vertical-align:-1px;border-radius:2px}
+.chips{display:flex;flex-wrap:wrap;gap:4px;padding:12px 14px 0}
+.chip{font:13px "JetBrains Mono",monospace;padding:3px 7px;border-radius:12px;border:1px solid var(--line)}
+.chip.A{background:var(--pl2)}.chip.B{background:var(--y);color:var(--yi);border-color:var(--yi)}
+.figs img{display:block;max-width:100%;height:auto;margin:8px 0;border:1px solid var(--line);border-radius:6px;background:#fff}
+.anat2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0}
+@media(max-width:700px){.anat2{grid-template-columns:1fr}}
+
+.fig svg .lvl{fill:none;stroke:var(--line);stroke-width:1.2}
+.fig svg .minpt{fill:var(--ok)}
+.fig svg .gdpath{fill:none;stroke:var(--bad);stroke-width:2}
+.fig svg .ball{fill:var(--y);stroke:var(--yi);stroke-width:2}
+.fig svg .startpt{fill:var(--ink)}
+.fig svg .grid0{stroke:var(--pl);stroke-width:1}
+.fig svg .tgrid{stroke:var(--blue);stroke-width:1;opacity:.45}
+.fig svg .usq{fill:color-mix(in srgb,var(--y) 60%,transparent);stroke:var(--yi);stroke-width:1}
+.fig svg .vu{stroke:#c2410c;stroke-width:3}.fig svg .vv{stroke:var(--blue);stroke-width:3}
+.fig svg .fu{fill:#c2410c}.fig svg .fv{fill:var(--blue)}
+.fig svg .hdl{fill:transparent;stroke:var(--mut);stroke-dasharray:3 3;cursor:grab;touch-action:none}
+.fig svg .proj{stroke:var(--ink);stroke-width:6;opacity:.5}.fig svg .projl{stroke:var(--mut);stroke-dasharray:4 4}
+.fig svg .curve{fill:none;stroke:var(--ink);stroke-width:2.5}
+.fig svg .tang{stroke:var(--ok);stroke-width:2.5}.fig svg .sec{stroke:var(--bad);stroke-width:2;stroke-dasharray:6 4}
+#gdSvg,#vecSvg{cursor:crosshair;touch-action:none}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0;align-items:start}
+@media(max-width:700px){.two{grid-template-columns:1fr}}
+.two .side{padding:14px;font-size:15px;border-left:1px solid var(--line)}
+@media(max-width:700px){.two .side{border-left:0;border-top:1px solid var(--line)}}
+.mut{color:var(--mut)}.cu{color:#c2410c;font-weight:700}.cv{color:var(--blue);font-weight:700}
+.pres{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.pres .btn{min-height:40px;padding:6px 10px}
+#cgSvg .nd rect{fill:var(--pl2);stroke:var(--ink);stroke-width:1.5}
+#cgSvg .nd.now rect{fill:var(--y);stroke:var(--yi)}
+#cgSvg .nd.now text{fill:var(--yi)}
+#cgSvg .gr{fill:var(--bad);font-weight:700}
+#cgSvg .hid{opacity:.12}
+#cgSvg .gr.hid{opacity:0}
+#cgSvg .edge{stroke:var(--mut);stroke-width:1.5;fill:none}
+.topnav{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between;padding:10px max(5vw,16px);border-bottom:1px solid var(--line);font-size:15px}
+.topnav a{text-decoration:none}.topnav a:hover{text-decoration:underline}
+.kid{border-left:4px solid var(--blue);background:var(--pl2);padding:10px 14px;margin:12px 0;border-radius:0 6px 6px 0}
+.net{border-left:4px solid #9333ea;background:var(--pl2);padding:10px 14px;margin:12px 0;border-radius:0 6px 6px 0}
+.prod{border-left:4px solid var(--ok);background:var(--pl2);padding:10px 14px;margin:12px 0;border-radius:0 6px 6px 0}
+.alt .kid,.alt .net,.alt .prod,.alt .recap,.alt .worked{background:var(--bg)}
+.kid>b:first-child,.net>b:first-child,.prod>b:first-child,.jb>b:first-child,.trap>b:first-child{display:block;font-size:14px;margin-bottom:2px}
+.worked{border:1px solid var(--line);border-radius:8px;padding:12px 16px;margin:14px 0;background:var(--pl2)}
+.worked h4{margin:0 0 6px;font-size:16px}
+.recap{border:2px solid var(--ink);border-radius:8px;padding:10px 16px;margin:20px 0 6px;background:var(--pl2)}
+.recap h4{margin:0 0 4px;font-size:15px}
+.recap ul{margin:4px 0}
+.src{font-size:14px;color:var(--mut);margin:6px 0 14px}
+.src b{color:var(--ink)}
+.vids li{margin:.5em 0}
+.quiz details summary{font-weight:500}
+.quiz details>div{padding-top:6px}
+.pillrow{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
+.pill{font:13px "JetBrains Mono",monospace;padding:4px 9px;border-radius:14px;border:1px solid var(--line);background:var(--bg)}
+.pill.on{background:var(--y);color:var(--yi);border-color:var(--yi)}
+.tok{display:inline-block;font:14px "JetBrains Mono",monospace;padding:2px 6px;margin:2px;border-radius:4px;border:1px solid var(--line);cursor:pointer;background:var(--bg)}
+.tok.sel{outline:3px solid var(--y)}
+.chunkview{font:14px/1.9 "JetBrains Mono",monospace;padding:12px 14px;white-space:pre-wrap;overflow-wrap:anywhere}
+.chunkview span{border-radius:3px;padding:1px 0}
+.k0{background:color-mix(in srgb,#2f6fde 25%,transparent)}.k1{background:color-mix(in srgb,#ffe600 55%,transparent)}.k2{background:color-mix(in srgb,#15803d 25%,transparent)}.k3{background:color-mix(in srgb,#c2410c 25%,transparent)}
+.ov{text-decoration:underline wavy var(--bad);text-underline-offset:4px}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(260px,100%),1fr));gap:12px;margin:14px 0}
+.cards>div{border:1px solid var(--line);border-radius:8px;padding:12px 14px;background:var(--bg)}
+.cards h5{margin:0 0 4px;font-size:15px}
+.cards p{font-size:15px;margin:.3em 0}
+textarea.box{width:100%;min-height:110px;font:15px/1.5 "JetBrains Mono",monospace;padding:10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink)}
+.meter{display:grid;grid-template-columns:minmax(0,11em) minmax(0,1fr) 4.5em;gap:8px;align-items:center;font-size:15px;margin:4px 0}
+.meter i{display:block;height:16px;background:var(--ink);border-radius:3px;transition:width .2s}
+.meter i.hot{background:var(--bad)}
+.meter span:last-child{text-align:right;font-family:"JetBrains Mono",monospace;font-size:13px}
+.chnav{display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between;margin-top:18px}
+.trace{font:14px/1.6 "JetBrains Mono",monospace;padding:12px 14px;max-height:360px;overflow:auto}
+.trace div{padding:3px 8px;border-radius:4px;margin:2px 0;border-left:4px solid var(--line);white-space:pre-wrap;overflow-wrap:anywhere}
+.trace .t-th{border-left-color:var(--blue)}.trace .t-act{border-left-color:#9333ea}.trace .t-obs{border-left-color:var(--ok)}.trace .t-ans{border-left-color:var(--ink);font-weight:700}.trace .t-err{border-left-color:var(--bad);color:var(--bad)}.trace .t-sys{border-left-color:var(--y)}
+.trace div.now{background:var(--y);color:var(--yi)}
+.kv{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;padding:10px 14px}
+.kv div{border:1px solid var(--line);border-radius:6px;padding:8px 10px;background:var(--pl2)}
+.kv b{display:block;font:700 20px "JetBrains Mono",monospace}
+.kv small{color:var(--mut);font-size:13px}
+.kv .bad b{color:var(--bad)}.kv .good b{color:var(--ok)}
+.flow{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:12px 14px}
+.flow span{font:13px "JetBrains Mono",monospace;padding:6px 10px;border:1px solid var(--line);border-radius:6px;background:var(--pl2)}
+.flow span.hot{background:var(--y);color:var(--yi);border-color:var(--yi)}
+.flow span.dead{opacity:.45;text-decoration:line-through}
+.flow i{font-style:normal;color:var(--mut)}
+.btnrow{display:flex;flex-wrap:wrap;gap:8px;padding:10px 14px}
+
+</style>
+</head>
+<body>
+<nav class="topnav"><a href="/agentic-ai/">Agentic AI and Advanced Agents · all chapters</a><span><a href="/agentic-ai/ch09/">← Ch 9</a> · Chapter 10 of 15 · <a href="/agentic-ai/ch11/">Ch 11 →</a></span></nav>
+<section class="band">
+ <div class="wrap">
+  <div class="meta"><span>Agentic AI and Advanced Agents · Chapter 10 of 15</span><span>core path about 4 hours · everything about 9 hours</span><span>5 tested exercises</span></div>
+  <h1>Agentic RAG and GraphRAG: the right retriever for the question</h1>
+  <p>Plain RAG (GenAI Foundations, Chapter 6) does one thing: embed the question, fetch similar chunks, answer. Real questions break it. "How much did they move?" needs a <b>sum</b>. "Any notes describing layering?" needs <b>meaning</b>. "Are they secretly connected to a sanctioned company?" needs to <b>follow relationships</b> across several hops. This chapter follows one bank-fraud investigation through SQL, hybrid vector search, a knowledge graph built from documents, and an agent that routes between them. Then it adds the part that makes RAG trustworthy: grading what you retrieved, retrying, and saying "not enough evidence" instead of making something up. And it ends where every RAG project actually starts: turning messy PDFs into clean chunks.</p>
+  <p class="src">Built from <b>Agentic AI 15 · Agentic RAG and GraphRAG</b> (the Aurora Trust Bank AML investigator copilot: SQL + FAISS + a LlamaIndex PropertyGraphIndex, four path extractors, the routing agent, curated graph + Cypher, Microsoft GraphRAG), <b>15 · Cypher basics</b>, <b>16 · Hybrid search and advanced retrieval</b> (the Veritas Desk SciFact case: BM25, dense, RRF, cross-encoder rerank, query expansion, CRAG-style self-correction, Recall@k and nDCG@10), <b>14 · LlamaIndex</b> and <b>17 · Advanced document processing</b> (triage, layout, tables, OCR, handwriting, Unstructured, one index for four modalities).</p>
+  <div class="fig" aria-label="Aurora graph explorer">
+   <div style="padding:14px 14px 0"><div class="ctl">
+    <div><label for="gStart">Start the investigation from</label><select id="gStart" class="sel"></select></div>
+    <div><label for="gHops">Traversal depth (hops): <span id="gHopsV"></span></label><input type="range" id="gHops" min="1" max="4" value="2"></div>
+   </div></div>
+   <div id="gSvg" style="padding:0 8px"></div>
+   <div class="rd" id="gRead"></div>
+   <div class="cap">The course case's ground-truth graph. Start from Aurora Imports LLC at depth 2: the retriever finds Meridian, Viktor Petrov, Dmitri Volkov and the shared address, but says nothing about a sanctioned link. Slide to 3 and the hidden chain lights up. That's why the notebook sets <code>path_depth=2</code> from every matched node, and why depth is a correctness setting, not just a performance one.</div>
+  </div>
+ </div>
+</section>
+<div class="tocwrap"><nav class="toc" aria-label="Sections"><a href="#p1">1 · Three data shapes</a><a href="#p2">2 · Numbers: text-to-SQL</a><a href="#p3">3 · Meaning: hybrid search</a><a href="#p4">4 · Measure it</a><a href="#p5">5 · A graph from documents</a><a href="#p6">6 · Cypher and GraphRAG styles</a><a href="#p7">7 · The routing agent</a><a href="#p8">8 · Grade, retry, abstain</a><a href="#p9">9 · Messy PDFs</a><a href="#vids">Videos</a><a href="#quiz">Quick check</a><a href="#lab">Lab</a></nav></div>
+
+<section class="band alt" id="p1"><div class="wrap">
+ <h2>1 · One case, three data shapes</h2>
+ <p>You're the ML engineer at the fictional Aurora Trust Bank. An alert fired on a corporate customer, <b>Aurora Imports LLC</b>. The analyst's questions need three different kinds of data:</p>
+ <div class="scroll"><table class="stack"><thead><tr><th>Question</th><th>Data shape</th><th>Right tool</th><th>Blind to</th></tr></thead><tbody>
+  <tr><td>"How much did Aurora move last quarter?"</td><td>structured rows and numbers</td><td><b>SQL</b></td><td>meaning; relationships deeper than a join or two</td></tr>
+  <tr><td>"Any notes describing shell-company layering?"</td><td>free text</td><td><b>vector search</b></td><td>exact numbers; multi-hop links</td></tr>
+  <tr><td>"Is Aurora linked to a sanctioned entity?"</td><td>connected entities</td><td><b>knowledge graph</b></td><td>heavy aggregation; fuzzy recall over big text</td></tr>
+ </tbody></table></div>
+ <p><b>Agentic RAG</b> means you stop choosing the retriever yourself. One agent gets all three tools, picks one, reads the result, and iterates (switch tools, ask a follow-up) until it can answer. Your job shifts from writing retrieval to curating tools and guardrails.</p>
+ <div class="kid"><b>Like you're ten</b>A detective has a calculator (for money), a filing cabinet of reports (for what people wrote) and a string board with photos and red threads (for who knows whom). Asking the filing cabinet "who is the boss of whom" is the wrong tool, however good the cabinet is.</div>
+ <div class="jb"><b>Jargon buster</b><b>AML</b>: anti-money-laundering. <b>Layering</b>: moving money through many accounts or companies to hide where it came from. <b>Sanctioned entity</b>: a person or company on a government list (for example the US OFAC SDN list) that banks must not deal with. <b>Knowledge graph</b>: entities as nodes, relationships as arrows.</div>
+ <div class="recap"><h4>Recap</h4><ul><li>Numbers → SQL, meaning → vectors, connections → graph, high-stakes mixed questions → hybrid.</li><li>Agentic RAG = give an agent all of them and let it route and iterate.</li></ul></div>
+</div></section>
+
+<section class="band" id="p2"><div class="wrap">
+ <h2>2 · Numbers: let the model write the SQL</h2>
+ <p>Chapter 3 built a Text2SQL agent. Here it's one tool among three: the schema goes in the prompt, the model writes one read-only query, your guard checks it, you run it. The case's classic red flag is <b>structuring</b>: splitting a large amount into transfers just under the reporting threshold so no single one triggers a report (in the US, banks report cash transactions over $10,000).</p>
+ <div class="worked"><h4>Worked example: spotting structuring by hand</h4>
+ <p>Rule (Exercise j5): flag a sender→receiver pair with 3 or more transfers between $9,000 and $9,999.99 inside any 7-day window. Aurora → Caspian Freight: $9,500 on day 1, $9,800 on day 3, $9,900 on day 6, $9,700 on day 20.</p>
+ <ul>
+  <li>Band: 10,000 × (1 − 0.10) = 9,000 up to (not including) 10,000. All four amounts are in the band.</li>
+  <li>Window starting day 1 covers days 1 to 7: days 1, 3 and 6 are inside: <b>3 transfers</b>. Flag.</li>
+  <li>Total in that week: 9,500 + 9,800 + 9,900 = $29,200, moved without a single transfer crossing $10,000. Window starting day 20: only 1.</li>
+  <li>Blue Harbor → Nordic Timber: $9,600, $9,650, $9,700 on days 1, 9 and 17. Best 7-day window holds only 1. Not flagged, unless you widen the window to 17 days, which is exactly the kind of tuning a compliance team decides, not the model.</li>
+ </ul></div>
+ <div class="trap"><b>Guardrails for any generated query (SQL or Cypher)</b>The notebook's list: connect as a <b>read-only</b> database user (the real protection), allow read clauses only, bound traversals and add <code>LIMIT</code>, set query timeouts, and log the exact generated query. In a regulated domain that log is mandatory: an auditor will ask how the copilot reached its answer.</div>
+ <div class="recap"><h4>Recap</h4><ul><li>SQL is unbeatable for sums, counts, thresholds and time windows.</li><li>Generated queries run with least privilege, limits, timeouts and an audit log.</li></ul></div>
+</div></section>
+
+<section class="band alt" id="p3"><div class="wrap">
+ <h2>3 · Meaning: hybrid search, fusion and reranking</h2>
+ <p>The second notebook builds <b>Veritas Desk</b>, a fact-checking copilot for a science newsroom over <b>SciFact</b>: 5,183 real abstracts with scientist-written claims and human labels of which abstract bears on which claim. A wrong medical verdict in the news causes real harm, so retrieval quality is the product.</p>
+ <div class="two">
+  <div><h4>BM25 (keywords)</h4><p>Great at exact terms: gene names, codes, dosages, IDs. Misses paraphrases ("heart attack" vs "myocardial infarction").</p></div>
+  <div><h4>Dense embeddings (meaning)</h4><p>Great at paraphrase. Quietly loses exact-token matches. The two fail in opposite directions, which is why combining them works.</p></div>
+ </div>
+ <h3>Reciprocal Rank Fusion: combine ranks, not scores</h3>
+ <p>BM25 scores run from 0 to 30+; cosine similarity sits between about 0 and 1. Add them and BM25 silently wins every time: "BM25 with noise". RRF throws scores away and keeps ranks: <code>RRF(d) = Σ 1 / (k + rank)</code>, with k = 60 by convention.</p>
+ <div class="worked"><h4>Worked example: fusing two lists</h4>
+ <p>BM25 ranks A, B, X. Dense ranks C, Y, A. Using the notebook's 0-based ranks:</p>
+ <ul>
+  <li>A: rank 0 in BM25 and rank 2 in dense: 1/60 + 1/62 = 0.016667 + 0.016129 = <b>0.032796</b>.</li>
+  <li>C: rank 0 in dense only: 1/60 = <b>0.016667</b>. B: rank 1 in BM25 only: 1/61 = <b>0.016393</b>. Y: 1/61 = 0.016393 (tie with B, broken by id).</li>
+  <li>Fused order: A, C, B, Y. A wins because <i>both</i> lenses liked it; C, which BM25 never found, still makes the top two.</li>
+  <li>Now the naive sum: BM25 gave A 22.0, B 18.5, X 17.9; dense gave C 0.91, A 0.62. Sums: A 22.62, B 18.5, X 17.9, C 0.91. C falls to fourth, behind X, which only BM25 liked. That's the bug.</li>
+ </ul></div>
+ <h3>Reranking: retrieve wide and cheap, rerank narrow and expensive</h3>
+ <p>Retrievers embed query and document <i>separately</i> (a bi-encoder), which is fast. A <b>cross-encoder</b> reads the query and one candidate <i>together</i> and scores the pair: much more accurate, far too slow for the whole corpus. So: hybrid top 30 to 100, rerank to top 5 to 10. In the notebook the cross-encoder was the biggest single lift in nDCG, with one warning: an out-of-domain reranker (MS MARCO MiniLM, trained on web search) made scientific retrieval <i>worse</i>, while BGE-reranker-v2-m3 improved it. Measure on your domain.</p>
+ <h3>Query expansion: the honest result</h3>
+ <p>Multi-query, RAG-Fusion and HyDE (generate a hypothetical answer and search with it) came out flat on SciFact, because the claims already speak the abstracts' language. Expansion pays when there's a <b>vocabulary gap</b>: support tickets vs manuals, lay questions vs jargon, cross-lingual search. The lesson: reformulate selectively, when retrieval is failing, not on every query.</p>
+ <div class="net"><b>.NET bridge</b>Azure AI Search does exactly this out of the box: a hybrid query runs BM25 and vector search and merges them with RRF, and the "semantic ranker" is a cross-encoder rerank on the top 50. Knowing the internals tells you which knobs matter.</div>
+ <div class="recap"><h4>Recap</h4><ul><li>Start hybrid (BM25 + dense, fused with RRF), then add a cross-encoder reranker.</li><li>Never add raw scores from different retrievers; expand queries only where there's a vocabulary gap.</li></ul></div>
+</div></section>
+
+<section class="band" id="p4"><div class="wrap">
+ <h2>4 · Measure before you adopt anything</h2>
+ <p>The notebook's discipline: build the scoreboard before the first retriever, and grade every technique on the same fixed exam (40 labelled claims).</p>
+ <div class="two">
+  <div><h4>Recall@k</h4><p>Of the relevant documents, how many made the top k? "Is the answer in the room at all?" If this is low, nothing downstream can save you.</p></div>
+  <div><h4>nDCG@10</h4><p>Rewards relevant documents near the <i>top</i>. "Is the answer where the LLM will actually look?"</p></div>
+ </div>
+ <div class="worked"><h4>Worked example: nDCG@10 by hand</h4>
+ <p>Gold documents: d3 and d7. Ranked list: d1, d3, d5, d7, d9.</p>
+ <ul>
+  <li>Positions count from 0. d3 is at position 1, d7 at position 3. Each hit is worth 1 / log2(position + 2).</li>
+  <li>DCG = 1/log2(3) + 1/log2(5) = 0.6309 + 0.4307 = <b>1.0616</b>.</li>
+  <li>The ideal list would put both gold documents first (positions 0 and 1): IDCG = 1/log2(2) + 1/log2(3) = 1 + 0.6309 = <b>1.6309</b>.</li>
+  <li>nDCG = 1.0616 ÷ 1.6309 = <b>0.651</b>. Recall@5 = 2/2 = 1.0. Both answers are in the room, but not at the front.</li>
+ </ul></div>
+ <p>What the notebook's scoreboard showed: Recall@10 was high and flat from the start (finding wasn't the problem on this corpus); nDCG climbed with hybrid and jumped with the reranker; query expansion added cost and nothing else. Your numbers will differ by corpus; the habit is the lesson.</p>
+ <div class="recap"><h4>Recap</h4><ul><li>Recall@k = "is it in the room"; nDCG = "is it near the front".</li><li>A technique earns its place by moving a metric you chose in advance.</li></ul></div>
+</div></section>
+
+<section class="band alt" id="p5"><div class="wrap">
+ <h2>5 · A knowledge graph built from your documents</h2>
+ <p>The hard part of graphs is "where does the graph come from?". LlamaIndex's <code>PropertyGraphIndex</code> has an LLM read your documents and extract <b>(subject, relation, object)</b> triples, then lets you query the result in plain English. How you extract decides whether the graph is usable:</p>
+ <div class="scroll"><table class="stack"><thead><tr><th>Extractor</th><th>What it does</th><th>Use when</th></tr></thead><tbody>
+  <tr><td><code>ImplicitPathExtractor</code></td><td>links nodes from the same chunk; no LLM</td><td>always: cheap baseline connectivity</td></tr>
+  <tr><td><code>SimpleLLMPathExtractor</code></td><td>free-form triples</td><td>quick exploration</td></tr>
+  <tr><td><code>SchemaLLMPathExtractor</code></td><td>only your allowed entity and relation types (<code>strict=True</code>)</td><td><b>production</b>: clean and queryable</td></tr>
+  <tr><td><code>DynamicLLMPathExtractor</code></td><td>starts from seed types, may invent new ones</td><td>evolving domains</td></tr>
+ </tbody></table></div>
+ <pre><code>from llama_index.core import PropertyGraphIndex
+from llama_index.core.indices.property_graph import SchemaLLMPathExtractor
+from typing import Literal
+
+Entities = Literal["COMPANY", "PERSON", "ADDRESS", "SANCTION_LIST"]
+Relations = Literal["OWNS", "DIRECTOR_OF", "REGISTERED_AT", "SANCTIONED_BY", "ASSOCIATE_OF"]
+extractor = SchemaLLMPathExtractor(llm=llm, possible_entities=Entities,
+                                   possible_relations=Relations, strict=True)
+index = PropertyGraphIndex.from_documents(docs, kg_extractors=[extractor])
+engine = index.as_query_engine(include_text=True, path_depth=2, similarity_top_k=5)
+print(engine.query("Is Aurora Imports connected to any sanctioned entity?"))</code></pre>
+ <div class="worked"><h4>Worked example: why the schema matters</h4>
+ <p>Free-form extraction on two notes produced relations like <code>is the owner of</code>, <code>OWNER_OF</code>, <code>owns</code>, <code>ROUTED_THROUGH</code>, <code>SENT_VIA</code>. A question about ownership now has to match five spellings, and "V. Petrov" and "Viktor Petrov" become two different people, so the chain Aurora → Meridian → Viktor → RedStar breaks in the middle. After mapping synonyms onto the ontology, dropping invented relations and merging aliases (Exercise j3), 7 messy triples become 4 clean ones that match the ground truth exactly; the one gold edge still missing (RedStar SANCTIONED_BY OFAC) tells you which note to enrich.</p></div>
+ <div class="prod"><b>Production lens</b>Budget for <b>entity resolution</b> (merging "Viktor Petrov" and "V. Petrov") and for keeping the graph fresh as documents change. Score extraction against a small hand-built gold graph: precision of edges, recall of edges, and the edges you missed.</div>
+ <div class="recap"><h4>Recap</h4><ul><li>The extractor choice decides queryability: strict schema for production.</li><li>Entity resolution and freshness are the real ongoing cost of GraphRAG.</li></ul></div>
+</div></section>
+
+<section class="band" id="p6"><div class="wrap">
+ <h2>6 · Cypher, and two different things called GraphRAG</h2>
+ <p>When you own a clean schema and need <b>exact, auditable paths</b> (regulators, audits), you load the curated graph into Neo4j and query it with <b>Cypher</b>, which looks like the picture you'd draw:</p>
+ <pre><code>// follow one arrow
+MATCH (p:Person)-[:DIRECTOR_OF]->(c:Company {name: "Meridian Shell Holdings"})
+RETURN p.name
+
+// any path of 1 to 3 hops from Aurora to something sanctioned
+MATCH path = (a:Company {name: "Aurora Imports LLC"})-[*1..3]-(s:Company {sanctioned: true})
+RETURN [n IN nodes(path) | n.name] AS chain, length(path) AS hops
+LIMIT 10
+
+// load safely: MERGE = create if missing, else match (re-runnable)
+MERGE (c:Company {name: $name}) SET c += $props</code></pre>
+ <div class="two">
+  <div><h4>Plain-English graph (LlamaIndex)</h4><p>Auto-extracted from documents, queried in natural language. Fuzzier recall, no exact hop count. Fast to build.</p></div>
+  <div><h4>Curated graph + Cypher</h4><p>A schema you own, queried by hand or with text-to-Cypher (<code>GraphCypherQAChain</code>) behind validation. Exact, logged, reproducible.</p></div>
+ </div>
+ <h3>Microsoft's GraphRAG is a different idea</h3>
+ <p>Everything above is <b>traversal</b> GraphRAG: "how is X connected to Y?". Microsoft's GraphRAG targets <b>whole-corpus sense-making</b>: "what are the main themes across all these documents?". At index time it extracts a graph, groups entities into communities (Leiden algorithm) and has an LLM write a summary report per community. At query time, <b>local search</b> starts from the question's entities and gathers neighbours and community reports; <b>global search</b> maps over all community summaries and reduces. Expensive to index, unique for corpus-wide questions.</p>
+ <div class="net"><b>.NET bridge</b>Variable-length matches like <code>[*1..3]</code> are what you'd otherwise write as a recursive CTE in SQL Server (<code>WITH ... UNION ALL</code>). The notebook's rule: if you find yourself writing recursive joins, you want a graph. Neo4j has an official .NET driver, and Cosmos DB offers a Gremlin graph API if you're on Azure.</div>
+ <div class="recap"><h4>Recap</h4><ul><li>Cypher draws the pattern you want; bound every variable-length match and add LIMIT.</li><li>Traversal GraphRAG answers connection questions; Microsoft-style GraphRAG answers corpus-wide theme questions.</li></ul></div>
+</div></section>
+
+<section class="band alt" id="p7"><div class="wrap">
+ <h2>7 · The agent routes: vector, graph or hybrid</h2>
+ <pre><code>tools = [run_sql, vector_search, graph_rag]   # each with a precise "use this when" docstring
+agent = create_agent(llm, tools, system_prompt=(
+    "You are an AML investigator copilot. Numbers → run_sql. What notes say → vector_search. "
+    "Who is connected to whom → graph_rag. Cite note ids and show the SQL you ran."))</code></pre>
+ <div class="scroll"><table class="stack"><thead><tr><th>If the question is about…</th><th>…and the data is…</th><th>Use</th></tr></thead><tbody>
+  <tr><td>meaning, "find similar", Q&amp;A over docs</td><td>unstructured text</td><td>vector</td></tr>
+  <tr><td>sums, counts, thresholds, time windows</td><td>structured rows</td><td>SQL</td></tr>
+  <tr><td>relationships, paths, rings, hierarchies</td><td>connected entities</td><td>graph</td></tr>
+  <tr><td>high-stakes, must be both found semantically and precise relationally</td><td>mixed</td><td>hybrid</td></tr>
+ </tbody></table></div>
+ <div class="worked"><h4>Worked example: hybrid emerges on its own</h4>
+ <p>"Find the note about a rapid pass-through with no economic purpose, identify the company, and tell me whether it's connected to anything sanctioned." The agent (1) calls <code>vector_search</code>: the top note (N2) is about Aurora Imports LLC; (2) calls <code>graph_rag</code> starting from Aurora; (3) finds the 3-hop chain to RedStar Petroleum; (4) answers with the chain and cites N2. Nobody hand-coded "vector, then graph": the earlier version of the class had a brittle <code>hybrid_lookup()</code> function; the agent replaced it. Exercise j5 builds a deterministic version of this pipeline so you can test it.</p></div>
+ <div class="prod"><b>Production lens: don't make everything agentic</b>Put a cheap router (rules or a small classifier labelling questions simple or complex) in front, send simple questions straight to one retriever, and escalate only genuinely multi-hop questions to the agent. Evaluate the agent on a labelled set: right tool chosen, correct answer, steps and cost per answer.</div>
+ <div class="recap"><h4>Recap</h4><ul><li>Give the agent three precisely described tools and let routing emerge.</li><li>Vector finds the entry point; graph supplies the relational context.</li></ul></div>
+</div></section>
+
+<section class="band" id="p8"><div class="wrap">
+ <h2>8 · Grade, retry, or abstain (Corrective RAG)</h2>
+ <p>Retrieval <i>always</i> returns k documents, even for a claim the corpus knows nothing about. Feed weak evidence to an LLM and it confidently invents a verdict. The Veritas Desk capstone grades its own retrieval and acts on the grade, the core idea of Corrective RAG (CRAG) and self-reflective RAG.</p>
+ <div class="fig"><svg viewBox="0 0 760 190" role="img" aria-label="CRAG loop: retrieve, rerank, grade each document; any CORRECT leads to answer with citations; only ambiguous leads to reformulate and retry; all incorrect or out of tries leads to abstain">
+  <g font-size="13" text-anchor="middle">
+   <rect x="10" y="70" width="90" height="40" rx="6" fill="var(--pl2)" stroke="var(--line)"/><text x="55" y="95">claim</text>
+   <rect x="130" y="70" width="140" height="40" rx="6" fill="var(--pl2)" stroke="var(--line)"/><text x="200" y="95">retrieve + rerank</text>
+   <rect x="300" y="70" width="140" height="40" rx="6" fill="var(--y)" stroke="var(--yi)"/><text x="370" y="95" fill="var(--yi)">grade each doc</text>
+   <rect x="510" y="10" width="230" height="40" rx="6" fill="#dcfce7" stroke="var(--ok)"/><text x="625" y="35">any CORRECT → answer + cite</text>
+   <rect x="510" y="75" width="230" height="40" rx="6" fill="var(--pl2)" stroke="var(--line)"/><text x="625" y="100">only AMBIGUOUS → reformulate</text>
+   <rect x="510" y="140" width="230" height="40" rx="6" fill="#fee2e2" stroke="var(--bad)"/><text x="625" y="165">all INCORRECT / out of tries → abstain</text>
+   <g stroke="var(--ink)" stroke-width="1.5" fill="none"><path d="M100 90H130"/><path d="M270 90H300"/><path d="M440 90L510 30"/><path d="M440 90H510"/><path d="M440 90L510 160"/><path d="M625 115 Q 400 150 200 110" stroke-dasharray="4 3"/></g>
+   <text x="380" y="150" font-size="11" fill="var(--mut)">retry with the new query (bounded)</text>
+  </g></svg>
+  <div class="cap">Grades are categorical (CORRECT, AMBIGUOUS, INCORRECT), which models produce far more reliably than a raw 0 to 1 score. The grade is always against the original claim, not the rewritten query.</div></div>
+ <div class="worked"><h4>Worked example: what the loop costs</h4>
+ <p>k = 3 documents per try, up to 3 tries. A claim whose evidence only shows up on the third try: 3 tries × 3 grades = 9 grader calls, plus 2 reformulations, plus 1 final generation. At illustrative prices of $0.0002 per grade, $0.0003 per reformulation and $0.002 per generation: 9 × 0.0002 = 0.0018; 2 × 0.0003 = 0.0006; plus 0.002 = <b>$0.0044</b>. A nonsense claim where every document grades INCORRECT abstains after one try: 3 × 0.0002 = <b>$0.0006</b>, and no generation at all. Abstaining is the cheapest and the safest answer.</p></div>
+ <div class="kid"><b>Like you're ten</b>Before answering a quiz question from your notes, check whether the page you opened is actually about the question. If it's half-related, look again with different words. If your notes don't have it, say "I don't know" instead of guessing loudly.</div>
+ <div class="recap"><h4>Recap</h4><ul><li>Grade before you generate; retry a bounded number of times; abstain honestly.</li><li>Use a cheap model for grading and reformulation, a better one for the final answer.</li></ul></div>
+</div></section>
+
+<section class="band alt" id="p9"><div class="wrap">
+ <h2>9 · Messy PDFs: where RAG projects really start</h2>
+ <p>A PDF is not a text file. It's a list of drawing instructions ("put glyph C at (72.4, 691.2) in Helvetica 9pt"). That's why it renders the same everywhere, and why getting meaning out of it is a whole field: there's no reading order, no tables (just lines and floating numbers), and two species of PDF.</p>
+ <div class="flow"><span class="hot">triage</span><i>→</i><span>layout</span><i>→</i><span>tables</span><i>→</i><span>images</span><i>→</i><span>OCR</span><i>→</i><span>handwriting</span><i>→</i><span>unify</span><i>→</i><span>chunk + index</span></div>
+ <div class="scroll"><table class="stack"><thead><tr><th>Step</th><th>What the notebook found</th></tr></thead><tbody>
+  <tr><td>Triage</td><td><b>Born-digital</b> PDFs have real text objects; <b>scanned</b> ones are photos in a PDF wrapper with nothing to extract. Check first; the whole pipeline forks here.</td></tr>
+  <tr><td>Layout</td><td>Two-column papers read naively interleave the columns line by line. Layout-aware tools (<code>pymupdf4llm</code>, Unstructured) recover reading order.</td></tr>
+  <tr><td>Tables</td><td>"Raw output is never the deliverable." <code>find_tables()</code> turned every <code>$</code> into a phantom column; <code>pymupdf4llm</code> markdown kept label, value and year together. Whitespace-only tables need a vision model.</td></tr>
+  <tr><td>OCR</td><td>Measure, don't trust folklore: word recall against ground truth. Upscaling 2× was the most effective knob; page segmentation mode matters (3 general, 6 one block, 11 scattered forms). Clean printed text at 150 to 300 dpi is essentially solved.</td></tr>
+  <tr><td>Handwriting</td><td>A different game: route it to a vision model or a human, don't push it through Tesseract.</td></tr>
+  <tr><td>Unify and chunk</td><td>Unstructured's <code>partition</code> gives typed elements (Title, NarrativeText, Table); <code>chunk_by_title</code> starts a new chunk at each title and keeps tables whole with their HTML.</td></tr>
+ </tbody></table></div>
+ <div class="worked"><h4>Worked example: why chunk boundaries matter</h4>
+ <p>A balance sheet row "Cash and cash equivalents $33,672 (2023)" split by a fixed 500-character chunker can land as "Cash and cash equivalents" at the end of one chunk and "$33,672" at the start of the next. Retrieval finds the first chunk; the LLM sees the label with no number and guesses. Title-based chunking keeps the whole table in one chunk, so the label, value and year arrive together.</p></div>
+ <div class="prod"><b>Production checklist for this chapter</b>Read-only credentials for generated queries; bounded traversals with LIMIT and timeouts; audit logs; a fixed labelled eval set per modality (Recall@k and faithfulness for vectors, execution accuracy for SQL/Cypher, path correctness for the graph, tool choice and cost for the agent); a cheap router in front; cached embeddings; parallel independent tool calls.</div>
+ <div class="recap"><h4>Recap</h4><ul><li>Triage first, then layout, tables, OCR; measure each step against ground truth.</li><li>Chunk on document structure, keep tables whole.</li></ul></div>
+</div></section>
+
+<section class="band" id="vids"><div class="wrap">
+ <h2>Videos and reading</h2>
+ <ul class="vids">
+  <li><a href="https://www.deeplearning.ai/short-courses/building-agentic-rag-with-llamaindex/">DeepLearning.AI · Building agentic RAG with LlamaIndex</a>.</li>
+  <li><a href="https://www.deeplearning.ai/short-courses/knowledge-graphs-rag/">DeepLearning.AI · Knowledge graphs for RAG</a> (with Neo4j; Cypher from scratch).</li>
+  <li><a href="https://microsoft.github.io/graphrag/">Microsoft GraphRAG documentation</a> (local vs global search, community reports).</li>
+  <li><a href="https://arxiv.org/abs/2401.15884">Corrective Retrieval Augmented Generation (CRAG) paper</a> and <a href="https://arxiv.org/abs/2310.11511">Self-RAG paper</a>.</li>
+  <li><a href="https://neo4j.com/docs/cypher-manual/current/introduction/">Neo4j Cypher manual: introduction</a> and <a href="https://docs.unstructured.io/open-source/introduction/overview">Unstructured open-source docs</a>.</li>
+ </ul>
+</div></section>
+
+<section class="band alt" id="quiz"><div class="wrap quiz">
+ <h2>Quick check</h2>
+ <details><summary>1. "Who ultimately controls Meridian Shell Holdings?" Which tool, and why not vectors?</summary><div>Graph: it's a multi-hop ownership and directorship question. Vectors find notes that mention Meridian but can't follow chains of relationships across documents.</div></details>
+ <details><summary>2. Lists: BM25 = [P, Q], dense = [R, P]. RRF with k = 60 and 0-based ranks: compute P's score and the order.</summary><div>P: 1/60 + 1/61 = 0.016667 + 0.016393 = 0.033060. R: 1/60 = 0.016667. Q: 1/61 = 0.016393. Order P, R, Q.</div></details>
+ <details><summary>3. Gold = {d2}. Ranked list d5, d2, d8. What are Recall@3 and nDCG@10?</summary><div>Recall@3 = 1/1 = 1.0. DCG = 1/log2(3) = 0.631; IDCG = 1/log2(2) = 1; nDCG = 0.631.</div></details>
+ <details><summary>4. Your graph retriever says Aurora has no sanctioned links, but the analyst finds one by hand. First thing to check?</summary><div>Traversal depth: the link is 3 hops away, and a depth of 1 or 2 can't see it. Then check entity resolution (a split "V. Petrov" node breaks the chain) and extraction recall.</div></details>
+ <details><summary>5. CRAG grades all 5 retrieved docs INCORRECT on the first try. Retry or abstain?</summary><div>Abstain. All-incorrect means the corpus most likely doesn't contain the evidence; rephrasing can't create it. Retry only when there are AMBIGUOUS documents.</div></details>
+ <details><summary>6. A 300-page scanned contract set: what's step one?</summary><div>Triage: confirm the pages are scanned (no text objects), then OCR at 150 to 300 dpi with upscaling and the right page segmentation mode, measured against a hand-checked sample.</div></details>
+</div></section>
+
+<section class="band" id="lab"><div class="wrap">
+ <h2>Lab: build the investigator copilot's retrieval core</h2>
+ 
+<div class="lab" data-id="j1">
+ <h4>Exercise j1 · Multi-hop on the Aurora graph: who is connected to a sanctioned entity? <span class="tag core">CORE</span> <span class="mins">about 40 min</span></h4>
+ <p>Build the graph half of the AML copilot from the course case. Edges are triples <code>(source, REL, target)</code>; node properties are a dict per name.</p>
+<ul>
+<li><code>build(edges)</code>: return an adjacency dict for <b>undirected</b> traversal: <code>adj[a]</code> is a list of <code>(neighbor, rel, direction)</code> where direction is <code>"out"</code> for a→b as stored and <code>"in"</code> when walked backwards. Keep insertion order.</li>
+<li><code>within(adj, start, hops)</code>: the set of nodes reachable in 1..hops steps (excluding start).</li>
+<li><code>shortest_path(adj, a, b)</code>: breadth-first search; return the path as a list of steps <code>(from, rel, to, direction)</code>, or <code>None</code>. Visit neighbours in adjacency order so ties are deterministic. <code>a == b</code> → <code>[]</code>.</li>
+<li><code>explain(path)</code>: a readable string, steps joined by <code>" ; "</code>: an <code>"out"</code> step reads <code>"A -OWNS-> B"</code>, an <code>"in"</code> step reads <code>"A &lt;-DIRECTOR_OF- B"</code>.</li>
+<li><code>sanctioned_links(adj, props, entity, max_hops)</code>: for every node with <code>props[n].get("sanctioned")</code> reachable within max_hops, return <code>(n, len(path), explain(path))</code>, sorted by hop count then name.</li>
+</ul>
+ <textarea class="ed" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Code editor for exercise j1">from collections import deque
+
+def build(edges):
+    return {}
+
+def within(adj, start, hops):
+    return set()
+
+def shortest_path(adj, a, b):
+    return None
+
+def explain(path):
+    return &quot;&quot;
+
+def sanctioned_links(adj, props, entity, max_hops):
+    return []
+
+# ---------- tests: leave these below, press Run ----------
+edges = [
+    (&quot;Aurora Imports LLC&quot;, &quot;OWNS&quot;, &quot;Meridian Shell Holdings&quot;),
+    (&quot;Viktor Petrov&quot;, &quot;DIRECTOR_OF&quot;, &quot;Meridian Shell Holdings&quot;),
+    (&quot;Viktor Petrov&quot;, &quot;OWNS&quot;, &quot;RedStar Petroleum&quot;),
+    (&quot;RedStar Petroleum&quot;, &quot;SANCTIONED_BY&quot;, &quot;OFAC SDN&quot;),
+    (&quot;Elena Sokolova&quot;, &quot;ASSOCIATE_OF&quot;, &quot;Viktor Petrov&quot;),
+    (&quot;Elena Sokolova&quot;, &quot;OWNS&quot;, &quot;Onyx Capital Partners&quot;),
+    (&quot;Onyx Capital Partners&quot;, &quot;OWNS&quot;, &quot;Zenith Holdings&quot;),
+    (&quot;Dmitri Volkov&quot;, &quot;DIRECTOR_OF&quot;, &quot;Zenith Holdings&quot;),
+    (&quot;Dmitri Volkov&quot;, &quot;DIRECTOR_OF&quot;, &quot;Meridian Shell Holdings&quot;),
+    (&quot;Meridian Shell Holdings&quot;, &quot;REGISTERED_AT&quot;, &quot;12 Harbor Road, Nicosia&quot;),
+    (&quot;Zenith Holdings&quot;, &quot;REGISTERED_AT&quot;, &quot;12 Harbor Road, Nicosia&quot;),
+    (&quot;Omar Farouk&quot;, &quot;OWNS&quot;, &quot;Caspian Freight Co&quot;),
+    (&quot;James Chen&quot;, &quot;OWNS&quot;, &quot;Blue Harbor Trading&quot;),
+]
+props = {&quot;RedStar Petroleum&quot;: {&quot;sanctioned&quot;: True, &quot;country&quot;: &quot;RU&quot;}}
+adj = build(edges)
+assert adj[&quot;Meridian Shell Holdings&quot;][0] == (&quot;Aurora Imports LLC&quot;, &quot;OWNS&quot;, &quot;in&quot;)
+assert within(adj, &quot;Aurora Imports LLC&quot;, 1) == {&quot;Meridian Shell Holdings&quot;}
+assert within(adj, &quot;Aurora Imports LLC&quot;, 2) == {&quot;Meridian Shell Holdings&quot;, &quot;Viktor Petrov&quot;, &quot;Dmitri Volkov&quot;, &quot;12 Harbor Road, Nicosia&quot;}
+p = shortest_path(adj, &quot;Aurora Imports LLC&quot;, &quot;RedStar Petroleum&quot;)
+assert explain(p) == &quot;Aurora Imports LLC -OWNS-&gt; Meridian Shell Holdings ; Meridian Shell Holdings &lt;-DIRECTOR_OF- Viktor Petrov ; Viktor Petrov -OWNS-&gt; RedStar Petroleum&quot;, explain(p)
+assert sanctioned_links(adj, props, &quot;Aurora Imports LLC&quot;, 2) == [], &quot;2 hops is not enough: the notebook&#x27;s path_depth lesson&quot;
+links = sanctioned_links(adj, props, &quot;Aurora Imports LLC&quot;, 3)
+assert links[0][:2] == (&quot;RedStar Petroleum&quot;, 3)
+assert sanctioned_links(adj, props, &quot;Zenith Holdings&quot;, 4)[0][1] == 4
+assert shortest_path(adj, &quot;James Chen&quot;, &quot;Aurora Imports LLC&quot;) is None
+assert shortest_path(adj, &quot;James Chen&quot;, &quot;James Chen&quot;) == []
+print(links[0][2])
+print(&quot;✅ j1 passed&quot;)
+</textarea>
+ <div class="btns"><button class="btn pri run">Run tests</button><button class="btn reset">Reset</button><button class="btn copy" data-l="Copy code">Copy code</button><span class="status" aria-live="polite"></span></div>
+ <pre class="out" aria-live="polite"></pre>
+ <details><summary>Show solution (try for 20 minutes first)</summary>
+  <div class="btns"><button class="btn copysol" data-l="Copy solution">Copy solution</button></div>
+  <pre class="sol"><code>from collections import deque
+
+def build(edges):
+    adj = {}
+    for s, r, t in edges:
+        adj.setdefault(s, []).append((t, r, &quot;out&quot;))
+        adj.setdefault(t, []).append((s, r, &quot;in&quot;))
+    return adj
+
+def within(adj, start, hops):
+    seen, frontier = {start}, [start]
+    for _ in range(hops):
+        nxt = []
+        for n in frontier:
+            for m, _, _ in adj.get(n, []):
+                if m not in seen:
+                    seen.add(m); nxt.append(m)
+        frontier = nxt
+    return seen - {start}
+
+def shortest_path(adj, a, b):
+    if a == b:
+        return []
+    prev, q = {a: None}, deque([a])
+    while q:
+        n = q.popleft()
+        for m, r, d in adj.get(n, []):
+            if m in prev:
+                continue
+            prev[m] = (n, r, m, d)
+            if m == b:
+                path, cur = [], m
+                while prev[cur] is not None:
+                    step = prev[cur]; path.append(step); cur = step[0]
+                return path[::-1]
+            q.append(m)
+    return None
+
+def explain(path):
+    parts = []
+    for f, r, t, d in path:
+        parts.append(f&quot;{f} -{r}-&gt; {t}&quot; if d == &quot;out&quot; else f&quot;{f} &lt;-{r}- {t}&quot;)
+    return &quot; ; &quot;.join(parts)
+
+def sanctioned_links(adj, props, entity, max_hops):
+    out = []
+    for n in within(adj, entity, max_hops):
+        if props.get(n, {}).get(&quot;sanctioned&quot;):
+            p = shortest_path(adj, entity, n)
+            out.append((n, len(p), explain(p)))
+    return sorted(out, key=lambda x: (x[1], x[0]))</code></pre>
+ </details>
+</div>
+ 
+<div class="lab" data-id="j2">
+ <h4>Exercise j2 · Measure retrieval, then fuse it: Recall@k, nDCG@10, RRF and why raw scores lie <span class="tag core">CORE</span> <span class="mins">about 40 min</span></h4>
+ <p>Rebuild the hybrid-search notebook's scoreboard and fusion, exactly as it defines them.</p>
+<ul>
+<li><code>recall_at_k(ranked, gold, k)</code>: fraction of gold ids in the top k (0.0 if gold is empty).</li>
+<li><code>ndcg_at_k(ranked, gold, k=10)</code>: DCG = Σ 1/log2(i+2) over positions i (0-based) in the top k whose id is gold; ideal DCG = the same sum for the first <code>min(len(gold), k)</code> positions; return DCG/IDCG (0.0 if IDCG is 0).</li>
+<li><code>rrf(rankings, k=60, top=10)</code>: score(d) = Σ over lists of 1/(k + rank) with <b>0-based</b> rank (as in the notebook). Return the top ids sorted by score descending; break ties by the id string.</li>
+<li><code>weighted(scores_a, scores_b, alpha)</code>: each argument is a dict id→raw score. Min-max normalise each dict to 0..1 (if all equal, use 0 for all), missing ids count as that list's minimum, return ids sorted by <code>alpha*b + (1-alpha)*a</code> descending (ties by id).</li>
+<li><code>naive_sum(scores_a, scores_b)</code>: ids sorted by the raw sum (missing = 0), ties by id. This is the "BM25 with noise" mistake.</li>
+</ul>
+ <textarea class="ed" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Code editor for exercise j2">import math
+
+def recall_at_k(ranked, gold, k):
+    return 0.0
+
+def ndcg_at_k(ranked, gold, k=10):
+    return 0.0
+
+def rrf(rankings, k=60, top=10):
+    return []
+
+def weighted(scores_a, scores_b, alpha):
+    return []
+
+def naive_sum(scores_a, scores_b):
+    return []
+
+# ---------- tests: leave these below, press Run ----------
+assert recall_at_k([&quot;d1&quot;, &quot;d3&quot;, &quot;d5&quot;], {&quot;d3&quot;, &quot;d7&quot;}, 3) == 0.5
+assert recall_at_k([&quot;d1&quot;], set(), 3) == 0.0
+n = ndcg_at_k([&quot;d1&quot;, &quot;d3&quot;, &quot;d5&quot;, &quot;d7&quot;, &quot;d9&quot;], {&quot;d3&quot;, &quot;d7&quot;})
+# DCG = 1/log2(3) + 1/log2(5) = 0.6309 + 0.4307 = 1.0616 ; IDCG = 1 + 0.6309 = 1.6309
+assert abs(n - 0.6509) &lt; 1e-3, n
+assert ndcg_at_k([&quot;d3&quot;, &quot;d7&quot;], {&quot;d3&quot;, &quot;d7&quot;}) == 1.0
+bm25 = [&quot;A&quot;, &quot;B&quot;, &quot;X&quot;]
+dense = [&quot;C&quot;, &quot;Y&quot;, &quot;A&quot;]
+fused = rrf([bm25, dense], top=4)
+# A: 1/60 + 1/62 = 0.03280 ; C: 1/60 = 0.01667 ; B: 1/61 = 0.01639
+assert fused == [&quot;A&quot;, &quot;C&quot;, &quot;B&quot;, &quot;Y&quot;], fused
+assert rrf([[&quot;p&quot;, &quot;q&quot;], [&quot;q&quot;, &quot;p&quot;]], top=2) == [&quot;p&quot;, &quot;q&quot;], &quot;ties break by id&quot;
+bm25_scores = {&quot;A&quot;: 22.0, &quot;B&quot;: 18.5, &quot;X&quot;: 17.9}       # unbounded, corpus-dependent
+cos_scores = {&quot;C&quot;: 0.91, &quot;Y&quot;: 0.80, &quot;A&quot;: 0.62}         # 0..1
+assert naive_sum(bm25_scores, cos_scores)[:3] == [&quot;A&quot;, &quot;B&quot;, &quot;X&quot;], &quot;raw sum = BM25 with noise: C never shows up&quot;
+w = weighted(bm25_scores, cos_scores, 0.5)
+assert w[0] == &quot;C&quot; or w[0] == &quot;A&quot;
+assert weighted(bm25_scores, cos_scores, 1.0)[0] == &quot;C&quot;
+assert weighted(bm25_scores, cos_scores, 0.0)[0] == &quot;A&quot;
+print(&quot;RRF:&quot;, fused, &quot;| naive sum:&quot;, naive_sum(bm25_scores, cos_scores)[:3], &quot;| weighted 0.5:&quot;, w[:3])
+print(&quot;✅ j2 passed&quot;)
+</textarea>
+ <div class="btns"><button class="btn pri run">Run tests</button><button class="btn reset">Reset</button><button class="btn copy" data-l="Copy code">Copy code</button><span class="status" aria-live="polite"></span></div>
+ <pre class="out" aria-live="polite"></pre>
+ <details><summary>Show solution (try for 20 minutes first)</summary>
+  <div class="btns"><button class="btn copysol" data-l="Copy solution">Copy solution</button></div>
+  <pre class="sol"><code>import math
+
+def recall_at_k(ranked, gold, k):
+    return len(set(ranked[:k]) &amp; set(gold)) / len(gold) if gold else 0.0
+
+def ndcg_at_k(ranked, gold, k=10):
+    gold = set(gold)
+    dcg = sum(1.0 / math.log2(i + 2) for i, d in enumerate(ranked[:k]) if d in gold)
+    ideal = sum(1.0 / math.log2(i + 2) for i in range(min(len(gold), k)))
+    return dcg / ideal if ideal else 0.0
+
+def rrf(rankings, k=60, top=10):
+    score = {}
+    for ranking in rankings:
+        for rank, d in enumerate(ranking):
+            score[d] = score.get(d, 0.0) + 1.0 / (k + rank)
+    return [d for d, _ in sorted(score.items(), key=lambda x: (-x[1], x[0]))[:top]]
+
+def _mm(s, ids):
+    lo, hi = min(s.values()), max(s.values())
+    return {i: 0.0 if hi == lo else (s.get(i, lo) - lo) / (hi - lo) for i in ids}
+
+def weighted(scores_a, scores_b, alpha):
+    ids = set(scores_a) | set(scores_b)
+    a, b = _mm(scores_a, ids), _mm(scores_b, ids)
+    return sorted(ids, key=lambda i: (-(alpha * b[i] + (1 - alpha) * a[i]), i))
+
+def naive_sum(scores_a, scores_b):
+    ids = set(scores_a) | set(scores_b)
+    return sorted(ids, key=lambda i: (-(scores_a.get(i, 0) + scores_b.get(i, 0)), i))</code></pre>
+ </details>
+</div>
+ 
+<div class="lab" data-id="j3">
+ <h4>Exercise j3 · Clean up an LLM-extracted graph: ontology, aliases, and a score against ground truth <span class="tag stretch">STRETCH</span> <span class="mins">about 50 min</span></h4>
+ <p>Free-form extraction invents near-duplicate relations and spells the same entity five ways. Build the cleanup a schema-constrained pipeline needs.</p>
+<ul>
+<li><code>canon_entity(name)</code>: lowercase; replace every character that is not a letter, digit or space with a space; drop the suffix words <code>llc</code>, <code>ltd</code>, <code>inc</code>, <code>co</code>, <code>corp</code>; collapse spaces; strip.</li>
+<li><code>resolve(names)</code>: group names that refer to the same entity. Two names match if their canonical forms are equal, OR they look like a person with an initial: same last word and the first word of one is a single letter equal to the first letter of the other's first word (e.g. <code>"V. Petrov"</code> ~ <code>"Viktor Petrov"</code>). Return a dict name → representative, where the representative is the <b>longest</b> original name in its group (ties: alphabetical).</li>
+<li><code>clean(triples, synonyms, allowed)</code>: map each relation through <code>synonyms</code> (keys compared case-insensitively after stripping; unknown relations pass through upper-cased with spaces → underscores), drop triples whose relation is not in <code>allowed</code> (strict mode), resolve both entities, drop self-loops and duplicates, keep first-seen order. Return the list.</li>
+<li><code>score(pred, gold)</code>: <code>{"precision", "recall", "missed"}</code> on exact triple match (rounded to 3 decimals; precision is 0.0 when pred is empty), missed = gold triples not predicted, in gold order.</li>
+</ul>
+ <textarea class="ed" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Code editor for exercise j3">import re
+
+SUFFIXES = {&quot;llc&quot;, &quot;ltd&quot;, &quot;inc&quot;, &quot;co&quot;, &quot;corp&quot;}
+
+def canon_entity(name):
+    return name.lower()
+
+def resolve(names):
+    return {n: n for n in names}
+
+def clean(triples, synonyms, allowed):
+    return list(triples)
+
+def score(pred, gold):
+    return {&quot;precision&quot;: 0.0, &quot;recall&quot;: 0.0, &quot;missed&quot;: list(gold)}
+
+# ---------- tests: leave these below, press Run ----------
+assert canon_entity(&quot;Aurora Imports, LLC&quot;) == &quot;aurora imports&quot;
+assert canon_entity(&quot;CASPIAN FREIGHT CO.&quot;) == &quot;caspian freight&quot;
+r = resolve([&quot;V. Petrov&quot;, &quot;Viktor Petrov&quot;, &quot;Aurora Imports&quot;, &quot;Aurora Imports LLC&quot;, &quot;Elena Sokolova&quot;, &quot;E. Volkov&quot;])
+assert r[&quot;V. Petrov&quot;] == &quot;Viktor Petrov&quot; and r[&quot;Aurora Imports&quot;] == &quot;Aurora Imports LLC&quot;
+assert r[&quot;E. Volkov&quot;] == &quot;E. Volkov&quot;, &quot;different surname, no merge&quot;
+synonyms = {&quot;is the owner of&quot;: &quot;OWNS&quot;, &quot;owner_of&quot;: &quot;OWNS&quot;, &quot;owns&quot;: &quot;OWNS&quot;, &quot;directs&quot;: &quot;DIRECTOR_OF&quot;,
+            &quot;director of&quot;: &quot;DIRECTOR_OF&quot;, &quot;registered at&quot;: &quot;REGISTERED_AT&quot;}
+allowed = {&quot;OWNS&quot;, &quot;DIRECTOR_OF&quot;, &quot;REGISTERED_AT&quot;, &quot;SANCTIONED_BY&quot;, &quot;ASSOCIATE_OF&quot;}
+raw = [
+    (&quot;Aurora Imports&quot;, &quot;is the owner of&quot;, &quot;Meridian Shell Holdings&quot;),
+    (&quot;Aurora Imports LLC&quot;, &quot;OWNS&quot;, &quot;Meridian Shell Holdings&quot;),          # duplicate after cleanup
+    (&quot;V. Petrov&quot;, &quot;directs&quot;, &quot;Meridian Shell Holdings&quot;),
+    (&quot;Viktor Petrov&quot;, &quot;owner_of&quot;, &quot;RedStar Petroleum&quot;),
+    (&quot;Viktor Petrov&quot;, &quot;ROUTED_THROUGH&quot;, &quot;Caspian Freight Co&quot;),            # invented relation: dropped
+    (&quot;Meridian Shell Holdings&quot;, &quot;registered at&quot;, &quot;12 Harbor Road, Nicosia&quot;),
+    (&quot;Viktor Petrov&quot;, &quot;owns&quot;, &quot;V. Petrov&quot;),                              # self-loop after resolution
+]
+c = clean(raw, synonyms, allowed)
+assert c == [(&quot;Aurora Imports LLC&quot;, &quot;OWNS&quot;, &quot;Meridian Shell Holdings&quot;),
+             (&quot;Viktor Petrov&quot;, &quot;DIRECTOR_OF&quot;, &quot;Meridian Shell Holdings&quot;),
+             (&quot;Viktor Petrov&quot;, &quot;OWNS&quot;, &quot;RedStar Petroleum&quot;),
+             (&quot;Meridian Shell Holdings&quot;, &quot;REGISTERED_AT&quot;, &quot;12 Harbor Road, Nicosia&quot;)], c
+gold = [(&quot;Aurora Imports LLC&quot;, &quot;OWNS&quot;, &quot;Meridian Shell Holdings&quot;), (&quot;Viktor Petrov&quot;, &quot;DIRECTOR_OF&quot;, &quot;Meridian Shell Holdings&quot;),
+        (&quot;Viktor Petrov&quot;, &quot;OWNS&quot;, &quot;RedStar Petroleum&quot;), (&quot;RedStar Petroleum&quot;, &quot;SANCTIONED_BY&quot;, &quot;OFAC SDN&quot;),
+        (&quot;Meridian Shell Holdings&quot;, &quot;REGISTERED_AT&quot;, &quot;12 Harbor Road, Nicosia&quot;)]
+s = score(c, gold)
+assert s == {&quot;precision&quot;: 1.0, &quot;recall&quot;: 0.8, &quot;missed&quot;: [(&quot;RedStar Petroleum&quot;, &quot;SANCTIONED_BY&quot;, &quot;OFAC SDN&quot;)]}, s
+assert score([], gold)[&quot;precision&quot;] == 0.0
+print(s)
+print(&quot;✅ j3 passed&quot;)
+</textarea>
+ <div class="btns"><button class="btn pri run">Run tests</button><button class="btn reset">Reset</button><button class="btn copy" data-l="Copy code">Copy code</button><span class="status" aria-live="polite"></span></div>
+ <pre class="out" aria-live="polite"></pre>
+ <details><summary>Show solution (try for 20 minutes first)</summary>
+  <div class="btns"><button class="btn copysol" data-l="Copy solution">Copy solution</button></div>
+  <pre class="sol"><code>import re
+
+SUFFIXES = {&quot;llc&quot;, &quot;ltd&quot;, &quot;inc&quot;, &quot;co&quot;, &quot;corp&quot;}
+
+def canon_entity(name):
+    s = re.sub(r&quot;[^a-z0-9 ]&quot;, &quot; &quot;, name.lower())
+    return &quot; &quot;.join(w for w in s.split() if w not in SUFFIXES)
+
+def _same(a, b):
+    if canon_entity(a) == canon_entity(b):
+        return True
+    wa, wb = canon_entity(a).split(), canon_entity(b).split()
+    if len(wa) &gt;= 2 and len(wb) &gt;= 2 and wa[-1] == wb[-1]:
+        x, y = wa[0], wb[0]
+        if (len(x) == 1 and y.startswith(x)) or (len(y) == 1 and x.startswith(y)):
+            return True
+    return False
+
+def resolve(names):
+    names = list(dict.fromkeys(names))
+    groups = []
+    for n in names:
+        for g in groups:
+            if any(_same(n, m) for m in g):
+                g.append(n); break
+        else:
+            groups.append([n])
+    out = {}
+    for g in groups:
+        rep = sorted(g, key=lambda x: (-len(x), x))[0]
+        for n in g:
+            out[n] = rep
+    return out
+
+def clean(triples, synonyms, allowed):
+    syn = {k.strip().lower(): v for k, v in synonyms.items()}
+    rep = resolve([x for s, _, t in triples for x in (s, t)])
+    out, seen = [], set()
+    for s, r, t in triples:
+        rel = syn.get(r.strip().lower(), r.strip().upper().replace(&quot; &quot;, &quot;_&quot;))
+        if rel not in allowed:
+            continue
+        tr = (rep[s], rel, rep[t])
+        if tr[0] == tr[2] or tr in seen:
+            continue
+        seen.add(tr); out.append(tr)
+    return out
+
+def score(pred, gold):
+    p, g = set(pred), set(gold)
+    hit = len(p &amp; g)
+    return {&quot;precision&quot;: round(hit / len(p), 3) if p else 0.0,
+            &quot;recall&quot;: round(hit / len(g), 3) if g else 0.0,
+            &quot;missed&quot;: [x for x in gold if x not in p]}</code></pre>
+ </details>
+</div>
+ 
+<div class="lab" data-id="j4">
+ <h4>Exercise j4 · Corrective RAG: grade, retry, or abstain <span class="tag stretch">STRETCH</span> <span class="mins">about 45 min</span></h4>
+ <p>The Veritas Desk capstone: never generate from evidence you haven't graded. Build the decision loop with fakes for retrieval, grading and reformulation.</p>
+<p><code>crag(claim, retrieve, grade, reformulate, max_tries=3, k=5)</code>:</p>
+<ol>
+<li><code>query = claim</code>. For try 1..max_tries: <code>docs = retrieve(query, k)</code> (list of ids); grade each with <code>grade(claim, doc)</code> → <code>"CORRECT"</code>, <code>"AMBIGUOUS"</code> or <code>"INCORRECT"</code>. Note: grade against the original <b>claim</b>, not the reformulated query.</li>
+<li>If any doc is CORRECT → return <code>{"decision": "answer", "evidence": [the CORRECT ids in retrieval order], "tries": t, "queries": [...], "grader_calls": n}</code>.</li>
+<li>If <b>every</b> doc is INCORRECT → the corpus doesn't have it: abstain immediately (<code>"decision": "abstain"</code>, evidence <code>[]</code>), because rephrasing can't conjure missing evidence.</li>
+<li>Otherwise (only AMBIGUOUS and INCORRECT) → <code>query = reformulate(claim, query, t)</code> and try again. After max_tries without a CORRECT doc → abstain.</li>
+</ol>
+<p><code>queries</code> lists every query actually sent to retrieve; <code>grader_calls</code> counts grade calls. Then write <code>crag_cost(result, k, grade_cost, reform_cost, gen_cost)</code>: grader calls × grade_cost + (tries − 1) × reform_cost + (gen_cost if answered else 0), rounded to 6 decimals.</p>
+ <textarea class="ed" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Code editor for exercise j4">def crag(claim, retrieve, grade, reformulate, max_tries=3, k=5):
+    docs = retrieve(claim, k)
+    return {&quot;decision&quot;: &quot;answer&quot;, &quot;evidence&quot;: docs, &quot;tries&quot;: 1, &quot;queries&quot;: [claim], &quot;grader_calls&quot;: 0}
+
+def crag_cost(result, k, grade_cost, reform_cost, gen_cost):
+    return 0.0
+
+# ---------- tests: leave these below, press Run ----------
+corpus_grades = {
+  &quot;ALDH1 is linked to poor prognosis in breast cancer&quot;: {&quot;d1&quot;: &quot;CORRECT&quot;, &quot;d2&quot;: &quot;AMBIGUOUS&quot;},
+  &quot;Vitamin D cures the flu&quot;: {&quot;d5&quot;: &quot;AMBIGUOUS&quot;, &quot;d6&quot;: &quot;AMBIGUOUS&quot;, &quot;d9&quot;: &quot;CORRECT&quot;},
+  &quot;The moon is made of cheese&quot;: {},
+}
+index = {&quot;q0&quot;: [&quot;d2&quot;, &quot;d1&quot;, &quot;d3&quot;], &quot;vit0&quot;: [&quot;d5&quot;, &quot;d6&quot;, &quot;d3&quot;], &quot;vit1&quot;: [&quot;d6&quot;, &quot;d3&quot;, &quot;d4&quot;], &quot;vit2&quot;: [&quot;d3&quot;, &quot;d9&quot;, &quot;d5&quot;], &quot;moon&quot;: [&quot;d3&quot;, &quot;d4&quot;, &quot;d7&quot;]}
+def retrieve(q, k):
+    key = {&quot;ALDH1 is linked to poor prognosis in breast cancer&quot;: &quot;q0&quot;, &quot;Vitamin D cures the flu&quot;: &quot;vit0&quot;, &quot;The moon is made of cheese&quot;: &quot;moon&quot;}.get(q, q)
+    return index[key][:k]
+def grade(claim, d):
+    return corpus_grades[claim].get(d, &quot;INCORRECT&quot;)
+def reformulate(claim, q, t):
+    return f&quot;vit{t}&quot;
+r = crag(&quot;ALDH1 is linked to poor prognosis in breast cancer&quot;, retrieve, grade, reformulate, k=3)
+assert r[&quot;decision&quot;] == &quot;answer&quot; and r[&quot;evidence&quot;] == [&quot;d1&quot;] and r[&quot;tries&quot;] == 1 and r[&quot;grader_calls&quot;] == 3
+r2 = crag(&quot;Vitamin D cures the flu&quot;, retrieve, grade, reformulate, max_tries=3, k=3)
+assert r2[&quot;decision&quot;] == &quot;answer&quot; and r2[&quot;tries&quot;] == 3 and r2[&quot;queries&quot;] == [&quot;Vitamin D cures the flu&quot;, &quot;vit1&quot;, &quot;vit2&quot;], r2
+assert r2[&quot;evidence&quot;] == [&quot;d9&quot;] and r2[&quot;grader_calls&quot;] == 9
+r3 = crag(&quot;The moon is made of cheese&quot;, retrieve, grade, reformulate, k=3)
+assert r3[&quot;decision&quot;] == &quot;abstain&quot; and r3[&quot;tries&quot;] == 1, &quot;all INCORRECT: abstain at once, don&#x27;t burn retries&quot;
+r4 = crag(&quot;Vitamin D cures the flu&quot;, retrieve, grade, reformulate, max_tries=2, k=3)
+assert r4[&quot;decision&quot;] == &quot;abstain&quot; and r4[&quot;tries&quot;] == 2 and r4[&quot;queries&quot;] == [&quot;Vitamin D cures the flu&quot;, &quot;vit1&quot;]
+# cost: 9 grader calls × $0.0002 + 2 reformulations × $0.0003 + 1 generation × $0.002
+assert crag_cost(r2, 3, 0.0002, 0.0003, 0.002) == 0.0044
+assert crag_cost(r3, 3, 0.0002, 0.0003, 0.002) == 0.0006
+print(r2)
+print(&quot;✅ j4 passed&quot;)
+</textarea>
+ <div class="btns"><button class="btn pri run">Run tests</button><button class="btn reset">Reset</button><button class="btn copy" data-l="Copy code">Copy code</button><span class="status" aria-live="polite"></span></div>
+ <pre class="out" aria-live="polite"></pre>
+ <details><summary>Show solution (try for 20 minutes first)</summary>
+  <div class="btns"><button class="btn copysol" data-l="Copy solution">Copy solution</button></div>
+  <pre class="sol"><code>def crag(claim, retrieve, grade, reformulate, max_tries=3, k=5):
+    query, queries, calls = claim, [], 0
+    for t in range(1, max_tries + 1):
+        queries.append(query)
+        docs = retrieve(query, k)
+        grades = []
+        for d in docs:
+            grades.append(grade(claim, d)); calls += 1
+        good = [d for d, g in zip(docs, grades) if g == &quot;CORRECT&quot;]
+        base = {&quot;tries&quot;: t, &quot;queries&quot;: queries, &quot;grader_calls&quot;: calls}
+        if good:
+            return dict(base, decision=&quot;answer&quot;, evidence=good)
+        if all(g == &quot;INCORRECT&quot; for g in grades):
+            return dict(base, decision=&quot;abstain&quot;, evidence=[])
+        if t &lt; max_tries:
+            query = reformulate(claim, query, t)
+    return dict(base, decision=&quot;abstain&quot;, evidence=[])
+
+def crag_cost(result, k, grade_cost, reform_cost, gen_cost):
+    c = result[&quot;grader_calls&quot;] * grade_cost + (result[&quot;tries&quot;] - 1) * reform_cost
+    if result[&quot;decision&quot;] == &quot;answer&quot;:
+        c += gen_cost
+    return round(c, 6)</code></pre>
+ </details>
+</div>
+ 
+<div class="lab" data-id="j5">
+ <h4>Exercise j5 · The investigator copilot: SQL-ish numbers, text search, graph, and a router <span class="tag boss">BOSS</span> <span class="mins">about 60 min</span></h4>
+ <p>Build all three retrieval modalities over in-memory data and an agent-style router, then answer the case's hard question end to end with citations.</p>
+<ol>
+<li><code>total_sent(txns, entity)</code>: sum of <code>amount</code> where <code>sender == entity</code>, rounded to 2 decimals.</li>
+<li><code>structuring(txns, threshold=10000, band=0.10, min_count=3, window_days=7)</code>: the classic red flag. For each (sender, receiver) pair, find transfers with <code>threshold*(1-band) &lt;= amount &lt; threshold</code>. If any <code>window_days</code>-day window (day d to d+window_days−1 inclusive, using the integer <code>day</code> field) contains at least <code>min_count</code> of them, flag the pair. Return sorted list of <code>(sender, receiver, count_in_best_window)</code>.</li>
+<li><code>search(notes, query, k=2)</code>: bag-of-words cosine. Tokens are lowercase runs of letters; drop tokens in <code>STOP</code>. Score = cosine of term-count vectors (0 if either is empty). Return the top k as <code>(note_id, score rounded to 3)</code>, score descending, ties by id; skip zero scores.</li>
+<li><code>route(question)</code>: lowercase; return <code>"hybrid"</code> if it contains a graph cue AND a text cue; <code>"graph"</code> if a graph cue (<code>connected</code>, <code>linked</code>, <code>controls</code>, <code>owns</code>, <code>sanction</code>); <code>"sql"</code> for a numeric cue (<code>how much</code>, <code>total</code>, <code>count</code>, <code>under $</code>, <code>structuring</code>); <code>"vector"</code> for a text cue (<code>note</code>, <code>report</code>, <code>describ</code>, <code>mention</code>); otherwise <code>"vector"</code>. Check in that order.</li>
+<li><code>investigate(question, data)</code>: route, then: <code>sql</code> → <code>{"route", "answer": structuring(...)}</code>; <code>vector</code> → top hits; <code>graph</code> and <code>hybrid</code>: for <code>hybrid</code>, search the notes with the question and take the <code>entity</code> of the top note as the entry point (vector-entry); for <code>graph</code>, the entry point is the first known entity name that appears in the question. Then call <code>sanctioned_links</code> from Exercise j1 (it's provided in the tests' setup as <code>links</code>) with max_hops 3. Return <code>{"route", "entry", "answer", "citations"}</code> where citations are the note ids used (empty for pure graph).</li>
+</ol>
+ <textarea class="ed" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Code editor for exercise j5">import re, math
+
+STOP = {&quot;the&quot;, &quot;a&quot;, &quot;an&quot;, &quot;of&quot;, &quot;to&quot;, &quot;and&quot;, &quot;in&quot;, &quot;with&quot;, &quot;is&quot;, &quot;are&quot;, &quot;any&quot;, &quot;that&quot;, &quot;for&quot;, &quot;on&quot;, &quot;no&quot;, &quot;it&quot;, &quot;its&quot;, &quot;this&quot;, &quot;find&quot;, &quot;tell&quot;, &quot;me&quot;, &quot;whether&quot;, &quot;about&quot;, &quot;company&quot;, &quot;anything&quot;}
+
+def total_sent(txns, entity):
+    return 0.0
+
+def structuring(txns, threshold=10000, band=0.10, min_count=3, window_days=7):
+    return []
+
+def search(notes, query, k=2):
+    return []
+
+def route(question):
+    return &quot;vector&quot;
+
+def investigate(question, data):
+    return {}
+
+# ---------- tests: leave these below, press Run ----------
+from collections import deque
+edges = [(&quot;Aurora Imports LLC&quot;, &quot;OWNS&quot;, &quot;Meridian Shell Holdings&quot;), (&quot;Viktor Petrov&quot;, &quot;DIRECTOR_OF&quot;, &quot;Meridian Shell Holdings&quot;),
+         (&quot;Viktor Petrov&quot;, &quot;OWNS&quot;, &quot;RedStar Petroleum&quot;), (&quot;RedStar Petroleum&quot;, &quot;SANCTIONED_BY&quot;, &quot;OFAC SDN&quot;),
+         (&quot;Omar Farouk&quot;, &quot;OWNS&quot;, &quot;Caspian Freight Co&quot;)]
+adj = {}
+for s, r_, t in edges:
+    adj.setdefault(s, []).append(t); adj.setdefault(t, []).append(s)
+def links(entity, hops):   # minimal stand-in for j1&#x27;s sanctioned_links
+    seen, q, out = {entity: 0}, deque([entity]), []
+    while q:
+        n = q.popleft()
+        if seen[n] == hops: continue
+        for m in adj.get(n, []):
+            if m not in seen:
+                seen[m] = seen[n] + 1; q.append(m)
+                if m == &quot;RedStar Petroleum&quot;: out.append((m, seen[m]))
+    return out
+txns = [
+  {&quot;sender&quot;: &quot;Aurora Imports LLC&quot;, &quot;receiver&quot;: &quot;Caspian Freight Co&quot;, &quot;amount&quot;: 9500.0, &quot;day&quot;: 1},
+  {&quot;sender&quot;: &quot;Aurora Imports LLC&quot;, &quot;receiver&quot;: &quot;Caspian Freight Co&quot;, &quot;amount&quot;: 9800.0, &quot;day&quot;: 3},
+  {&quot;sender&quot;: &quot;Aurora Imports LLC&quot;, &quot;receiver&quot;: &quot;Caspian Freight Co&quot;, &quot;amount&quot;: 9900.0, &quot;day&quot;: 6},
+  {&quot;sender&quot;: &quot;Aurora Imports LLC&quot;, &quot;receiver&quot;: &quot;Caspian Freight Co&quot;, &quot;amount&quot;: 9700.0, &quot;day&quot;: 20},
+  {&quot;sender&quot;: &quot;Aurora Imports LLC&quot;, &quot;receiver&quot;: &quot;Meridian Shell Holdings&quot;, &quot;amount&quot;: 250000.0, &quot;day&quot;: 2},
+  {&quot;sender&quot;: &quot;Blue Harbor Trading&quot;, &quot;receiver&quot;: &quot;Nordic Timber AS&quot;, &quot;amount&quot;: 9600.0, &quot;day&quot;: 1},
+  {&quot;sender&quot;: &quot;Blue Harbor Trading&quot;, &quot;receiver&quot;: &quot;Nordic Timber AS&quot;, &quot;amount&quot;: 9650.0, &quot;day&quot;: 9},
+  {&quot;sender&quot;: &quot;Blue Harbor Trading&quot;, &quot;receiver&quot;: &quot;Nordic Timber AS&quot;, &quot;amount&quot;: 9700.0, &quot;day&quot;: 17},
+  {&quot;sender&quot;: &quot;James Chen&quot;, &quot;receiver&quot;: &quot;Blue Harbor Trading&quot;, &quot;amount&quot;: 10000.0, &quot;day&quot;: 2},
+]
+assert total_sent(txns, &quot;Aurora Imports LLC&quot;) == 288900.0
+assert structuring(txns) == [(&quot;Aurora Imports LLC&quot;, &quot;Caspian Freight Co&quot;, 3)], structuring(txns)
+assert structuring(txns, window_days=17) == [(&quot;Aurora Imports LLC&quot;, &quot;Caspian Freight Co&quot;, 3), (&quot;Blue Harbor Trading&quot;, &quot;Nordic Timber AS&quot;, 3)]
+notes = [
+  {&quot;id&quot;: &quot;N1&quot;, &quot;entity&quot;: &quot;Blue Harbor Trading&quot;, &quot;text&quot;: &quot;Routine timber purchases consistent with stated business.&quot;},
+  {&quot;id&quot;: &quot;N2&quot;, &quot;entity&quot;: &quot;Aurora Imports LLC&quot;, &quot;text&quot;: &quot;Funds arrive and leave within 48 hours: a rapid pass-through with no economic purpose, typical of layering.&quot;},
+  {&quot;id&quot;: &quot;N3&quot;, &quot;entity&quot;: &quot;Caspian Freight Co&quot;, &quot;text&quot;: &quot;Freight forwarder in Dubai; invoices vague about goods shipped.&quot;},
+]
+hits = search(notes, &quot;rapid pass-through with no economic purpose&quot;)
+assert hits[0][0] == &quot;N2&quot; and len(hits) == 1, hits
+assert search(notes, &quot;zzz&quot;) == []
+assert route(&quot;How much did Aurora send in total?&quot;) == &quot;sql&quot;
+assert route(&quot;Any notes describing shell-company layering?&quot;) == &quot;vector&quot;
+assert route(&quot;Is Aurora Imports LLC connected to anything sanctioned?&quot;) == &quot;graph&quot;
+q = &quot;Find the note about a rapid pass-through with no economic purpose and tell me whether that company is connected to anything sanctioned&quot;
+assert route(q) == &quot;hybrid&quot;
+data = {&quot;txns&quot;: txns, &quot;notes&quot;: notes, &quot;links&quot;: links, &quot;entities&quot;: [&quot;Aurora Imports LLC&quot;, &quot;Omar Farouk&quot;, &quot;Caspian Freight Co&quot;]}
+ans = investigate(q, data)
+assert ans == {&quot;route&quot;: &quot;hybrid&quot;, &quot;entry&quot;: &quot;Aurora Imports LLC&quot;, &quot;answer&quot;: [(&quot;RedStar Petroleum&quot;, 3)], &quot;citations&quot;: [&quot;N2&quot;]}, ans
+assert investigate(&quot;Is Omar Farouk linked to a sanctioned firm?&quot;, data)[&quot;answer&quot;] == []
+assert investigate(&quot;Show structuring under $10,000&quot;, data)[&quot;answer&quot;] == [(&quot;Aurora Imports LLC&quot;, &quot;Caspian Freight Co&quot;, 3)]
+print(ans)
+print(&quot;✅ j5 passed&quot;)
+</textarea>
+ <div class="btns"><button class="btn pri run">Run tests</button><button class="btn reset">Reset</button><button class="btn copy" data-l="Copy code">Copy code</button><span class="status" aria-live="polite"></span></div>
+ <pre class="out" aria-live="polite"></pre>
+ <details><summary>Show solution (try for 20 minutes first)</summary>
+  <div class="btns"><button class="btn copysol" data-l="Copy solution">Copy solution</button></div>
+  <pre class="sol"><code>import re, math
+from collections import Counter
+
+STOP = {&quot;the&quot;, &quot;a&quot;, &quot;an&quot;, &quot;of&quot;, &quot;to&quot;, &quot;and&quot;, &quot;in&quot;, &quot;with&quot;, &quot;is&quot;, &quot;are&quot;, &quot;any&quot;, &quot;that&quot;, &quot;for&quot;, &quot;on&quot;, &quot;no&quot;, &quot;it&quot;, &quot;its&quot;, &quot;this&quot;, &quot;find&quot;, &quot;tell&quot;, &quot;me&quot;, &quot;whether&quot;, &quot;about&quot;, &quot;company&quot;, &quot;anything&quot;}
+
+def total_sent(txns, entity):
+    return round(sum(t[&quot;amount&quot;] for t in txns if t[&quot;sender&quot;] == entity), 2)
+
+def structuring(txns, threshold=10000, band=0.10, min_count=3, window_days=7):
+    lo = threshold * (1 - band)
+    pairs = {}
+    for t in txns:
+        if lo &lt;= t[&quot;amount&quot;] &lt; threshold:
+            pairs.setdefault((t[&quot;sender&quot;], t[&quot;receiver&quot;]), []).append(t[&quot;day&quot;])
+    out = []
+    for (s, r), days in pairs.items():
+        best = max(sum(1 for x in days if d &lt;= x &lt;= d + window_days - 1) for d in days)
+        if best &gt;= min_count:
+            out.append((s, r, best))
+    return sorted(out)
+
+def _vec(text):
+    return Counter(w for w in re.findall(r&quot;[a-z]+&quot;, text.lower()) if w not in STOP)
+
+def _cos(a, b):
+    if not a or not b:
+        return 0.0
+    dot = sum(a[w] * b.get(w, 0) for w in a)
+    return dot / (math.sqrt(sum(v * v for v in a.values())) * math.sqrt(sum(v * v for v in b.values())))
+
+def search(notes, query, k=2):
+    q = _vec(query)
+    scored = [(n[&quot;id&quot;], round(_cos(q, _vec(n[&quot;text&quot;])), 3)) for n in notes]
+    scored = [s for s in scored if s[1] &gt; 0]
+    return sorted(scored, key=lambda x: (-x[1], x[0]))[:k]
+
+GRAPH = [&quot;connected&quot;, &quot;linked&quot;, &quot;controls&quot;, &quot;owns&quot;, &quot;sanction&quot;]
+NUM = [&quot;how much&quot;, &quot;total&quot;, &quot;count&quot;, &quot;under $&quot;, &quot;structuring&quot;]
+TEXT = [&quot;note&quot;, &quot;report&quot;, &quot;describ&quot;, &quot;mention&quot;]
+
+def route(question):
+    q = question.lower()
+    g, n, t = any(c in q for c in GRAPH), any(c in q for c in NUM), any(c in q for c in TEXT)
+    if g and t:
+        return &quot;hybrid&quot;
+    if g:
+        return &quot;graph&quot;
+    if n:
+        return &quot;sql&quot;
+    return &quot;vector&quot;
+
+def investigate(question, data):
+    r = route(question)
+    if r == &quot;sql&quot;:
+        return {&quot;route&quot;: r, &quot;answer&quot;: structuring(data[&quot;txns&quot;])}
+    if r == &quot;vector&quot;:
+        return {&quot;route&quot;: r, &quot;answer&quot;: search(data[&quot;notes&quot;], question)}
+    if r == &quot;hybrid&quot;:
+        hits = search(data[&quot;notes&quot;], question, k=1)
+        note = next(n for n in data[&quot;notes&quot;] if n[&quot;id&quot;] == hits[0][0])
+        entry, cites = note[&quot;entity&quot;], [note[&quot;id&quot;]]
+    else:
+        entry = next(e for e in data[&quot;entities&quot;] if e.lower() in question.lower())
+        cites = []
+    return {&quot;route&quot;: r, &quot;entry&quot;: entry, &quot;answer&quot;: data[&quot;links&quot;](entry, 3), &quot;citations&quot;: cites}</code></pre>
+ </details>
+</div>
+ <h3>Homework (with your OpenAI key)</h3>
+ <ol>
+  <li>Build a <code>PropertyGraphIndex</code> over five short notes you write about the Aurora case, once with <code>SimpleLLMPathExtractor</code> and once with <code>SchemaLLMPathExtractor(strict=True)</code>. Print the relations each produced and score both with your j3 <code>score</code> against the ground-truth edges.</li>
+  <li>Download a small BEIR dataset (SciFact via <code>ir_datasets</code> or Hugging Face), implement BM25 with <code>rank_bm25</code> and dense search with an embedding model, fuse with your j2 <code>rrf</code>, and print Recall@10 and nDCG@10 for each.</li>
+  <li>Run <code>docker run -p 7474:7474 -p 7687:7687 neo4j</code>, load the case with <code>MERGE</code>, and write the 1..3 hop sanctioned-path query by hand.</li>
+ </ol>
+ <div class="foot">git commit -m "agentic ch10: multi-hop graph search, retrieval metrics and RRF, graph cleanup with entity resolution, CRAG loop, routed investigator copilot"</div>
+ <div class="chnav"><a class="btn" href="/agentic-ai/ch09/">← MCP and web agents</a><a class="btn pri" href="/agentic-ai/ch11/">Next: Safe agents →</a></div>
+</div></section>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const KEYPREFIX = "agentic-ch10-";
+/* ---------- hero: Aurora graph explorer ---------- */
+{
+  const N = {
+    "Aurora Imports LLC": [70, 150, "co"], "Meridian Shell Holdings": [250, 150, "co"], "Viktor Petrov": [430, 90, "p"],
+    "RedStar Petroleum": [610, 90, "san"], "OFAC SDN": [740, 40, "list"], "Elena Sokolova": [430, 230, "p"],
+    "Onyx Capital Partners": [610, 230, "co"], "Zenith Holdings": [610, 330, "co"], "Dmitri Volkov": [430, 330, "p"],
+    "12 Harbor Road, Nicosia": [250, 300, "addr"], "Omar Farouk": [70, 330, "p"], "Caspian Freight Co": [70, 400, "co"],
+    "James Chen": [740, 400, "p"], "Blue Harbor Trading": [740, 330, "co"]
+  };
+  const E = [
+    ["Aurora Imports LLC", "OWNS", "Meridian Shell Holdings"], ["Viktor Petrov", "DIRECTOR_OF", "Meridian Shell Holdings"],
+    ["Viktor Petrov", "OWNS", "RedStar Petroleum"], ["RedStar Petroleum", "SANCTIONED_BY", "OFAC SDN"],
+    ["Elena Sokolova", "ASSOCIATE_OF", "Viktor Petrov"], ["Elena Sokolova", "OWNS", "Onyx Capital Partners"],
+    ["Onyx Capital Partners", "OWNS", "Zenith Holdings"], ["Dmitri Volkov", "DIRECTOR_OF", "Zenith Holdings"],
+    ["Dmitri Volkov", "DIRECTOR_OF", "Meridian Shell Holdings"], ["Meridian Shell Holdings", "REGISTERED_AT", "12 Harbor Road, Nicosia"],
+    ["Zenith Holdings", "REGISTERED_AT", "12 Harbor Road, Nicosia"], ["Omar Farouk", "OWNS", "Caspian Freight Co"],
+    ["James Chen", "OWNS", "Blue Harbor Trading"]
+  ];
+  const adj = {};
+  for (const [s, r, t] of E){ (adj[s] ||= []).push([t, r, "out"]); (adj[t] ||= []).push([s, r, "in"]); }
+  $("gStart").innerHTML = Object.keys(N).filter(n => N[n][2] !== "list" && N[n][2] !== "addr").map(n => `<option${n === "Aurora Imports LLC" ? " selected" : ""}>${esc(n)}</option>`).join("");
+  function bfs(start){
+    const dist = {[start]: 0}, prev = {[start]: null}, q = [start];
+    while (q.length){ const n = q.shift(); for (const [m, r, d] of adj[n] || []) if (!(m in dist)){ dist[m] = dist[n] + 1; prev[m] = [n, r, d]; q.push(m); } }
+    return {dist, prev};
+  }
+  function draw(){
+    const start = $("gStart").value, hops = +$("gHops").value;
+    $("gHopsV").textContent = hops;
+    const {dist, prev} = bfs(start);
+    const target = "RedStar Petroleum";
+    const pathEdges = new Set();
+    let reach = dist[target] !== undefined && dist[target] <= hops;
+    if (reach){ let c = target; while (prev[c]){ const [p] = prev[c]; pathEdges.add([p, c].sort().join("|")); c = p; } }
+    const col = {co: "var(--pl2)", p: "var(--pl2)", san: "#fecaca", list: "#fecaca", addr: "var(--pl2)"};
+    let svg = `<svg viewBox="0 0 820 440" role="img" aria-label="Entity graph of the Aurora case with nodes within ${hops} hops of ${esc(start)} highlighted">`;
+    for (const [s, r, t] of E){
+      const [x1, y1] = N[s], [x2, y2] = N[t];
+      const on = pathEdges.has([s, t].sort().join("|"));
+      const inside = (dist[s] ?? 99) <= hops && (dist[t] ?? 99) <= hops;
+      svg += `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${on ? "var(--bad)" : inside ? "var(--ink)" : "var(--line)"}" stroke-width="${on ? 4 : 1.5}" opacity="${inside || on ? 1 : .5}"/>`;
+      svg += `<text x="${(x1 + x2) / 2}" y="${(y1 + y2) / 2 - 4}" font-size="10" text-anchor="middle" fill="var(--mut)">${r}</text>`;
+    }
+    for (const [n, [x, y, k]] of Object.entries(N)){
+      const d = dist[n], inside = d !== undefined && d <= hops;
+      const isStart = n === start;
+      svg += `<g opacity="${inside || isStart ? 1 : .35}"><rect x="${x - 62}" y="${y - 16}" width="124" height="32" rx="${k === "p" ? 16 : 5}" fill="${isStart ? "var(--y)" : col[k]}" stroke="${isStart ? "var(--yi)" : k === "san" ? "var(--bad)" : "var(--line)"}" stroke-width="${isStart || k === "san" ? 2 : 1}"/>`;
+      svg += `<text x="${x}" y="${y + 4}" font-size="10.5" text-anchor="middle" fill="var(--ink)">${esc(n.length > 22 ? n.slice(0, 21) + "…" : n)}</text>`;
+      if (inside && !isStart) svg += `<text x="${x + 56}" y="${y - 19}" font-size="10" fill="var(--mut)">${d}</text>`;
+      svg += `</g>`;
+    }
+    svg += `</svg>`;
+    $("gSvg").innerHTML = svg;
+    const nIn = Object.keys(dist).filter(n => n !== start && dist[n] <= hops).length;
+    let msg = `<b>${nIn}</b> entities within ${hops} hop${hops > 1 ? "s" : ""} of ${esc(start)}. `;
+    if (dist[target] === undefined) msg += `No path to the sanctioned RedStar Petroleum at any depth: this entity is clean in this graph.`;
+    else if (reach){
+      let c = target, steps = [];
+      while (prev[c]){ const [p, r, d] = prev[c]; steps.unshift(d === "out" ? `${p} -${r}-> ${c}` : `${p} <-${r}- ${c}`); c = p; }
+      msg += `<b style="color:var(--bad)">Sanctioned link found at ${dist[target]} hops:</b> ${esc(steps.join(" ; "))}`;
+    } else msg += `RedStar Petroleum is ${dist[target]} hops away, beyond the current depth. A retriever with this depth answers "no link found", which is <b>wrong</b>.`;
+    $("gRead").innerHTML = msg;
+  }
+  $("gStart").addEventListener("change", draw); $("gHops").addEventListener("input", draw);
+  draw();
+}
+
+/* ---------- exercises: editor + Pyodide runner ---------- */
+const store = {
+  get(k){ try { return localStorage.getItem(k); } catch { return null; } },
+  set(k, v){ try { localStorage.setItem(k, v); } catch {} },
+  del(k){ try { localStorage.removeItem(k); } catch {} }
+};
+let pyPromise = null;
+function loadPy(){
+  if (!pyPromise) pyPromise = new Promise((res, rej) => {
+    const base = "https://cdn.jsdelivr.net/pyodide/v0.26.4/full/";
+    const s = document.createElement("script");
+    s.src = base + "pyodide.js";
+    s.onload = () => loadPyodide({ indexURL: base }).then(res, rej);
+    s.onerror = () => rej(new Error("Could not download Python. Run the code on your machine instead (copy it into a .py file)."));
+    document.head.appendChild(s);
+  }).catch(e => { pyPromise = null; throw e; });
+  return pyPromise;
+}
+let busy = false;
+async function runLab(lab){
+  if (busy) return;
+  const ed = lab.querySelector(".ed"), out = lab.querySelector(".out"), st = lab.querySelector(".status");
+  busy = true; out.className = "out show"; out.textContent = "";
+  st.textContent = pyPromise ? "running…" : "loading Python (about 10 MB, first time only)…";
+  let text = "", images = [];
+  let figs = lab.querySelector(".figs");
+  if (!figs) { figs = document.createElement("div"); figs.className = "figs"; out.after(figs); }
+  figs.innerHTML = "";
+  try {
+    const py = await loadPy();
+    st.textContent = "running…";
+    await new Promise(r => setTimeout(r, 20));
+    py.setStdout({ batched: s => { text += s + "\n"; } });
+    py.setStderr({ batched: s => { text += s + "\n"; } });
+    let code = ed.value;
+    const usesAsync = /asyncio\.run\(/.test(code);
+    if (usesAsync) code = code.replace(/^asyncio\.run\(/gm, "await (");
+    if (/^\s*(from|import)\s+(numpy|pandas|pydantic|matplotlib|scipy)/m.test(code)) { st.textContent = "loading libraries (first time only)…"; await py.loadPackagesFromImports(code); st.textContent = "running…"; }
+    py.runPython("import warnings; warnings.filterwarnings('ignore', category=DeprecationWarning)");
+    const ns = py.globals.get("dict")();
+    py.runPython(`import os, sys
+os.environ.setdefault("MPLBACKEND", "Agg")
+if "matplotlib.pyplot" in sys.modules:
+    sys.modules["matplotlib.pyplot"].close("all")
+__images__ = []
+def show(fig):
+    import io, base64
+    buf = io.BytesIO()
+    fig.savefig(buf, format="png", dpi=100)
+    __images__.append(base64.b64encode(buf.getvalue()).decode())
+`, { globals: ns });
+    try {
+      if (usesAsync) await py.runPythonAsync(code, { globals: ns }); else py.runPython(code, { globals: ns });
+      out.classList.add(text.includes("✅") ? "ok" : "show");
+    } catch (e) {
+      const lines = String(e.message).split("\n").filter(l => !l.includes("/lib/python3") || l.includes("<exec>"));
+      const tb = lines.filter(l => !/_pyodide|pyodide\/|^\s+\^+$|\.run\(globals|coroutine = eval/.test(l)).slice(-14).join("\n");
+      text += "\n" + tb.replace(/File "<exec>"/g, "your code");
+      out.classList.add("err");
+    } finally {
+      const im = ns.get("__images__");
+      if (im) { images = im.toJs(); im.destroy(); }
+      ns.destroy();
+    }
+    st.textContent = out.classList.contains("err") ? "not yet: read the last line of the error" : (text.includes("✅") ? "passed" : "ran");
+  } catch (e) {
+    text = e.message; st.textContent = ""; out.classList.add("err");
+  }
+  out.textContent = text.trim() || "(no output)";
+  for (const b64 of images) { const img = new Image(); img.src = "data:image/png;base64," + b64; img.alt = "Figure drawn by your code"; figs.appendChild(img); }
+  busy = false;
+}
+async function copyText(btn, txt){
+  try { await navigator.clipboard.writeText(txt); btn.textContent = "Copied"; }
+  catch { btn.textContent = "Select and copy manually"; }
+  setTimeout(() => btn.textContent = btn.dataset.l, 1500);
+}
+for (const lab of document.querySelectorAll(".lab[data-id]")) {
+  const id = lab.dataset.id, ed = lab.querySelector(".ed"), key = KEYPREFIX + id;
+  const orig = ed.value;
+  const saved = store.get(key); if (saved) ed.value = saved;
+  const fit = () => { ed.style.height = "auto"; ed.style.height = Math.min(ed.scrollHeight + 4, 640) + "px"; };
+  fit();
+  ed.addEventListener("input", () => { store.set(key, ed.value); fit(); });
+  ed.addEventListener("keydown", e => {
+    if (e.key === "Tab" && !e.shiftKey) { e.preventDefault(); ed.setRangeText("    ", ed.selectionStart, ed.selectionEnd, "end"); store.set(key, ed.value); }
+    if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); runLab(lab); }
+  });
+  lab.querySelector(".run").addEventListener("click", () => runLab(lab));
+  lab.querySelector(".reset").addEventListener("click", () => { ed.value = orig; store.del(key); fit(); lab.querySelector(".out").className = "out"; lab.querySelector(".status").textContent = ""; });
+  const cb = lab.querySelector(".copy"); cb.addEventListener("click", () => copyText(cb, ed.value));
+  const sb = lab.querySelector(".copysol"); sb.addEventListener("click", () => copyText(sb, lab.querySelector(".sol code").textContent));
+}
+
+}
+</script>
+<script src="/assets/site.js" defer></script>
+</body></html>

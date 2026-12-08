@@ -1,0 +1,958 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Beyond text · 5 · Inside video models: patches, tubelets, motion and honest evals</title>
+<meta name="claude:search" content="Chapter 5 of a beginner course on audio, video and image generation: video redundancy with SSIM, patch and tubelet tokenization, quadratic attention cost, TimeSformer divided space time attention, ViViT and VideoMAE, 3D convolution versus factorized (2+1)D, optical flow, frame only classifiers failing on direction, global motion compensation and honest evaluation over repeated splits. Token and attention cost explorer and NumPy exercises.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* VOICE patient teacher, workbook density; simple words, deep content
+   IDEA a lab notebook: every idea is a drawing you can poke, then code you can run
+   PICTURE one live mechanism per chapter (agent loop stepper, router, memory scorer, supervisor)
+   COLOUR white ground, black ink, safety-yellow "you are here" accents, same as Python for AI
+   TYPE Hanken Grotesk + JetBrains Mono
+   LAYOUT nav strip, hero with the live picture, sticky section links, alternating bands */
+
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#1a1a19);--ink:light-dark(#141414,#ecebe6);--mut:light-dark(#5b5b57,#a9a8a1);--pl:light-dark(#d8d8d4,#2c2c2a);--pl2:light-dark(#efefec,#232321);--y:#ffe600;--yi:#141414;--ok:light-dark(#1e7a3c,#6ad08a);--bad:light-dark(#b3261e,#ff8a80);--line:light-dark(#c9c9c4,#3a3a37);--blue:light-dark(#1d4ed8,#8ab4ff)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Hanken Grotesk",system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(28px,4vw,56px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1100px;margin:0 auto}
+.alt{background:var(--pl2)}
+h1{font-size:clamp(34px,5vw,50px);line-height:1.05;letter-spacing:-.02em;margin:.1em 0 .2em;font-weight:700;text-wrap:balance}
+h2{font-size:clamp(24px,3vw,30px);line-height:1.15;letter-spacing:-.01em;margin:0 0 .5em;font-weight:700}
+h3{font-size:19px;margin:1.4em 0 .3em}
+p{margin:.5em 0;max-width:75ch}
+.meta{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;color:var(--mut);font-size:15px}
+code,pre,.mono{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:14px}
+pre{overflow-x:auto;background:var(--pl2);border:1px solid var(--line);border-radius:6px;padding:14px;line-height:1.5;margin:10px 0}
+.alt pre{background:var(--bg)}
+:not(pre)>code{background:var(--pl);padding:1px 5px;border-radius:3px;font-size:.9em;overflow-wrap:anywhere}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(320px,100%),1fr));gap:18px 36px}
+.jb{border-left:4px solid var(--y);background:var(--pl2);padding:10px 14px;margin:12px 0;border-radius:0 6px 6px 0}
+.alt .jb{background:var(--bg)}
+.trap{border-left:4px solid var(--bad);background:var(--pl2);padding:10px 14px;margin:12px 0;border-radius:0 6px 6px 0}
+.alt .trap{background:var(--bg)}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:700}
+td code{white-space:nowrap}
+a{color:inherit;text-decoration-thickness:1px;text-underline-offset:3px}
+ol,ul{padding-left:1.3em}li{margin:.3em 0}
+details{border:1px solid var(--line);border-radius:6px;padding:10px 14px;margin:8px 0;background:var(--bg)}
+summary{cursor:pointer;font-weight:500}
+.why{color:var(--mut);font-size:15px}
+.links{display:flex;flex-wrap:wrap;gap:10px;margin:14px 0}
+.links a{display:inline-block;padding:8px 14px;border:1px solid var(--ink);border-radius:6px;text-decoration:none;font-weight:500;min-height:44px;line-height:26px}
+.tocwrap{background:var(--bg);border-bottom:1px solid var(--line)}
+.toc{display:flex;gap:8px;overflow-x:auto;padding:8px max(5vw,16px)}.toc a{flex:none;padding:6px 12px;border:1px solid var(--line);border-radius:16px;text-decoration:none;font-size:14px}
+@media(min-width:900px){.tocwrap{position:sticky;top:0;z-index:5}}
+.tag{display:inline-block;font-size:12px;font-weight:700;padding:2px 8px;border-radius:10px;margin-left:6px;vertical-align:middle}
+.core{background:#141414;color:#ffe600}.stretch{background:#ffe600;color:#141414}.boss{background:#b3261e;color:#fff}
+:root[data-theme=dark] .core,.x{outline:1px solid #555}
+.lab{border:2px solid var(--ink);border-radius:8px;padding:14px 16px;margin:18px 0;background:var(--bg)}
+.lab h4{margin:0 0 6px;font-size:17px}
+.lab .mins{color:var(--mut);font-size:14px;font-weight:400}
+.ed{width:100%;min-height:220px;font:14px/1.5 "JetBrains Mono",monospace;padding:12px;border:1px solid var(--line);border-radius:6px;background:var(--pl2);color:var(--ink);tab-size:4;resize:vertical;white-space:pre;overflow:auto}
+.btns{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
+.btn{font:500 15px "Hanken Grotesk",sans-serif;padding:8px 14px;border:1px solid var(--ink);border-radius:6px;background:var(--bg);color:var(--ink);cursor:pointer;min-height:44px}
+.btn.pri{background:var(--ink);color:var(--bg)}
+.btn:focus-visible,.ed:focus-visible,a:focus-visible{outline:3px solid var(--y);outline-offset:2px}
+.out{margin:6px 0 0;min-height:0;white-space:pre-wrap;display:none}
+.out.show{display:block}.out.ok{border-color:var(--ok)}.out.err{border-color:var(--bad)}
+.fig{position:relative;border:1px solid var(--line);border-radius:8px;background:var(--bg);margin:14px 0;overflow:hidden}
+.alt .fig{background:var(--bg)}
+.fig svg{display:block;width:100%;height:auto}
+.fig svg text{font-family:"Hanken Grotesk",system-ui,sans-serif;fill:var(--ink)}
+.fig svg .mono{font-family:"JetBrains Mono",monospace}
+.cap{padding:8px 14px;border-top:1px solid var(--line);font-size:15px;color:var(--mut)}
+.stepper{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);gap:0}
+@media(max-width:700px){.stepper{grid-template-columns:1fr}}
+.codecol{padding:14px;border-right:1px solid var(--line);font:14px/1.9 "JetBrains Mono",monospace}
+.codecol div{padding:0 8px;border-radius:4px}
+.codecol div.now{background:var(--y);color:var(--yi)}
+.codecol div.done{color:var(--mut)}
+.ruler{display:flex;flex-wrap:wrap;gap:4px;margin:10px 0}
+.cell{width:44px;text-align:center;border:1px solid var(--line);border-radius:6px;padding:4px 0;font:14px "JetBrains Mono",monospace}
+.cell b{display:block;font-size:20px;line-height:1.4}
+.cell small{display:block;color:var(--mut);font-size:12px}
+.cell.on{background:var(--y);color:var(--yi);border-color:var(--yi)}
+.cell.on small{color:var(--yi)}
+.ctl{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin:10px 0}
+label{font-weight:500;display:block;margin-bottom:4px;font-size:15px}
+input[type=text]{width:100%;font:16px "JetBrains Mono",monospace;padding:10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink)}
+input[type=range]{width:100%;accent-color:var(--ink);height:28px}
+.res{font:18px "JetBrains Mono",monospace;padding:10px 14px;background:var(--ink);color:var(--bg);border-radius:6px;overflow-wrap:anywhere}
+.pace{display:grid;gap:6px;margin:14px 0}
+.pace div{display:grid;grid-template-columns:minmax(0,13em) minmax(0,1fr) 5.5em;gap:10px;align-items:center;font-size:15px}
+.pace i{display:block;height:14px;background:var(--ink);border-radius:3px}
+.pace i.s{background:var(--y);border:1px solid var(--yi)}
+.pace span:last-child{text-align:right;white-space:nowrap;color:var(--mut)}
+@media(max-width:600px){.pace div{grid-template-columns:minmax(0,1fr) 4.5em}.pace div i{grid-column:1/-1;grid-row:2}table{font-size:13px}th,td{padding:6px 4px}}
+.cmp{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.cmp pre{margin:0}
+.cmp h5{margin:0 0 4px;font-size:14px;color:var(--mut)}
+@media(max-width:600px){.cmp{grid-template-columns:1fr}}
+.c1{color:#c2410c}.c2{color:var(--blue)}.c3{color:#15803d}.c4{color:#9333ea}
+:root[data-theme=dark] .c1{color:#fb923c}:root[data-theme=dark] .c3{color:#4ade80}:root[data-theme=dark] .c4{color:#c084fc}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .c1{color:#fb923c}:root:not([data-theme=light]) .c3{color:#4ade80}:root:not([data-theme=light]) .c4{color:#c084fc}}
+.anat{font:clamp(15px,2.6vw,22px)/1.6 "JetBrains Mono",monospace;padding:16px;overflow-x:auto;white-space:nowrap}
+.pipe{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:10px 0}
+.stage{border:1px solid var(--line);border-radius:8px;padding:10px;min-height:96px;background:var(--pl2)}
+.stage b{display:block;font-size:14px}
+.stage .slot{font:13px "JetBrains Mono",monospace;margin-top:8px;min-height:22px;padding:2px 6px;border-radius:4px;transition:background .2s}
+.stage .slot.hot{background:var(--y);color:var(--yi)}
+.memrow{display:grid;grid-template-columns:8em minmax(0,1fr) 6em;gap:10px;align-items:center;font-size:15px;margin:4px 0}
+.memrow i{display:block;height:16px;border-radius:3px;background:var(--ink);transition:width .3s}
+.memrow span:last-child{text-align:right;white-space:nowrap}
+@media(max-width:600px){.pipe{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+.foot{font-family:"JetBrains Mono",monospace;font-size:15px;background:var(--ink);color:var(--bg);padding:12px 14px;border-radius:6px;overflow-wrap:anywhere}
+.status{font-size:14px;color:var(--mut);margin-left:4px;align-self:center}
+select.sel{width:100%;font:16px "Hanken Grotesk",sans-serif;padding:10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);min-height:44px}
+.gantt{display:grid;gap:6px;margin:12px 0}
+.grow{display:grid;grid-template-columns:4.5em minmax(0,1fr);gap:8px;align-items:center;font:13px "JetBrains Mono",monospace}
+.gtrack{position:relative;height:22px;background:var(--pl2);border-radius:4px}
+.gbar{position:absolute;top:2px;bottom:2px;background:var(--ink);border-radius:3px;transition:left .4s,width .4s}
+.gbar.q{background:transparent;border:1px dashed var(--mut)}
+.nums{display:grid;grid-template-columns:repeat(auto-fit,minmax(10em,1fr));gap:10px}
+.nums div{border:1px solid var(--line);border-radius:6px;padding:8px 12px}
+.nums b{display:block;font-size:clamp(22px,3vw,30px);line-height:1.1;white-space:nowrap}
+.nums span{color:var(--mut);font-size:14px}
+
+.bcrow{display:flex;flex-wrap:wrap;gap:18px;align-items:center;margin:14px 0}
+.bgrid{display:grid;gap:3px}
+.bgrid i{width:26px;height:26px;border-radius:4px;background:var(--ink);display:block}
+.bgrid i.v{background:transparent;border:2px dashed var(--mut)}
+.bgrid i.r{background:var(--y);border:1px solid var(--yi)}
+.bop{font:700 22px "JetBrains Mono",monospace}
+.blab{font:13px "JetBrains Mono",monospace;color:var(--mut);text-align:center;margin-top:4px}
+.axisdemo{padding:14px;display:flex;flex-wrap:wrap;gap:24px;align-items:center;font:15px "JetBrains Mono",monospace}
+.axisdemo table{width:auto;border-collapse:separate;border-spacing:4px}
+.axisdemo td{border:1px solid var(--line);border-radius:4px;text-align:center;min-width:36px;padding:6px}
+.axisdemo td.hl{background:var(--y);color:var(--yi)}
+.bars{display:grid;gap:5px;margin-top:12px}
+.bar{display:grid;grid-template-columns:7em minmax(0,1fr) 4.5em;gap:8px;align-items:center;font-size:15px}
+.bar i{display:block;height:18px;background:var(--ink);border-radius:3px;transition:width .2s}
+.bar.off i{background:var(--pl)}.bar.off{color:var(--mut)}
+.bar span:last-child{text-align:right;font-family:"JetBrains Mono",monospace;font-size:13px}
+.attgrid{display:grid;grid-template-columns:5.5em repeat(6,minmax(0,1fr));gap:3px;font-size:13px;max-width:560px}
+.attgrid div{aspect-ratio:1/1;border-radius:3px;display:flex;align-items:center;justify-content:center;font:11px "JetBrains Mono",monospace}
+.attgrid .lab2{aspect-ratio:auto;justify-content:flex-start;font:13px "Hanken Grotesk",sans-serif}
+.attgrid .top{aspect-ratio:auto;font:12px "Hanken Grotesk",sans-serif;overflow:hidden}
+
+.sac{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1.3fr) minmax(0,1fr);gap:12px;margin-top:12px}
+@media(max-width:700px){.sac{grid-template-columns:1fr}}
+.sac h5{margin:0 0 6px;font-size:14px;color:var(--mut)}
+.sac .col{border:1px solid var(--line);border-radius:8px;padding:8px;min-height:120px;background:var(--bg)}
+.rowc{display:grid;grid-template-columns:3em 1fr 4.5em;gap:6px;font:13px "JetBrains Mono",monospace;padding:3px 6px;border-radius:4px;margin:2px 0;transition:opacity .3s}
+.rowc span:last-child{text-align:right}
+.k-luna{background:color-mix(in srgb,var(--y) 70%,transparent)}.k-pro{background:color-mix(in srgb,var(--blue) 25%,transparent)}.k-mini{background:color-mix(in srgb,var(--ok) 25%,transparent)}
+.grp{border:1px dashed var(--line);border-radius:6px;padding:4px;margin:6px 0}
+.dim{opacity:.25}
+.jt table{font:13px "JetBrains Mono",monospace}.jt td,.jt th{padding:4px 8px}
+.jt tr.keep td{background:color-mix(in srgb,var(--y) 55%,transparent)}
+.jt td.na{color:var(--mut)}
+
+.fig svg .pb{fill:var(--ink);opacity:.75}
+.fig svg .mb{fill:var(--y);stroke:var(--yi);stroke-width:.5}
+.fig svg .pick{stroke:var(--bad);stroke-width:2}
+.fig svg .mu,.fig svg .truth{stroke:var(--bad);stroke-width:2}
+.fig svg .grid{stroke:var(--line);stroke-width:1}
+.fig svg .ciOk{stroke:var(--ink);stroke-width:2.2}.fig svg .ciBad{stroke:var(--bad);stroke-width:3}
+.fig svg .dotOk{fill:var(--ink)}.fig svg .dotBad{fill:var(--bad)}
+.rd{font-size:15px;padding:10px 14px;border-top:1px solid var(--line)}
+.bygrid{display:grid;grid-template-columns:repeat(40,1fr);gap:2px;padding:12px 14px}
+.bygrid i{display:block;aspect-ratio:1/1;border-radius:1px}
+.tp{background:var(--y);outline:1px solid var(--yi)}.fn{background:transparent;outline:2px solid var(--yi);outline-offset:-2px}
+.fp{background:var(--bad)}.tn{background:var(--pl)}
+:root[data-theme=dark] .fn{outline-color:var(--y)}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .fn{outline-color:var(--y)}}
+.kf{display:inline-block;width:12px;height:12px;vertical-align:-1px;border-radius:2px}
+.chips{display:flex;flex-wrap:wrap;gap:4px;padding:12px 14px 0}
+.chip{font:13px "JetBrains Mono",monospace;padding:3px 7px;border-radius:12px;border:1px solid var(--line)}
+.chip.A{background:var(--pl2)}.chip.B{background:var(--y);color:var(--yi);border-color:var(--yi)}
+.figs img{display:block;max-width:100%;height:auto;margin:8px 0;border:1px solid var(--line);border-radius:6px;background:#fff}
+.anat2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0}
+@media(max-width:700px){.anat2{grid-template-columns:1fr}}
+
+.fig svg .lvl{fill:none;stroke:var(--line);stroke-width:1.2}
+.fig svg .minpt{fill:var(--ok)}
+.fig svg .gdpath{fill:none;stroke:var(--bad);stroke-width:2}
+.fig svg .ball{fill:var(--y);stroke:var(--yi);stroke-width:2}
+.fig svg .startpt{fill:var(--ink)}
+.fig svg .grid0{stroke:var(--pl);stroke-width:1}
+.fig svg .tgrid{stroke:var(--blue);stroke-width:1;opacity:.45}
+.fig svg .usq{fill:color-mix(in srgb,var(--y) 60%,transparent);stroke:var(--yi);stroke-width:1}
+.fig svg .vu{stroke:#c2410c;stroke-width:3}.fig svg .vv{stroke:var(--blue);stroke-width:3}
+.fig svg .fu{fill:#c2410c}.fig svg .fv{fill:var(--blue)}
+.fig svg .hdl{fill:transparent;stroke:var(--mut);stroke-dasharray:3 3;cursor:grab;touch-action:none}
+.fig svg .proj{stroke:var(--ink);stroke-width:6;opacity:.5}.fig svg .projl{stroke:var(--mut);stroke-dasharray:4 4}
+.fig svg .curve{fill:none;stroke:var(--ink);stroke-width:2.5}
+.fig svg .tang{stroke:var(--ok);stroke-width:2.5}.fig svg .sec{stroke:var(--bad);stroke-width:2;stroke-dasharray:6 4}
+#gdSvg,#vecSvg{cursor:crosshair;touch-action:none}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0;align-items:start}
+@media(max-width:700px){.two{grid-template-columns:1fr}}
+.two .side{padding:14px;font-size:15px;border-left:1px solid var(--line)}
+@media(max-width:700px){.two .side{border-left:0;border-top:1px solid var(--line)}}
+.mut{color:var(--mut)}.cu{color:#c2410c;font-weight:700}.cv{color:var(--blue);font-weight:700}
+.pres{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.pres .btn{min-height:40px;padding:6px 10px}
+#cgSvg .nd rect{fill:var(--pl2);stroke:var(--ink);stroke-width:1.5}
+#cgSvg .nd.now rect{fill:var(--y);stroke:var(--yi)}
+#cgSvg .nd.now text{fill:var(--yi)}
+#cgSvg .gr{fill:var(--bad);font-weight:700}
+#cgSvg .hid{opacity:.12}
+#cgSvg .gr.hid{opacity:0}
+#cgSvg .edge{stroke:var(--mut);stroke-width:1.5;fill:none}
+.topnav{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between;padding:10px max(5vw,16px);border-bottom:1px solid var(--line);font-size:15px}
+.topnav a{text-decoration:none}.topnav a:hover{text-decoration:underline}
+.kid{border-left:4px solid var(--blue);background:var(--pl2);padding:10px 14px;margin:12px 0;border-radius:0 6px 6px 0}
+.net{border-left:4px solid #9333ea;background:var(--pl2);padding:10px 14px;margin:12px 0;border-radius:0 6px 6px 0}
+.prod{border-left:4px solid var(--ok);background:var(--pl2);padding:10px 14px;margin:12px 0;border-radius:0 6px 6px 0}
+.alt .kid,.alt .net,.alt .prod,.alt .recap,.alt .worked{background:var(--bg)}
+.kid>b:first-child,.net>b:first-child,.prod>b:first-child,.jb>b:first-child,.trap>b:first-child{display:block;font-size:14px;margin-bottom:2px}
+.worked{border:1px solid var(--line);border-radius:8px;padding:12px 16px;margin:14px 0;background:var(--pl2)}
+.worked h4{margin:0 0 6px;font-size:16px}
+.recap{border:2px solid var(--ink);border-radius:8px;padding:10px 16px;margin:20px 0 6px;background:var(--pl2)}
+.recap h4{margin:0 0 4px;font-size:15px}
+.recap ul{margin:4px 0}
+.src{font-size:14px;color:var(--mut);margin:6px 0 14px}
+.src b{color:var(--ink)}
+.vids li{margin:.5em 0}
+.quiz details summary{font-weight:500}
+.quiz details>div{padding-top:6px}
+.pillrow{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
+.pill{font:13px "JetBrains Mono",monospace;padding:4px 9px;border-radius:14px;border:1px solid var(--line);background:var(--bg)}
+.pill.on{background:var(--y);color:var(--yi);border-color:var(--yi)}
+.tok{display:inline-block;font:14px "JetBrains Mono",monospace;padding:2px 6px;margin:2px;border-radius:4px;border:1px solid var(--line);cursor:pointer;background:var(--bg)}
+.tok.sel{outline:3px solid var(--y)}
+.chunkview{font:14px/1.9 "JetBrains Mono",monospace;padding:12px 14px;white-space:pre-wrap;overflow-wrap:anywhere}
+.chunkview span{border-radius:3px;padding:1px 0}
+.k0{background:color-mix(in srgb,#2f6fde 25%,transparent)}.k1{background:color-mix(in srgb,#ffe600 55%,transparent)}.k2{background:color-mix(in srgb,#15803d 25%,transparent)}.k3{background:color-mix(in srgb,#c2410c 25%,transparent)}
+.ov{text-decoration:underline wavy var(--bad);text-underline-offset:4px}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(260px,100%),1fr));gap:12px;margin:14px 0}
+.cards>div{border:1px solid var(--line);border-radius:8px;padding:12px 14px;background:var(--bg)}
+.cards h5{margin:0 0 4px;font-size:15px}
+.cards p{font-size:15px;margin:.3em 0}
+textarea.box{width:100%;min-height:110px;font:15px/1.5 "JetBrains Mono",monospace;padding:10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink)}
+.meter{display:grid;grid-template-columns:minmax(0,11em) minmax(0,1fr) 4.5em;gap:8px;align-items:center;font-size:15px;margin:4px 0}
+.meter i{display:block;height:16px;background:var(--ink);border-radius:3px;transition:width .2s}
+.meter i.hot{background:var(--bad)}
+.meter span:last-child{text-align:right;font-family:"JetBrains Mono",monospace;font-size:13px}
+.chnav{display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between;margin-top:18px}
+.trace{font:14px/1.6 "JetBrains Mono",monospace;padding:12px 14px;max-height:360px;overflow:auto}
+.trace div{padding:3px 8px;border-radius:4px;margin:2px 0;border-left:4px solid var(--line);white-space:pre-wrap;overflow-wrap:anywhere}
+.trace .t-th{border-left-color:var(--blue)}.trace .t-act{border-left-color:#9333ea}.trace .t-obs{border-left-color:var(--ok)}.trace .t-ans{border-left-color:var(--ink);font-weight:700}.trace .t-err{border-left-color:var(--bad);color:var(--bad)}.trace .t-sys{border-left-color:var(--y)}
+.trace div.now{background:var(--y);color:var(--yi)}
+.kv{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;padding:10px 14px}
+.kv div{border:1px solid var(--line);border-radius:6px;padding:8px 10px;background:var(--pl2)}
+.kv b{display:block;font:700 20px "JetBrains Mono",monospace}
+.kv small{color:var(--mut);font-size:13px}
+.kv .bad b{color:var(--bad)}.kv .good b{color:var(--ok)}
+.flow{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:12px 14px}
+.flow span{font:13px "JetBrains Mono",monospace;padding:6px 10px;border:1px solid var(--line);border-radius:6px;background:var(--pl2)}
+.flow span.hot{background:var(--y);color:var(--yi);border-color:var(--yi)}
+.flow span.dead{opacity:.45;text-decoration:line-through}
+.flow i{font-style:normal;color:var(--mut)}
+.btnrow{display:flex;flex-wrap:wrap;gap:8px;padding:10px 14px}
+
+</style>
+</head>
+<body>
+<nav class="topnav"><a href="/media-ai/">Beyond text: audio, video and image generation · all chapters</a><span><a href="/media-ai/ch04/">← Ch 4</a> · Chapter 5 of 9 · <a href="/media-ai/ch06/">Ch 6 →</a></span></nav>
+<section class="band">
+ <div class="wrap">
+  <div class="meta"><span>Beyond text · Chapter 5 of 9</span><span>core path about 3 hours · everything about 6 hours</span><span>5 tested exercises</span></div>
+  <h1>Inside video models: patches, tubelets, motion and honest evals</h1>
+  <p>Chapter 4 treated the video model as a black box you feed frames. This chapter opens the box just far enough to predict its behaviour: why one model swallows a 20-minute video while another chokes on 16 frames, why "door opening" and "door closing" are impossible to tell apart from single frames, and how to evaluate a video classifier without fooling yourself. Video adds <b>one axis, time</b>, and almost every design decision in the field follows from how that axis multiplies cost and brings motion in as a new signal.</p>
+  <p class="src">Built from <b>Advanced Agents 13 · The video modality, from pixels to a classifier</b>: §1 a video is a 4-D tensor (memory, I/P/B frames), §2 temporal and spatial redundancy (MAD, SSIM, local std), §3 frame sampling and resizing, §4 optical flow and 3-D vs (2+1)D convolution with channels, §5 patch and tubelet tokenisation, §6 TimeSformer divided attention, the model-family table, VideoMAE shapes, §7 an 8-class evaluation with three feature sets over 10 splits, §8 video–text retrieval, §9–12 shape cheat-sheet, production checklist, troubleshooting and the camera-shake exercise. Extra material added: attention memory maths, R(2+1)D's matched width, and real systems.</p>
+  <div class="fig" aria-label="Video tokens and attention cost">
+   <div style="padding:14px 14px 0"><div class="ctl">
+    <div><label for="vtT">Frames: <span id="vtTv"></span></label><input type="range" id="vtT" min="4" max="64" step="4" value="16"></div>
+    <div><label for="vtR">Frame size</label><select id="vtR" class="sel"><option value="224" selected>224 × 224</option><option value="336">336 × 336</option><option value="448">448 × 448</option></select></div>
+    <div><label for="vtP">Patch size P</label><select id="vtP" class="sel"><option value="14">14</option><option value="16" selected>16</option><option value="32">32</option></select></div>
+    <div><label for="vtU">Tubelet depth t</label><select id="vtU" class="sel"><option value="1" selected>1 (one frame)</option><option value="2">2 frames</option><option value="4">4 frames</option></select></div>
+   </div></div>
+   <div id="vtSvg" style="padding:6px 14px"></div>
+   <div class="kv" id="vtOut"></div>
+   <div class="rd" id="vtRead"></div>
+   <div class="cap">Each frame is cut into P × P patches; each patch (or each P × P × t tubelet) becomes one token. Joint space-time attention compares every token with every other one; TimeSformer's divided attention compares across time at each position, then within each frame. Slide the frames from 16 to 64.</div>
+  </div>
+ </div>
+</section>
+<div class="tocwrap"><nav class="toc" aria-label="Sections"><a href="#p1">1 · Redundancy</a><a href="#p2">2 · Why order matters</a><a href="#p3">3 · Optical flow</a><a href="#p4">4 · 3-D vs (2+1)D</a><a href="#p5">5 · Patches and tubelets</a><a href="#p6">6 · The model families</a><a href="#p7">7 · Honest evaluation</a><a href="#p8">8 · Shipping it</a><a href="#vids">Videos</a><a href="#quiz">Quick check</a><a href="#lab">Lab</a></nav></div>
+
+<section class="band alt" id="p1"><div class="wrap">
+ <h2>1 · Video is the most redundant data you'll handle</h2>
+ <p>The notebook measures redundancy instead of asserting it:</p>
+ <ul>
+  <li><b>Temporal</b>: mean absolute difference and <b>SSIM</b> (structural similarity, 1.0 = identical) between consecutive frames. SSIM near 1.0 means frame t + 1 is almost a copy of frame t, so dense sampling spends compute on near-duplicates.</li>
+  <li><b>Spatial</b>: the standard deviation in each 3 × 3 neighbourhood as a simple detail proxy. Large flat regions (walls, sky) carry little detail, which is exactly what resizing and patchifying throw away cheaply.</li>
+ </ul>
+ <div class="worked"><h4>Worked example: how much survives sampling and resizing</h4>
+ <ol>
+  <li>A 10-second clip at 30 fps, 1920 × 1080: 300 × 1920 × 1080 × 3 = 1.87 billion numbers.</li>
+  <li>Sample 16 frames (TSN-style, one per segment) and resize to 224 × 224: 16 × 224 × 224 × 3 = 2.4 million numbers.</li>
+  <li>That's about <b>780× smaller</b>, and an action classifier loses very little, because the dropped information was mostly repetition.</li>
+ </ol></div>
+ <div class="prod"><b>Real systems</b>Video codecs are built on this: H.264 and its successors send a full keyframe now and then and only the changes in between. YouTube-scale video understanding systems do the same thing at the model level: sample sparsely, and spend compute only where frames change.</div>
+ <div class="recap"><h4>Recap</h4><ul><li>Neighbouring frames are near-copies (SSIM ≈ 1).</li><li>Flat regions carry little detail.</li><li>So you sample in time and resize in space before modelling.</li></ul></div>
+</div></section>
+
+<section class="band" id="p2"><div class="wrap">
+ <h2>2 · Why a bag of frames can't tell opening from closing</h2>
+ <p>Show someone a set of photos of a door, shuffled. They can't tell whether it was opening or closing: the photos are the same set, only the <b>order</b> differs. Any model that looks at frames independently and averages them has the same blindness.</p>
+ <div class="worked"><h4>Worked example: the notebook's 8-class experiment (Exercise e3)</h4>
+ <p>Synthetic clips: a square moves in one of 4 directions (right, left, down, up) at one of 2 speeds. 8 classes; chance = 1 ÷ 8 = 12.5%.</p>
+ <ol>
+  <li><b>Model A: one random frame.</b> The same frame appears in a left-moving clip and its time-reversed right-moving twin, and a single frame has no speed. Expected: ≈ chance. In the notebook and in your exercise it lands around 15–25%.</li>
+  <li><b>Model B: direction-only motion features.</b> Encodes which way the object moved but not how far. Direction is solved; within each direction, slow vs fast is a coin flip: ≈ <b>50%</b>. The confusion matrix shows 2 × 2 blocks along the diagonal: that's the failure mode, readable at a glance.</li>
+  <li><b>Model C: add magnitude</b> (how far per frame, plus an acceleration term in the notebook). Speed comes back: close to 100% on clean data; the notebook's version, with jitter and overlapping speed bands, stays honestly short of 1.000.</li>
+ </ol>
+ <p>The point is the method: temporal features → classifier → an honest held-out metric, with a visible failure mode and a principled fix. It transfers directly to real backbones.</p></div>
+ <div class="kid"><b>Like you're ten</b>A photo of a ball in the air can't tell you if it's going up or coming down. Two photos a moment apart can. A video model has to look at more than one moment at once, or it's guessing.</div>
+ <div class="recap"><h4>Recap</h4><ul><li>Single frames are blind to order and speed.</li><li>Direction-only features collapse speed classes.</li><li>Model time explicitly, and read the confusion matrix.</li></ul></div>
+</div></section>
+
+<section class="band alt" id="p3"><div class="wrap">
+ <h2>3 · Optical flow: a training-free motion field</h2>
+ <p><b>Optical flow</b> estimates, for every pixel, how far it moved between two frames: a displacement (u, v). The magnitude says <i>how much</i> moved; the angle says <i>which way</i>. Farnebäck's dense flow (in OpenCV) needs no training and is still a strong baseline feature.</p>
+ <div class="worked"><h4>Worked example: reading flow numbers</h4>
+ <ol>
+  <li>A car pixel has (u, v) = (6, −1): it moved 6 px right and 1 px up. Magnitude √(36 + 1) = 6.08 px per frame; angle atan2(−1, 6) ≈ −9.5°, nearly horizontal.</li>
+  <li>At 30 fps that's 6.08 × 30 ≈ 182 px per second across the screen.</li>
+  <li>Background pixels: (0, 0). Average over the whole frame and the car's motion is diluted by the static background, so compute statistics over moving pixels or use the magnitude distribution.</li>
+ </ol></div>
+ <h3>The camera moves too</h3>
+ <p>If the camera shakes, every pixel gets the same extra flow, and "mean motion" now measures the camera, not the object. The standard fix is <b>global motion compensation</b>: subtract each frame pair's median flow (most pixels are background, so the median is the camera's motion) before computing features. Exercise e4 shows the direction flip from "left" to "right" under shake, and the fix.</p>
+ <div class="trap"><b>Trap</b>Flow all zeros? The frames may be identical (check consecutive-frame difference first). Flow exploding? The motion is huge compared with the search window: tune Farnebäck's <code>winsize</code> and <code>levels</code>, and convert to greyscale first.</div>
+ <div class="recap"><h4>Recap</h4><ul><li>Flow = per-pixel (u, v); magnitude and angle are features.</li><li>Subtract the median flow to remove camera motion.</li><li>Check frame differences before blaming the flow.</li></ul></div>
+</div></section>
+
+<section class="band" id="p4"><div class="wrap">
+ <h2>4 · 3-D convolution vs factorised (2+1)D</h2>
+ <p>An image CNN slides a k × k kernel over space. A 3-D CNN (C3D, I3D) slides a k × k × k kernel over space <i>and</i> time, mixing both. Its kernel footprint grows with <b>k³</b>, which is why 3-D CNN clips are usually capped at about 16–64 frames.</p>
+ <p><b>Factorising</b> into a 2-D spatial conv (k × k × 1) followed by a 1-D temporal conv (1 × 1 × k) keeps a similar receptive field with a footprint of <b>k² + k</b>.</p>
+ <div class="worked"><h4>Worked example: k = 3 and real channel counts</h4>
+ <ol>
+  <li>Footprint: 3³ = 27 vs 3² + 3 = 12: <b>2.25×</b> smaller. At k = 7: 343 vs 56, 6.1×.</li>
+  <li>A real layer also pays for channels. 3-D: k<sub>t</sub>·k<sub>h</sub>·k<sub>w</sub>·C<sub>in</sub>·C<sub>out</sub> = 3·3·3·64·64 = <b>110,592</b> weights.</li>
+  <li>(2+1)D with a middle width C<sub>mid</sub> = 64: 3·3·64·64 + 3·64·64 = 36,864 + 12,288 = <b>49,152</b>.</li>
+  <li>The R(2+1)D paper instead chose C<sub>mid</sub> so the counts <i>match</i>: floor(110,592 ÷ (3·3·64 + 3·64)) = floor(110,592 ÷ 768) = <b>144</b>. Same parameter budget, but an extra non-linearity between the two steps, and it trained better.</li>
+ </ol></div>
+ <div class="trap"><b>Trap</b>Factorised isn't the same filter. It keeps a comparable receptive-field shape but can't represent every possible 3-D kernel. The notebook runs both on the same volume to show the cost structure, not to claim identical outputs.</div>
+ <div class="net"><b>.NET bridge</b>It's the same trick as replacing a nested loop over (x, y, t) with two passes: one over (x, y) per frame, then one over t per pixel. Fewer operations, nearly the same coverage, the way a separable blur filter is two 1-D passes.</div>
+ <div class="recap"><h4>Recap</h4><ul><li>3-D kernels cost ∝ k³; (2+1)D ∝ k² + k.</li><li>Multiply by channels for the real budget.</li><li>Factorised ≠ identical, but usually as good and cheaper.</li></ul></div>
+</div></section>
+
+<section class="band alt" id="p5"><div class="wrap">
+ <h2>5 · Patches and tubelets: how video becomes tokens</h2>
+ <p>Transformers need a sequence. Each frame is cut into non-overlapping P × P patches (P is 14 or 16 in practice); each patch is flattened and projected to <b>one token</b>, tagged with a 3-D position (x, y, t) instead of text's 1-D position. A <b>tubelet</b> groups t consecutive frames into one P × P × t cube, dividing the token count by t.</p>
+ <div class="worked"><h4>Worked example: 16 frames at 224 px, P = 16</h4>
+ <ol>
+  <li>Patches per frame: (224 ÷ 16)² = 14² = <b>196</b> (the classic ViT number).</li>
+  <li>Tokens: 16 × 196 = <b>3,136</b>. With 2-frame tubelets: 8 × 196 = <b>1,568</b>.</li>
+  <li>Joint attention compares every pair: 3,136² ≈ <b>9.8 million</b> scores per head per layer. One fp16 attention matrix: 9.8M × 2 bytes ≈ <b>19.7 MB</b>, times heads, times layers, times batch.</li>
+  <li>64 frames at 448 px: 64 × 28² = 50,176 tokens; one attention matrix ≈ <b>5 GB</b>. That's why nobody does joint attention at that size.</li>
+ </ol></div>
+ <h3>TimeSformer's divided space-time attention</h3>
+ <p>Instead of all-pairs, do two cheaper passes per layer: <b>temporal</b> (each patch position attends to itself across the T frames: S × T² pairs) then <b>spatial</b> (each frame's S patches attend to each other: T × S²).</p>
+ <div class="worked"><h4>Worked example: the saving</h4>
+ <p>T = 16, S = 196. Joint: (16 × 196)² = 9,834,496. Divided: 196 × 16² + 16 × 196² = 50,176 + 614,656 = 664,832. About <b>14.8× fewer</b> scores, and the gap widens with more frames.</p></div>
+ <p>This one formula explains Chapter 4's bills too: bigger frames → more patches → more tokens; more frames → more tokens; double the resolution → 4× the tokens. OpenAI's 512-px tiles are a coarse, model-agnostic version of the same idea: picture each tile as a fat patch.</p>
+ <div class="recap"><h4>Recap</h4><ul><li>N = (T ÷ t) × (h ÷ P) × (w ÷ P).</li><li>Joint attention ∝ N²; divided ∝ S·T² + T·S².</li><li>Patch size and tubelet depth are the levers.</li></ul></div>
+</div></section>
+
+<section class="band" id="p6"><div class="wrap">
+ <h2>6 · The model families, and what they actually are</h2>
+ <div class="scroll"><table class="stack"><thead><tr><th>Family</th><th>Main idea</th><th>Strength</th><th>Weakness</th></tr></thead><tbody>
+  <tr><td>2-D CNN per frame</td><td>An image model over sampled frames</td><td>Cheap, simple</td><td>Weak on temporal order</td></tr>
+  <tr><td>3-D CNN (C3D, I3D)</td><td>Local space-time kernels</td><td>Good motion locality</td><td>Expensive for long clips</td></tr>
+  <tr><td>R(2+1)D, S3D</td><td>Factorise space, then time</td><td>Cheaper than full 3-D</td><td>Still a local receptive field</td></tr>
+  <tr><td><b>TimeSformer</b></td><td>Divided space-time attention</td><td>Long-range temporal relations</td><td>Token cost grows fast</td></tr>
+  <tr><td><b>ViViT</b></td><td>Factorised video Transformer + tubelets</td><td>Flexible tokenisation</td><td>Compute-heavy</td></tr>
+  <tr><td><b>VideoMAE</b></td><td>Masked-autoencoder pretraining over tubelets</td><td>Data-efficient representations</td><td>Not a one-line classifier story</td></tr>
+  <tr><td>Video–language (CLIP4Clip …)</td><td>Joint video–text embedding</td><td>Retrieval, captioning, QA</td><td>Heavier infrastructure</td></tr>
+ </tbody></table></div>
+ <div class="trap"><b>Trap</b>VideoMAE does <b>not</b> use divided attention. Its encoder is a fairly standard ViT over tubelets, pretrained by hiding most of them (a very high masking ratio, about 90%, works because video is so redundant) and reconstructing the missing pixels. The divided-attention picture belongs to TimeSformer.</div>
+ <div class="worked"><h4>Worked example: the shapes in the guarded VideoMAE demo</h4>
+ <p><code>MCG-NJU/videomae-base-finetuned-kinetics</code>: the processor turns 16 sampled RGB frames into <code>pixel_values</code> of shape <b>(1, 16, 3, 224, 224)</b> (batch, frames, channels, height, width). The model returns <code>logits</code> of shape <b>(1, 400)</b>: one score for each Kinetics-400 action class, softmax → top-1 label. About 300 MB of weights downloaded once; a CPU is fine for one clip.</p></div>
+ <h3>Video ↔ text retrieval</h3>
+ <p>The CLIP4Clip recipe: encode each sampled frame with an image encoder, <b>mean-pool and L2-normalise</b> into one video vector, encode the text query the same way, rank by cosine. The notebook's offline fallback only demonstrates the mechanics with random projections; it isn't language understanding. With real weights the same four steps run on genuine joint image–text vectors.</p>
+ <div class="recap"><h4>Recap</h4><ul><li>CNNs (2-D, 3-D, factorised) vs Transformers (TimeSformer, ViViT, VideoMAE).</li><li>VideoMAE = ViT over tubelets + masked pretraining.</li><li>Retrieval = pool, normalise, dot product.</li></ul></div>
+</div></section>
+
+<section class="band alt" id="p7"><div class="wrap">
+ <h2>7 · Honest evaluation: many splits, the right metric</h2>
+ <p>With 96 clips, one train/test split can be lucky or unlucky by several points. The notebook scores every model over <b>10 random 70/30 splits</b> and reports mean ± standard deviation and min–max, keeping one representative split (seed 42) for confusion matrices and a concrete misclassified example.</p>
+ <div class="worked"><h4>Worked example: reading "0.781 ± 0.042 (min 0.724, max 0.862)"</h4>
+ <ol>
+  <li>Mean 0.781: the typical accuracy.</li>
+  <li>Std 0.042: a typical split is about 4 points away from the mean.</li>
+  <li>The range spans 14 points. If someone reports only their best split (0.862), they've overstated the model by 8 points.</li>
+  <li>To claim model C beats B, the gap should be clearly bigger than this spread, or use a paired test on the same splits (Python for AI Module 5).</li>
+ </ol></div>
+ <div class="prod"><b>Pick the metric for the task</b>Accuracy suits a balanced toy classifier. Real video systems use top-k accuracy or macro-F1 for action recognition with imbalance, Recall@K / MRR / nDCG for retrieval, temporal IoU for localisation, event-level precision/recall for detection, and latency, throughput and cost for serving.</div>
+ <div class="recap"><h4>Recap</h4><ul><li>Repeat splits; report mean ± std and range.</li><li>Keep one fixed split for confusion matrices.</li><li>Choose the metric that matches the task.</li></ul></div>
+</div></section>
+
+<section class="band" id="p8"><div class="wrap">
+ <h2>8 · Shipping it: the shape cheat-sheet and the checklist</h2>
+ <div class="scroll"><table class="stack"><thead><tr><th>Stage</th><th>Object</th><th>Typical shape</th><th>Why it changes</th></tr></thead><tbody>
+  <tr><td>Decoded clip</td><td>RGB frames</td><td>(T, H, W, 3) uint8</td><td>Raw; memory ∝ T·H·W·C</td></tr>
+  <tr><td>Sampled</td><td>Kept frames</td><td>(T′, H, W, 3), T′ ≪ T</td><td>Temporal redundancy</td></tr>
+  <tr><td>Resized</td><td>Model input</td><td>(T′, 224, 224, 3)</td><td>Spatial redundancy</td></tr>
+  <tr><td>Batched for conv3d</td><td>CNN input</td><td>(B, C, T′, h, w)</td><td>Channels first</td></tr>
+  <tr><td>Patch tokens</td><td>ViT input</td><td>(B, N, d), N = T′·(h/P)·(w/P)</td><td>Sequence for attention</td></tr>
+  <tr><td>Tubelet tokens</td><td>ViViT / VideoMAE input</td><td>(B, N/t, d)</td><td>Depth-t cubes</td></tr>
+  <tr><td>Optical flow</td><td>Motion</td><td>(T′ − 1, H, W, 2)</td><td>(u, v) per pixel</td></tr>
+  <tr><td>Clip embedding</td><td>Retrieval</td><td>(B, d), unit length</td><td>Mean-pool + normalise</td></tr>
+  <tr><td>Class logits</td><td>Classifier</td><td>(B, n_classes)</td><td>Linear head on pooled token</td></tr>
+ </tbody></table></div>
+ <h3>Production pipeline checklist</h3>
+ <ol>
+  <li><b>Decode</b>: codecs, fps normalisation, keyframe-aware seeking, corrupt-stream fallbacks.</li>
+  <li><b>Sample</b>: uniform, segment or event-aware; a fixed seed; a max frame count.</li>
+  <li><b>Transform</b>: resize/crop, normalise to the backbone's statistics, channels-first, consistent dtype.</li>
+  <li><b>Model</b>: pick by latency and accuracy budget.</li>
+  <li><b>Postprocess</b>: temporal pooling, smoothing, thresholds, de-duplicate overlapping windows.</li>
+  <li><b>Evaluate and monitor</b>: task metric, latency, throughput, cost, input drift.</li>
+ </ol>
+ <div class="scroll"><table class="stack"><thead><tr><th>Symptom</th><th>Likely cause</th><th>Fix</th></tr></thead><tbody>
+  <tr><td><code>read()</code> returns False straight away</td><td>Seeking landed between keyframes, or a bad codec</td><td>Decode sequentially from a keyframe; install ffmpeg/PyAV; re-encode to H.264</td></tr>
+  <tr><td>Sampled frames look duplicated</td><td>Stride finer than the scene changes</td><td>Bigger stride, or segment / motion-aware sampling</td></tr>
+  <tr><td>3-D CNN out of memory</td><td>Clip too long for k³ memory</td><td>Fewer frames, smaller frames, (2+1)D or a Transformer</td></tr>
+  <tr><td>Transformer slow or out of memory</td><td>Token count N too large</td><td>Bigger P, tubelets, fewer frames, divided attention</td></tr>
+  <tr><td>Accuracy ≈ chance</td><td>Features carry no temporal information</td><td>Order-sensitive features (flow, temporal gradients)</td></tr>
+  <tr><td>Retrieval ranks look random</td><td>Embeddings not L2-normalised</td><td>Normalise both video and text vectors</td></tr>
+ </tbody></table></div>
+ <div class="recap"><h4>Recap</h4><ul><li>Carry the shape table; most bugs are shape bugs.</li><li>Decode → sample → transform → model → postprocess → monitor.</li><li>Token count is the cost lever.</li></ul></div>
+</div></section>
+
+<section class="band alt" id="vids"><div class="wrap">
+ <h2>Videos and reading</h2>
+ <ul class="vids">
+  <li><a href="https://arxiv.org/abs/2102.05095">TimeSformer: Is Space-Time Attention All You Need for Video Understanding?</a> (Bertasius, Wang, Torresani, 2021).</li>
+  <li><a href="https://arxiv.org/abs/2103.15691">ViViT: A Video Vision Transformer</a> (Arnab et al., 2021) and <a href="https://arxiv.org/abs/2203.12602">VideoMAE</a> (Tong et al., 2022).</li>
+  <li><a href="https://arxiv.org/abs/1711.11248">A Closer Look at Spatiotemporal Convolutions for Action Recognition</a> (R(2+1)D, Tran et al., 2018).</li>
+  <li><a href="https://huggingface.co/docs/transformers/model_doc/videomae">Hugging Face · VideoMAE docs</a> with a runnable classification example.</li>
+  <li><a href="https://docs.opencv.org/4.x/d4/dee/tutorial_optical_flow.html">OpenCV · Optical flow tutorial</a> (Lucas–Kanade and Farnebäck).</li>
+ </ul>
+</div></section>
+
+<section class="band" id="quiz"><div class="wrap quiz">
+ <h2>Quick check</h2>
+ <details><summary>1. Why can't a frame-only classifier tell "door opening" from "door closing"?</summary><div>Both clips contain the same frames; only the order differs, and frame-only features ignore order.</div></details>
+ <details><summary>2. Tokens for 32 frames at 224 px, P = 16, tubelet depth 2?</summary><div>(32 ÷ 2) × 14 × 14 = 16 × 196 = 3,136.</div></details>
+ <details><summary>3. You double the frame resolution. What happens to joint attention cost?</summary><div>Tokens ×4, attention ×16 (N²).</div></details>
+ <details><summary>4. Footprint of a 5 × 5 × 5 kernel vs (2+1)D?</summary><div>125 vs 25 + 5 = 30: about 4.2× smaller.</div></details>
+ <details><summary>5. Your direction features flip under camera shake. Fix?</summary><div>Global motion compensation: subtract each frame pair's median flow before computing statistics.</div></details>
+ <details><summary>6. Does VideoMAE use divided attention?</summary><div>No. It's a standard ViT over tubelets with masked-autoencoder pretraining.</div></details>
+ <details><summary>7. A colleague reports 0.86 accuracy from one split. What do you ask for?</summary><div>Mean ± std over repeated splits (and the min–max), plus the confusion matrix on a fixed split.</div></details>
+</div></section>
+
+<section class="band alt" id="lab"><div class="wrap">
+ <h2>Lab: tokens and attention, conv budgets, the 8-class experiment, camera shake and repeated splits</h2>
+ 
+<div class="lab" data-id="e1">
+ <h4>Exercise e1 · Token count and attention cost for a video Transformer <span class="tag core">CORE</span> <span class="mins">about 30 min</span></h4>
+ <p>Token count is the single most important number for a video Transformer, because attention compares every token with every other one.</p>
+<ol>
+<li><code>tokens(T, h, w, P, t=1)</code>: patches per frame S = (h ÷ P) × (w ÷ P) (assume they divide exactly); with tubelets of depth t, N = (T ÷ t) × S. Return N as an int.</li>
+<li><code>joint_pairs(N)</code> = N²: query–key scores for full space-time attention.</li>
+<li><code>divided_pairs(T, S)</code>: TimeSformer's divided attention: a temporal pass (each of the S positions attends across T frames: S × T²) plus a spatial pass (each of T frames attends within its S patches: T × S²).</li>
+<li><code>attn_matrix_mb(N, bytes_per=2)</code>: memory of one N × N attention matrix for one head, in MB (÷ 1e6), rounded to 1.</li>
+<li><code>speedup(T, S)</code>: joint_pairs(T·S) ÷ divided_pairs(T, S), rounded to 1.</li>
+</ol>
+ <textarea class="ed" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Code editor for exercise e1">def tokens(T, h, w, P, t=1):
+    return 0
+
+def joint_pairs(N):
+    return N
+
+def divided_pairs(T, S):
+    return 0
+
+def attn_matrix_mb(N, bytes_per=2):
+    return 0.0
+
+def speedup(T, S):
+    return 1.0
+
+# ---------- tests: leave these below, press Run ----------
+assert tokens(1, 224, 224, 16) == 196, &quot;one ViT image: 14 × 14 patches&quot;
+assert tokens(16, 224, 224, 16) == 3136
+assert tokens(16, 224, 224, 16, t=2) == 1568, &quot;VideoMAE-style 2-frame tubelets halve the tokens&quot;
+assert joint_pairs(3136) == 9_834_496
+assert divided_pairs(16, 196) == 196 * 256 + 16 * 196 * 196 == 664_832
+assert speedup(16, 196) == 14.8
+assert attn_matrix_mb(3136) == 19.7 and attn_matrix_mb(tokens(64, 448, 448, 16)) == 5035.3, &quot;64 frames at 448 px: 5 GB per head per layer&quot;
+print(&quot;16 frames, 224 px, P=16:&quot;, tokens(16, 224, 224, 16), &quot;tokens; divided attention is&quot;, speedup(16, 196), &quot;x cheaper&quot;)
+print(&quot;✅ e1 passed&quot;)
+</textarea>
+ <div class="btns"><button class="btn pri run">Run tests</button><button class="btn reset">Reset</button><button class="btn copy" data-l="Copy code">Copy code</button><span class="status" aria-live="polite"></span></div>
+ <pre class="out" aria-live="polite"></pre>
+ <details><summary>Show solution (try for 20 minutes first)</summary>
+  <div class="btns"><button class="btn copysol" data-l="Copy solution">Copy solution</button></div>
+  <pre class="sol"><code>def tokens(T, h, w, P, t=1):
+    return (T // t) * (h // P) * (w // P)
+
+def joint_pairs(N):
+    return N * N
+
+def divided_pairs(T, S):
+    return S * T * T + T * S * S
+
+def attn_matrix_mb(N, bytes_per=2):
+    return round(N * N * bytes_per / 1e6, 1)
+
+def speedup(T, S):
+    return round(joint_pairs(T * S) / divided_pairs(T, S), 1)</code></pre>
+ </details>
+</div>
+ 
+<div class="lab" data-id="e2">
+ <h4>Exercise e2 · 3-D convolution vs factorised (2+1)D <span class="tag core">CORE</span> <span class="mins">about 25 min</span></h4>
+ <p>A 3-D kernel k × k × k mixes space and time together. Factorising it into a 2-D spatial conv followed by a 1-D temporal conv keeps a similar receptive field for far fewer weights.</p>
+<ol>
+<li><code>footprint(k)</code>: return <code>(k**3, k**2 + k, ratio)</code> with ratio = k³ ÷ (k² + k) rounded to 2.</li>
+<li><code>params_3d(kt, kh, kw, c_in, c_out)</code> = kt × kh × kw × c_in × c_out.</li>
+<li><code>params_2p1d(kt, kh, kw, c_in, c_mid, c_out)</code> = kh × kw × c_in × c_mid + kt × c_mid × c_out.</li>
+<li><code>c_mid_matching(kt, kh, kw, c_in, c_out)</code>: the R(2+1)D paper picks the middle width so the parameter count matches the 3-D conv: floor(kt·kh·kw·c_in·c_out ÷ (kh·kw·c_in + kt·c_out)). Return that int. (Same parameters, but an extra non-linearity in the middle and an easier optimisation.)</li>
+</ol>
+ <textarea class="ed" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Code editor for exercise e2">def footprint(k):
+    return (0, 0, 1.0)
+
+def params_3d(kt, kh, kw, c_in, c_out):
+    return 0
+
+def params_2p1d(kt, kh, kw, c_in, c_mid, c_out):
+    return 0
+
+def c_mid_matching(kt, kh, kw, c_in, c_out):
+    return c_in
+
+# ---------- tests: leave these below, press Run ----------
+assert footprint(3) == (27, 12, 2.25) and footprint(7) == (343, 56, 6.12)
+assert params_3d(3, 3, 3, 64, 64) == 110_592
+assert params_2p1d(3, 3, 3, 64, 64, 64) == 36_864 + 12_288 == 49_152
+m = c_mid_matching(3, 3, 3, 64, 64)
+assert m == 144, m
+assert abs(params_2p1d(3, 3, 3, 64, m, 64) - params_3d(3, 3, 3, 64, 64)) &lt;= 64 * 12
+print(&quot;k=3 footprint&quot;, footprint(3), &quot;| 3-D params&quot;, params_3d(3, 3, 3, 64, 64), &quot;| (2+1)D with c_mid=64:&quot;, params_2p1d(3, 3, 3, 64, 64, 64))
+print(&quot;✅ e2 passed&quot;)
+</textarea>
+ <div class="btns"><button class="btn pri run">Run tests</button><button class="btn reset">Reset</button><button class="btn copy" data-l="Copy code">Copy code</button><span class="status" aria-live="polite"></span></div>
+ <pre class="out" aria-live="polite"></pre>
+ <details><summary>Show solution (try for 20 minutes first)</summary>
+  <div class="btns"><button class="btn copysol" data-l="Copy solution">Copy solution</button></div>
+  <pre class="sol"><code>def footprint(k):
+    return (k ** 3, k ** 2 + k, round(k ** 3 / (k ** 2 + k), 2))
+
+def params_3d(kt, kh, kw, c_in, c_out):
+    return kt * kh * kw * c_in * c_out
+
+def params_2p1d(kt, kh, kw, c_in, c_mid, c_out):
+    return kh * kw * c_in * c_mid + kt * c_mid * c_out
+
+def c_mid_matching(kt, kh, kw, c_in, c_out):
+    return (kt * kh * kw * c_in * c_out) // (kh * kw * c_in + kt * c_out)</code></pre>
+ </details>
+</div>
+ 
+<div class="lab" data-id="e3">
+ <h4>Exercise e3 · Why one frame can&#x27;t tell direction: build the three models <span class="tag stretch">STRETCH</span> <span class="mins">about 50 min</span></h4>
+ <p>The notebook's honest experiment in miniature: synthetic clips of a bright square moving in one of 4 directions at one of 2 speeds (8 classes). Show that a single frame is near chance, direction-only motion features collapse the speeds, and full motion features work.</p>
+<ol>
+<li><code>make_clip(direction, speed, rng, T=8, size=32)</code>: a (T, size, size) float array of zeros with a 4 × 4 square of ones. Directions: <code>"R"</code> (+x), <code>"L"</code> (−x), <code>"D"</code> (+y), <code>"U"</code> (−y). Choose a start so the square stays inside the frame: along the moving axis <code>a = rng.integers(2, size - 6 - speed*(T-1))</code> (for L and U add <code>speed*(T-1)</code> and move backwards), along the other axis <code>b = rng.integers(2, size - 6)</code>. Call rng in that order. Use <code>rng.integers</code>.</li>
+<li><code>centroid(frame)</code>: (x, y) of the bright pixels' mean position.</li>
+<li>Three feature functions: <code>f_frame(clip, rng)</code> = centroid of one random frame; <code>f_dir(clip)</code> = the unit vector of the mean frame-to-frame centroid step, rounded to 6 decimals; <code>f_full(clip)</code> = the mean step itself (dx, dy). Each returns a NumPy array.</li>
+<li><code>nearest_centroid_fit(X, y)</code> → dict label → mean feature; <code>predict(model, X)</code> → labels of the closest class mean (Euclidean).</li>
+</ol>
+ <textarea class="ed" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Code editor for exercise e3">import numpy as np
+
+def make_clip(direction, speed, rng, T=8, size=32):
+    return np.zeros((T, size, size))
+
+def centroid(frame):
+    return (0.0, 0.0)
+
+def f_frame(clip, rng):
+    return np.zeros(2)
+
+def f_dir(clip):
+    return np.zeros(2)
+
+def f_full(clip):
+    return np.zeros(2)
+
+def nearest_centroid_fit(X, y):
+    return {}
+
+def predict(model, X):
+    return [next(iter(model)) if model else None for _ in X]
+
+# ---------- tests: leave these below, press Run ----------
+rng = np.random.default_rng(42)
+c = make_clip(&quot;R&quot;, 3, rng)
+assert c.shape == (8, 32, 32) and all(c[t].sum() == 16 for t in range(8))
+x0, y0 = centroid(c[0]); x7, y7 = centroid(c[7])
+assert abs((x7 - x0) - 21) &lt; 1e-9 and abs(y7 - y0) &lt; 1e-9
+u = make_clip(&quot;U&quot;, 1, rng); assert abs((centroid(u[7])[1] - centroid(u[0])[1]) + 7) &lt; 1e-9
+classes = [(d, s) for d in &quot;RLDU&quot; for s in (1, 3)]
+def dataset(n_per, seed):
+    r = np.random.default_rng(seed)
+    clips, labels = [], []
+    for d, s in classes:
+        for _ in range(n_per):
+            clips.append(make_clip(d, s, r)); labels.append(f&quot;{d}{s}&quot;)
+    return clips, labels, r
+tr, ytr, r1 = dataset(12, 1)
+te, yte, r2 = dataset(8, 2)
+def acc(feat):
+    m = nearest_centroid_fit([feat(c) for c in tr], ytr)
+    p = predict(m, [feat(c) for c in te])
+    return sum(a == b for a, b in zip(p, yte)) / len(yte)
+a_frame = acc(lambda c: f_frame(c, r1))
+a_dir = acc(f_dir)
+a_full = acc(f_full)
+assert a_frame &lt; 0.35, (&quot;one frame should be near chance (12.5%)&quot;, a_frame)
+assert 0.4 &lt;= a_dir &lt;= 0.6, (&quot;direction right, speed a coin flip&quot;, a_dir)
+assert a_full &gt;= 0.95, a_full
+print(f&quot;accuracy: one frame {a_frame:.2f} | direction-only {a_dir:.2f} | full motion {a_full:.2f}  (chance 0.125)&quot;)
+print(&quot;✅ e3 passed&quot;)
+</textarea>
+ <div class="btns"><button class="btn pri run">Run tests</button><button class="btn reset">Reset</button><button class="btn copy" data-l="Copy code">Copy code</button><span class="status" aria-live="polite"></span></div>
+ <pre class="out" aria-live="polite"></pre>
+ <details><summary>Show solution (try for 20 minutes first)</summary>
+  <div class="btns"><button class="btn copysol" data-l="Copy solution">Copy solution</button></div>
+  <pre class="sol"><code>import numpy as np
+
+def make_clip(direction, speed, rng, T=8, size=32):
+    clip = np.zeros((T, size, size))
+    travel = speed * (T - 1)
+    a = int(rng.integers(2, size - 6 - travel))
+    b = int(rng.integers(2, size - 6))
+    sign = 1
+    if direction in (&quot;L&quot;, &quot;U&quot;):
+        a = a + travel
+        sign = -1
+    for t in range(T):
+        p = a + sign * speed * t
+        x, y = (p, b) if direction in (&quot;R&quot;, &quot;L&quot;) else (b, p)
+        clip[t, y:y + 4, x:x + 4] = 1.0
+    return clip
+
+def centroid(frame):
+    ys, xs = np.nonzero(frame)
+    return (float(xs.mean()), float(ys.mean()))
+
+def f_frame(clip, rng):
+    return np.array(centroid(clip[int(rng.integers(0, len(clip)))]))
+
+def _steps(clip):
+    c = np.array([centroid(f) for f in clip])
+    return (c[1:] - c[:-1]).mean(axis=0)
+
+def f_dir(clip):
+    s = _steps(clip)
+    return np.round(s / np.linalg.norm(s), 6)   # rounded: speed must leave no trace
+
+def f_full(clip):
+    return _steps(clip)
+
+def nearest_centroid_fit(X, y):
+    X = np.asarray(X)
+    return {lab: X[[i for i, v in enumerate(y) if v == lab]].mean(axis=0) for lab in sorted(set(y))}
+
+def predict(model, X):
+    labs = list(model)
+    C = np.stack([model[l] for l in labs])
+    return [labs[int(np.argmin(np.linalg.norm(C - x, axis=1)))] for x in np.asarray(X)]</code></pre>
+ </details>
+</div>
+ 
+<div class="lab" data-id="e4">
+ <h4>Exercise e4 · Camera shake: global motion compensation <span class="tag stretch">STRETCH</span> <span class="mins">about 35 min</span></h4>
+ <p>Optical flow gives a per-pixel displacement (u, v) between consecutive frames. If the camera shakes, every pixel gets the same extra motion, and "mean motion" now measures the camera, not the object. The standard fix: subtract each frame pair's <b>median</b> flow (most pixels are background) before computing statistics.</p>
+<ol>
+<li><code>compensate(flow)</code>: flow has shape (T−1, H, W, 2). Subtract, for each frame pair, the median over all pixels of u and of v separately. Return the new array.</li>
+<li><code>object_motion(flow, mask)</code>: mask (H, W) bool marks the object. Return the mean (u, v) over masked pixels and all frame pairs, as a tuple of floats rounded to 2.</li>
+<li><code>direction(uv)</code>: <code>"R"</code>, <code>"L"</code>, <code>"D"</code> or <code>"U"</code> from the larger absolute component (positive x = R, positive y = D).</li>
+</ol>
+ <textarea class="ed" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Code editor for exercise e4">import numpy as np
+
+def compensate(flow):
+    return flow
+
+def object_motion(flow, mask):
+    return (0.0, 0.0)
+
+def direction(uv):
+    return &quot;R&quot;
+
+# ---------- tests: leave these below, press Run ----------
+rng = np.random.default_rng(3)
+T, H, W = 6, 20, 20
+mask = np.zeros((H, W), bool); mask[8:12, 8:12] = True
+flow = np.zeros((T - 1, H, W, 2))
+flow[:, mask, 0] = -1.0                                  # the object moves LEFT 1 px per frame
+shake = rng.uniform(2, 4, size=(T - 1, 2))               # the camera jerks right and down by 2-4 px
+shaken = flow + shake[:, None, None, :]
+raw = object_motion(shaken, mask)
+assert direction(raw) != &quot;L&quot;, (&quot;without compensation the camera wins&quot;, raw)
+fixed = object_motion(compensate(shaken), mask)
+assert fixed == (-1.0, 0.0) and direction(fixed) == &quot;L&quot;, fixed
+assert direction((0.2, -3)) == &quot;U&quot; and direction((5, 1)) == &quot;R&quot;
+print(&quot;raw&quot;, raw, direction(raw), &quot;→ compensated&quot;, fixed, direction(fixed))
+print(&quot;✅ e4 passed&quot;)
+</textarea>
+ <div class="btns"><button class="btn pri run">Run tests</button><button class="btn reset">Reset</button><button class="btn copy" data-l="Copy code">Copy code</button><span class="status" aria-live="polite"></span></div>
+ <pre class="out" aria-live="polite"></pre>
+ <details><summary>Show solution (try for 20 minutes first)</summary>
+  <div class="btns"><button class="btn copysol" data-l="Copy solution">Copy solution</button></div>
+  <pre class="sol"><code>import numpy as np
+
+def compensate(flow):
+    med = np.median(flow.reshape(flow.shape[0], -1, 2), axis=1)
+    return flow - med[:, None, None, :]
+
+def object_motion(flow, mask):
+    sel = flow[:, mask, :]
+    m = sel.reshape(-1, 2).mean(axis=0)
+    return (round(float(m[0]), 2), round(float(m[1]), 2))
+
+def direction(uv):
+    u, v = uv
+    if abs(u) &gt;= abs(v):
+        return &quot;R&quot; if u &gt; 0 else &quot;L&quot;
+    return &quot;D&quot; if v &gt; 0 else &quot;U&quot;</code></pre>
+ </details>
+</div>
+ 
+<div class="lab" data-id="e5">
+ <h4>Exercise e5 · Don&#x27;t trust one split: repeated evaluation <span class="tag core">CORE</span> <span class="mins">about 30 min</span></h4>
+ <p>With 96 clips, one lucky 70/30 split can make a model look great. The notebook scores each model over 10 random splits and reports mean ± std and min–max.</p>
+<ol>
+<li><code>split(n, test_frac, seed)</code>: shuffle <code>range(n)</code> with <code>np.random.default_rng(seed).permutation</code>; the first <code>round(n * test_frac)</code> are test, the rest train. Return <code>(train_idx, test_idx)</code> as lists.</li>
+<li><code>repeated_eval(X, y, fit, predict, n_splits=10, test_frac=0.3, seed=0)</code>: for i in range(n_splits) use split seed <code>seed + i</code>, fit on train, predict test, compute accuracy. Return a dict <code>{"mean", "std", "min", "max"}</code> rounded to 3 (std = population std, <code>np.std</code>).</li>
+<li><code>report(name, r)</code>: the string <code>f"{name}: {mean:.3f} ± {std:.3f} (min {min:.3f}, max {max:.3f})"</code>.</li>
+</ol>
+ <textarea class="ed" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Code editor for exercise e5">import numpy as np
+
+def split(n, test_frac, seed):
+    return list(range(n)), []
+
+def repeated_eval(X, y, fit, predict, n_splits=10, test_frac=0.3, seed=0):
+    return {&quot;mean&quot;: 0.0, &quot;std&quot;: 0.0, &quot;min&quot;: 0.0, &quot;max&quot;: 0.0}
+
+def report(name, r):
+    return name
+
+# ---------- tests: leave these below, press Run ----------
+tr, te = split(96, 0.3, 42)
+assert len(te) == 29 and len(tr) == 67 and sorted(tr + te) == list(range(96))
+assert split(96, 0.3, 42) == (tr, te) and split(96, 0.3, 43) != (tr, te)
+rng = np.random.default_rng(0)
+X = np.concatenate([rng.normal(0, 1, (48, 2)), rng.normal(1.2, 1, (48, 2))])
+y = [&quot;a&quot;] * 48 + [&quot;b&quot;] * 48
+def fit(Xt, yt):
+    return {l: Xt[[i for i, v in enumerate(yt) if v == l]].mean(axis=0) for l in set(yt)}
+def pred(m, Xs):
+    ls = sorted(m); C = np.stack([m[l] for l in ls])
+    return [ls[int(np.argmin(np.linalg.norm(C - x, axis=1)))] for x in Xs]
+r = repeated_eval(X, y, fit, pred)
+assert 0.6 &lt; r[&quot;mean&quot;] &lt; 0.95 and r[&quot;min&quot;] &lt;= r[&quot;mean&quot;] &lt;= r[&quot;max&quot;] and r[&quot;std&quot;] &gt; 0, r
+assert r[&quot;max&quot;] - r[&quot;min&quot;] &gt; 0.05, &quot;different splits really do give different scores&quot;
+s = report(&quot;nearest centroid&quot;, r)
+assert s.startswith(&quot;nearest centroid: 0.&quot;) and &quot;±&quot; in s and &quot;min&quot; in s
+print(s)
+print(&quot;✅ e5 passed&quot;)
+</textarea>
+ <div class="btns"><button class="btn pri run">Run tests</button><button class="btn reset">Reset</button><button class="btn copy" data-l="Copy code">Copy code</button><span class="status" aria-live="polite"></span></div>
+ <pre class="out" aria-live="polite"></pre>
+ <details><summary>Show solution (try for 20 minutes first)</summary>
+  <div class="btns"><button class="btn copysol" data-l="Copy solution">Copy solution</button></div>
+  <pre class="sol"><code>import numpy as np
+
+def split(n, test_frac, seed):
+    p = np.random.default_rng(seed).permutation(n).tolist()
+    k = round(n * test_frac)
+    return p[k:], p[:k]
+
+def repeated_eval(X, y, fit, predict, n_splits=10, test_frac=0.3, seed=0):
+    X = np.asarray(X); y = list(y)
+    accs = []
+    for i in range(n_splits):
+        tr, te = split(len(y), test_frac, seed + i)
+        m = fit(X[tr], [y[j] for j in tr])
+        p = predict(m, X[te])
+        accs.append(sum(a == y[j] for a, j in zip(p, te)) / len(te))
+    a = np.array(accs)
+    return {&quot;mean&quot;: round(float(a.mean()), 3), &quot;std&quot;: round(float(a.std()), 3),
+            &quot;min&quot;: round(float(a.min()), 3), &quot;max&quot;: round(float(a.max()), 3)}
+
+def report(name, r):
+    return f&quot;{name}: {r[&#x27;mean&#x27;]:.3f} ± {r[&#x27;std&#x27;]:.3f} (min {r[&#x27;min&#x27;]:.3f}, max {r[&#x27;max&#x27;]:.3f})&quot;</code></pre>
+ </details>
+</div>
+ <h3>Homework (free Colab)</h3>
+ <ol>
+  <li>Run <code>MCG-NJU/videomae-base-finetuned-kinetics</code> on a 10-second clip of your own. Print the shapes of <code>pixel_values</code> and <code>logits</code> and the top-3 labels.</li>
+  <li>Compute Farnebäck flow on the same clip with OpenCV, plot the magnitude over time, and mark where your d4 shot-cut detector fires.</li>
+  <li>Extend Exercise e3 with camera shake and fix it with your e4 compensation. Report repeated-split accuracy before and after with e5.</li>
+ </ol>
+ <div class="foot">git commit -m "media ch05: video token and attention maths, 3D vs (2+1)D budgets, frame-only vs motion classifiers, global motion compensation, repeated-split evaluation"</div>
+ <div class="chnav"><a class="btn" href="/media-ai/ch04/">← Video for GenAI engineers</a><a class="btn pri" href="/media-ai/ch06/">Next: Diffusion from scratch →</a></div>
+</div></section>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const KEYPREFIX = "media-ch05-";
+/* ---------- hero: video tokens and attention cost ---------- */
+{
+  function draw(){
+    const T = +$("vtT").value, R = +$("vtR").value, P = +$("vtP").value, t = +$("vtU").value;
+    $("vtTv").textContent = T + " frames";
+    const side = Math.floor(R / P), S = side * side, N = Math.floor(T / t) * S, Tt = Math.floor(T / t);
+    const joint = N * N, div = S * Tt * Tt + Tt * S * S, mb = N * N * 2 / 1e6;
+    // drawing: a stack of frames with patch grids, tubelets shaded
+    const W = 640, H = 200, fw = 92, gap = Math.min(26, 360 / T);
+    let s = `<svg viewBox="0 0 ${W} ${H}" style="width:100%;max-width:${W}px;display:block;margin:auto" role="img" aria-label="frames cut into patches">`;
+    const show = Math.min(T, 16);
+    for (let i = show - 1; i >= 0; i--) {
+      const x = 20 + i * gap, y = 30 + i * 6, tubeIdx = Math.floor(i / t);
+      s += `<g><rect x="${x}" y="${y}" width="${fw}" height="${fw}" fill="${tubeIdx % 2 ? "var(--pl2)" : "var(--bg)"}" stroke="var(--ink)" stroke-width="1"/>`;
+      const g = Math.min(side, 16);
+      for (let k = 1; k < g; k++) { const d = k * fw / g; s += `<line x1="${x + d}" x2="${x + d}" y1="${y}" y2="${y + fw}" stroke="var(--line)"/><line x1="${x}" x2="${x + fw}" y1="${y + d}" y2="${y + d}" stroke="var(--line)"/>`; }
+      if (i === 0) s += `<rect x="${x}" y="${y}" width="${fw / g}" height="${fw / g}" fill="var(--y)" stroke="var(--yi)"/>`;
+      s += "</g>";
+    }
+    if (T > show) s += `<text x="${20 + show * gap + fw}" y="${40 + show * 6}" font-size="12" fill="var(--mut)">… ${T - show} more</text>`;
+    // bars: joint vs divided on a log scale
+    const bx = 400, bw = 220, lg = v => Math.log10(Math.max(1, v)), mx = lg(Math.max(joint, 1e10));
+    [["joint attention", joint, "var(--bad)"], ["divided (TimeSformer)", div, "var(--ok)"]].forEach(([n, v, c], i) => {
+      const y = 60 + i * 56;
+      s += `<text x="${bx}" y="${y - 6}" font-size="12" fill="var(--ink)">${n}</text>`;
+      s += `<rect x="${bx}" y="${y}" width="${bw * lg(v) / mx}" height="20" rx="4" fill="${c}"/>`;
+      s += `<text x="${bx}" y="${y + 36}" font-size="11" fill="var(--mut)">${v.toExponential(2)} scores per head per layer</text>`;
+    });
+    s += `<text x="${bx}" y="182" font-size="10" fill="var(--mut)">bar length on a log scale</text></svg>`;
+    $("vtSvg").innerHTML = s;
+    $("vtOut").innerHTML =
+      `<div><b>${side} × ${side} = ${S}</b><small>patches per frame (${R} ÷ ${P} per side)</small></div>` +
+      `<div><b>${N.toLocaleString()}</b><small>tokens = ${Tt} ${t > 1 ? "tubelets deep" : "frames"} × ${S}</small></div>` +
+      `<div class="${mb > 1000 ? "bad" : ""}"><b>${mb >= 1000 ? (mb / 1000).toFixed(1) + " GB" : mb.toFixed(1) + " MB"}</b><small>one fp16 N × N attention matrix (one head, one layer)</small></div>` +
+      `<div class="good"><b>${(joint / div).toFixed(1)}×</b><small>fewer scores with divided attention</small></div>`;
+    $("vtRead").innerHTML = `Double the frames and joint attention costs <b>4×</b> (N²). Double the resolution and tokens go up 4×, attention <b>16×</b>. ` +
+      (t > 1 ? `Tubelets of ${t} frames cut the tokens by ${t}×, which is how VideoMAE and long-context video models afford more frames. ` : `Try tubelet depth 2: one token now covers a ${P} × ${P} × 2 cube. `) +
+      `The yellow square is one ${P} × ${P} patch: one token.`;
+  }
+  ["vtT", "vtR", "vtP", "vtU"].forEach(k => $(k).addEventListener("input", draw));
+  draw();
+}
+
+/* ---------- exercises: editor + Pyodide runner ---------- */
+const store = {
+  get(k){ try { return localStorage.getItem(k); } catch { return null; } },
+  set(k, v){ try { localStorage.setItem(k, v); } catch {} },
+  del(k){ try { localStorage.removeItem(k); } catch {} }
+};
+let pyPromise = null;
+function loadPy(){
+  if (!pyPromise) pyPromise = new Promise((res, rej) => {
+    const base = "https://cdn.jsdelivr.net/pyodide/v0.26.4/full/";
+    const s = document.createElement("script");
+    s.src = base + "pyodide.js";
+    s.onload = () => loadPyodide({ indexURL: base }).then(res, rej);
+    s.onerror = () => rej(new Error("Could not download Python. Run the code on your machine instead (copy it into a .py file)."));
+    document.head.appendChild(s);
+  }).catch(e => { pyPromise = null; throw e; });
+  return pyPromise;
+}
+let busy = false;
+async function runLab(lab){
+  if (busy) return;
+  const ed = lab.querySelector(".ed"), out = lab.querySelector(".out"), st = lab.querySelector(".status");
+  busy = true; out.className = "out show"; out.textContent = "";
+  st.textContent = pyPromise ? "running…" : "loading Python (about 10 MB, first time only)…";
+  let text = "", images = [];
+  let figs = lab.querySelector(".figs");
+  if (!figs) { figs = document.createElement("div"); figs.className = "figs"; out.after(figs); }
+  figs.innerHTML = "";
+  try {
+    const py = await loadPy();
+    st.textContent = "running…";
+    await new Promise(r => setTimeout(r, 20));
+    py.setStdout({ batched: s => { text += s + "\n"; } });
+    py.setStderr({ batched: s => { text += s + "\n"; } });
+    let code = ed.value;
+    const usesAsync = /asyncio\.run\(/.test(code);
+    if (usesAsync) code = code.replace(/^asyncio\.run\(/gm, "await (");
+    if (/^\s*(from|import)\s+(numpy|pandas|pydantic|matplotlib|scipy)/m.test(code)) { st.textContent = "loading libraries (first time only)…"; await py.loadPackagesFromImports(code); st.textContent = "running…"; }
+    py.runPython("import warnings; warnings.filterwarnings('ignore', category=DeprecationWarning)");
+    const ns = py.globals.get("dict")();
+    py.runPython(`import os, sys
+os.environ.setdefault("MPLBACKEND", "Agg")
+if "matplotlib.pyplot" in sys.modules:
+    sys.modules["matplotlib.pyplot"].close("all")
+__images__ = []
+def show(fig):
+    import io, base64
+    buf = io.BytesIO()
+    fig.savefig(buf, format="png", dpi=100)
+    __images__.append(base64.b64encode(buf.getvalue()).decode())
+`, { globals: ns });
+    try {
+      if (usesAsync) await py.runPythonAsync(code, { globals: ns }); else py.runPython(code, { globals: ns });
+      out.classList.add(text.includes("✅") ? "ok" : "show");
+    } catch (e) {
+      const lines = String(e.message).split("\n").filter(l => !l.includes("/lib/python3") || l.includes("<exec>"));
+      const tb = lines.filter(l => !/_pyodide|pyodide\/|^\s+\^+$|\.run\(globals|coroutine = eval/.test(l)).slice(-14).join("\n");
+      text += "\n" + tb.replace(/File "<exec>"/g, "your code");
+      out.classList.add("err");
+    } finally {
+      const im = ns.get("__images__");
+      if (im) { images = im.toJs(); im.destroy(); }
+      ns.destroy();
+    }
+    st.textContent = out.classList.contains("err") ? "not yet: read the last line of the error" : (text.includes("✅") ? "passed" : "ran");
+  } catch (e) {
+    text = e.message; st.textContent = ""; out.classList.add("err");
+  }
+  out.textContent = text.trim() || "(no output)";
+  for (const b64 of images) { const img = new Image(); img.src = "data:image/png;base64," + b64; img.alt = "Figure drawn by your code"; figs.appendChild(img); }
+  busy = false;
+}
+async function copyText(btn, txt){
+  try { await navigator.clipboard.writeText(txt); btn.textContent = "Copied"; }
+  catch { btn.textContent = "Select and copy manually"; }
+  setTimeout(() => btn.textContent = btn.dataset.l, 1500);
+}
+for (const lab of document.querySelectorAll(".lab[data-id]")) {
+  const id = lab.dataset.id, ed = lab.querySelector(".ed"), key = KEYPREFIX + id;
+  const orig = ed.value;
+  const saved = store.get(key); if (saved) ed.value = saved;
+  const fit = () => { ed.style.height = "auto"; ed.style.height = Math.min(ed.scrollHeight + 4, 640) + "px"; };
+  fit();
+  ed.addEventListener("input", () => { store.set(key, ed.value); fit(); });
+  ed.addEventListener("keydown", e => {
+    if (e.key === "Tab" && !e.shiftKey) { e.preventDefault(); ed.setRangeText("    ", ed.selectionStart, ed.selectionEnd, "end"); store.set(key, ed.value); }
+    if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); runLab(lab); }
+  });
+  lab.querySelector(".run").addEventListener("click", () => runLab(lab));
+  lab.querySelector(".reset").addEventListener("click", () => { ed.value = orig; store.del(key); fit(); lab.querySelector(".out").className = "out"; lab.querySelector(".status").textContent = ""; });
+  const cb = lab.querySelector(".copy"); cb.addEventListener("click", () => copyText(cb, ed.value));
+  const sb = lab.querySelector(".copysol"); sb.addEventListener("click", () => copyText(sb, lab.querySelector(".sol code").textContent));
+}
+
+}
+</script>
+<script src="/assets/site.js" defer></script>
+</body></html>

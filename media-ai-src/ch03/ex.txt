@@ -1,0 +1,289 @@
+### EX c1 | core | Time to first sound: sequential vs streamed | 30
+### PROMPT
+<p>Users notice a voice agent that takes more than about 800 ms to <i>start</i> replying. Model the budget. Each stage is a dict with <code>name</code>, <code>first</code> (ms until it produces its first usable output once its input starts) and <code>full</code> (ms until it has produced all of its output once its whole input is available).</p>
+<ol>
+<li><code>ttfs_sequential(stages)</code>: every stage waits for the previous stage's <b>full</b> output: the sum of <code>full</code>.</li>
+<li><code>ttfs_streaming(stages)</code>: each stage starts as soon as the previous stage emits its first chunk: the sum of <code>first</code>.</li>
+<li><code>over_budget(stages, budget=800, streaming=True)</code>: return the list of stage names, largest contributor first, whose removal one by one (largest first) is needed to get under budget. Empty if already under. (This tells you where to spend engineering time.)</li>
+<li><code>verdict(ms)</code>: <code>"natural"</code> if ms ≤ 500, <code>"ok"</code> if ≤ 800, <code>"laggy"</code> if ≤ 1500, else <code>"broken"</code>.</li>
+</ol>
+### STARTER
+def ttfs_sequential(stages):
+    return 0
+
+def ttfs_streaming(stages):
+    return 0
+
+def over_budget(stages, budget=800, streaming=True):
+    return []
+
+def verdict(ms):
+    return "natural"
+### SOLUTION
+def ttfs_sequential(stages):
+    return sum(s["full"] for s in stages)
+
+def ttfs_streaming(stages):
+    return sum(s["first"] for s in stages)
+
+def over_budget(stages, budget=800, streaming=True):
+    key = "first" if streaming else "full"
+    total = sum(s[key] for s in stages)
+    out = []
+    for s in sorted(stages, key=lambda s: -s[key]):
+        if total <= budget:
+            break
+        out.append(s["name"]); total -= s[key]
+    return out
+
+def verdict(ms):
+    return "natural" if ms <= 500 else "ok" if ms <= 800 else "laggy" if ms <= 1500 else "broken"
+### TESTS
+stages = [
+    {"name": "endpointing", "first": 300, "full": 300},
+    {"name": "asr", "first": 150, "full": 400},
+    {"name": "llm", "first": 350, "full": 2200},
+    {"name": "tts", "first": 120, "full": 900},
+]
+assert ttfs_sequential(stages) == 3800 and verdict(3800) == "broken"
+assert ttfs_streaming(stages) == 920 and verdict(920) == "laggy"
+assert over_budget(stages) == ["llm"], over_budget(stages)
+assert over_budget(stages, streaming=False) == ["llm", "tts"], "sequential needs bigger surgery"
+fast = [dict(s) for s in stages]; fast[0]["first"] = 150
+assert ttfs_streaming(fast) == 770 and over_budget(fast) == [] and verdict(770) == "ok"
+print("sequential", ttfs_sequential(stages), "ms | streamed", ttfs_streaming(stages), "ms | trim endpointing to 150 ms →", ttfs_streaming(fast))
+print("✅ c1 passed")
+
+### EX c2 | core | Endpointing: has the user finished talking? | 35
+### PROMPT
+<p>The VAD gives a speech probability every 20 ms. The agent must decide when the user's turn has <b>ended</b>. Wait too little and you interrupt people who pause to think; wait too long and every reply feels slow.</p>
+<ol>
+<li><code>end_of_turn(probs, frame_ms=20, thr=0.5, silence_ms=500, min_speech_ms=200)</code>: walk the frames. Count consecutive speech frames (prob ≥ thr) and consecutive silent frames. A turn has started once at least <code>min_speech_ms</code> of speech has been seen (in total since the start). Return the time in ms at which the end is declared: the end of the frame where the silence run first reaches <code>silence_ms</code> after the turn started. Return <code>None</code> if it never ends.</li>
+<li><code>added_latency(probs, ...)</code>: same arguments; ms between the end of the last speech frame before the declared end and the declared end. (This is the endpointing cost in the latency budget.)</li>
+<li><code>tune(examples, candidates)</code>: <code>examples</code> is a list of <code>(probs, true_end_ms)</code>; for each candidate silence_ms, count early cut-offs: examples where the declared end exists and is earlier than true_end_ms (a <code>None</code> never cuts anyone off). Return the smallest candidate with zero early cut-offs, or <code>None</code>.</li>
+</ol>
+### STARTER
+def end_of_turn(probs, frame_ms=20, thr=0.5, silence_ms=500, min_speech_ms=200):
+    return None
+
+def added_latency(probs, frame_ms=20, thr=0.5, silence_ms=500, min_speech_ms=200):
+    return 0
+
+def tune(examples, candidates):
+    return None
+### SOLUTION
+def end_of_turn(probs, frame_ms=20, thr=0.5, silence_ms=500, min_speech_ms=200):
+    speech_total = 0
+    silent = 0
+    for i, p in enumerate(probs):
+        if p >= thr:
+            speech_total += frame_ms
+            silent = 0
+        else:
+            silent += frame_ms
+            if speech_total >= min_speech_ms and silent >= silence_ms:
+                return (i + 1) * frame_ms
+    return None
+
+def added_latency(probs, frame_ms=20, thr=0.5, silence_ms=500, min_speech_ms=200):
+    end = end_of_turn(probs, frame_ms, thr, silence_ms, min_speech_ms)
+    if end is None:
+        return None
+    last = max(i for i in range(end // frame_ms) if probs[i] >= thr)
+    return end - (last + 1) * frame_ms
+
+def tune(examples, candidates):
+    for c in sorted(candidates):
+        early = 0
+        for probs, true_end in examples:
+            e = end_of_turn(probs, silence_ms=c)
+            if e is not None and e < true_end:
+                early += 1
+        if early == 0:
+            return c
+    return None
+### TESTS
+S, Q = 0.9, 0.1
+# "I'd like to... [thinking pause 400 ms] ...cancel my order" then silence
+utt = [S] * 40 + [Q] * 20 + [S] * 50 + [Q] * 60
+assert end_of_turn(utt) == (40 + 20 + 50) * 20 + 500, end_of_turn(utt)
+assert end_of_turn(utt, silence_ms=300) == 40 * 20 + 300, "300 ms cuts the user off during their pause"
+assert added_latency(utt) == 500
+assert end_of_turn([Q] * 50 + [S] * 5 + [Q] * 50) is None, "a 100 ms cough is not a turn"
+assert end_of_turn([S] * 30) is None
+ex = [(utt, 2200), ([S] * 20 + [Q] * 30 + [S] * 30 + [Q] * 40, 1600)]
+assert tune(ex, [200, 300, 400, 500, 700]) == 700, tune(ex, [200, 300, 400, 500, 700])
+assert tune(ex, [200, 300]) is None
+print("end declared at", end_of_turn(utt), "ms; endpointing adds", added_latency(utt), "ms")
+print("✅ c2 passed")
+
+### EX c3 | core | Feed TTS sentence by sentence from a token stream | 35
+### PROMPT
+<p>Don't wait for the whole LLM reply before speaking: start TTS on the first sentence while the rest is still being generated. Write the chunker that sits between them.</p>
+<ol>
+<li><code>speakable_chunks(tokens, min_chars=20, max_chars=120)</code>: <code>tokens</code> is the LLM's streamed text pieces in order. Accumulate them into a buffer. Emit (yield or append) the buffer, stripped, when it ends with <code>. ! ? ;</code> or <code>:</code> <b>and</b> has at least <code>min_chars</code> characters, or when it reaches <code>max_chars</code> (then cut at the last space if there is one and keep the rest in the buffer). At the end, emit whatever is left if it isn't empty. Return a list.</li>
+<li><code>first_audio_ms(tokens, token_ms, tts_first_ms, min_chars=20)</code>: tokens arrive one every <code>token_ms</code> ms starting at token_ms; the first chunk is emitted when its last token arrives; audio starts <code>tts_first_ms</code> later. Return that time.</li>
+<li><code>whole_reply_first_audio_ms(tokens, token_ms, tts_first_ms)</code>: if you wait for the whole reply instead.</li>
+</ol>
+<p>Why the <code>min_chars</code> floor: it stops "Dr." or "Sure." from being sent to TTS as a tiny fragment, which sounds choppy and wastes a TTS request.</p>
+### STARTER
+def speakable_chunks(tokens, min_chars=20, max_chars=120):
+    return ["".join(tokens)]
+
+def first_audio_ms(tokens, token_ms, tts_first_ms, min_chars=20):
+    return 0
+
+def whole_reply_first_audio_ms(tokens, token_ms, tts_first_ms):
+    return 0
+### SOLUTION
+ENDS = (".", "!", "?", ";", ":")
+
+def _emit(buf, min_chars, max_chars):
+    s = buf.rstrip()
+    if s.endswith(ENDS) and len(s.strip()) >= min_chars:
+        return s.strip(), ""
+    if len(buf) >= max_chars:
+        cut = buf.rfind(" ", 0, max_chars)
+        if cut <= 0:
+            cut = max_chars
+        return buf[:cut].strip(), buf[cut:].lstrip()
+    return None, buf
+
+def speakable_chunks(tokens, min_chars=20, max_chars=120):
+    out, buf = [], ""
+    for t in tokens:
+        buf += t
+        while True:
+            chunk, buf = _emit(buf, min_chars, max_chars)
+            if chunk is None:
+                break
+            out.append(chunk)
+    if buf.strip():
+        out.append(buf.strip())
+    return out
+
+def first_audio_ms(tokens, token_ms, tts_first_ms, min_chars=20):
+    buf = ""
+    for i, t in enumerate(tokens):
+        buf += t
+        chunk, buf = _emit(buf, min_chars, 120)
+        if chunk is not None:
+            return (i + 1) * token_ms + tts_first_ms
+    return len(tokens) * token_ms + tts_first_ms
+
+def whole_reply_first_audio_ms(tokens, token_ms, tts_first_ms):
+    return len(tokens) * token_ms + tts_first_ms
+### TESTS
+toks = ["Sure", ".", " Your", " order", " SOL", "-581586", " shipped", " with", " DHL", " today", ".",
+        " It", " should", " arrive", " by", " Thursday", ";", " I've", " emailed", " the", " tracking", " link", "!"]
+ch = speakable_chunks(toks)
+assert ch == ["Sure. Your order SOL-581586 shipped with DHL today.", "It should arrive by Thursday;", "I've emailed the tracking link!"], ch
+assert speakable_chunks(["Dr.", " Rao", " will", " call", " you", " at", " 3.5", " pm", " sharp", "."]) == ["Dr. Rao will call you at 3.5 pm sharp."]
+long = [" word"] * 40
+lc = speakable_chunks(long, max_chars=60)
+assert all(len(c) <= 60 for c in lc) and " ".join(lc).split() == ["word"] * 40, lc
+assert first_audio_ms(toks, 30, 120) == 11 * 30 + 120
+assert whole_reply_first_audio_ms(toks, 30, 120) == 23 * 30 + 120
+print(ch)
+print("first audio after", first_audio_ms(toks, 30, 120), "ms instead of", whole_reply_first_audio_ms(toks, 30, 120), "ms")
+print("✅ c3 passed")
+
+### EX c4 | stretch | Barge-in: a turn-taking state machine | 40
+### PROMPT
+<p>When the user starts talking while the agent is speaking, the agent must stop immediately. Handling interruption is what separates a toy from a usable voice agent. Implement the state machine.</p>
+<p>States: <code>"listening"</code>, <code>"thinking"</code>, <code>"speaking"</code>. Events are tuples:</p>
+<ul>
+<li><code>("user_end",)</code>: endpointing fired. listening → thinking; action <code>"call_llm"</code>.</li>
+<li><code>("first_audio",)</code>: TTS produced audio. thinking → speaking; action <code>"play"</code>.</li>
+<li><code>("playback_done",)</code>: speaking → listening; no action.</li>
+<li><code>("user_speech", ms)</code>: the VAD heard the user for <code>ms</code> milliseconds so far. If speaking and ms ≥ <code>barge_ms</code>: → listening with actions <code>"stop_audio"</code> and <code>"cancel_llm"</code>. If thinking and ms ≥ barge_ms: → listening with action <code>"cancel_llm"</code>. Shorter blips (a cough, "mm-hm") are ignored.</li>
+<li>Any event that doesn't apply in the current state is ignored.</li>
+</ul>
+<p>Write <code>run(events, barge_ms=250)</code> returning <code>(final_state, actions)</code> where actions is the list of all actions in order, and <code>heard_fraction(said_ms, interrupted_at_ms)</code>: the share of the reply the user actually heard (rounded to 2, max 1.0). Log it: a falling heard fraction means replies are too long.</p>
+### STARTER
+def run(events, barge_ms=250):
+    return ("listening", [])
+
+def heard_fraction(said_ms, interrupted_at_ms):
+    return 1.0
+### SOLUTION
+def run(events, barge_ms=250):
+    state, actions = "listening", []
+    for ev in events:
+        kind = ev[0]
+        if kind == "user_end" and state == "listening":
+            state = "thinking"; actions.append("call_llm")
+        elif kind == "first_audio" and state == "thinking":
+            state = "speaking"; actions.append("play")
+        elif kind == "playback_done" and state == "speaking":
+            state = "listening"
+        elif kind == "user_speech" and ev[1] >= barge_ms:
+            if state == "speaking":
+                state = "listening"; actions += ["stop_audio", "cancel_llm"]
+            elif state == "thinking":
+                state = "listening"; actions.append("cancel_llm")
+    return state, actions
+
+def heard_fraction(said_ms, interrupted_at_ms):
+    return round(min(1.0, interrupted_at_ms / said_ms), 2)
+### TESTS
+assert run([("user_end",), ("first_audio",), ("playback_done",)]) == ("listening", ["call_llm", "play"])
+st, acts = run([("user_end",), ("first_audio",), ("user_speech", 120), ("user_speech", 300)])
+assert st == "listening" and acts == ["call_llm", "play", "stop_audio", "cancel_llm"], acts
+assert run([("user_end",), ("user_speech", 400)]) == ("listening", ["call_llm", "cancel_llm"])
+assert run([("first_audio",), ("playback_done",)]) == ("listening", []), "events out of place are ignored"
+assert run([("user_end",), ("first_audio",), ("user_speech", 200)], barge_ms=150)[1][-1] == "cancel_llm"
+assert heard_fraction(6000, 1500) == 0.25 and heard_fraction(2000, 5000) == 1.0
+print(run([("user_end",), ("first_audio",), ("user_speech", 300)]))
+print("✅ c4 passed")
+
+### EX c5 | boss | Cascade or audio-native? Cost and latency per call | 40
+### PROMPT
+<p>The cascade (VAD → ASR → LLM → TTS) uses three models you can swap and inspect. An audio-native model (speech in, speech out) is one call, usually lower latency and tone-aware, but less controllable. Compare them on your own numbers. Prices are inputs here, never hard-coded: they change every few months.</p>
+<ol>
+<li><code>cascade_cost(minutes_user, minutes_agent, p)</code>: p has <code>asr_per_min</code> (charged on user minutes), <code>llm_in_per_m</code> and <code>llm_out_per_m</code> (dollars per million tokens), <code>words_per_min</code> (spoken words per minute), <code>tokens_per_word</code>, <code>context_tokens_per_turn</code>, <code>turns</code>, and <code>tts_per_1k_chars</code> with <code>chars_per_word</code>. LLM input = turns × context_tokens_per_turn + user tokens; LLM output = agent tokens. TTS is charged on agent characters. Return dollars rounded to 4.</li>
+<li><code>native_cost(minutes_user, minutes_agent, p)</code>: p has <code>audio_in_per_min</code> and <code>audio_out_per_min</code>, plus <code>text_in_per_m</code>, <code>context_tokens_per_turn</code> and <code>turns</code> for the text context sent each turn. Round to 4.</li>
+<li><code>choose(needs)</code>: needs is a dict of booleans: <code>"per_stage_logs"</code>, <code>"swap_vendors"</code>, <code>"lowest_latency"</code>, <code>"tone_aware"</code>, <code>"regulated_transcript"</code>. Score cascade +1 for each of per_stage_logs, swap_vendors and regulated_transcript that's true; native +1 for each of lowest_latency and tone_aware. Return <code>"cascade"</code> on a tie or if cascade wins, else <code>"native"</code>.</li>
+</ol>
+### STARTER
+def cascade_cost(minutes_user, minutes_agent, p):
+    return 0.0
+
+def native_cost(minutes_user, minutes_agent, p):
+    return 0.0
+
+def choose(needs):
+    return "native"
+### SOLUTION
+def cascade_cost(minutes_user, minutes_agent, p):
+    asr = minutes_user * p["asr_per_min"]
+    user_tok = minutes_user * p["words_per_min"] * p["tokens_per_word"]
+    agent_words = minutes_agent * p["words_per_min"]
+    agent_tok = agent_words * p["tokens_per_word"]
+    llm_in = p["turns"] * p["context_tokens_per_turn"] + user_tok
+    llm = llm_in / 1e6 * p["llm_in_per_m"] + agent_tok / 1e6 * p["llm_out_per_m"]
+    tts = agent_words * p["chars_per_word"] / 1000 * p["tts_per_1k_chars"]
+    return round(asr + llm + tts, 4)
+
+def native_cost(minutes_user, minutes_agent, p):
+    audio = minutes_user * p["audio_in_per_min"] + minutes_agent * p["audio_out_per_min"]
+    text = p["turns"] * p["context_tokens_per_turn"] / 1e6 * p["text_in_per_m"]
+    return round(audio + text, 4)
+
+def choose(needs):
+    c = sum(bool(needs.get(k)) for k in ("per_stage_logs", "swap_vendors", "regulated_transcript"))
+    n = sum(bool(needs.get(k)) for k in ("lowest_latency", "tone_aware"))
+    return "cascade" if c >= n else "native"
+### TESTS
+pc = {"asr_per_min": 0.006, "llm_in_per_m": 0.4, "llm_out_per_m": 1.6, "words_per_min": 150, "tokens_per_word": 1.3,
+      "context_tokens_per_turn": 1500, "turns": 8, "tts_per_1k_chars": 0.015, "chars_per_word": 5.5}
+# 3 min of user speech, 2 min of agent speech:
+# asr 0.018; user tokens 585; agent words 300, tokens 390; llm in 12,585 -> 0.005034; out 0.000624; tts 1650 chars -> 0.02475
+assert cascade_cost(3, 2, pc) == 0.0484, cascade_cost(3, 2, pc)
+pn = {"audio_in_per_min": 0.04, "audio_out_per_min": 0.16, "text_in_per_m": 4.0, "context_tokens_per_turn": 1500, "turns": 8}
+assert native_cost(3, 2, pn) == 0.488, native_cost(3, 2, pn)
+assert choose({"lowest_latency": True, "tone_aware": True}) == "native"
+assert choose({"lowest_latency": True, "regulated_transcript": True}) == "cascade"
+assert choose({"per_stage_logs": True, "lowest_latency": True, "tone_aware": True}) == "native"
+print("5-minute call: cascade $", cascade_cost(3, 2, pc), "| audio-native $", native_cost(3, 2, pn), "(with these example prices)")
+print("✅ c5 passed")

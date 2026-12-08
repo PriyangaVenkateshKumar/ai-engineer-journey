@@ -1,0 +1,253 @@
+<section class="band">
+ <div class="wrap">
+  <div class="meta"><span>Beyond text · Chapter 4 of 9</span><span>core path about 4 hours · everything about 7 hours</span><span>5 tested exercises</span></div>
+  <h1>Video for GenAI engineers: frames, tokens and video RAG</h1>
+  <p>A model never sees "a video". It sees a handful of <b>frames</b> (images) and maybe a <b>transcript</b> that <i>you</i> chose. Choose well and it's cheap, fast and accurate. Choose badly and it's expensive, slow, or blind to the one moment that mattered. This chapter is about choosing well: the plumbing and good defaults around a vision-language model (VLM), costed in tokens and dollars. You won't implement 3-D convolutions here (that's Chapter 5's peek inside); this is the 90% of video work that pays an AI engineer's salary.</p>
+  <p class="src">Built from <b>Agentic AI 10 · Handling video as a GenAI engineer</b>: how OpenAI counts image tokens (tile-based 85 + 170 × tiles with eight worked sizes, detail low/high/auto/original, patch-based 32 px patches with budgets 2,500 and 10,000 and ten worked sizes, smaller-budget models), §1 a video is a 4-D tensor, §2 decode and sample frames, §3 frames → VLM, §4 cost knobs, §5 patches and tubelets, §6 audio is half the video, §8 minimal video RAG, §9 cheat-sheet, §10 troubleshooting. Extra material added: shot-cut detection, MRR and temporal IoU, and a token calculator.</p>
+  <div class="fig" aria-label="Video token calculator">
+   <div style="padding:14px 14px 0"><div class="ctl">
+    <div><label for="vcR">Frame size</label><select id="vcR" class="sel"><option value="640x360">640 × 360</option><option value="1280x720">1280 × 720 (720p)</option><option value="1920x1080" selected>1920 × 1080 (1080p)</option><option value="3840x2160">3840 × 2160 (4K)</option><option value="1080x1920">1080 × 1920 (phone, portrait)</option></select></div>
+    <div><label for="vcM">Model and detail</label><select id="vcM" class="sel"><option value="low">tile model · detail low</option><option value="high" selected>tile model · detail high</option><option value="phigh">patch model · high (2,500 / 2,048)</option><option value="porig">patch model · original (10,000 / 6,000)</option></select></div>
+    <div><label for="vcD">Video length: <span id="vcDv"></span></label><input type="range" id="vcD" min="1" max="60" value="10"></div>
+    <div><label for="vcF">Frames sent per second: <span id="vcFv"></span></label><input type="range" id="vcF" min="0.05" max="2" step="0.05" value="0.5"></div>
+    <div><label for="vcP">$ per million input tokens</label><input id="vcP" class="sel" type="number" min="0" step="0.1" value="2.5" style="width:7em"></div>
+    <div><label><input type="checkbox" id="vcA" checked> send the transcript too</label></div>
+   </div></div>
+   <div class="kv" id="vcOut"></div>
+   <div class="rd" id="vcRead"></div>
+   <div class="cap">Plan a video request before you make it. Uses the formulas the notebook documents (sections 4 and 5). The price is an input because prices change; in production, trust <code>response.usage</code> over any estimate.</div>
+  </div>
+ </div>
+</section>
+<div class="tocwrap"><nav class="toc" aria-label="Sections"><a href="#p1">1 · Tokens, not pixels</a><a href="#p2">2 · Decoding gotchas</a><a href="#p3">3 · Sampling frames</a><a href="#p4">4 · Tile-based image tokens</a><a href="#p5">5 · Patch-based image tokens</a><a href="#p6">6 · Frames → VLM</a><a href="#p7">7 · Audio is half the video</a><a href="#p8">8 · Long video and video RAG</a><a href="#vids">Videos</a><a href="#quiz">Quick check</a><a href="#lab">Lab</a></nav></div>
+
+<section class="band alt" id="p1"><div class="wrap">
+ <h2>1 · A video is a 4-D tensor, but you ship tokens</h2>
+ <p>Strip away the file format and a clip is <code>frames × height × width × channels</code>: a stack of images indexed by time, captured at some frames per second (fps).</p>
+ <div class="flow"><span>VIDEO FILE (mp4, mov, mkv)</span><i>→ decode →</i><span>FRAMES (T, H, W, 3) + AUDIO</span><i>→ sample a few, transcribe →</i><span>PROMPT = [frame @ 0.0 s] [frame @ 1.2 s] … + transcript + question</span><i>→ VLM →</i><span class="hot">ANSWER (prose or JSON)</span></div>
+ <div class="worked"><h4>Worked example: why you never send raw video</h4>
+ <ol>
+  <li>10 minutes of 1080p at 30 fps: 600 s × 30 = 18,000 frames.</li>
+  <li>Each frame: 1,920 × 1,080 pixels × 3 colours × 1 byte = 6,220,800 bytes.</li>
+  <li>Total: 18,000 × 6,220,800 = 111,974,400,000 bytes ≈ <b>112 GB</b>. As float32 tensors, 4× that: about <b>448 GB</b>.</li>
+  <li>The compressed MP4 is maybe 300 MB, because codecs exploit how similar neighbouring frames are (next section).</li>
+ </ol></div>
+ <p>What you pay a VLM for is <b>image tokens</b>. Each frame you send becomes hundreds or thousands of tokens. Send every frame and you blow through both the context window and the budget. So the first question is never "how big is the file?" but <b>"how few frames can I get away with?"</b></p>
+ <div class="kid"><b>Like you're ten</b>A flip-book cartoon has 300 pages. To tell a friend the story you don't show all 300; you show 8 important pages and say what happens between them. A VLM is that friend, and every page you show costs money.</div>
+ <div class="recap"><h4>Recap</h4><ul><li>Video = (T, H, W, 3); raw size grows linearly with length.</li><li>You pay per image token, so sampling is the job.</li><li>Think in tokens and dollars, not gigabytes.</li></ul></div>
+</div></section>
+
+<section class="band" id="p2"><div class="wrap">
+ <h2>2 · Decoding: the gotchas that silently corrupt pipelines</h2>
+ <p>Video files store a full picture only now and then (<b>I-frames</b>, keyframes) and describe the frames in between as changes from their neighbours (<b>P</b> and <b>B</b> frames). A keyframe plus its dependent frames is a <b>GOP</b> (group of pictures). So jumping to frame 4,217 means decoding from the previous keyframe forward: random access isn't free.</p>
+ <div class="scroll"><table class="stack"><thead><tr><th>Gotcha (from the notebook)</th><th>What happens</th><th>Fix</th></tr></thead><tbody>
+  <tr><td><b>BGR vs RGB</b></td><td>OpenCV decodes as BGR. Forget to convert and reds and blues swap: the model describes the wrong scene, confidently.</td><td><code>cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)</code> right after decoding</td></tr>
+  <tr><td><b>Rotation metadata</b></td><td>Phone videos store a rotation flag. Some decoders ignore it: portrait clips arrive sideways.</td><td>Check <code>CAP_PROP_ORIENTATION_META</code> (OpenCV ≥ 4.5) or decode with PyAV/ffmpeg, which honour it</td></tr>
+  <tr><td><b>Variable frame rate</b></td><td>Screen recordings and phones vary fps. <code>frame_index ÷ fps</code> drifts: your timestamps slowly desync.</td><td>Read each frame's presentation timestamp (PTS) with PyAV</td></tr>
+  <tr><td><b><code>CAP_PROP_FRAME_COUNT</code> lies</b></td><td>For VFR clips and some codecs it's an estimate; frame_count ÷ fps can be seconds off.</td><td>Decode to count when exact timing matters</td></tr>
+  <tr><td><b>Decoding is the silent cost</b></td><td>CPU-bound, often the slowest stage at scale</td><td>Pre-extract and cache frames; use decord or PyAV, not OpenCV's Python loop</td></tr>
+  <tr><td><b>Sending 30 fps</b></td><td>30 near-identical frames per second: you pay 30× for the same information</td><td>Sample to about 1 fps; go higher only when motion is the signal</td></tr>
+ </tbody></table></div>
+ <p>The notebook factors out just two helpers and keeps everything else inline: <code>extract_frames(path, n)</code> (decode, sample uniformly, convert to RGB, return frames <b>and their timestamps</b>) and <code>frame_to_data_url(frame)</code> (JPEG-encode as the base64 data URL the API takes).</p>
+ <div class="net"><b>.NET bridge</b>Treat frame extraction like an expensive EF Core query: run it once, cache the result (frames on disk keyed by video hash + sampling settings), and never do it inside a request loop.</div>
+ <div class="recap"><h4>Recap</h4><ul><li>Keyframes make seeking cost real decode work.</li><li>Convert BGR → RGB, honour rotation, use PTS for time.</li><li>Decode once, cache, use decord/PyAV at scale.</li></ul></div>
+</div></section>
+
+<section class="band alt" id="p3"><div class="wrap">
+ <h2>3 · Sampling frames: the knobs you control</h2>
+ <p>Video is the most redundant common data type. Consecutive frames are almost copies (the notebook measures mean absolute difference and SSIM near 1.0 between neighbours). That redundancy is what makes sampling safe.</p>
+ <div class="scroll"><table class="stack"><thead><tr><th>Knob</th><th>What it trades</th><th>Sensible default</th></tr></thead><tbody>
+  <tr><td>Number of frames (or target fps)</td><td>Coverage ↔ tokens and dollars</td><td>1 frame per second, capped at about 8–32 total</td></tr>
+  <tr><td>Resolution</td><td>Detail (text, small objects) ↔ tokens and dollars</td><td>Longest side ≤ 512–768 px</td></tr>
+  <tr><td>Strategy</td><td>Uniform vs event-aware</td><td>Uniform first; go shot- or motion-aware only when uniform misses events</td></tr>
+ </tbody></table></div>
+ <div class="worked"><h4>Worked example: three ways to pick 4 frames from 300</h4>
+ <ol>
+  <li><b>Uniform</b>: evenly spaced from first to last: 0, 100, 199, 299. Cheapest and reproducible, but can step right over a 1-second event.</li>
+  <li><b>Segment middles</b> (TSN-style): split into 4 equal parts of 75 frames and take each middle: 37, 112, 187, 262. Guaranteed coverage of every part.</li>
+  <li><b>Motion-aware</b>: compute how much each frame differs from the previous one and keep the biggest changes (plus frame 0). Preserves rare events, costs a preprocessing pass.</li>
+  <li><b>Bonus, shot cuts</b>: a sudden spike in frame difference means a cut to a new scene. Chunking a video by shots gives better units for RAG than fixed windows. You build all four in Exercise d4.</li>
+ </ol></div>
+ <div class="trap"><b>Trap</b>Frames come out of decoders as <code>uint8</code>. <code>frame_b - frame_a</code> with uint8 wraps around (60 − 200 becomes 116, not −140). Cast to float before subtracting.</div>
+ <div class="recap"><h4>Recap</h4><ul><li>Neighbouring frames are nearly identical, so sample.</li><li>Default: ~1 fps, ≤ 32 frames, ≤ 768 px.</li><li>Use segments, motion or shot cuts when uniform misses events.</li></ul></div>
+</div></section>
+
+<section class="band" id="p4"><div class="wrap">
+ <h2>4 · How tile-based models count image tokens</h2>
+ <p>For GPT-4o / GPT-4.1 / GPT-4.5-style models, the notebook walks through OpenAI's documented rule for <code>detail: "high"</code>:</p>
+ <ol>
+  <li>Fit the image inside 2048 × 2048 (scale down, keep the shape).</li>
+  <li>Scale so the <b>shortest side is 768 px</b>.</li>
+  <li>Count 512 × 512 tiles.</li>
+  <li><b>tokens = 85 + 170 × tiles</b>.</li>
+ </ol>
+ <div class="worked"><h4>Worked example: 1920 × 1080 and 3840 × 2160</h4>
+ <ol>
+  <li>1920 × 1080 fits in 2048 × 2048. Shortest side 1,080 → 768: scale 0.7111. New size ≈ 1365 × 768.</li>
+  <li>Tiles: ceil(1365 ÷ 512) × ceil(768 ÷ 512) = 3 × 2 = <b>6</b>. Tokens: 85 + 6 × 170 = <b>1,105</b>.</li>
+  <li>4K, 3840 × 2160: doesn't fit; scale 2048 ÷ 3840 = 0.5333 → 2048 × 1152. Then 768 ÷ 1152 → 1365 × 768. Same 6 tiles, same <b>1,105</b> tokens.</li>
+  <li>Lesson: <b>higher resolution doesn't always cost more. Aspect ratio does.</b></li>
+ </ol></div>
+ <div class="scroll"><table class="stack"><thead><tr><th>Original</th><th>Shape</th><th>Normalised</th><th>Tiles</th><th>High</th><th>Low</th></tr></thead><tbody>
+  <tr><td>512 × 512</td><td>square</td><td>768 × 768</td><td>2 × 2 = 4</td><td>765</td><td>85</td></tr>
+  <tr><td>1024 × 1024</td><td>square</td><td>768 × 768</td><td>4</td><td>765</td><td>85</td></tr>
+  <tr><td>2048 × 2048</td><td>square</td><td>768 × 768</td><td>4</td><td>765</td><td>85</td></tr>
+  <tr><td>1920 × 1080</td><td>16:9</td><td>1365 × 768</td><td>3 × 2 = 6</td><td>1,105</td><td>85</td></tr>
+  <tr><td>3840 × 2160</td><td>16:9</td><td>1365 × 768</td><td>6</td><td>1,105</td><td>85</td></tr>
+  <tr><td>3000 × 1000</td><td>3:1 wide</td><td>2304 × 768</td><td>5 × 2 = 10</td><td>1,785</td><td>85</td></tr>
+  <tr><td>1080 × 2400</td><td>tall phone screenshot</td><td>768 × 1707</td><td>2 × 4 = 8</td><td>1,445</td><td>85</td></tr>
+  <tr><td>1000 × 4000</td><td>very tall</td><td>768 × 3072</td><td>2 × 6 = 12</td><td>2,125</td><td>85</td></tr>
+ </tbody></table></div>
+ <h3>The detail levels</h3>
+ <ul>
+  <li><b>low</b>: a fixed 512 × 512 overview, 85 tokens whatever the size. For "is this a dog or a cat?", "what's the scene?", "is there a chart?". Not for small text, tables, UI or numbers.</li>
+  <li><b>high</b>: the tiled procedure above. For screenshots, documents, charts and small text.</li>
+  <li><b>auto</b>: the API chooses. Not predictable from the docs; avoid it when you need deterministic billing.</li>
+  <li><b>original</b>: newer patch-based models (GPT-5.4 and later in the notebook's notes): preserves much more native detail for dense screenshots, maps and computer-use click targets, and can cost more.</li>
+ </ul>
+ <div class="prod"><b>Production lens</b>Cropping the irrelevant parts of a frame often saves more than compressing it. And the notebook's punchline: <b>trust <code>response.usage</code>, never an estimate.</b> Constants drift between models; the real bill doesn't. (The rule above reads "scale the shortest side to 768" literally, including upscaling small images; check your actual usage numbers for small inputs.)</div>
+ <div class="recap"><h4>Recap</h4><ul><li>High = 85 + 170 × (512 px tiles after fitting 2048 and shortest side 768).</li><li>Low = 85 flat. Auto = unpredictable.</li><li>Aspect ratio drives cost; crop before you compress.</li></ul></div>
+</div></section>
+
+<section class="band alt" id="p5"><div class="wrap">
+ <h2>5 · How patch-based models count image tokens</h2>
+ <p>Newer models cover the image with small <b>32 × 32 pixel patches</b>. Bigger images need more patches; if an image is too big, it's shrunk while keeping its shape. Two limits apply at once:</p>
+ <ul>
+  <li><b>Patch budget</b> limits <b>area</b>: high = 2,500 patches, original = 10,000 (in the notebook's examples).</li>
+  <li><b>Max dimension</b> limits the <b>longest side</b>: high = 2,048 px, original = 6,000 px.</li>
+ </ul>
+ <p>Raw count: <code>ceil(w ÷ 32) × ceil(h ÷ 32)</code>. Scale from the budget: <code>√(32² × budget ÷ (w × h))</code>, with a square root because scaling both sides by s changes the area by s². Scale from the max dimension: <code>max_dim ÷ max(w, h)</code>. Use whichever forces the image smaller.</p>
+ <div class="worked"><h4>Worked example: 2048 × 2048 at high</h4>
+ <ol>
+  <li>Raw patches: 64 × 64 = 4,096 &gt; 2,500. Too many.</li>
+  <li>Budget scale: √(1,024 × 2,500 ÷ 4,194,304) = √0.6104 = <b>0.78125</b>.</li>
+  <li>2048 × 0.78125 = 1600 → 1600 × 1600 → 50 × 50 = <b>2,500 patches</b>. At original (10,000 / 6,000) no resize: 4,096 patches.</li>
+ </ol></div>
+ <div class="worked"><h4>Worked example: a skinny 10000 × 100 banner</h4>
+ <ol>
+  <li>Raw patches: 313 × 4 = 1,252, under the 2,500 budget. Looks fine…</li>
+  <li>…but 10,000 px &gt; 2,048. Max-dimension scale = 0.2048 → 2048 × 20 → 64 × 1 = <b>64 patches</b>. Almost all detail gone.</li>
+  <li>At original: 6,000 ÷ 10,000 = 0.6 → 6000 × 60 → 188 × 2 = <b>376 patches</b>.</li>
+  <li>Budget alone isn't enough: the max-dimension rule is essential for skinny images.</li>
+ </ol></div>
+ <div class="scroll"><table class="stack"><thead><tr><th>Image</th><th>Raw patches</th><th>High result</th><th>High patches</th><th>Original result</th><th>Original patches</th><th>Limited by</th></tr></thead><tbody>
+  <tr><td>512 × 512</td><td>256</td><td>512 × 512</td><td>256</td><td>512 × 512</td><td>256</td><td>no resize</td></tr>
+  <tr><td>2048 × 2048</td><td>4,096</td><td>1600 × 1600</td><td>2,500</td><td>2048 × 2048</td><td>4,096</td><td>high budget</td></tr>
+  <tr><td>1800 × 2400</td><td>4,275</td><td>~1376 × 1824</td><td>2,451</td><td>1800 × 2400</td><td>4,275</td><td>high budget</td></tr>
+  <tr><td>4000 × 500</td><td>2,000</td><td>2048 × 256</td><td>512</td><td>4000 × 500</td><td>2,000</td><td>high max dimension</td></tr>
+  <tr><td>3000 × 1000</td><td>3,008</td><td>2048 × 682</td><td>1,408</td><td>3000 × 1000</td><td>3,008</td><td>high max dimension</td></tr>
+  <tr><td>7000 × 5000</td><td>34,383</td><td>~1888 × 1344</td><td>2,478</td><td>~3776 × 2688</td><td>9,912</td><td>budget</td></tr>
+  <tr><td>6000 × 6000</td><td>35,344</td><td>1600 × 1600</td><td>2,500</td><td>3200 × 3200</td><td>10,000</td><td>budget</td></tr>
+ </tbody></table></div>
+ <p>Smaller-budget models use the same rule with a smaller number: with a 1,536-patch budget, 1800 × 2400 shrinks to about 1056 × 1408 = 1,452 patches instead of 2,451. Same formula, different budget. Some models also multiply the patch count by a per-model factor to get billed tokens; patches are the concept, the multiplier is the price sheet.</p>
+ <p><b>Memory aid</b>: low = cheap 512 × 512 overview; high = capped high-fidelity view; original = bigger budget for dense, spatial images. Patch budget limits area; max dimension limits the longest side.</p>
+ <div class="recap"><h4>Recap</h4><ul><li>Patches = ceil(w/32) × ceil(h/32), capped by budget (area) and max dimension (side).</li><li>Use the smaller scale; the API adjusts slightly down to fit.</li><li>Skinny images lose the most at high.</li></ul></div>
+</div></section>
+
+<section class="band" id="p6"><div class="wrap">
+ <h2>6 · Frames → VLM: build the prompt the right way</h2>
+ <p>Two things separate a toy call from a production one.</p>
+ <ol>
+  <li><b>Tell the model the order and the time.</b> Without help it receives an unordered bag of images. Put a tiny text label before each frame, <code>[frame @ 2.4 s]</code>, and it can reason about before and after and <b>cite timestamps</b>.</li>
+  <li><b>Ask for JSON, not prose.</b> Apps act on fields, not paragraphs. Use structured outputs with the shape you need.</li>
+ </ol>
+ <pre class="sol"><code>content = [{"type": "input_text", "text": "Frames from a 45 s product video, in order."}]
+for t, frame in zip(timestamps, frames):
+    content.append({"type": "input_text", "text": f"[frame @ {t:.1f}s]"})
+    content.append({"type": "input_image", "image_url": frame_to_data_url(frame), "detail": "low"})
+content.append({"type": "input_text", "text": "Return JSON: {steps: [{t_start, t_end, action}], product_visible: bool}"})</code></pre>
+ <div class="worked"><h4>Worked example: the cost knobs, measured (Exercise d1)</h4>
+ <ol>
+  <li>32 frames at <code>detail: "low"</code>: 32 × 85 = 2,720 image tokens + 200 prompt = <b>2,920</b>.</li>
+  <li>32 frames at high, 1080p: 32 × 1,105 = 35,360 + 200 = <b>35,560</b>. 12× more.</li>
+  <li>At $2.50 per million input tokens (a parameter, not a quote): $0.0073 vs $0.089 per request. At 10,000 videos a day: $73 vs $889.</li>
+ </ol></div>
+ <p>Default to <code>low</code> for gist, scene and action; pay for <code>high</code> only when you must read small text or spot tiny objects (OCR, UI, licence plates).</p>
+ <div class="prod"><b>Native video models</b>All of this is the universal pattern: sample frames yourself and send them as images. It works unchanged for OpenAI, Claude and open VLMs such as Qwen-VL and InternVL. Some models (Gemini, for example) accept video files natively and sample internally; they still turn frames into tokens, they just make the choices for you.</div>
+ <div class="recap"><h4>Recap</h4><ul><li>Interleave <code>[frame @ t]</code> labels so the model knows order and time.</li><li>Request JSON.</li><li>Default to low detail; measure with <code>usage</code>.</li></ul></div>
+</div></section>
+
+<section class="band alt" id="p7"><div class="wrap">
+ <h2>7 · Audio is half the video</h2>
+ <p>The experience-earned secret: for most "video understanding" tasks (meetings, lectures, interviews, tutorials, podcasts), <b>the audio carries more meaning than the frames, and it's far cheaper</b>. A minute of speech is about 150 words ≈ 200 text tokens. A minute of frames at 1 fps and low detail is 60 × 85 = 5,100 tokens; at high, about 66,000.</p>
+ <p>The production default for talking-content video:</p>
+ <div class="flow"><span>extract audio with ffmpeg: <code>-ac 1 -ar 16000</code></span><i>→</i><span>transcribe with timestamps (Chapter 2)</span><i>→</i><span>send transcript + a <b>few</b> keyframes</span><i>→</i><span class="hot">answer that cites timestamps</span></div>
+ <ul>
+  <li><b>16 kHz mono</b>: smaller upload, no quality loss for ASR (Chapter 1).</li>
+  <li>OpenAI's transcription endpoint caps uploads at <b>25 MB</b> per request: chunk long audio, split on silence, offset the timestamps (Chapter 2, section 7).</li>
+  <li>ffmpeg must be present; <code>imageio-ffmpeg</code> bundles a binary.</li>
+  <li>Some clips have no audio stream at all (screen recordings, the notebook's bundled test clip): check before you transcribe.</li>
+ </ul>
+ <div class="recap"><h4>Recap</h4><ul><li>Transcript first, a few keyframes second.</li><li>16 kHz mono, chunk under 25 MB, keep offsets.</li><li>Audio is often 10× cheaper and richer than frames.</li></ul></div>
+</div></section>
+
+<section class="band" id="p8"><div class="wrap">
+ <h2>8 · Long video and video RAG</h2>
+ <h3>When it won't fit in one prompt</h3>
+ <p>The notebook's ladder for long video: <b>sparser sampling → chunk by shot → map-reduce</b> (summarise each chunk, then summarise the summaries) <b>→ a native long-video model</b>. Map-reduce is GenAI Foundations' long-document pattern with frames.</p>
+ <h3>Video RAG: "which moment matches this question?"</h3>
+ <p>Classification asks "what is this?"; retrieval asks "where in my library does X happen?": search, moderation, highlight finding. It's the RAG you know, with video-shaped chunks:</p>
+ <ol>
+  <li><b>Chunk</b> the video by shot or fixed windows.</li>
+  <li><b>Describe</b> each chunk as text: the transcript for talking content, a one-line VLM caption of a keyframe for visual content.</li>
+  <li><b>Embed</b> each description and store the vector <b>with its timestamps</b>.</li>
+  <li><b>Query</b>: embed the question, rank by cosine, return the top moments with timestamps (deep-link the player to them).</li>
+ </ol>
+ <div class="worked"><h4>Worked example: scoring retrieval (Exercise d5)</h4>
+ <ol>
+  <li>Three test questions. The first relevant chunk appears at rank 2, rank 1, and not at all.</li>
+  <li><b>Recall@3</b>: did a relevant chunk appear in the top 3? Yes, yes, no → 2 ÷ 3 = 0.667.</li>
+  <li><b>MRR</b>: (1/2 + 1/1 + 0) ÷ 3 = <b>0.5</b>. It rewards putting the right moment first.</li>
+  <li><b>Temporal IoU</b> for "did we find the right span?": true 20–40 s, found 30–50 s: overlap 10 ÷ union 30 = <b>0.333</b>.</li>
+ </ol></div>
+ <div class="prod"><b>Pick the metric for the task</b>Retrieval: Recall@K, MRR, nDCG. Action recognition: top-K accuracy, macro-F1. Localisation: temporal IoU. Detection: event-level precision and recall. Serving: latency, throughput, cost per clip. Visual-only queries ("find the clip that <i>looks</i> like this photo") need a multimodal embedder such as CLIP or SigLIP instead of text embeddings of captions.</div>
+ <h3>Production checklist (from the notebook)</h3>
+ <ol>
+  <li><b>Decode</b>: codecs, rotation, VFR; cache frames; decord or PyAV at scale.</li>
+  <li><b>Sample</b>: uniform 1 fps default; shot-aware only when it misses events; cap max frames.</li>
+  <li><b>Transform</b>: longest side ≤ 512–768, JPEG, consistent orientation.</li>
+  <li><b>Prompt</b>: interleave timestamps; transcript + few keyframes; request JSON.</li>
+  <li><b>Guard cost</b>: a frame and detail budget per request; log <code>usage</code>; alert on outliers.</li>
+  <li><b>Evaluate and monitor</b>: task metric + latency + throughput + $/clip + input drift.</li>
+ </ol>
+ <div class="recap"><h4>Recap</h4><ul><li>Long video: sparser → shots → map-reduce → native model.</li><li>Video RAG = chunk, describe, embed with timestamps, rank.</li><li>Score with Recall@K, MRR and temporal IoU.</li></ul></div>
+</div></section>
+
+<section class="band alt" id="vids"><div class="wrap">
+ <h2>Videos and reading</h2>
+ <ul class="vids">
+  <li><a href="https://platform.openai.com/docs/guides/images-vision">OpenAI · Images and vision guide</a>: the source of the token rules in sections 4 and 5 (re-check it: rules change by model).</li>
+  <li><a href="https://cookbook.openai.com/examples/gpt_with_vision_for_video_understanding">OpenAI Cookbook · Processing and narrating a video with GPT's visual capabilities</a>.</li>
+  <li><a href="https://ai.google.dev/gemini-api/docs/video-understanding">Gemini API · Video understanding</a>: the native-video alternative.</li>
+  <li><a href="https://pyav.org/docs/stable/">PyAV documentation</a> (timestamps, rotation) and <a href="https://github.com/dmlc/decord">decord</a> for fast sampling.</li>
+  <li><a href="https://www.scenedetect.com/">PySceneDetect</a>: production shot-cut detection.</li>
+ </ul>
+</div></section>
+
+<section class="band" id="quiz"><div class="wrap quiz">
+ <h2>Quick check</h2>
+ <details><summary>1. Why do a 1080p and a 4K 16:9 frame cost the same at detail high on a tile model?</summary><div>Both normalise to about 1365 × 768: 6 tiles, 1,105 tokens.</div></details>
+ <details><summary>2. A tall 1080 × 2400 screenshot at high: tokens?</summary><div>768 × 1707 → 2 × 4 = 8 tiles → 85 + 1,360 = 1,445.</div></details>
+ <details><summary>3. A 4000 × 500 image is under the 2,500-patch budget. Is it resized at high?</summary><div>Yes: 4,000 &gt; 2,048 max dimension, so it becomes 2048 × 256 = 512 patches.</div></details>
+ <details><summary>4. The model describes a red car as blue. Likely cause?</summary><div>Frames left in BGR after OpenCV decoding.</div></details>
+ <details><summary>5. Why interleave "[frame @ t]" labels?</summary><div>Otherwise the model sees an unordered bag of images and can't reason about order or cite times.</div></details>
+ <details><summary>6. A 40-minute lecture: what do you send first?</summary><div>The timestamped transcript plus a few keyframes; it's far cheaper and carries most of the meaning.</div></details>
+ <details><summary>7. Which metric for "find the moment the presenter shows the warranty card"?</summary><div>Retrieval metrics (Recall@K, MRR) plus temporal IoU for span accuracy, not classification accuracy.</div></details>
+</div></section>
+
+<section class="band alt" id="lab"><div class="wrap">
+ <h2>Lab: video arithmetic, both token formulas, frame sampling and video RAG</h2>
+ {{EX:d1}}
+ {{EX:d2}}
+ {{EX:d3}}
+ {{EX:d4}}
+ {{EX:d5}}
+ <h3>Homework (your OpenAI key, a few cents)</h3>
+ <ol>
+  <li>Record a 30-second clip with sound on your phone. Write <code>extract_frames</code> with PyAV (RGB, rotation, PTS timestamps) and sample 8 frames.</li>
+  <li>Send them with <code>detail: "low"</code>, then <code>"high"</code>, asking for JSON with timestamps. Compare <code>response.usage</code> with your d2/d3 predictions.</li>
+  <li>Transcribe the audio, then answer the same question with transcript + 2 keyframes. Which answer is better, and what did each cost?</li>
+ </ol>
+ <div class="foot">git commit -m "media ch04: video bytes-to-tokens maths, tile and patch image-token formulas, uniform/segment/motion sampling with shot cuts, video RAG with Recall@K, MRR and temporal IoU"</div>
+ {{FOOTNAV}}
+</div></section>

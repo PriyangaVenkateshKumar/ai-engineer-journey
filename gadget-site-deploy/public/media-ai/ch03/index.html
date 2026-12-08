@@ -1,0 +1,929 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Beyond text · 3 · Voice agents: TTS, the cascade and the 800 ms budget</title>
+<meta name="claude:search" content="Chapter 3 of a beginner course on audio, video and image generation: building voice agents, text to speech models and APIs, sample rate hand-off, the cascade of voice activity detection, speech recognition, language model and speech synthesis, latency budget and time to first sound, streaming, endpointing, barge-in interruption and speech-to-speech models. Latency waterfall and Python exercises.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* VOICE patient teacher, workbook density; simple words, deep content
+   IDEA a lab notebook: every idea is a drawing you can poke, then code you can run
+   PICTURE one live mechanism per chapter (agent loop stepper, router, memory scorer, supervisor)
+   COLOUR white ground, black ink, safety-yellow "you are here" accents, same as Python for AI
+   TYPE Hanken Grotesk + JetBrains Mono
+   LAYOUT nav strip, hero with the live picture, sticky section links, alternating bands */
+
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#1a1a19);--ink:light-dark(#141414,#ecebe6);--mut:light-dark(#5b5b57,#a9a8a1);--pl:light-dark(#d8d8d4,#2c2c2a);--pl2:light-dark(#efefec,#232321);--y:#ffe600;--yi:#141414;--ok:light-dark(#1e7a3c,#6ad08a);--bad:light-dark(#b3261e,#ff8a80);--line:light-dark(#c9c9c4,#3a3a37);--blue:light-dark(#1d4ed8,#8ab4ff)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Hanken Grotesk",system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(28px,4vw,56px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1100px;margin:0 auto}
+.alt{background:var(--pl2)}
+h1{font-size:clamp(34px,5vw,50px);line-height:1.05;letter-spacing:-.02em;margin:.1em 0 .2em;font-weight:700;text-wrap:balance}
+h2{font-size:clamp(24px,3vw,30px);line-height:1.15;letter-spacing:-.01em;margin:0 0 .5em;font-weight:700}
+h3{font-size:19px;margin:1.4em 0 .3em}
+p{margin:.5em 0;max-width:75ch}
+.meta{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;color:var(--mut);font-size:15px}
+code,pre,.mono{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:14px}
+pre{overflow-x:auto;background:var(--pl2);border:1px solid var(--line);border-radius:6px;padding:14px;line-height:1.5;margin:10px 0}
+.alt pre{background:var(--bg)}
+:not(pre)>code{background:var(--pl);padding:1px 5px;border-radius:3px;font-size:.9em;overflow-wrap:anywhere}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(320px,100%),1fr));gap:18px 36px}
+.jb{border-left:4px solid var(--y);background:var(--pl2);padding:10px 14px;margin:12px 0;border-radius:0 6px 6px 0}
+.alt .jb{background:var(--bg)}
+.trap{border-left:4px solid var(--bad);background:var(--pl2);padding:10px 14px;margin:12px 0;border-radius:0 6px 6px 0}
+.alt .trap{background:var(--bg)}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:700}
+td code{white-space:nowrap}
+a{color:inherit;text-decoration-thickness:1px;text-underline-offset:3px}
+ol,ul{padding-left:1.3em}li{margin:.3em 0}
+details{border:1px solid var(--line);border-radius:6px;padding:10px 14px;margin:8px 0;background:var(--bg)}
+summary{cursor:pointer;font-weight:500}
+.why{color:var(--mut);font-size:15px}
+.links{display:flex;flex-wrap:wrap;gap:10px;margin:14px 0}
+.links a{display:inline-block;padding:8px 14px;border:1px solid var(--ink);border-radius:6px;text-decoration:none;font-weight:500;min-height:44px;line-height:26px}
+.tocwrap{background:var(--bg);border-bottom:1px solid var(--line)}
+.toc{display:flex;gap:8px;overflow-x:auto;padding:8px max(5vw,16px)}.toc a{flex:none;padding:6px 12px;border:1px solid var(--line);border-radius:16px;text-decoration:none;font-size:14px}
+@media(min-width:900px){.tocwrap{position:sticky;top:0;z-index:5}}
+.tag{display:inline-block;font-size:12px;font-weight:700;padding:2px 8px;border-radius:10px;margin-left:6px;vertical-align:middle}
+.core{background:#141414;color:#ffe600}.stretch{background:#ffe600;color:#141414}.boss{background:#b3261e;color:#fff}
+:root[data-theme=dark] .core,.x{outline:1px solid #555}
+.lab{border:2px solid var(--ink);border-radius:8px;padding:14px 16px;margin:18px 0;background:var(--bg)}
+.lab h4{margin:0 0 6px;font-size:17px}
+.lab .mins{color:var(--mut);font-size:14px;font-weight:400}
+.ed{width:100%;min-height:220px;font:14px/1.5 "JetBrains Mono",monospace;padding:12px;border:1px solid var(--line);border-radius:6px;background:var(--pl2);color:var(--ink);tab-size:4;resize:vertical;white-space:pre;overflow:auto}
+.btns{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
+.btn{font:500 15px "Hanken Grotesk",sans-serif;padding:8px 14px;border:1px solid var(--ink);border-radius:6px;background:var(--bg);color:var(--ink);cursor:pointer;min-height:44px}
+.btn.pri{background:var(--ink);color:var(--bg)}
+.btn:focus-visible,.ed:focus-visible,a:focus-visible{outline:3px solid var(--y);outline-offset:2px}
+.out{margin:6px 0 0;min-height:0;white-space:pre-wrap;display:none}
+.out.show{display:block}.out.ok{border-color:var(--ok)}.out.err{border-color:var(--bad)}
+.fig{position:relative;border:1px solid var(--line);border-radius:8px;background:var(--bg);margin:14px 0;overflow:hidden}
+.alt .fig{background:var(--bg)}
+.fig svg{display:block;width:100%;height:auto}
+.fig svg text{font-family:"Hanken Grotesk",system-ui,sans-serif;fill:var(--ink)}
+.fig svg .mono{font-family:"JetBrains Mono",monospace}
+.cap{padding:8px 14px;border-top:1px solid var(--line);font-size:15px;color:var(--mut)}
+.stepper{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);gap:0}
+@media(max-width:700px){.stepper{grid-template-columns:1fr}}
+.codecol{padding:14px;border-right:1px solid var(--line);font:14px/1.9 "JetBrains Mono",monospace}
+.codecol div{padding:0 8px;border-radius:4px}
+.codecol div.now{background:var(--y);color:var(--yi)}
+.codecol div.done{color:var(--mut)}
+.ruler{display:flex;flex-wrap:wrap;gap:4px;margin:10px 0}
+.cell{width:44px;text-align:center;border:1px solid var(--line);border-radius:6px;padding:4px 0;font:14px "JetBrains Mono",monospace}
+.cell b{display:block;font-size:20px;line-height:1.4}
+.cell small{display:block;color:var(--mut);font-size:12px}
+.cell.on{background:var(--y);color:var(--yi);border-color:var(--yi)}
+.cell.on small{color:var(--yi)}
+.ctl{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin:10px 0}
+label{font-weight:500;display:block;margin-bottom:4px;font-size:15px}
+input[type=text]{width:100%;font:16px "JetBrains Mono",monospace;padding:10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink)}
+input[type=range]{width:100%;accent-color:var(--ink);height:28px}
+.res{font:18px "JetBrains Mono",monospace;padding:10px 14px;background:var(--ink);color:var(--bg);border-radius:6px;overflow-wrap:anywhere}
+.pace{display:grid;gap:6px;margin:14px 0}
+.pace div{display:grid;grid-template-columns:minmax(0,13em) minmax(0,1fr) 5.5em;gap:10px;align-items:center;font-size:15px}
+.pace i{display:block;height:14px;background:var(--ink);border-radius:3px}
+.pace i.s{background:var(--y);border:1px solid var(--yi)}
+.pace span:last-child{text-align:right;white-space:nowrap;color:var(--mut)}
+@media(max-width:600px){.pace div{grid-template-columns:minmax(0,1fr) 4.5em}.pace div i{grid-column:1/-1;grid-row:2}table{font-size:13px}th,td{padding:6px 4px}}
+.cmp{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.cmp pre{margin:0}
+.cmp h5{margin:0 0 4px;font-size:14px;color:var(--mut)}
+@media(max-width:600px){.cmp{grid-template-columns:1fr}}
+.c1{color:#c2410c}.c2{color:var(--blue)}.c3{color:#15803d}.c4{color:#9333ea}
+:root[data-theme=dark] .c1{color:#fb923c}:root[data-theme=dark] .c3{color:#4ade80}:root[data-theme=dark] .c4{color:#c084fc}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .c1{color:#fb923c}:root:not([data-theme=light]) .c3{color:#4ade80}:root:not([data-theme=light]) .c4{color:#c084fc}}
+.anat{font:clamp(15px,2.6vw,22px)/1.6 "JetBrains Mono",monospace;padding:16px;overflow-x:auto;white-space:nowrap}
+.pipe{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:10px 0}
+.stage{border:1px solid var(--line);border-radius:8px;padding:10px;min-height:96px;background:var(--pl2)}
+.stage b{display:block;font-size:14px}
+.stage .slot{font:13px "JetBrains Mono",monospace;margin-top:8px;min-height:22px;padding:2px 6px;border-radius:4px;transition:background .2s}
+.stage .slot.hot{background:var(--y);color:var(--yi)}
+.memrow{display:grid;grid-template-columns:8em minmax(0,1fr) 6em;gap:10px;align-items:center;font-size:15px;margin:4px 0}
+.memrow i{display:block;height:16px;border-radius:3px;background:var(--ink);transition:width .3s}
+.memrow span:last-child{text-align:right;white-space:nowrap}
+@media(max-width:600px){.pipe{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+.foot{font-family:"JetBrains Mono",monospace;font-size:15px;background:var(--ink);color:var(--bg);padding:12px 14px;border-radius:6px;overflow-wrap:anywhere}
+.status{font-size:14px;color:var(--mut);margin-left:4px;align-self:center}
+select.sel{width:100%;font:16px "Hanken Grotesk",sans-serif;padding:10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);min-height:44px}
+.gantt{display:grid;gap:6px;margin:12px 0}
+.grow{display:grid;grid-template-columns:4.5em minmax(0,1fr);gap:8px;align-items:center;font:13px "JetBrains Mono",monospace}
+.gtrack{position:relative;height:22px;background:var(--pl2);border-radius:4px}
+.gbar{position:absolute;top:2px;bottom:2px;background:var(--ink);border-radius:3px;transition:left .4s,width .4s}
+.gbar.q{background:transparent;border:1px dashed var(--mut)}
+.nums{display:grid;grid-template-columns:repeat(auto-fit,minmax(10em,1fr));gap:10px}
+.nums div{border:1px solid var(--line);border-radius:6px;padding:8px 12px}
+.nums b{display:block;font-size:clamp(22px,3vw,30px);line-height:1.1;white-space:nowrap}
+.nums span{color:var(--mut);font-size:14px}
+
+.bcrow{display:flex;flex-wrap:wrap;gap:18px;align-items:center;margin:14px 0}
+.bgrid{display:grid;gap:3px}
+.bgrid i{width:26px;height:26px;border-radius:4px;background:var(--ink);display:block}
+.bgrid i.v{background:transparent;border:2px dashed var(--mut)}
+.bgrid i.r{background:var(--y);border:1px solid var(--yi)}
+.bop{font:700 22px "JetBrains Mono",monospace}
+.blab{font:13px "JetBrains Mono",monospace;color:var(--mut);text-align:center;margin-top:4px}
+.axisdemo{padding:14px;display:flex;flex-wrap:wrap;gap:24px;align-items:center;font:15px "JetBrains Mono",monospace}
+.axisdemo table{width:auto;border-collapse:separate;border-spacing:4px}
+.axisdemo td{border:1px solid var(--line);border-radius:4px;text-align:center;min-width:36px;padding:6px}
+.axisdemo td.hl{background:var(--y);color:var(--yi)}
+.bars{display:grid;gap:5px;margin-top:12px}
+.bar{display:grid;grid-template-columns:7em minmax(0,1fr) 4.5em;gap:8px;align-items:center;font-size:15px}
+.bar i{display:block;height:18px;background:var(--ink);border-radius:3px;transition:width .2s}
+.bar.off i{background:var(--pl)}.bar.off{color:var(--mut)}
+.bar span:last-child{text-align:right;font-family:"JetBrains Mono",monospace;font-size:13px}
+.attgrid{display:grid;grid-template-columns:5.5em repeat(6,minmax(0,1fr));gap:3px;font-size:13px;max-width:560px}
+.attgrid div{aspect-ratio:1/1;border-radius:3px;display:flex;align-items:center;justify-content:center;font:11px "JetBrains Mono",monospace}
+.attgrid .lab2{aspect-ratio:auto;justify-content:flex-start;font:13px "Hanken Grotesk",sans-serif}
+.attgrid .top{aspect-ratio:auto;font:12px "Hanken Grotesk",sans-serif;overflow:hidden}
+
+.sac{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1.3fr) minmax(0,1fr);gap:12px;margin-top:12px}
+@media(max-width:700px){.sac{grid-template-columns:1fr}}
+.sac h5{margin:0 0 6px;font-size:14px;color:var(--mut)}
+.sac .col{border:1px solid var(--line);border-radius:8px;padding:8px;min-height:120px;background:var(--bg)}
+.rowc{display:grid;grid-template-columns:3em 1fr 4.5em;gap:6px;font:13px "JetBrains Mono",monospace;padding:3px 6px;border-radius:4px;margin:2px 0;transition:opacity .3s}
+.rowc span:last-child{text-align:right}
+.k-luna{background:color-mix(in srgb,var(--y) 70%,transparent)}.k-pro{background:color-mix(in srgb,var(--blue) 25%,transparent)}.k-mini{background:color-mix(in srgb,var(--ok) 25%,transparent)}
+.grp{border:1px dashed var(--line);border-radius:6px;padding:4px;margin:6px 0}
+.dim{opacity:.25}
+.jt table{font:13px "JetBrains Mono",monospace}.jt td,.jt th{padding:4px 8px}
+.jt tr.keep td{background:color-mix(in srgb,var(--y) 55%,transparent)}
+.jt td.na{color:var(--mut)}
+
+.fig svg .pb{fill:var(--ink);opacity:.75}
+.fig svg .mb{fill:var(--y);stroke:var(--yi);stroke-width:.5}
+.fig svg .pick{stroke:var(--bad);stroke-width:2}
+.fig svg .mu,.fig svg .truth{stroke:var(--bad);stroke-width:2}
+.fig svg .grid{stroke:var(--line);stroke-width:1}
+.fig svg .ciOk{stroke:var(--ink);stroke-width:2.2}.fig svg .ciBad{stroke:var(--bad);stroke-width:3}
+.fig svg .dotOk{fill:var(--ink)}.fig svg .dotBad{fill:var(--bad)}
+.rd{font-size:15px;padding:10px 14px;border-top:1px solid var(--line)}
+.bygrid{display:grid;grid-template-columns:repeat(40,1fr);gap:2px;padding:12px 14px}
+.bygrid i{display:block;aspect-ratio:1/1;border-radius:1px}
+.tp{background:var(--y);outline:1px solid var(--yi)}.fn{background:transparent;outline:2px solid var(--yi);outline-offset:-2px}
+.fp{background:var(--bad)}.tn{background:var(--pl)}
+:root[data-theme=dark] .fn{outline-color:var(--y)}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .fn{outline-color:var(--y)}}
+.kf{display:inline-block;width:12px;height:12px;vertical-align:-1px;border-radius:2px}
+.chips{display:flex;flex-wrap:wrap;gap:4px;padding:12px 14px 0}
+.chip{font:13px "JetBrains Mono",monospace;padding:3px 7px;border-radius:12px;border:1px solid var(--line)}
+.chip.A{background:var(--pl2)}.chip.B{background:var(--y);color:var(--yi);border-color:var(--yi)}
+.figs img{display:block;max-width:100%;height:auto;margin:8px 0;border:1px solid var(--line);border-radius:6px;background:#fff}
+.anat2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0}
+@media(max-width:700px){.anat2{grid-template-columns:1fr}}
+
+.fig svg .lvl{fill:none;stroke:var(--line);stroke-width:1.2}
+.fig svg .minpt{fill:var(--ok)}
+.fig svg .gdpath{fill:none;stroke:var(--bad);stroke-width:2}
+.fig svg .ball{fill:var(--y);stroke:var(--yi);stroke-width:2}
+.fig svg .startpt{fill:var(--ink)}
+.fig svg .grid0{stroke:var(--pl);stroke-width:1}
+.fig svg .tgrid{stroke:var(--blue);stroke-width:1;opacity:.45}
+.fig svg .usq{fill:color-mix(in srgb,var(--y) 60%,transparent);stroke:var(--yi);stroke-width:1}
+.fig svg .vu{stroke:#c2410c;stroke-width:3}.fig svg .vv{stroke:var(--blue);stroke-width:3}
+.fig svg .fu{fill:#c2410c}.fig svg .fv{fill:var(--blue)}
+.fig svg .hdl{fill:transparent;stroke:var(--mut);stroke-dasharray:3 3;cursor:grab;touch-action:none}
+.fig svg .proj{stroke:var(--ink);stroke-width:6;opacity:.5}.fig svg .projl{stroke:var(--mut);stroke-dasharray:4 4}
+.fig svg .curve{fill:none;stroke:var(--ink);stroke-width:2.5}
+.fig svg .tang{stroke:var(--ok);stroke-width:2.5}.fig svg .sec{stroke:var(--bad);stroke-width:2;stroke-dasharray:6 4}
+#gdSvg,#vecSvg{cursor:crosshair;touch-action:none}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0;align-items:start}
+@media(max-width:700px){.two{grid-template-columns:1fr}}
+.two .side{padding:14px;font-size:15px;border-left:1px solid var(--line)}
+@media(max-width:700px){.two .side{border-left:0;border-top:1px solid var(--line)}}
+.mut{color:var(--mut)}.cu{color:#c2410c;font-weight:700}.cv{color:var(--blue);font-weight:700}
+.pres{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.pres .btn{min-height:40px;padding:6px 10px}
+#cgSvg .nd rect{fill:var(--pl2);stroke:var(--ink);stroke-width:1.5}
+#cgSvg .nd.now rect{fill:var(--y);stroke:var(--yi)}
+#cgSvg .nd.now text{fill:var(--yi)}
+#cgSvg .gr{fill:var(--bad);font-weight:700}
+#cgSvg .hid{opacity:.12}
+#cgSvg .gr.hid{opacity:0}
+#cgSvg .edge{stroke:var(--mut);stroke-width:1.5;fill:none}
+.topnav{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between;padding:10px max(5vw,16px);border-bottom:1px solid var(--line);font-size:15px}
+.topnav a{text-decoration:none}.topnav a:hover{text-decoration:underline}
+.kid{border-left:4px solid var(--blue);background:var(--pl2);padding:10px 14px;margin:12px 0;border-radius:0 6px 6px 0}
+.net{border-left:4px solid #9333ea;background:var(--pl2);padding:10px 14px;margin:12px 0;border-radius:0 6px 6px 0}
+.prod{border-left:4px solid var(--ok);background:var(--pl2);padding:10px 14px;margin:12px 0;border-radius:0 6px 6px 0}
+.alt .kid,.alt .net,.alt .prod,.alt .recap,.alt .worked{background:var(--bg)}
+.kid>b:first-child,.net>b:first-child,.prod>b:first-child,.jb>b:first-child,.trap>b:first-child{display:block;font-size:14px;margin-bottom:2px}
+.worked{border:1px solid var(--line);border-radius:8px;padding:12px 16px;margin:14px 0;background:var(--pl2)}
+.worked h4{margin:0 0 6px;font-size:16px}
+.recap{border:2px solid var(--ink);border-radius:8px;padding:10px 16px;margin:20px 0 6px;background:var(--pl2)}
+.recap h4{margin:0 0 4px;font-size:15px}
+.recap ul{margin:4px 0}
+.src{font-size:14px;color:var(--mut);margin:6px 0 14px}
+.src b{color:var(--ink)}
+.vids li{margin:.5em 0}
+.quiz details summary{font-weight:500}
+.quiz details>div{padding-top:6px}
+.pillrow{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
+.pill{font:13px "JetBrains Mono",monospace;padding:4px 9px;border-radius:14px;border:1px solid var(--line);background:var(--bg)}
+.pill.on{background:var(--y);color:var(--yi);border-color:var(--yi)}
+.tok{display:inline-block;font:14px "JetBrains Mono",monospace;padding:2px 6px;margin:2px;border-radius:4px;border:1px solid var(--line);cursor:pointer;background:var(--bg)}
+.tok.sel{outline:3px solid var(--y)}
+.chunkview{font:14px/1.9 "JetBrains Mono",monospace;padding:12px 14px;white-space:pre-wrap;overflow-wrap:anywhere}
+.chunkview span{border-radius:3px;padding:1px 0}
+.k0{background:color-mix(in srgb,#2f6fde 25%,transparent)}.k1{background:color-mix(in srgb,#ffe600 55%,transparent)}.k2{background:color-mix(in srgb,#15803d 25%,transparent)}.k3{background:color-mix(in srgb,#c2410c 25%,transparent)}
+.ov{text-decoration:underline wavy var(--bad);text-underline-offset:4px}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(260px,100%),1fr));gap:12px;margin:14px 0}
+.cards>div{border:1px solid var(--line);border-radius:8px;padding:12px 14px;background:var(--bg)}
+.cards h5{margin:0 0 4px;font-size:15px}
+.cards p{font-size:15px;margin:.3em 0}
+textarea.box{width:100%;min-height:110px;font:15px/1.5 "JetBrains Mono",monospace;padding:10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink)}
+.meter{display:grid;grid-template-columns:minmax(0,11em) minmax(0,1fr) 4.5em;gap:8px;align-items:center;font-size:15px;margin:4px 0}
+.meter i{display:block;height:16px;background:var(--ink);border-radius:3px;transition:width .2s}
+.meter i.hot{background:var(--bad)}
+.meter span:last-child{text-align:right;font-family:"JetBrains Mono",monospace;font-size:13px}
+.chnav{display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between;margin-top:18px}
+.trace{font:14px/1.6 "JetBrains Mono",monospace;padding:12px 14px;max-height:360px;overflow:auto}
+.trace div{padding:3px 8px;border-radius:4px;margin:2px 0;border-left:4px solid var(--line);white-space:pre-wrap;overflow-wrap:anywhere}
+.trace .t-th{border-left-color:var(--blue)}.trace .t-act{border-left-color:#9333ea}.trace .t-obs{border-left-color:var(--ok)}.trace .t-ans{border-left-color:var(--ink);font-weight:700}.trace .t-err{border-left-color:var(--bad);color:var(--bad)}.trace .t-sys{border-left-color:var(--y)}
+.trace div.now{background:var(--y);color:var(--yi)}
+.kv{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;padding:10px 14px}
+.kv div{border:1px solid var(--line);border-radius:6px;padding:8px 10px;background:var(--pl2)}
+.kv b{display:block;font:700 20px "JetBrains Mono",monospace}
+.kv small{color:var(--mut);font-size:13px}
+.kv .bad b{color:var(--bad)}.kv .good b{color:var(--ok)}
+.flow{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:12px 14px}
+.flow span{font:13px "JetBrains Mono",monospace;padding:6px 10px;border:1px solid var(--line);border-radius:6px;background:var(--pl2)}
+.flow span.hot{background:var(--y);color:var(--yi);border-color:var(--yi)}
+.flow span.dead{opacity:.45;text-decoration:line-through}
+.flow i{font-style:normal;color:var(--mut)}
+.btnrow{display:flex;flex-wrap:wrap;gap:8px;padding:10px 14px}
+
+</style>
+</head>
+<body>
+<nav class="topnav"><a href="/media-ai/">Beyond text: audio, video and image generation · all chapters</a><span><a href="/media-ai/ch02/">← Ch 2</a> · Chapter 3 of 9 · <a href="/media-ai/ch04/">Ch 4 →</a></span></nav>
+<section class="band">
+ <div class="wrap">
+  <div class="meta"><span>Beyond text · Chapter 3 of 9</span><span>core path about 3 hours · everything about 5 hours</span><span>5 tested exercises</span></div>
+  <h1>Voice agents: TTS, the cascade and the 800 ms budget</h1>
+  <p>Chapter 2 turned speech into text. This chapter goes the other way, text into speech, and then joins everything into the product people actually want: something you can <b>talk to</b>. Every voice product (phone bots, meeting assistants, in-car helpers, talking apps) is the same chain of parts. The hard part is never one box. It's the <b>latency budget</b>: people notice when a reply takes more than about 800 ms to start, and naive pipelines take four seconds.</p>
+  <p class="src">Built from <b>Agentic AI 09 · Audio for GenAI engineers</b> (§6 giving it a voice: TTS options, knobs, the 24 kHz hand-off, §7 the voice-agent loop: cascade, latency table, streaming, barge-in, cascade vs audio-native, §8 the production gotcha list and exercises). Extra material added: endpointing maths, a sentence chunker for streaming TTS, a barge-in state machine, telephony audio, echo cancellation, voice-cloning law and a cost model.</p>
+  <div class="fig" aria-label="Latency waterfall">
+   <div style="padding:14px 14px 0"><div class="ctl">
+    <div><label for="lwE">Endpointing silence: <span id="lwEv"></span></label><input type="range" id="lwE" min="150" max="1000" step="50" value="300"></div>
+    <div><label for="lwL">LLM time to first sentence: <span id="lwLv"></span></label><input type="range" id="lwL" min="150" max="1500" step="50" value="350"></div>
+    <div><label><input type="checkbox" id="lwS"> stream and overlap stages</label></div>
+    <div><label><input type="checkbox" id="lwN"> audio-native model instead</label></div>
+   </div></div>
+   <div id="lwSvg" style="padding:6px 14px"></div>
+   <div class="kv" id="lwOut"></div>
+   <div class="rd" id="lwRead"></div>
+   <div class="cap">What happens after the user stops talking, with typical numbers from the notebook's table. Start with streaming off (each stage waits for the previous one to finish), then tick it. Then shorten endpointing and the LLM's first sentence, and compare with an audio-native model.</div>
+  </div>
+ </div>
+</section>
+<div class="tocwrap"><nav class="toc" aria-label="Sections"><a href="#p1">1 · Text-to-speech</a><a href="#p2">2 · The hand-off bug</a><a href="#p3">3 · The cascade</a><a href="#p4">4 · The latency budget</a><a href="#p5">5 · Endpointing</a><a href="#p6">6 · Barge-in</a><a href="#p7">7 · Cascade or audio-native</a><a href="#p8">8 · Shipping voice</a><a href="#vids">Videos</a><a href="#quiz">Quick check</a><a href="#lab">Lab</a></nav></div>
+
+<section class="band alt" id="p1"><div class="wrap">
+ <h2>1 · Giving it a voice: text-to-speech</h2>
+ <p>ASR was audio → text. <b>TTS</b> is text → audio, the other half of every voice product. Modern TTS models predict a spectrogram-like representation (or audio codec tokens) from text and then a <b>vocoder</b> turns that into a waveform. You mostly choose between two families:</p>
+ <div class="scroll"><table class="stack"><thead><tr><th>Option</th><th>Examples (from the notebook)</th><th>When</th></tr></thead><tbody>
+  <tr><td>Open local models</td><td>Kokoro, Piper, Coqui XTTS, MMS-TTS, Parler-TTS</td><td>No per-call cost, on-prem or private, you own the latency and the GPU</td></tr>
+  <tr><td>APIs</td><td>OpenAI TTS, ElevenLabs, Cartesia, PlayHT</td><td>Best quality and voices, streaming built in, zero infrastructure</td></tr>
+ </tbody></table></div>
+ <h3>The knobs that matter</h3>
+ <ul>
+  <li><b>Voice</b>: speaker identity. Pick one and keep it: a support bot that changes voice mid-call feels broken.</li>
+  <li><b>Speed</b>: words per minute. Conversational English is around 150 wpm; reading out a tracking number needs slower.</li>
+  <li><b>Output format and sample rate</b>: often <b>24 kHz</b>. Remember that number for the next section.</li>
+  <li><b>Streaming</b>: start playing before the whole sentence is synthesised. The key to low latency.</li>
+ </ul>
+ <div class="worked"><h4>Worked example: how long is the reply, in audio?</h4>
+ <ol>
+  <li>LLM reply: 60 words. At 150 words per minute: 60 ÷ 150 = 0.4 min = <b>24 seconds</b> of speech.</li>
+  <li>That's long for a phone conversation. People interrupt long replies (section 6), so voice prompts usually ask the LLM for one or two short sentences.</li>
+  <li>Characters (what most TTS APIs bill): about 5.5 per word including spaces → 330 characters.</li>
+ </ol></div>
+ <div class="trap"><b>Trap</b>Text that reads well can sound terrible. "SOL-581586" may be read as "sol five hundred eighty-one thousand…". "$1,250.00" and "12/03" are ambiguous. Normalise text for speech before TTS: spell out ids digit by digit, say dates in words, drop markdown asterisks and bullet symbols the LLM likes to emit.</div>
+ <div class="recap"><h4>Recap</h4><ul><li>TTS = text → audio; open models for control and privacy, APIs for quality and speed.</li><li>Voice, speed, sample rate and streaming are the knobs.</li><li>Normalise text for the ear, and keep replies short.</li></ul></div>
+</div></section>
+
+<section class="band" id="p2"><div class="wrap">
+ <h2>2 · The TTS → ASR hand-off bug</h2>
+ <p>A classic test: generate speech with TTS, feed it to ASR, check you get the same text back (a "round trip"). It fails mysteriously when the rates don't match.</p>
+ <div class="worked"><h4>Worked example: 24 kHz audio declared as 16 kHz</h4>
+ <ol>
+  <li>TTS returns 2 seconds at 24 kHz: 48,000 samples.</li>
+  <li>You pass it to Whisper with <code>sampling_rate=16000</code>. Whisper believes it's 48,000 ÷ 16,000 = <b>3 seconds</b> long.</li>
+  <li>Everything is stretched by 3 ÷ 2 = 1.5×: every frequency drops by a third. A 210 Hz voice becomes 140 Hz, and the formants shift too. Transcription degrades or fails, with no error.</li>
+  <li>Fix: one line, <code>librosa.resample(y, orig_sr=24000, target_sr=16000)</code>, then pass 16,000. Nothing fixes this automatically.</li>
+ </ol></div>
+ <div class="net"><b>.NET bridge</b>It's the same bug as reading a UTF-16 file as UTF-8: the bytes are valid, the decoder doesn't throw, and the output is nonsense. The cure is the same too: carry the format with the data (Chapter 1's <code>(tensor, rate)</code> pair) and check it at every boundary.</div>
+ <div class="recap"><h4>Recap</h4><ul><li>TTS usually emits 24 kHz; ASR wants 16 kHz.</li><li>Declaring the wrong rate stretches time and shifts pitch silently.</li><li>Resample at the boundary and assert the rate.</li></ul></div>
+</div></section>
+
+<section class="band alt" id="p3"><div class="wrap">
+ <h2>3 · The voice-agent loop: the cascade</h2>
+ <div class="flow"><span>🎤 mic</span><i>→</i><span>VAD: is someone speaking, and did they stop?</span><i>→</i><span>ASR: speech → words</span><i>→</i><span class="hot">LLM: decide what to say (and call tools)</span><i>→</i><span>TTS: words → audio</span><i>→</i><span>🔊 speaker</span></div>
+ <ul>
+  <li><b>VAD</b> finds speech and, crucially, decides when the user has <b>finished</b> (endpointing, section 5).</li>
+  <li><b>ASR</b> turns the user's turn into text (Chapter 2).</li>
+  <li><b>LLM</b> is the agent from the Agentic AI course: same prompts, same tools, same loop. Voice is just a different input and output device.</li>
+  <li><b>TTS</b> speaks the reply.</li>
+ </ul>
+ <div class="kid"><b>Like you're ten</b>A phone call with a friend who speaks another language, through three helpers: one listens and writes down what you said, one reads the note and writes an answer, one reads the answer out loud. Each helper is quick, but if each waits for the previous one to completely finish, the pause feels forever.</div>
+ <div class="net"><b>.NET bridge</b>The cascade is a pipeline of <code>IAsyncEnumerable&lt;T&gt;</code> stages, or a TPL Dataflow mesh: <code>BufferBlock&lt;AudioFrame&gt;</code> → VAD → <code>TransformBlock</code> ASR → LLM token stream → TTS → playback. The latency trick in the next section is exactly Dataflow's point: each block starts on the first item instead of waiting for the whole batch.</div>
+ <div class="recap"><h4>Recap</h4><ul><li>mic → VAD → ASR → LLM → TTS → speaker.</li><li>The LLM part is a normal agent.</li><li>The engineering is in the hand-offs and the timing.</li></ul></div>
+</div></section>
+
+<section class="band" id="p4"><div class="wrap">
+ <h2>4 · The latency budget</h2>
+ <p>Humans take turns in conversation remarkably fast: the typical gap between speakers is a few hundred milliseconds. A reply that takes more than about 800 ms to <i>start</i> feels laggy. The notebook's table:</p>
+ <div class="scroll"><table class="stack"><thead><tr><th>Stage</th><th>Typical latency</th><th>How to cut it</th></tr></thead><tbody>
+  <tr><td>VAD / endpointing</td><td>10–50 ms to detect, plus the silence you wait for</td><td>Tune the silence threshold; don't over-wait to decide the user stopped</td></tr>
+  <tr><td>ASR</td><td>100–500 ms</td><td>Streaming / partial transcripts; a smaller model</td></tr>
+  <tr><td>LLM</td><td>300 ms to seconds</td><td><b>Stream tokens</b>; start TTS on the first sentence</td></tr>
+  <tr><td>TTS</td><td>100–400 ms to first audio</td><td><b>Streaming TTS</b>; synthesise per sentence, not per paragraph</td></tr>
+ </tbody></table></div>
+ <div class="worked"><h4>Worked example: the same models, two ways (Exercise c1)</h4>
+ <p>Endpointing 300 ms. ASR: 150 ms to a final transcript when streaming, 400 ms for the whole utterance. LLM: 350 ms to the first sentence, 2,200 ms for the whole reply. TTS: 120 ms to the first audio, 900 ms for everything.</p>
+ <ol>
+  <li><b>Sequential</b> (each waits for the previous to finish): 300 + 400 + 2,200 + 900 = <b>3,800 ms</b>. Broken.</li>
+  <li><b>Streamed and overlapped</b> (each starts on the previous one's first output): 300 + 150 + 350 + 120 = <b>920 ms</b>. Laggy, but close.</li>
+  <li>The biggest slice is the LLM's first sentence (350). Then endpointing (300). Cut endpointing to 150 ms and you're at <b>770 ms</b>: OK.</li>
+ </ol></div>
+ <h3>Two senior-level ideas from the notebook</h3>
+ <ol>
+  <li><b>Stream everything and overlap stages.</b> Don't wait for the full transcript to call the LLM, or the full reply to start TTS. Exercise c3 builds the piece in the middle: a chunker that turns the LLM's token stream into speakable sentences.</li>
+  <li><b>Barge-in.</b> When the user starts talking, stop the TTS immediately (section 6).</li>
+ </ol>
+ <div class="prod"><b>Production lens</b>Also stream from the LLM's very first words: prompt it to open with a short acknowledgement ("Sure, let me check that order.") before any tool call. TTS speaks that while the tool runs. It buys a second or two of natural-sounding time for free. Many production voice agents also play a soft "thinking" sound if a tool call goes over about a second.</div>
+ <div class="recap"><h4>Recap</h4><ul><li>Budget ≈ 800 ms to first sound.</li><li>Sequential sums the full times; streaming sums the first-output times.</li><li>Biggest levers: stream, shorten the LLM's first sentence, tune endpointing.</li></ul></div>
+</div></section>
+
+<section class="band alt" id="p5"><div class="wrap">
+ <h2>5 · Endpointing: deciding the user has finished</h2>
+ <p>VAD says, every 20 ms or so, whether there's speech. Endpointing turns that into a decision: "the user's turn is over". The core rule is "after speech, wait for N ms of silence". N is the hardest number to choose in a voice agent.</p>
+ <div class="worked"><h4>Worked example: "I'd like to … cancel my order"</h4>
+ <ol>
+  <li>The user speaks for 800 ms ("I'd like to"), pauses 400 ms to think, speaks 1,000 ms ("cancel my order"), then stops.</li>
+  <li>With N = 300 ms: during the thinking pause, 300 ms of silence arrives → the agent jumps in at 800 + 300 = <b>1,100 ms</b>, cutting the user off mid-sentence.</li>
+  <li>With N = 500 ms: the 400 ms pause doesn't trigger; the end is declared 500 ms after the real end: 800 + 400 + 1,000 + 500 = <b>2,700 ms</b>. Correct, but those 500 ms are added to every single reply's latency.</li>
+  <li>Exercise c2 tunes N on a set of real-looking turns: the smallest N that never cuts anyone off.</li>
+ </ol></div>
+ <p>Better endpointers combine silence with other evidence: did the transcript so far end with a complete sentence? Did the pitch fall at the end, as it does at the end of a statement? Several voice-agent frameworks ship small "turn detection" models that use the words, not just the silence, so they can answer quickly after "Yes." but wait after "My account number is…".</p>
+ <div class="recap"><h4>Recap</h4><ul><li>Endpointing = speech, then N ms of silence.</li><li>Small N interrupts thinkers; large N adds lag to every turn.</li><li>Tune N on real recordings; use semantic turn detection when you can.</li></ul></div>
+</div></section>
+
+<section class="band" id="p6"><div class="wrap">
+ <h2>6 · Barge-in: letting people interrupt</h2>
+ <p>People interrupt. "No, not that order, the other one!" If the agent keeps talking over them, it feels like a broken IVR. When the user starts speaking during playback, VAD must detect it and the agent must <b>stop audio at once</b> and <b>cancel the in-flight LLM call</b>, then listen.</p>
+ <div class="worked"><h4>Worked example: the state machine (Exercise c4)</h4>
+ <ol>
+  <li>listening → (user stops) → thinking: call the LLM.</li>
+  <li>thinking → (first audio ready) → speaking: play.</li>
+  <li>speaking + user speech for ≥ 250 ms → listening: stop audio, cancel the LLM. A 120 ms "mm-hm" or a cough is ignored.</li>
+  <li>Log how much of each reply the user heard. If they hear 25% of a 6-second reply on average, your replies are too long.</li>
+ </ol></div>
+ <div class="trap"><b>Trap</b>The agent can hear itself. On a speakerphone, the TTS audio comes back into the microphone, VAD says "speech!", and the agent interrupts itself. You need <b>acoustic echo cancellation</b> (AEC): subtract what you're playing from what the mic hears. Browsers do it for WebRTC calls (<code>echoCancellation: true</code>); on phone lines the carrier often does; on custom hardware it's your job.</div>
+ <div class="prod"><b>Production lens</b>When cancelling, also fix the conversation history: the LLM's message should contain only what was actually <i>spoken</i> before the interruption, not the full text it planned to say. Otherwise the agent "remembers" telling the user something they never heard.</div>
+ <div class="recap"><h4>Recap</h4><ul><li>Detect user speech during playback, stop audio, cancel the LLM.</li><li>Ignore short blips with a minimum duration.</li><li>Echo cancellation, and truncate history to what was heard.</li></ul></div>
+</div></section>
+
+<section class="band alt" id="p7"><div class="wrap">
+ <h2>7 · Cascade vs audio-native models</h2>
+ <p>The cascade uses three models. The newer alternative is an <b>audio-native</b> multimodal model, such as GPT-4o's audio and realtime variants or Gemini's live audio, that takes audio directly as input, and some return audio directly (speech-to-speech). No ASR and TTS glue, lower latency, and it can use the <b>tone</b> and emphasis that a transcript throws away.</p>
+ <div class="scroll"><table class="stack"><thead><tr><th></th><th>Cascade</th><th>Audio-native</th></tr></thead><tbody>
+  <tr><td>Latency</td><td>Sum of stages; needs streaming work</td><td>Usually lowest</td></tr>
+  <tr><td>Hears tone, sarcasm, hesitation</td><td>No: the transcript drops it</td><td>Yes</td></tr>
+  <tr><td>Per-stage logs (transcript, prompt, reply text)</td><td><b>Yes</b>, each step is inspectable</td><td>Harder: you get audio in, audio out</td></tr>
+  <tr><td>Swap one vendor</td><td>Yes, any box</td><td>No, one model does it all</td></tr>
+  <tr><td>Debugging a wrong answer</td><td>Was it ASR, the LLM or TTS? You can tell</td><td>Harder to localise</td></tr>
+  <tr><td>Cost</td><td>Often cheaper per minute with small models</td><td>Audio tokens are usually priced higher than text</td></tr>
+ </tbody></table></div>
+ <p>The notebook's rule of thumb: <b>cascade when you need control, observability or cheap parts; audio-native when you need the lowest latency and tone-awareness.</b> Exercise c5 turns that into a cost model and a decision function. Note that prices are inputs there, never constants: they change every few months.</p>
+ <div class="prod"><b>Regulated domains</b>A bank or hospital usually needs an exact transcript of what the customer said and what the agent said, for audit. A cascade gives you that for free. With an audio-native model you'll often still run ASR on both sides in parallel, just for the record.</div>
+ <div class="recap"><h4>Recap</h4><ul><li>Audio-native = fewer hand-offs, lower latency, hears tone.</li><li>Cascade = control, logs, swappable parts.</li><li>Model costs per call with your own current prices.</li></ul></div>
+</div></section>
+
+<section class="band" id="p8"><div class="wrap">
+ <h2>8 · Shipping voice: telephony, safety and the gotcha list</h2>
+ <h3>Phone lines are 8 kHz</h3>
+ <p>Most voice agents answer phone calls. Telephone audio is usually 8 kHz, 8-bit μ-law (G.711); Twilio's Media Streams, for example, send audio in that format over a WebSocket. Chapter 1 told you what that means: nothing above 4 kHz survives, so "f" and "s" blur. Resample 8 → 16 kHz for Whisper (it won't invent the missing highs, but the model gets the rate it expects), and expect higher WER than on headset audio. Test on phone audio, not on studio recordings.</p>
+ <h3>Voice cloning and the law</h3>
+ <p>Modern TTS can clone a voice from seconds of audio. In January 2024 a robocall imitating President Biden's voice told New Hampshire voters not to vote in the primary; in February 2024 the US FCC ruled that AI-generated voices in robocalls count as "artificial" voices under the Telephone Consumer Protection Act, making such calls illegal without prior consent. Rules for a voice product: only clone with documented consent, disclose that the caller is an AI, and keep a record of every outbound call's generated audio.</p>
+ <h3>The production gotcha list (from the notebook)</h3>
+ <ol>
+  <li>Sample rate must match each model (16 kHz ASR, 24 kHz TTS, 48 kHz music and audio models), and be passed consistently.</li>
+  <li>Mono, float32 in [−1, 1] before any model.</li>
+  <li>VAD before ASR: it kills most Whisper hallucinations.</li>
+  <li>Always set <code>language</code> if you know it.</li>
+  <li>Long audio: chunk with stride, never hard-cut at 30 s.</li>
+  <li>Report normalised WER.</li>
+  <li>Decode compressed audio with ffmpeg or soundfile.</li>
+  <li>Latency = stream and overlap stages; handle barge-in.</li>
+ </ol>
+ <div class="recap"><h4>Recap</h4><ul><li>Phone audio is 8 kHz μ-law: test on it.</li><li>Clone only with consent; disclose the AI.</li><li>Keep the gotcha list next to your desk.</li></ul></div>
+</div></section>
+
+<section class="band alt" id="vids"><div class="wrap">
+ <h2>Videos and reading</h2>
+ <ul class="vids">
+  <li><a href="https://platform.openai.com/docs/guides/text-to-speech">OpenAI · Text-to-speech guide</a> and <a href="https://platform.openai.com/docs/guides/realtime">Realtime API guide</a> (speech-to-speech, turn detection, interruption).</li>
+  <li><a href="https://docs.livekit.io/agents/">LiveKit Agents docs</a> and <a href="https://docs.pipecat.ai/">Pipecat docs</a>: two open-source frameworks for exactly this cascade, with VAD, turn detection and barge-in built in.</li>
+  <li><a href="https://huggingface.co/hexgrad/Kokoro-82M">Kokoro-82M model card</a>: a tiny open TTS model that runs on a laptop.</li>
+  <li><a href="https://huggingface.co/learn/audio-course/chapter6/introduction">Hugging Face Audio course · Unit 6, from text to speech</a> (free).</li>
+  <li><a href="https://www.fcc.gov/document/fcc-makes-ai-generated-voices-robocalls-illegal">FCC · AI-generated voices in robocalls ruling</a> (February 2024).</li>
+ </ul>
+</div></section>
+
+<section class="band" id="quiz"><div class="wrap quiz">
+ <h2>Quick check</h2>
+ <details><summary>1. Which single change most directly cuts time to first sound: a bigger ASR model, streaming TTS, 48 kHz output, or buffering the whole reply?</summary><div>Streaming TTS: playback starts before the reply is finished. The others add delay or do nothing for it.</div></details>
+ <details><summary>2. Your TTS emits 24 kHz and you pass it to ASR declared as 16 kHz. What happens?</summary><div>The ASR reads it 1.5× slower and a third lower in pitch: corrupted input, no error. Resample first.</div></details>
+ <details><summary>3. Stages: endpoint 300, ASR first 150, LLM first sentence 350, TTS first 120. Streamed time to first sound?</summary><div>300 + 150 + 350 + 120 = 920 ms.</div></details>
+ <details><summary>4. Why not set endpointing silence to 150 ms everywhere?</summary><div>People pause mid-sentence to think; a short threshold makes the agent interrupt them.</div></details>
+ <details><summary>5. The agent keeps interrupting itself on speakerphone. Cause?</summary><div>It hears its own TTS through the microphone. Add acoustic echo cancellation.</div></details>
+ <details><summary>6. A hospital wants a voice intake agent. Cascade or audio-native?</summary><div>Usually a cascade, for exact per-stage transcripts and audit; or audio-native plus a parallel transcript for the record.</div></details>
+</div></section>
+
+<section class="band alt" id="lab"><div class="wrap">
+ <h2>Lab: latency maths, endpointing, streaming chunks, barge-in and a cost model</h2>
+ 
+<div class="lab" data-id="c1">
+ <h4>Exercise c1 · Time to first sound: sequential vs streamed <span class="tag core">CORE</span> <span class="mins">about 30 min</span></h4>
+ <p>Users notice a voice agent that takes more than about 800 ms to <i>start</i> replying. Model the budget. Each stage is a dict with <code>name</code>, <code>first</code> (ms until it produces its first usable output once its input starts) and <code>full</code> (ms until it has produced all of its output once its whole input is available).</p>
+<ol>
+<li><code>ttfs_sequential(stages)</code>: every stage waits for the previous stage's <b>full</b> output: the sum of <code>full</code>.</li>
+<li><code>ttfs_streaming(stages)</code>: each stage starts as soon as the previous stage emits its first chunk: the sum of <code>first</code>.</li>
+<li><code>over_budget(stages, budget=800, streaming=True)</code>: return the list of stage names, largest contributor first, whose removal one by one (largest first) is needed to get under budget. Empty if already under. (This tells you where to spend engineering time.)</li>
+<li><code>verdict(ms)</code>: <code>"natural"</code> if ms ≤ 500, <code>"ok"</code> if ≤ 800, <code>"laggy"</code> if ≤ 1500, else <code>"broken"</code>.</li>
+</ol>
+ <textarea class="ed" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Code editor for exercise c1">def ttfs_sequential(stages):
+    return 0
+
+def ttfs_streaming(stages):
+    return 0
+
+def over_budget(stages, budget=800, streaming=True):
+    return []
+
+def verdict(ms):
+    return &quot;natural&quot;
+
+# ---------- tests: leave these below, press Run ----------
+stages = [
+    {&quot;name&quot;: &quot;endpointing&quot;, &quot;first&quot;: 300, &quot;full&quot;: 300},
+    {&quot;name&quot;: &quot;asr&quot;, &quot;first&quot;: 150, &quot;full&quot;: 400},
+    {&quot;name&quot;: &quot;llm&quot;, &quot;first&quot;: 350, &quot;full&quot;: 2200},
+    {&quot;name&quot;: &quot;tts&quot;, &quot;first&quot;: 120, &quot;full&quot;: 900},
+]
+assert ttfs_sequential(stages) == 3800 and verdict(3800) == &quot;broken&quot;
+assert ttfs_streaming(stages) == 920 and verdict(920) == &quot;laggy&quot;
+assert over_budget(stages) == [&quot;llm&quot;], over_budget(stages)
+assert over_budget(stages, streaming=False) == [&quot;llm&quot;, &quot;tts&quot;], &quot;sequential needs bigger surgery&quot;
+fast = [dict(s) for s in stages]; fast[0][&quot;first&quot;] = 150
+assert ttfs_streaming(fast) == 770 and over_budget(fast) == [] and verdict(770) == &quot;ok&quot;
+print(&quot;sequential&quot;, ttfs_sequential(stages), &quot;ms | streamed&quot;, ttfs_streaming(stages), &quot;ms | trim endpointing to 150 ms →&quot;, ttfs_streaming(fast))
+print(&quot;✅ c1 passed&quot;)
+</textarea>
+ <div class="btns"><button class="btn pri run">Run tests</button><button class="btn reset">Reset</button><button class="btn copy" data-l="Copy code">Copy code</button><span class="status" aria-live="polite"></span></div>
+ <pre class="out" aria-live="polite"></pre>
+ <details><summary>Show solution (try for 20 minutes first)</summary>
+  <div class="btns"><button class="btn copysol" data-l="Copy solution">Copy solution</button></div>
+  <pre class="sol"><code>def ttfs_sequential(stages):
+    return sum(s[&quot;full&quot;] for s in stages)
+
+def ttfs_streaming(stages):
+    return sum(s[&quot;first&quot;] for s in stages)
+
+def over_budget(stages, budget=800, streaming=True):
+    key = &quot;first&quot; if streaming else &quot;full&quot;
+    total = sum(s[key] for s in stages)
+    out = []
+    for s in sorted(stages, key=lambda s: -s[key]):
+        if total &lt;= budget:
+            break
+        out.append(s[&quot;name&quot;]); total -= s[key]
+    return out
+
+def verdict(ms):
+    return &quot;natural&quot; if ms &lt;= 500 else &quot;ok&quot; if ms &lt;= 800 else &quot;laggy&quot; if ms &lt;= 1500 else &quot;broken&quot;</code></pre>
+ </details>
+</div>
+ 
+<div class="lab" data-id="c2">
+ <h4>Exercise c2 · Endpointing: has the user finished talking? <span class="tag core">CORE</span> <span class="mins">about 35 min</span></h4>
+ <p>The VAD gives a speech probability every 20 ms. The agent must decide when the user's turn has <b>ended</b>. Wait too little and you interrupt people who pause to think; wait too long and every reply feels slow.</p>
+<ol>
+<li><code>end_of_turn(probs, frame_ms=20, thr=0.5, silence_ms=500, min_speech_ms=200)</code>: walk the frames. Count consecutive speech frames (prob ≥ thr) and consecutive silent frames. A turn has started once at least <code>min_speech_ms</code> of speech has been seen (in total since the start). Return the time in ms at which the end is declared: the end of the frame where the silence run first reaches <code>silence_ms</code> after the turn started. Return <code>None</code> if it never ends.</li>
+<li><code>added_latency(probs, ...)</code>: same arguments; ms between the end of the last speech frame before the declared end and the declared end. (This is the endpointing cost in the latency budget.)</li>
+<li><code>tune(examples, candidates)</code>: <code>examples</code> is a list of <code>(probs, true_end_ms)</code>; for each candidate silence_ms, count early cut-offs: examples where the declared end exists and is earlier than true_end_ms (a <code>None</code> never cuts anyone off). Return the smallest candidate with zero early cut-offs, or <code>None</code>.</li>
+</ol>
+ <textarea class="ed" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Code editor for exercise c2">def end_of_turn(probs, frame_ms=20, thr=0.5, silence_ms=500, min_speech_ms=200):
+    return None
+
+def added_latency(probs, frame_ms=20, thr=0.5, silence_ms=500, min_speech_ms=200):
+    return 0
+
+def tune(examples, candidates):
+    return None
+
+# ---------- tests: leave these below, press Run ----------
+S, Q = 0.9, 0.1
+# &quot;I&#x27;d like to... [thinking pause 400 ms] ...cancel my order&quot; then silence
+utt = [S] * 40 + [Q] * 20 + [S] * 50 + [Q] * 60
+assert end_of_turn(utt) == (40 + 20 + 50) * 20 + 500, end_of_turn(utt)
+assert end_of_turn(utt, silence_ms=300) == 40 * 20 + 300, &quot;300 ms cuts the user off during their pause&quot;
+assert added_latency(utt) == 500
+assert end_of_turn([Q] * 50 + [S] * 5 + [Q] * 50) is None, &quot;a 100 ms cough is not a turn&quot;
+assert end_of_turn([S] * 30) is None
+ex = [(utt, 2200), ([S] * 20 + [Q] * 30 + [S] * 30 + [Q] * 40, 1600)]
+assert tune(ex, [200, 300, 400, 500, 700]) == 700, tune(ex, [200, 300, 400, 500, 700])
+assert tune(ex, [200, 300]) is None
+print(&quot;end declared at&quot;, end_of_turn(utt), &quot;ms; endpointing adds&quot;, added_latency(utt), &quot;ms&quot;)
+print(&quot;✅ c2 passed&quot;)
+</textarea>
+ <div class="btns"><button class="btn pri run">Run tests</button><button class="btn reset">Reset</button><button class="btn copy" data-l="Copy code">Copy code</button><span class="status" aria-live="polite"></span></div>
+ <pre class="out" aria-live="polite"></pre>
+ <details><summary>Show solution (try for 20 minutes first)</summary>
+  <div class="btns"><button class="btn copysol" data-l="Copy solution">Copy solution</button></div>
+  <pre class="sol"><code>def end_of_turn(probs, frame_ms=20, thr=0.5, silence_ms=500, min_speech_ms=200):
+    speech_total = 0
+    silent = 0
+    for i, p in enumerate(probs):
+        if p &gt;= thr:
+            speech_total += frame_ms
+            silent = 0
+        else:
+            silent += frame_ms
+            if speech_total &gt;= min_speech_ms and silent &gt;= silence_ms:
+                return (i + 1) * frame_ms
+    return None
+
+def added_latency(probs, frame_ms=20, thr=0.5, silence_ms=500, min_speech_ms=200):
+    end = end_of_turn(probs, frame_ms, thr, silence_ms, min_speech_ms)
+    if end is None:
+        return None
+    last = max(i for i in range(end // frame_ms) if probs[i] &gt;= thr)
+    return end - (last + 1) * frame_ms
+
+def tune(examples, candidates):
+    for c in sorted(candidates):
+        early = 0
+        for probs, true_end in examples:
+            e = end_of_turn(probs, silence_ms=c)
+            if e is not None and e &lt; true_end:
+                early += 1
+        if early == 0:
+            return c
+    return None</code></pre>
+ </details>
+</div>
+ 
+<div class="lab" data-id="c3">
+ <h4>Exercise c3 · Feed TTS sentence by sentence from a token stream <span class="tag core">CORE</span> <span class="mins">about 35 min</span></h4>
+ <p>Don't wait for the whole LLM reply before speaking: start TTS on the first sentence while the rest is still being generated. Write the chunker that sits between them.</p>
+<ol>
+<li><code>speakable_chunks(tokens, min_chars=20, max_chars=120)</code>: <code>tokens</code> is the LLM's streamed text pieces in order. Accumulate them into a buffer. Emit (yield or append) the buffer, stripped, when it ends with <code>. ! ? ;</code> or <code>:</code> <b>and</b> has at least <code>min_chars</code> characters, or when it reaches <code>max_chars</code> (then cut at the last space if there is one and keep the rest in the buffer). At the end, emit whatever is left if it isn't empty. Return a list.</li>
+<li><code>first_audio_ms(tokens, token_ms, tts_first_ms, min_chars=20)</code>: tokens arrive one every <code>token_ms</code> ms starting at token_ms; the first chunk is emitted when its last token arrives; audio starts <code>tts_first_ms</code> later. Return that time.</li>
+<li><code>whole_reply_first_audio_ms(tokens, token_ms, tts_first_ms)</code>: if you wait for the whole reply instead.</li>
+</ol>
+<p>Why the <code>min_chars</code> floor: it stops "Dr." or "Sure." from being sent to TTS as a tiny fragment, which sounds choppy and wastes a TTS request.</p>
+ <textarea class="ed" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Code editor for exercise c3">def speakable_chunks(tokens, min_chars=20, max_chars=120):
+    return [&quot;&quot;.join(tokens)]
+
+def first_audio_ms(tokens, token_ms, tts_first_ms, min_chars=20):
+    return 0
+
+def whole_reply_first_audio_ms(tokens, token_ms, tts_first_ms):
+    return 0
+
+# ---------- tests: leave these below, press Run ----------
+toks = [&quot;Sure&quot;, &quot;.&quot;, &quot; Your&quot;, &quot; order&quot;, &quot; SOL&quot;, &quot;-581586&quot;, &quot; shipped&quot;, &quot; with&quot;, &quot; DHL&quot;, &quot; today&quot;, &quot;.&quot;,
+        &quot; It&quot;, &quot; should&quot;, &quot; arrive&quot;, &quot; by&quot;, &quot; Thursday&quot;, &quot;;&quot;, &quot; I&#x27;ve&quot;, &quot; emailed&quot;, &quot; the&quot;, &quot; tracking&quot;, &quot; link&quot;, &quot;!&quot;]
+ch = speakable_chunks(toks)
+assert ch == [&quot;Sure. Your order SOL-581586 shipped with DHL today.&quot;, &quot;It should arrive by Thursday;&quot;, &quot;I&#x27;ve emailed the tracking link!&quot;], ch
+assert speakable_chunks([&quot;Dr.&quot;, &quot; Rao&quot;, &quot; will&quot;, &quot; call&quot;, &quot; you&quot;, &quot; at&quot;, &quot; 3.5&quot;, &quot; pm&quot;, &quot; sharp&quot;, &quot;.&quot;]) == [&quot;Dr. Rao will call you at 3.5 pm sharp.&quot;]
+long = [&quot; word&quot;] * 40
+lc = speakable_chunks(long, max_chars=60)
+assert all(len(c) &lt;= 60 for c in lc) and &quot; &quot;.join(lc).split() == [&quot;word&quot;] * 40, lc
+assert first_audio_ms(toks, 30, 120) == 11 * 30 + 120
+assert whole_reply_first_audio_ms(toks, 30, 120) == 23 * 30 + 120
+print(ch)
+print(&quot;first audio after&quot;, first_audio_ms(toks, 30, 120), &quot;ms instead of&quot;, whole_reply_first_audio_ms(toks, 30, 120), &quot;ms&quot;)
+print(&quot;✅ c3 passed&quot;)
+</textarea>
+ <div class="btns"><button class="btn pri run">Run tests</button><button class="btn reset">Reset</button><button class="btn copy" data-l="Copy code">Copy code</button><span class="status" aria-live="polite"></span></div>
+ <pre class="out" aria-live="polite"></pre>
+ <details><summary>Show solution (try for 20 minutes first)</summary>
+  <div class="btns"><button class="btn copysol" data-l="Copy solution">Copy solution</button></div>
+  <pre class="sol"><code>ENDS = (&quot;.&quot;, &quot;!&quot;, &quot;?&quot;, &quot;;&quot;, &quot;:&quot;)
+
+def _emit(buf, min_chars, max_chars):
+    s = buf.rstrip()
+    if s.endswith(ENDS) and len(s.strip()) &gt;= min_chars:
+        return s.strip(), &quot;&quot;
+    if len(buf) &gt;= max_chars:
+        cut = buf.rfind(&quot; &quot;, 0, max_chars)
+        if cut &lt;= 0:
+            cut = max_chars
+        return buf[:cut].strip(), buf[cut:].lstrip()
+    return None, buf
+
+def speakable_chunks(tokens, min_chars=20, max_chars=120):
+    out, buf = [], &quot;&quot;
+    for t in tokens:
+        buf += t
+        while True:
+            chunk, buf = _emit(buf, min_chars, max_chars)
+            if chunk is None:
+                break
+            out.append(chunk)
+    if buf.strip():
+        out.append(buf.strip())
+    return out
+
+def first_audio_ms(tokens, token_ms, tts_first_ms, min_chars=20):
+    buf = &quot;&quot;
+    for i, t in enumerate(tokens):
+        buf += t
+        chunk, buf = _emit(buf, min_chars, 120)
+        if chunk is not None:
+            return (i + 1) * token_ms + tts_first_ms
+    return len(tokens) * token_ms + tts_first_ms
+
+def whole_reply_first_audio_ms(tokens, token_ms, tts_first_ms):
+    return len(tokens) * token_ms + tts_first_ms</code></pre>
+ </details>
+</div>
+ 
+<div class="lab" data-id="c4">
+ <h4>Exercise c4 · Barge-in: a turn-taking state machine <span class="tag stretch">STRETCH</span> <span class="mins">about 40 min</span></h4>
+ <p>When the user starts talking while the agent is speaking, the agent must stop immediately. Handling interruption is what separates a toy from a usable voice agent. Implement the state machine.</p>
+<p>States: <code>"listening"</code>, <code>"thinking"</code>, <code>"speaking"</code>. Events are tuples:</p>
+<ul>
+<li><code>("user_end",)</code>: endpointing fired. listening → thinking; action <code>"call_llm"</code>.</li>
+<li><code>("first_audio",)</code>: TTS produced audio. thinking → speaking; action <code>"play"</code>.</li>
+<li><code>("playback_done",)</code>: speaking → listening; no action.</li>
+<li><code>("user_speech", ms)</code>: the VAD heard the user for <code>ms</code> milliseconds so far. If speaking and ms ≥ <code>barge_ms</code>: → listening with actions <code>"stop_audio"</code> and <code>"cancel_llm"</code>. If thinking and ms ≥ barge_ms: → listening with action <code>"cancel_llm"</code>. Shorter blips (a cough, "mm-hm") are ignored.</li>
+<li>Any event that doesn't apply in the current state is ignored.</li>
+</ul>
+<p>Write <code>run(events, barge_ms=250)</code> returning <code>(final_state, actions)</code> where actions is the list of all actions in order, and <code>heard_fraction(said_ms, interrupted_at_ms)</code>: the share of the reply the user actually heard (rounded to 2, max 1.0). Log it: a falling heard fraction means replies are too long.</p>
+ <textarea class="ed" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Code editor for exercise c4">def run(events, barge_ms=250):
+    return (&quot;listening&quot;, [])
+
+def heard_fraction(said_ms, interrupted_at_ms):
+    return 1.0
+
+# ---------- tests: leave these below, press Run ----------
+assert run([(&quot;user_end&quot;,), (&quot;first_audio&quot;,), (&quot;playback_done&quot;,)]) == (&quot;listening&quot;, [&quot;call_llm&quot;, &quot;play&quot;])
+st, acts = run([(&quot;user_end&quot;,), (&quot;first_audio&quot;,), (&quot;user_speech&quot;, 120), (&quot;user_speech&quot;, 300)])
+assert st == &quot;listening&quot; and acts == [&quot;call_llm&quot;, &quot;play&quot;, &quot;stop_audio&quot;, &quot;cancel_llm&quot;], acts
+assert run([(&quot;user_end&quot;,), (&quot;user_speech&quot;, 400)]) == (&quot;listening&quot;, [&quot;call_llm&quot;, &quot;cancel_llm&quot;])
+assert run([(&quot;first_audio&quot;,), (&quot;playback_done&quot;,)]) == (&quot;listening&quot;, []), &quot;events out of place are ignored&quot;
+assert run([(&quot;user_end&quot;,), (&quot;first_audio&quot;,), (&quot;user_speech&quot;, 200)], barge_ms=150)[1][-1] == &quot;cancel_llm&quot;
+assert heard_fraction(6000, 1500) == 0.25 and heard_fraction(2000, 5000) == 1.0
+print(run([(&quot;user_end&quot;,), (&quot;first_audio&quot;,), (&quot;user_speech&quot;, 300)]))
+print(&quot;✅ c4 passed&quot;)
+</textarea>
+ <div class="btns"><button class="btn pri run">Run tests</button><button class="btn reset">Reset</button><button class="btn copy" data-l="Copy code">Copy code</button><span class="status" aria-live="polite"></span></div>
+ <pre class="out" aria-live="polite"></pre>
+ <details><summary>Show solution (try for 20 minutes first)</summary>
+  <div class="btns"><button class="btn copysol" data-l="Copy solution">Copy solution</button></div>
+  <pre class="sol"><code>def run(events, barge_ms=250):
+    state, actions = &quot;listening&quot;, []
+    for ev in events:
+        kind = ev[0]
+        if kind == &quot;user_end&quot; and state == &quot;listening&quot;:
+            state = &quot;thinking&quot;; actions.append(&quot;call_llm&quot;)
+        elif kind == &quot;first_audio&quot; and state == &quot;thinking&quot;:
+            state = &quot;speaking&quot;; actions.append(&quot;play&quot;)
+        elif kind == &quot;playback_done&quot; and state == &quot;speaking&quot;:
+            state = &quot;listening&quot;
+        elif kind == &quot;user_speech&quot; and ev[1] &gt;= barge_ms:
+            if state == &quot;speaking&quot;:
+                state = &quot;listening&quot;; actions += [&quot;stop_audio&quot;, &quot;cancel_llm&quot;]
+            elif state == &quot;thinking&quot;:
+                state = &quot;listening&quot;; actions.append(&quot;cancel_llm&quot;)
+    return state, actions
+
+def heard_fraction(said_ms, interrupted_at_ms):
+    return round(min(1.0, interrupted_at_ms / said_ms), 2)</code></pre>
+ </details>
+</div>
+ 
+<div class="lab" data-id="c5">
+ <h4>Exercise c5 · Cascade or audio-native? Cost and latency per call <span class="tag boss">BOSS</span> <span class="mins">about 40 min</span></h4>
+ <p>The cascade (VAD → ASR → LLM → TTS) uses three models you can swap and inspect. An audio-native model (speech in, speech out) is one call, usually lower latency and tone-aware, but less controllable. Compare them on your own numbers. Prices are inputs here, never hard-coded: they change every few months.</p>
+<ol>
+<li><code>cascade_cost(minutes_user, minutes_agent, p)</code>: p has <code>asr_per_min</code> (charged on user minutes), <code>llm_in_per_m</code> and <code>llm_out_per_m</code> (dollars per million tokens), <code>words_per_min</code> (spoken words per minute), <code>tokens_per_word</code>, <code>context_tokens_per_turn</code>, <code>turns</code>, and <code>tts_per_1k_chars</code> with <code>chars_per_word</code>. LLM input = turns × context_tokens_per_turn + user tokens; LLM output = agent tokens. TTS is charged on agent characters. Return dollars rounded to 4.</li>
+<li><code>native_cost(minutes_user, minutes_agent, p)</code>: p has <code>audio_in_per_min</code> and <code>audio_out_per_min</code>, plus <code>text_in_per_m</code>, <code>context_tokens_per_turn</code> and <code>turns</code> for the text context sent each turn. Round to 4.</li>
+<li><code>choose(needs)</code>: needs is a dict of booleans: <code>"per_stage_logs"</code>, <code>"swap_vendors"</code>, <code>"lowest_latency"</code>, <code>"tone_aware"</code>, <code>"regulated_transcript"</code>. Score cascade +1 for each of per_stage_logs, swap_vendors and regulated_transcript that's true; native +1 for each of lowest_latency and tone_aware. Return <code>"cascade"</code> on a tie or if cascade wins, else <code>"native"</code>.</li>
+</ol>
+ <textarea class="ed" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Code editor for exercise c5">def cascade_cost(minutes_user, minutes_agent, p):
+    return 0.0
+
+def native_cost(minutes_user, minutes_agent, p):
+    return 0.0
+
+def choose(needs):
+    return &quot;native&quot;
+
+# ---------- tests: leave these below, press Run ----------
+pc = {&quot;asr_per_min&quot;: 0.006, &quot;llm_in_per_m&quot;: 0.4, &quot;llm_out_per_m&quot;: 1.6, &quot;words_per_min&quot;: 150, &quot;tokens_per_word&quot;: 1.3,
+      &quot;context_tokens_per_turn&quot;: 1500, &quot;turns&quot;: 8, &quot;tts_per_1k_chars&quot;: 0.015, &quot;chars_per_word&quot;: 5.5}
+# 3 min of user speech, 2 min of agent speech:
+# asr 0.018; user tokens 585; agent words 300, tokens 390; llm in 12,585 -&gt; 0.005034; out 0.000624; tts 1650 chars -&gt; 0.02475
+assert cascade_cost(3, 2, pc) == 0.0484, cascade_cost(3, 2, pc)
+pn = {&quot;audio_in_per_min&quot;: 0.04, &quot;audio_out_per_min&quot;: 0.16, &quot;text_in_per_m&quot;: 4.0, &quot;context_tokens_per_turn&quot;: 1500, &quot;turns&quot;: 8}
+assert native_cost(3, 2, pn) == 0.488, native_cost(3, 2, pn)
+assert choose({&quot;lowest_latency&quot;: True, &quot;tone_aware&quot;: True}) == &quot;native&quot;
+assert choose({&quot;lowest_latency&quot;: True, &quot;regulated_transcript&quot;: True}) == &quot;cascade&quot;
+assert choose({&quot;per_stage_logs&quot;: True, &quot;lowest_latency&quot;: True, &quot;tone_aware&quot;: True}) == &quot;native&quot;
+print(&quot;5-minute call: cascade $&quot;, cascade_cost(3, 2, pc), &quot;| audio-native $&quot;, native_cost(3, 2, pn), &quot;(with these example prices)&quot;)
+print(&quot;✅ c5 passed&quot;)
+</textarea>
+ <div class="btns"><button class="btn pri run">Run tests</button><button class="btn reset">Reset</button><button class="btn copy" data-l="Copy code">Copy code</button><span class="status" aria-live="polite"></span></div>
+ <pre class="out" aria-live="polite"></pre>
+ <details><summary>Show solution (try for 20 minutes first)</summary>
+  <div class="btns"><button class="btn copysol" data-l="Copy solution">Copy solution</button></div>
+  <pre class="sol"><code>def cascade_cost(minutes_user, minutes_agent, p):
+    asr = minutes_user * p[&quot;asr_per_min&quot;]
+    user_tok = minutes_user * p[&quot;words_per_min&quot;] * p[&quot;tokens_per_word&quot;]
+    agent_words = minutes_agent * p[&quot;words_per_min&quot;]
+    agent_tok = agent_words * p[&quot;tokens_per_word&quot;]
+    llm_in = p[&quot;turns&quot;] * p[&quot;context_tokens_per_turn&quot;] + user_tok
+    llm = llm_in / 1e6 * p[&quot;llm_in_per_m&quot;] + agent_tok / 1e6 * p[&quot;llm_out_per_m&quot;]
+    tts = agent_words * p[&quot;chars_per_word&quot;] / 1000 * p[&quot;tts_per_1k_chars&quot;]
+    return round(asr + llm + tts, 4)
+
+def native_cost(minutes_user, minutes_agent, p):
+    audio = minutes_user * p[&quot;audio_in_per_min&quot;] + minutes_agent * p[&quot;audio_out_per_min&quot;]
+    text = p[&quot;turns&quot;] * p[&quot;context_tokens_per_turn&quot;] / 1e6 * p[&quot;text_in_per_m&quot;]
+    return round(audio + text, 4)
+
+def choose(needs):
+    c = sum(bool(needs.get(k)) for k in (&quot;per_stage_logs&quot;, &quot;swap_vendors&quot;, &quot;regulated_transcript&quot;))
+    n = sum(bool(needs.get(k)) for k in (&quot;lowest_latency&quot;, &quot;tone_aware&quot;))
+    return &quot;cascade&quot; if c &gt;= n else &quot;native&quot;</code></pre>
+ </details>
+</div>
+ <h3>Homework (laptop)</h3>
+ <ol>
+  <li>Generate one sentence with an open TTS model (Kokoro or MMS-TTS) or an API. Check its sample rate, then do the round trip into Whisper twice: once with the wrong declared rate and once resampled.</li>
+  <li>Build the notebook's exercise 4: replace the stand-in "LLM" with a real model call, so your laptop answers a spoken question out loud. Time each stage with <code>time.perf_counter()</code> and draw your own waterfall.</li>
+  <li>Add streaming: feed your c3 chunker from the LLM's token stream and measure time to first sound again.</li>
+ </ol>
+ <div class="foot">git commit -m "media ch03: time-to-first-sound model, endpointing tuner, streaming TTS chunker, barge-in state machine, cascade vs audio-native cost model"</div>
+ <div class="chnav"><a class="btn" href="/media-ai/ch02/">← Spectrograms, Whisper and WER</a><a class="btn pri" href="/media-ai/ch04/">Next: Video for GenAI engineers →</a></div>
+</div></section>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const KEYPREFIX = "media-ch03-";
+/* ---------- hero: voice-agent latency waterfall ---------- */
+{
+  function draw(){
+    const ep = +$("lwE").value, llm = +$("lwL").value, stream = $("lwS").checked, nat = $("lwN").checked;
+    $("lwEv").textContent = ep + " ms"; $("lwLv").textContent = llm + " ms";
+    let rows;
+    if (nat) {
+      rows = [["endpointing (VAD)", 0, ep, "var(--y)"], ["audio-native model: first audio out", ep, 320, "#9333ea"]];
+    } else {
+      const asrFirst = 150, asrFull = 400, llmFull = 2200, ttsFirst = 120, ttsFull = 900;
+      if (stream) rows = [["endpointing (VAD)", 0, ep, "var(--y)"], ["ASR final transcript", ep, asrFirst, "var(--blue)"],
+                          ["LLM first sentence", ep + asrFirst, llm, "var(--ok)"], ["TTS first audio", ep + asrFirst + llm, ttsFirst, "var(--bad)"]];
+      else rows = [["endpointing (VAD)", 0, ep, "var(--y)"], ["ASR whole utterance", ep, asrFull, "var(--blue)"],
+                   ["LLM whole reply", ep + asrFull, llmFull + (llm - 350), "var(--ok)"], ["TTS whole reply", ep + asrFull + llmFull + (llm - 350), ttsFull, "var(--bad)"]];
+    }
+    const end = rows[rows.length - 1][1] + rows[rows.length - 1][2];
+    const W = 640, H = 46 + rows.length * 34, L = 200, max = Math.max(1600, end * 1.05);
+    const X = ms => L + ms / max * (W - L - 14);
+    let s = `<svg viewBox="0 0 ${W} ${H}" style="width:100%;max-width:${W}px;display:block;margin:auto" role="img" aria-label="latency waterfall">`;
+    for (let t = 0; t <= max; t += max > 4000 ? 1000 : 400) s += `<line x1="${X(t)}" x2="${X(t)}" y1="14" y2="${H - 18}" stroke="var(--line)"/><text x="${X(t)}" y="${H - 4}" font-size="10" text-anchor="middle" fill="var(--mut)">${t} ms</text>`;
+    s += `<line x1="${X(800)}" x2="${X(800)}" y1="8" y2="${H - 18}" stroke="var(--ink)" stroke-width="2" stroke-dasharray="5 3"/><text x="${X(800) + 4}" y="12" font-size="11" fill="var(--ink)">800 ms: people notice</text>`;
+    rows.forEach(([n, a, d, c], i) => {
+      const y = 22 + i * 34;
+      s += `<text x="${L - 8}" y="${y + 15}" font-size="12" text-anchor="end" fill="var(--ink)">${n}</text>`;
+      s += `<rect x="${X(a)}" y="${y}" width="${Math.max(2, X(a + d) - X(a))}" height="22" rx="4" fill="${c}" opacity=".85"/>`;
+      s += `<text x="${X(a + d) + 4}" y="${y + 15}" font-size="11" fill="var(--mut)">${d} ms</text>`;
+    });
+    s += "</svg>";
+    $("lwSvg").innerHTML = s;
+    const v = end <= 500 ? "natural" : end <= 800 ? "ok" : end <= 1500 ? "laggy" : "broken";
+    $("lwOut").innerHTML = `<div class="${end <= 800 ? "good" : "bad"}"><b>${end.toLocaleString()} ms</b><small>time to first sound after the user stops</small></div>` +
+      `<div><b>${v}</b><small>how it feels</small></div>` +
+      `<div><b>${Math.round(ep / end * 100)}%</b><small>of the wait is just deciding the user stopped</small></div>`;
+    $("lwRead").innerHTML = nat
+      ? "<b>Audio-native.</b> One model hears audio and speaks back: no ASR or TTS hand-offs, and it can hear tone. You lose per-stage logs and the ability to swap one part."
+      : stream
+      ? `<b>Streamed and overlapped.</b> Each stage starts on the previous one's first output. The LLM's time to the first sentence${llm > 500 ? " is now the biggest slice: try a smaller model or a shorter prompt" : " is small"}; endpointing at ${ep} ms ${ep > 400 ? "is the next thing to trim, but go too low and you interrupt people mid-thought" : "is tight: check you aren't cutting people off during pauses"}.`
+      : "<b>Sequential.</b> Every stage waits for the previous one to finish completely. Same models, same speeds, but the user waits for the entire reply to be written and synthesised before hearing a word. Tick streaming.";
+  }
+  ["lwE", "lwL", "lwS", "lwN"].forEach(k => $(k).addEventListener("input", draw));
+  draw();
+}
+
+/* ---------- exercises: editor + Pyodide runner ---------- */
+const store = {
+  get(k){ try { return localStorage.getItem(k); } catch { return null; } },
+  set(k, v){ try { localStorage.setItem(k, v); } catch {} },
+  del(k){ try { localStorage.removeItem(k); } catch {} }
+};
+let pyPromise = null;
+function loadPy(){
+  if (!pyPromise) pyPromise = new Promise((res, rej) => {
+    const base = "https://cdn.jsdelivr.net/pyodide/v0.26.4/full/";
+    const s = document.createElement("script");
+    s.src = base + "pyodide.js";
+    s.onload = () => loadPyodide({ indexURL: base }).then(res, rej);
+    s.onerror = () => rej(new Error("Could not download Python. Run the code on your machine instead (copy it into a .py file)."));
+    document.head.appendChild(s);
+  }).catch(e => { pyPromise = null; throw e; });
+  return pyPromise;
+}
+let busy = false;
+async function runLab(lab){
+  if (busy) return;
+  const ed = lab.querySelector(".ed"), out = lab.querySelector(".out"), st = lab.querySelector(".status");
+  busy = true; out.className = "out show"; out.textContent = "";
+  st.textContent = pyPromise ? "running…" : "loading Python (about 10 MB, first time only)…";
+  let text = "", images = [];
+  let figs = lab.querySelector(".figs");
+  if (!figs) { figs = document.createElement("div"); figs.className = "figs"; out.after(figs); }
+  figs.innerHTML = "";
+  try {
+    const py = await loadPy();
+    st.textContent = "running…";
+    await new Promise(r => setTimeout(r, 20));
+    py.setStdout({ batched: s => { text += s + "\n"; } });
+    py.setStderr({ batched: s => { text += s + "\n"; } });
+    let code = ed.value;
+    const usesAsync = /asyncio\.run\(/.test(code);
+    if (usesAsync) code = code.replace(/^asyncio\.run\(/gm, "await (");
+    if (/^\s*(from|import)\s+(numpy|pandas|pydantic|matplotlib|scipy)/m.test(code)) { st.textContent = "loading libraries (first time only)…"; await py.loadPackagesFromImports(code); st.textContent = "running…"; }
+    py.runPython("import warnings; warnings.filterwarnings('ignore', category=DeprecationWarning)");
+    const ns = py.globals.get("dict")();
+    py.runPython(`import os, sys
+os.environ.setdefault("MPLBACKEND", "Agg")
+if "matplotlib.pyplot" in sys.modules:
+    sys.modules["matplotlib.pyplot"].close("all")
+__images__ = []
+def show(fig):
+    import io, base64
+    buf = io.BytesIO()
+    fig.savefig(buf, format="png", dpi=100)
+    __images__.append(base64.b64encode(buf.getvalue()).decode())
+`, { globals: ns });
+    try {
+      if (usesAsync) await py.runPythonAsync(code, { globals: ns }); else py.runPython(code, { globals: ns });
+      out.classList.add(text.includes("✅") ? "ok" : "show");
+    } catch (e) {
+      const lines = String(e.message).split("\n").filter(l => !l.includes("/lib/python3") || l.includes("<exec>"));
+      const tb = lines.filter(l => !/_pyodide|pyodide\/|^\s+\^+$|\.run\(globals|coroutine = eval/.test(l)).slice(-14).join("\n");
+      text += "\n" + tb.replace(/File "<exec>"/g, "your code");
+      out.classList.add("err");
+    } finally {
+      const im = ns.get("__images__");
+      if (im) { images = im.toJs(); im.destroy(); }
+      ns.destroy();
+    }
+    st.textContent = out.classList.contains("err") ? "not yet: read the last line of the error" : (text.includes("✅") ? "passed" : "ran");
+  } catch (e) {
+    text = e.message; st.textContent = ""; out.classList.add("err");
+  }
+  out.textContent = text.trim() || "(no output)";
+  for (const b64 of images) { const img = new Image(); img.src = "data:image/png;base64," + b64; img.alt = "Figure drawn by your code"; figs.appendChild(img); }
+  busy = false;
+}
+async function copyText(btn, txt){
+  try { await navigator.clipboard.writeText(txt); btn.textContent = "Copied"; }
+  catch { btn.textContent = "Select and copy manually"; }
+  setTimeout(() => btn.textContent = btn.dataset.l, 1500);
+}
+for (const lab of document.querySelectorAll(".lab[data-id]")) {
+  const id = lab.dataset.id, ed = lab.querySelector(".ed"), key = KEYPREFIX + id;
+  const orig = ed.value;
+  const saved = store.get(key); if (saved) ed.value = saved;
+  const fit = () => { ed.style.height = "auto"; ed.style.height = Math.min(ed.scrollHeight + 4, 640) + "px"; };
+  fit();
+  ed.addEventListener("input", () => { store.set(key, ed.value); fit(); });
+  ed.addEventListener("keydown", e => {
+    if (e.key === "Tab" && !e.shiftKey) { e.preventDefault(); ed.setRangeText("    ", ed.selectionStart, ed.selectionEnd, "end"); store.set(key, ed.value); }
+    if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); runLab(lab); }
+  });
+  lab.querySelector(".run").addEventListener("click", () => runLab(lab));
+  lab.querySelector(".reset").addEventListener("click", () => { ed.value = orig; store.del(key); fit(); lab.querySelector(".out").className = "out"; lab.querySelector(".status").textContent = ""; });
+  const cb = lab.querySelector(".copy"); cb.addEventListener("click", () => copyText(cb, ed.value));
+  const sb = lab.querySelector(".copysol"); sb.addEventListener("click", () => copyText(sb, lab.querySelector(".sol code").textContent));
+}
+
+}
+</script>
+<script src="/assets/site.js" defer></script>
+</body></html>

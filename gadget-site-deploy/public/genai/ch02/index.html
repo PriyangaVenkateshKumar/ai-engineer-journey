@@ -1,0 +1,884 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GenAI Foundations · 2 · How an LLM thinks</title>
+<meta name="claude:search" content="Chapter 2 of a beginner GenAI course: tokens, embeddings, self-attention, causal masks, multi-head attention, positional encoding and RoPE, the decoder block, and the three training stages pretraining, instruction tuning and RLHF. Clickable attention heatmap and NumPy exercises.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* VOICE patient teacher, workbook density; simple words, deep content
+   IDEA a lab notebook: every idea is a drawing you can poke, then code you can run
+   PICTURE one live mechanism per chapter (sampler, attention grid, chunker, judge)
+   COLOUR white ground, black ink, safety-yellow "you are here" accents, same as Python for AI
+   TYPE Hanken Grotesk + JetBrains Mono
+   LAYOUT nav strip, hero with the live picture, sticky section links, alternating bands */
+
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#1a1a19);--ink:light-dark(#141414,#ecebe6);--mut:light-dark(#5b5b57,#a9a8a1);--pl:light-dark(#d8d8d4,#2c2c2a);--pl2:light-dark(#efefec,#232321);--y:#ffe600;--yi:#141414;--ok:light-dark(#1e7a3c,#6ad08a);--bad:light-dark(#b3261e,#ff8a80);--line:light-dark(#c9c9c4,#3a3a37);--blue:light-dark(#1d4ed8,#8ab4ff)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Hanken Grotesk",system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(28px,4vw,56px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1100px;margin:0 auto}
+.alt{background:var(--pl2)}
+h1{font-size:clamp(34px,5vw,50px);line-height:1.05;letter-spacing:-.02em;margin:.1em 0 .2em;font-weight:700;text-wrap:balance}
+h2{font-size:clamp(24px,3vw,30px);line-height:1.15;letter-spacing:-.01em;margin:0 0 .5em;font-weight:700}
+h3{font-size:19px;margin:1.4em 0 .3em}
+p{margin:.5em 0;max-width:75ch}
+.meta{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;color:var(--mut);font-size:15px}
+code,pre,.mono{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:14px}
+pre{overflow-x:auto;background:var(--pl2);border:1px solid var(--line);border-radius:6px;padding:14px;line-height:1.5;margin:10px 0}
+.alt pre{background:var(--bg)}
+:not(pre)>code{background:var(--pl);padding:1px 5px;border-radius:3px;font-size:.9em;overflow-wrap:anywhere}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(320px,100%),1fr));gap:18px 36px}
+.jb{border-left:4px solid var(--y);background:var(--pl2);padding:10px 14px;margin:12px 0;border-radius:0 6px 6px 0}
+.alt .jb{background:var(--bg)}
+.trap{border-left:4px solid var(--bad);background:var(--pl2);padding:10px 14px;margin:12px 0;border-radius:0 6px 6px 0}
+.alt .trap{background:var(--bg)}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:700}
+td code{white-space:nowrap}
+a{color:inherit;text-decoration-thickness:1px;text-underline-offset:3px}
+ol,ul{padding-left:1.3em}li{margin:.3em 0}
+details{border:1px solid var(--line);border-radius:6px;padding:10px 14px;margin:8px 0;background:var(--bg)}
+summary{cursor:pointer;font-weight:500}
+.why{color:var(--mut);font-size:15px}
+.links{display:flex;flex-wrap:wrap;gap:10px;margin:14px 0}
+.links a{display:inline-block;padding:8px 14px;border:1px solid var(--ink);border-radius:6px;text-decoration:none;font-weight:500;min-height:44px;line-height:26px}
+.tocwrap{background:var(--bg);border-bottom:1px solid var(--line)}
+.toc{display:flex;gap:8px;overflow-x:auto;padding:8px max(5vw,16px)}.toc a{flex:none;padding:6px 12px;border:1px solid var(--line);border-radius:16px;text-decoration:none;font-size:14px}
+@media(min-width:900px){.tocwrap{position:sticky;top:0;z-index:5}}
+.tag{display:inline-block;font-size:12px;font-weight:700;padding:2px 8px;border-radius:10px;margin-left:6px;vertical-align:middle}
+.core{background:#141414;color:#ffe600}.stretch{background:#ffe600;color:#141414}.boss{background:#b3261e;color:#fff}
+:root[data-theme=dark] .core,.x{outline:1px solid #555}
+.lab{border:2px solid var(--ink);border-radius:8px;padding:14px 16px;margin:18px 0;background:var(--bg)}
+.lab h4{margin:0 0 6px;font-size:17px}
+.lab .mins{color:var(--mut);font-size:14px;font-weight:400}
+.ed{width:100%;min-height:220px;font:14px/1.5 "JetBrains Mono",monospace;padding:12px;border:1px solid var(--line);border-radius:6px;background:var(--pl2);color:var(--ink);tab-size:4;resize:vertical;white-space:pre;overflow:auto}
+.btns{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
+.btn{font:500 15px "Hanken Grotesk",sans-serif;padding:8px 14px;border:1px solid var(--ink);border-radius:6px;background:var(--bg);color:var(--ink);cursor:pointer;min-height:44px}
+.btn.pri{background:var(--ink);color:var(--bg)}
+.btn:focus-visible,.ed:focus-visible,a:focus-visible{outline:3px solid var(--y);outline-offset:2px}
+.out{margin:6px 0 0;min-height:0;white-space:pre-wrap;display:none}
+.out.show{display:block}.out.ok{border-color:var(--ok)}.out.err{border-color:var(--bad)}
+.fig{position:relative;border:1px solid var(--line);border-radius:8px;background:var(--bg);margin:14px 0;overflow:hidden}
+.alt .fig{background:var(--bg)}
+.fig svg{display:block;width:100%;height:auto}
+.fig svg text{font-family:"Hanken Grotesk",system-ui,sans-serif;fill:var(--ink)}
+.fig svg .mono{font-family:"JetBrains Mono",monospace}
+.cap{padding:8px 14px;border-top:1px solid var(--line);font-size:15px;color:var(--mut)}
+.stepper{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);gap:0}
+@media(max-width:700px){.stepper{grid-template-columns:1fr}}
+.codecol{padding:14px;border-right:1px solid var(--line);font:14px/1.9 "JetBrains Mono",monospace}
+.codecol div{padding:0 8px;border-radius:4px}
+.codecol div.now{background:var(--y);color:var(--yi)}
+.codecol div.done{color:var(--mut)}
+.ruler{display:flex;flex-wrap:wrap;gap:4px;margin:10px 0}
+.cell{width:44px;text-align:center;border:1px solid var(--line);border-radius:6px;padding:4px 0;font:14px "JetBrains Mono",monospace}
+.cell b{display:block;font-size:20px;line-height:1.4}
+.cell small{display:block;color:var(--mut);font-size:12px}
+.cell.on{background:var(--y);color:var(--yi);border-color:var(--yi)}
+.cell.on small{color:var(--yi)}
+.ctl{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin:10px 0}
+label{font-weight:500;display:block;margin-bottom:4px;font-size:15px}
+input[type=text]{width:100%;font:16px "JetBrains Mono",monospace;padding:10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink)}
+input[type=range]{width:100%;accent-color:var(--ink);height:28px}
+.res{font:18px "JetBrains Mono",monospace;padding:10px 14px;background:var(--ink);color:var(--bg);border-radius:6px;overflow-wrap:anywhere}
+.pace{display:grid;gap:6px;margin:14px 0}
+.pace div{display:grid;grid-template-columns:minmax(0,13em) minmax(0,1fr) 5.5em;gap:10px;align-items:center;font-size:15px}
+.pace i{display:block;height:14px;background:var(--ink);border-radius:3px}
+.pace i.s{background:var(--y);border:1px solid var(--yi)}
+.pace span:last-child{text-align:right;white-space:nowrap;color:var(--mut)}
+@media(max-width:600px){.pace div{grid-template-columns:minmax(0,1fr) 4.5em}.pace div i{grid-column:1/-1;grid-row:2}table{font-size:13px}th,td{padding:6px 4px}}
+.cmp{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.cmp pre{margin:0}
+.cmp h5{margin:0 0 4px;font-size:14px;color:var(--mut)}
+@media(max-width:600px){.cmp{grid-template-columns:1fr}}
+.c1{color:#c2410c}.c2{color:var(--blue)}.c3{color:#15803d}.c4{color:#9333ea}
+:root[data-theme=dark] .c1{color:#fb923c}:root[data-theme=dark] .c3{color:#4ade80}:root[data-theme=dark] .c4{color:#c084fc}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .c1{color:#fb923c}:root:not([data-theme=light]) .c3{color:#4ade80}:root:not([data-theme=light]) .c4{color:#c084fc}}
+.anat{font:clamp(15px,2.6vw,22px)/1.6 "JetBrains Mono",monospace;padding:16px;overflow-x:auto;white-space:nowrap}
+.pipe{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:10px 0}
+.stage{border:1px solid var(--line);border-radius:8px;padding:10px;min-height:96px;background:var(--pl2)}
+.stage b{display:block;font-size:14px}
+.stage .slot{font:13px "JetBrains Mono",monospace;margin-top:8px;min-height:22px;padding:2px 6px;border-radius:4px;transition:background .2s}
+.stage .slot.hot{background:var(--y);color:var(--yi)}
+.memrow{display:grid;grid-template-columns:8em minmax(0,1fr) 6em;gap:10px;align-items:center;font-size:15px;margin:4px 0}
+.memrow i{display:block;height:16px;border-radius:3px;background:var(--ink);transition:width .3s}
+.memrow span:last-child{text-align:right;white-space:nowrap}
+@media(max-width:600px){.pipe{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+.foot{font-family:"JetBrains Mono",monospace;font-size:15px;background:var(--ink);color:var(--bg);padding:12px 14px;border-radius:6px;overflow-wrap:anywhere}
+.status{font-size:14px;color:var(--mut);margin-left:4px;align-self:center}
+select.sel{width:100%;font:16px "Hanken Grotesk",sans-serif;padding:10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);min-height:44px}
+.gantt{display:grid;gap:6px;margin:12px 0}
+.grow{display:grid;grid-template-columns:4.5em minmax(0,1fr);gap:8px;align-items:center;font:13px "JetBrains Mono",monospace}
+.gtrack{position:relative;height:22px;background:var(--pl2);border-radius:4px}
+.gbar{position:absolute;top:2px;bottom:2px;background:var(--ink);border-radius:3px;transition:left .4s,width .4s}
+.gbar.q{background:transparent;border:1px dashed var(--mut)}
+.nums{display:grid;grid-template-columns:repeat(auto-fit,minmax(10em,1fr));gap:10px}
+.nums div{border:1px solid var(--line);border-radius:6px;padding:8px 12px}
+.nums b{display:block;font-size:clamp(22px,3vw,30px);line-height:1.1;white-space:nowrap}
+.nums span{color:var(--mut);font-size:14px}
+
+.bcrow{display:flex;flex-wrap:wrap;gap:18px;align-items:center;margin:14px 0}
+.bgrid{display:grid;gap:3px}
+.bgrid i{width:26px;height:26px;border-radius:4px;background:var(--ink);display:block}
+.bgrid i.v{background:transparent;border:2px dashed var(--mut)}
+.bgrid i.r{background:var(--y);border:1px solid var(--yi)}
+.bop{font:700 22px "JetBrains Mono",monospace}
+.blab{font:13px "JetBrains Mono",monospace;color:var(--mut);text-align:center;margin-top:4px}
+.axisdemo{padding:14px;display:flex;flex-wrap:wrap;gap:24px;align-items:center;font:15px "JetBrains Mono",monospace}
+.axisdemo table{width:auto;border-collapse:separate;border-spacing:4px}
+.axisdemo td{border:1px solid var(--line);border-radius:4px;text-align:center;min-width:36px;padding:6px}
+.axisdemo td.hl{background:var(--y);color:var(--yi)}
+.bars{display:grid;gap:5px;margin-top:12px}
+.bar{display:grid;grid-template-columns:7em minmax(0,1fr) 4.5em;gap:8px;align-items:center;font-size:15px}
+.bar i{display:block;height:18px;background:var(--ink);border-radius:3px;transition:width .2s}
+.bar.off i{background:var(--pl)}.bar.off{color:var(--mut)}
+.bar span:last-child{text-align:right;font-family:"JetBrains Mono",monospace;font-size:13px}
+.attgrid{display:grid;grid-template-columns:5.5em repeat(6,minmax(0,1fr));gap:3px;font-size:13px;max-width:560px}
+.attgrid div{aspect-ratio:1/1;border-radius:3px;display:flex;align-items:center;justify-content:center;font:11px "JetBrains Mono",monospace}
+.attgrid .lab2{aspect-ratio:auto;justify-content:flex-start;font:13px "Hanken Grotesk",sans-serif}
+.attgrid .top{aspect-ratio:auto;font:12px "Hanken Grotesk",sans-serif;overflow:hidden}
+
+.sac{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1.3fr) minmax(0,1fr);gap:12px;margin-top:12px}
+@media(max-width:700px){.sac{grid-template-columns:1fr}}
+.sac h5{margin:0 0 6px;font-size:14px;color:var(--mut)}
+.sac .col{border:1px solid var(--line);border-radius:8px;padding:8px;min-height:120px;background:var(--bg)}
+.rowc{display:grid;grid-template-columns:3em 1fr 4.5em;gap:6px;font:13px "JetBrains Mono",monospace;padding:3px 6px;border-radius:4px;margin:2px 0;transition:opacity .3s}
+.rowc span:last-child{text-align:right}
+.k-luna{background:color-mix(in srgb,var(--y) 70%,transparent)}.k-pro{background:color-mix(in srgb,var(--blue) 25%,transparent)}.k-mini{background:color-mix(in srgb,var(--ok) 25%,transparent)}
+.grp{border:1px dashed var(--line);border-radius:6px;padding:4px;margin:6px 0}
+.dim{opacity:.25}
+.jt table{font:13px "JetBrains Mono",monospace}.jt td,.jt th{padding:4px 8px}
+.jt tr.keep td{background:color-mix(in srgb,var(--y) 55%,transparent)}
+.jt td.na{color:var(--mut)}
+
+.fig svg .pb{fill:var(--ink);opacity:.75}
+.fig svg .mb{fill:var(--y);stroke:var(--yi);stroke-width:.5}
+.fig svg .pick{stroke:var(--bad);stroke-width:2}
+.fig svg .mu,.fig svg .truth{stroke:var(--bad);stroke-width:2}
+.fig svg .grid{stroke:var(--line);stroke-width:1}
+.fig svg .ciOk{stroke:var(--ink);stroke-width:2.2}.fig svg .ciBad{stroke:var(--bad);stroke-width:3}
+.fig svg .dotOk{fill:var(--ink)}.fig svg .dotBad{fill:var(--bad)}
+.rd{font-size:15px;padding:10px 14px;border-top:1px solid var(--line)}
+.bygrid{display:grid;grid-template-columns:repeat(40,1fr);gap:2px;padding:12px 14px}
+.bygrid i{display:block;aspect-ratio:1/1;border-radius:1px}
+.tp{background:var(--y);outline:1px solid var(--yi)}.fn{background:transparent;outline:2px solid var(--yi);outline-offset:-2px}
+.fp{background:var(--bad)}.tn{background:var(--pl)}
+:root[data-theme=dark] .fn{outline-color:var(--y)}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .fn{outline-color:var(--y)}}
+.kf{display:inline-block;width:12px;height:12px;vertical-align:-1px;border-radius:2px}
+.chips{display:flex;flex-wrap:wrap;gap:4px;padding:12px 14px 0}
+.chip{font:13px "JetBrains Mono",monospace;padding:3px 7px;border-radius:12px;border:1px solid var(--line)}
+.chip.A{background:var(--pl2)}.chip.B{background:var(--y);color:var(--yi);border-color:var(--yi)}
+.figs img{display:block;max-width:100%;height:auto;margin:8px 0;border:1px solid var(--line);border-radius:6px;background:#fff}
+.anat2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0}
+@media(max-width:700px){.anat2{grid-template-columns:1fr}}
+
+.fig svg .lvl{fill:none;stroke:var(--line);stroke-width:1.2}
+.fig svg .minpt{fill:var(--ok)}
+.fig svg .gdpath{fill:none;stroke:var(--bad);stroke-width:2}
+.fig svg .ball{fill:var(--y);stroke:var(--yi);stroke-width:2}
+.fig svg .startpt{fill:var(--ink)}
+.fig svg .grid0{stroke:var(--pl);stroke-width:1}
+.fig svg .tgrid{stroke:var(--blue);stroke-width:1;opacity:.45}
+.fig svg .usq{fill:color-mix(in srgb,var(--y) 60%,transparent);stroke:var(--yi);stroke-width:1}
+.fig svg .vu{stroke:#c2410c;stroke-width:3}.fig svg .vv{stroke:var(--blue);stroke-width:3}
+.fig svg .fu{fill:#c2410c}.fig svg .fv{fill:var(--blue)}
+.fig svg .hdl{fill:transparent;stroke:var(--mut);stroke-dasharray:3 3;cursor:grab;touch-action:none}
+.fig svg .proj{stroke:var(--ink);stroke-width:6;opacity:.5}.fig svg .projl{stroke:var(--mut);stroke-dasharray:4 4}
+.fig svg .curve{fill:none;stroke:var(--ink);stroke-width:2.5}
+.fig svg .tang{stroke:var(--ok);stroke-width:2.5}.fig svg .sec{stroke:var(--bad);stroke-width:2;stroke-dasharray:6 4}
+#gdSvg,#vecSvg{cursor:crosshair;touch-action:none}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0;align-items:start}
+@media(max-width:700px){.two{grid-template-columns:1fr}}
+.two .side{padding:14px;font-size:15px;border-left:1px solid var(--line)}
+@media(max-width:700px){.two .side{border-left:0;border-top:1px solid var(--line)}}
+.mut{color:var(--mut)}.cu{color:#c2410c;font-weight:700}.cv{color:var(--blue);font-weight:700}
+.pres{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.pres .btn{min-height:40px;padding:6px 10px}
+#cgSvg .nd rect{fill:var(--pl2);stroke:var(--ink);stroke-width:1.5}
+#cgSvg .nd.now rect{fill:var(--y);stroke:var(--yi)}
+#cgSvg .nd.now text{fill:var(--yi)}
+#cgSvg .gr{fill:var(--bad);font-weight:700}
+#cgSvg .hid{opacity:.12}
+#cgSvg .gr.hid{opacity:0}
+#cgSvg .edge{stroke:var(--mut);stroke-width:1.5;fill:none}
+.topnav{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between;padding:10px max(5vw,16px);border-bottom:1px solid var(--line);font-size:15px}
+.topnav a{text-decoration:none}.topnav a:hover{text-decoration:underline}
+.kid{border-left:4px solid var(--blue);background:var(--pl2);padding:10px 14px;margin:12px 0;border-radius:0 6px 6px 0}
+.net{border-left:4px solid #9333ea;background:var(--pl2);padding:10px 14px;margin:12px 0;border-radius:0 6px 6px 0}
+.prod{border-left:4px solid var(--ok);background:var(--pl2);padding:10px 14px;margin:12px 0;border-radius:0 6px 6px 0}
+.alt .kid,.alt .net,.alt .prod,.alt .recap,.alt .worked{background:var(--bg)}
+.kid>b:first-child,.net>b:first-child,.prod>b:first-child,.jb>b:first-child,.trap>b:first-child{display:block;font-size:14px;margin-bottom:2px}
+.worked{border:1px solid var(--line);border-radius:8px;padding:12px 16px;margin:14px 0;background:var(--pl2)}
+.worked h4{margin:0 0 6px;font-size:16px}
+.recap{border:2px solid var(--ink);border-radius:8px;padding:10px 16px;margin:20px 0 6px;background:var(--pl2)}
+.recap h4{margin:0 0 4px;font-size:15px}
+.recap ul{margin:4px 0}
+.src{font-size:14px;color:var(--mut);margin:6px 0 14px}
+.src b{color:var(--ink)}
+.vids li{margin:.5em 0}
+.quiz details summary{font-weight:500}
+.quiz details>div{padding-top:6px}
+.pillrow{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
+.pill{font:13px "JetBrains Mono",monospace;padding:4px 9px;border-radius:14px;border:1px solid var(--line);background:var(--bg)}
+.pill.on{background:var(--y);color:var(--yi);border-color:var(--yi)}
+.tok{display:inline-block;font:14px "JetBrains Mono",monospace;padding:2px 6px;margin:2px;border-radius:4px;border:1px solid var(--line);cursor:pointer;background:var(--bg)}
+.tok.sel{outline:3px solid var(--y)}
+.chunkview{font:14px/1.9 "JetBrains Mono",monospace;padding:12px 14px;white-space:pre-wrap;overflow-wrap:anywhere}
+.chunkview span{border-radius:3px;padding:1px 0}
+.k0{background:color-mix(in srgb,#2f6fde 25%,transparent)}.k1{background:color-mix(in srgb,#ffe600 55%,transparent)}.k2{background:color-mix(in srgb,#15803d 25%,transparent)}.k3{background:color-mix(in srgb,#c2410c 25%,transparent)}
+.ov{text-decoration:underline wavy var(--bad);text-underline-offset:4px}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(260px,100%),1fr));gap:12px;margin:14px 0}
+.cards>div{border:1px solid var(--line);border-radius:8px;padding:12px 14px;background:var(--bg)}
+.cards h5{margin:0 0 4px;font-size:15px}
+.cards p{font-size:15px;margin:.3em 0}
+textarea.box{width:100%;min-height:110px;font:15px/1.5 "JetBrains Mono",monospace;padding:10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink)}
+.meter{display:grid;grid-template-columns:minmax(0,11em) minmax(0,1fr) 4.5em;gap:8px;align-items:center;font-size:15px;margin:4px 0}
+.meter i{display:block;height:16px;background:var(--ink);border-radius:3px;transition:width .2s}
+.meter i.hot{background:var(--bad)}
+.meter span:last-child{text-align:right;font-family:"JetBrains Mono",monospace;font-size:13px}
+.chnav{display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between;margin-top:18px}
+
+</style>
+</head>
+<body>
+<nav class="topnav"><a href="/genai/">GenAI Foundations · all chapters</a><span><a href="/genai/ch01/">← Ch 1</a> · Chapter 2 of 9 · <a href="/genai/ch03/">Ch 3 →</a></span></nav>
+<section class="band">
+ <div class="wrap">
+  <div class="meta"><span>GenAI Foundations · Chapter 2 of 9</span><span>core path about 3.5 hours · everything about 7 hours</span><span>5 tested NumPy exercises</span></div>
+  <h1>How an LLM thinks: tokens, attention and the three stages of training</h1>
+  <p>GPT, Llama, Claude and Gemini are all the same basic machine: a <b>decoder-only transformer</b> that reads a list of tokens and guesses the next one. Then it adds that token to the list and guesses again. This chapter opens the box one layer at a time with real numbers, so "attention", "KV cache" and "RLHF" stop being buzzwords and become things you can compute by hand.</p>
+  <p class="src">Built from <b>GenAI notebook 05 · Modern text and image model architectures</b> (the text half; the vision half is Chapter 7), with worked numbers, a clickable attention grid and NumPy exercises added.</p>
+  <div class="fig" aria-label="Attention heatmap explorer">
+   <div style="padding:14px 14px 0">
+    <p style="margin:0 0 6px">Click a word to see where it "looks". Sentence: <i>The bank raised the interest rate because inflation rose</i></p>
+    <div id="atToks"></div>
+    <div class="ctl" style="grid-template-columns:repeat(auto-fit,minmax(200px,1fr))">
+     <div><label><input type="checkbox" id="atCausal" checked> Causal mask (GPT style: no peeking ahead)</label></div>
+     <div><label for="atScale">Divide scores by √d<sub>k</sub>: <span id="atScaleV"></span></label><input type="range" id="atScale" min="1" max="8" step="1" value="8"></div>
+    </div>
+   </div>
+   <div class="two"><div id="atGrid" style="padding:10px 14px"></div><div class="side" id="atBars"></div></div>
+   <div class="cap">Each row is one word asking "which earlier words matter to me?" Darker = more attention; each row sums to 1. With the causal mask on, the upper-right triangle is empty: a word can't look at words that come after it. Click <b>rate</b>: it attends to <b>interest</b> and <b>bank</b>, which is how the model knows this is a money "bank", not a river bank. Slide the divisor to 1 (no scaling) and watch rows go almost one-hot: that's why the formula divides by √d<sub>k</sub>. These weights are a hand-made toy; Exercise b1 computes real ones.</div>
+  </div>
+ </div>
+</section>
+<div class="tocwrap"><nav class="toc" aria-label="Sections"><a href="#p1">1 · Next-token machine</a><a href="#p2">2 · Tokens</a><a href="#p3">3 · Embeddings and positions</a><a href="#p4">4 · Self-attention</a><a href="#p5">5 · Masks, heads, KV cache</a><a href="#p6">6 · The block</a><a href="#p7">7 · Three training stages</a><a href="#vids">Videos</a><a href="#quiz">Quick check</a><a href="#lab">Lab</a></nav></div>
+
+<section class="band alt" id="p1"><div class="wrap">
+ <h2>1 · The whole model has one job: guess the next token</h2>
+ <div class="kid"><b>Like you're ten</b>Play the game "finish my sentence". I say "Twinkle twinkle little…" and you shout "star!". You didn't look it up; you've heard it so many times that "star" just feels most likely. An LLM is a machine that played this game on trillions of sentences. To write a paragraph, it plays the game once per word: guess, add the guess, guess again.</div>
+ <p>In maths: the model learns <b>P(next token | all tokens so far)</b>, written P(x<sub>t</sub> | x<sub>&lt;t</sub>). Generating text is a loop:</p>
+<pre><code>tokens = tokenize("The capital of France is")
+for _ in range(max_new_tokens):
+    probs = model(tokens)            # a probability for every token in the vocabulary
+    nxt = pick(probs)                # greedy or sampling (Chapter 3)
+    tokens.append(nxt)
+    if nxt == END: break</code></pre>
+ <div class="worked"><h4>Worked example: one step</h4><p>Input "The capital of France is". The model outputs a probability for each of its ~100,000 tokens. Maybe " Paris" 0.92, " a" 0.03, " the" 0.02, " located" 0.01, everything else shares 0.02. Greedy picks " Paris". The next step's input is now "The capital of France is Paris", and " ." might win with 0.6. Every word you've ever seen ChatGPT type came out of this loop, one token at a time. That's why replies stream in word by word.</p></div>
+ <h3>Why "decoder-only" won</h3>
+ <p>The 2017 paper <i>Attention Is All You Need</i> had two halves: an <b>encoder</b> (reads the whole input, both directions) and a <b>decoder</b> (writes output left to right). Three families grew from it:</p>
+ <div class="scroll"><table class="stack"><thead><tr><th>Family</th><th>Examples</th><th>Sees</th><th>Good at</th></tr></thead><tbody>
+  <tr><td>Encoder-only</td><td>BERT (2018)</td><td>Whole sentence, both directions</td><td>Understanding: classification, embeddings (Chapter 5)</td></tr>
+  <tr><td>Encoder-decoder</td><td>T5, BART</td><td>Input both ways, output left to right</td><td>Translation, summarization</td></tr>
+  <tr><td>Decoder-only</td><td>GPT-2/3/4, Llama, Claude, Gemini</td><td>Only the past</td><td>Everything, once big enough</td></tr>
+ </tbody></table></div>
+ <p>The notebook's four reasons decoder-only won: (1) training and use are the same task (predict next token), (2) one simple block repeated scales predictably, (3) abilities like translation and arithmetic <i>emerge</i> at scale without being taught, (4) one interface, prompt in and text out, does every task. GPT-2 (2019) had up to 48 blocks; GPT-3 (2020) had 175 billion parameters trained on 300 billion tokens; Llama 3.1 405B was trained on about 15 trillion tokens.</p>
+ <div class="recap"><h4>Recap</h4><ul><li>An LLM computes a probability for every possible next token; generation is a loop.</li><li>Decoder-only = sees only the past, which is exactly what generation needs.</li><li>Scale (more parameters, more data) is what turned a next-word guesser into a general tool.</li></ul></div>
+</div></section>
+
+<section class="band" id="p2"><div class="wrap">
+ <h2>2 · Tokens: how text becomes numbers</h2>
+ <p>A model can't read letters; it reads integers. A <b>tokenizer</b> splits text into pieces from a fixed list (the <b>vocabulary</b>) and replaces each piece with its ID. GPT-2's vocabulary has <b>50,257</b> tokens; Llama 3 has about <b>128,000</b>, so it needs fewer tokens for the same text, especially in non-English languages.</p>
+ <div class="jb"><b>Jargon buster</b><b>BPE (byte pair encoding)</b>: the recipe for building the vocabulary. Start with single characters; repeatedly find the pair that appears together most often in the training text and glue it into a new token; stop when the vocabulary is big enough.</div>
+ <div class="worked"><h4>Worked example: three BPE merges by hand</h4>
+  <p>Training text word counts: <code>low ×5, lower ×2, newest ×6, widest ×3</code>. Split into characters with an end marker: <code>l o w _</code>, <code>l o w e r _</code>, <code>n e w e s t _</code>, <code>w i d e s t _</code>.</p>
+  <ol>
+   <li>Count every adjacent pair, weighted by word count. <code>e s</code> appears in newest (6) and widest (3) = <b>9</b>. <code>s t</code> also 9. <code>l o</code> = 5 + 2 = 7. <code>t _</code> also 9. Break ties alphabetically: <code>e s</code> wins. Merge: <code>es</code> is now one token.</li>
+   <li>Recount: <code>es t</code> = 9 is now the top pair. Merge → <code>est</code>.</li>
+   <li>Recount: <code>est _</code> = 9. Merge → <code>est_</code>. Now "newest" is <code>n e w est_</code>, four tokens instead of seven.</li>
+  </ol>
+  <p>Repeat 50,000 times on terabytes of text and common words become one token, rare words become several pieces. Exercise b2 builds this.</p></div>
+ <h3>Why tokens matter to an engineer</h3>
+ <ul>
+  <li><b>Money and limits</b>: everything is priced and capped in tokens, not words. English is about 0.75 words per token; Tamil or Hindi can be 3 to 5 times more tokens for the same meaning on older tokenizers, so the same feature costs more.</li>
+  <li><b>Weird failures</b>: "How many r's in strawberry?" is hard because the model sees maybe <code>str</code> <code>aw</code> <code>berry</code>, not letters. Numbers like 1234567 may split as <code>123</code> <code>456</code> <code>7</code>, which is one reason arithmetic is shaky.</li>
+  <li><b>Never count tokens with <code>len(text)/4</code> in billing code</b>: use the model's own tokenizer (<code>tiktoken</code> for OpenAI).</li>
+ </ul>
+ <div class="recap"><h4>Recap</h4><ul><li>Tokenizer: text → list of integer IDs from a fixed vocabulary.</li><li>BPE builds the vocabulary by merging the most frequent pairs.</li><li>Tokens drive cost, context limits and some famous failures.</li></ul></div>
+</div></section>
+
+<section class="band alt" id="p3"><div class="wrap">
+ <h2>3 · Embeddings and positions: from IDs to meaning</h2>
+ <p>Each token ID picks one row from a big table, the <b>embedding matrix</b>. For GPT-2 small that table is 50,257 rows × 768 columns: every token gets a list of 768 numbers, learned during training, so tokens used in similar ways end up with similar lists.</p>
+ <div class="net"><b>.NET bridge</b>It's literally an array lookup: <code>float[][] embedding = new float[50257][]</code>; <code>var x = embedding[tokenId];</code>. The magic is only in how training filled the table.</div>
+ <h3>The order problem</h3>
+ <p>Attention (next part) treats its input as a bag: "dog bites man" and "man bites dog" would look identical. So we add position information.</p>
+ <ul>
+  <li><b>Learned absolute positions</b> (GPT-2): a second table of 1,024 rows × 768. Row 5 is added to whatever token sits at position 5. Downside: the model has never seen position 1,025, so the context is capped at 1,024.</li>
+  <li><b>RoPE, rotary position embeddings</b> (Llama, most modern models): instead of adding, it <b>rotates</b> the query and key vectors by an angle proportional to their position.</li>
+ </ul>
+ <div class="worked"><h4>Worked example: why rotation encodes <i>relative</i> position</h4>
+  <p>Take a 2-number vector q = [1, 0] at position 3 and k = [1, 0] at position 1, and rotate by 30° per position. q is rotated by 90° → [0, 1]. k is rotated by 30° → [0.866, 0.5]. Their dot product = 0×0.866 + 1×0.5 = <b>0.5</b> = cos(60°).</p>
+  <p>Now move both 10 places later: q at 13 (rotated 390° = 30°) → [0.866, 0.5]; k at 11 (330°) → [0.866, −0.5]. Dot = 0.75 − 0.25 = <b>0.5</b>. Same! The score depends only on the gap (2 positions = 60°), not where in the document the pair sits. That's why RoPE models handle long contexts well and can be stretched further with tricks. Exercise b4 proves it in code.</p></div>
+ <div class="recap"><h4>Recap</h4><ul><li>Embedding matrix: one learned vector per token.</li><li>Positions are added (learned table) or applied as rotations (RoPE).</li><li>RoPE makes attention depend on distance between tokens, not absolute place.</li></ul></div>
+</div></section>
+
+<section class="band" id="p4"><div class="wrap">
+ <h2>4 · Self-attention, with every number shown</h2>
+ <div class="kid"><b>Like you're ten</b>You're in a classroom and you hear the word "it". To understand it, you look around the room: who was just talking about something? Each word in a sentence does this. It shouts a question (its <b>query</b>), every other word holds up a name tag (its <b>key</b>), and the better a name tag matches the question, the more that word's information (its <b>value</b>) gets mixed into "it".</div>
+ <p>Each token's vector is multiplied by three learned matrices to make three new vectors: <b>Q</b> (what am I looking for?), <b>K</b> (what do I contain?), <b>V</b> (what do I hand over?). Then:</p>
+ <div class="res">Attention(Q, K, V) = softmax( Q·Kᵀ ÷ √d<sub>k</sub> ) · V</div>
+ <div class="worked"><h4>Worked example: three tokens, two dimensions</h4>
+  <p>To keep it small, let Q = K = V = the token vectors: <b>cat</b> = [1, 0], <b>sat</b> = [0, 1], <b>it</b> = [1, 1]. d<sub>k</sub> = 2, so √d<sub>k</sub> ≈ 1.414. Compute the new vector for <b>it</b>:</p>
+  <ol>
+   <li><b>Scores</b> = it's query · each key: it·cat = 1×1 + 1×0 = 1; it·sat = 0 + 1 = 1; it·it = 1 + 1 = 2.</li>
+   <li><b>Scale</b> ÷ 1.414: 0.707, 0.707, 1.414.</li>
+   <li><b>Softmax</b>: e<sup>0.707</sup> = 2.028, e<sup>0.707</sup> = 2.028, e<sup>1.414</sup> = 4.113. Sum = 8.169. Weights = 0.248, 0.248, 0.503 (they add to 1).</li>
+   <li><b>Mix values</b>: 0.248×[1,0] + 0.248×[0,1] + 0.503×[1,1] = <b>[0.752, 0.752]</b>.</li>
+  </ol>
+  <p>"it" is now a blend: half itself, a quarter "cat", a quarter "sat". In a trained model, the Q and K matrices are learned so that "it" puts most of its weight on the noun it refers to.</p></div>
+ <h3>Why divide by √d<sub>k</sub>?</h3>
+ <p>A dot product adds up d<sub>k</sub> products. With d<sub>k</sub> = 64 (GPT-2), random vectors give scores with spread about √64 = 8. Softmax of numbers like [24, 8, −8] is almost [1, 0, 0]: one word gets everything, and the gradient for the others is near zero, so learning stalls. Dividing by 8 brings scores back to about [3, 1, −1] → softmax [0.87, 0.12, 0.02]. Try the slider in the picture above.</p>
+ <div class="fig"><svg viewBox="0 0 760 190" role="img" aria-label="Attention data flow: token vectors X multiplied by Wq, Wk, Wv give Q, K, V; Q times K transpose gives scores; scale and softmax give weights; weights times V give output">
+  <g font-size="14" text-anchor="middle">
+   <rect x="10" y="70" width="70" height="50" rx="6" fill="var(--pl2)" stroke="var(--line)"/><text x="45" y="100">X</text>
+   <rect x="120" y="10" width="80" height="40" rx="6" fill="var(--pl2)" stroke="var(--line)"/><text x="160" y="35">Q = XW<tspan font-size="10" dy="4">q</tspan></text>
+   <rect x="120" y="75" width="80" height="40" rx="6" fill="var(--pl2)" stroke="var(--line)"/><text x="160" y="100">K = XW<tspan font-size="10" dy="4">k</tspan></text>
+   <rect x="120" y="140" width="80" height="40" rx="6" fill="var(--pl2)" stroke="var(--line)"/><text x="160" y="165">V = XW<tspan font-size="10" dy="4">v</tspan></text>
+   <rect x="250" y="40" width="110" height="46" rx="6" fill="var(--pl2)" stroke="var(--line)"/><text x="305" y="60">Q·Kᵀ</text><text x="305" y="77" font-size="11">n × n scores</text>
+   <rect x="400" y="40" width="120" height="46" rx="6" fill="var(--y)" stroke="var(--yi)"/><text x="460" y="60" style="fill:var(--yi)">÷√d, mask,</text><text x="460" y="77" style="fill:var(--yi)">softmax</text>
+   <rect x="570" y="85" width="90" height="46" rx="6" fill="var(--pl2)" stroke="var(--line)"/><text x="615" y="113">weights · V</text>
+   <rect x="690" y="85" width="60" height="46" rx="6" fill="var(--ink)"/><text x="720" y="113" style="fill:var(--bg)">out</text>
+   <g stroke="var(--mut)" stroke-width="1.8" fill="none"><path d="M80 95 L118 30"/><path d="M80 95 L118 95"/><path d="M80 95 L118 160"/><path d="M200 30 L248 55"/><path d="M200 95 L248 70"/><path d="M360 63 L398 63"/><path d="M520 63 L568 100"/><path d="M200 160 L568 115"/><path d="M660 108 L688 108"/></g>
+  </g></svg><div class="cap">The n × n score grid is why long prompts are expensive: double the prompt, four times the attention work.</div></div>
+ <div class="recap"><h4>Recap</h4><ul><li>Q asks, K answers "how relevant am I", V is the content passed along.</li><li>softmax(QKᵀ/√d)·V = a weighted average of values, weights from query-key match.</li><li>Scaling keeps softmax from going one-hot; the n × n grid makes cost grow with length squared.</li></ul></div>
+</div></section>
+
+<section class="band alt" id="p5"><div class="wrap">
+ <h2>5 · Causal mask, many heads, and the KV cache</h2>
+ <h3>The causal mask</h3>
+ <p>During training the model sees whole sentences, but it must not cheat by looking at the word it's supposed to predict. So before softmax, every score where the key comes <i>after</i> the query is set to −∞. Softmax turns e<sup>−∞</sup> into 0. In code: <code>mask = np.triu(np.ones((n, n)), k=1)</code>, then <code>scores[mask == 1] = -inf</code>. BERT has no mask, which is why it's great at understanding but can't generate.</p>
+ <h3>Multi-head attention</h3>
+ <p>One attention pattern can't track grammar, meaning and position at once. So the 768 numbers are split into <b>12 heads of 64</b>. Each head runs its own attention, the 12 outputs are glued back to 768 and mixed by one more matrix. Different heads learn different jobs: one tracks "which noun does this pronoun mean", another "previous word".</p>
+ <h3>The KV cache: why the second token is faster than the first</h3>
+ <p>When generating token 101, the keys and values of tokens 1 to 100 haven't changed (thanks to the causal mask, old tokens never see new ones). So the server stores them, the <b>KV cache</b>, and only computes Q, K, V for the newest token.</p>
+ <div class="worked"><h4>Worked example: KV cache memory for Llama 3.1 8B</h4>
+  <p>Per token it stores K and V (×2), for 32 layers, 8 KV heads, 128 numbers each, at 2 bytes (fp16): 2 × 32 × 8 × 128 × 2 = <b>131,072 bytes = 128 KB per token</b>. An 8,192-token conversation = 8,192 × 128 KB = <b>1 GB</b> of GPU memory for one user. 40 users at full length = 40 GB, more than the 16 GB the weights themselves need.</p>
+  <p>Without <b>grouped-query attention (GQA)</b>, which lets 4 query heads share one K/V head (32 query heads, 8 KV heads), it would be 4× that: 512 KB per token. GQA is the notebook's "75% reduction". This is why serving engines like vLLM obsess over KV memory (Chapter 1, Part 5).</p></div>
+ <div class="prod"><b>Production lens</b><b>Time to first token</b> is the cost of processing the whole prompt (the "prefill", all n × n attention at once). <b>Time per output token</b> is a cheap step that reads the cache. A 50,000-token RAG prompt makes the first token slow even if the answer is short. Prompt caching at the provider reuses the KV cache of a repeated prefix, which is why it's both cheaper and faster.</div>
+ <div class="recap"><h4>Recap</h4><ul><li>Causal mask: future scores → −∞ → weight 0.</li><li>Multi-head: several smaller attentions in parallel, each learning a different relationship.</li><li>KV cache trades GPU memory for speed; GQA shrinks it.</li></ul></div>
+</div></section>
+
+<section class="band" id="p6"><div class="wrap">
+ <h2>6 · One transformer block, and counting all 124 million parameters</h2>
+<pre><code>def block(x):                       # x: (n_tokens, 768)
+    x = x + attention(layer_norm(x))   # 1. look around (mix information between tokens)
+    x = x + ffn(layer_norm(x))         # 2. think alone (process each token on its own)
+    return x
+# ffn: 768 → 3072 → GELU (Llama: SwiGLU) → 768</code></pre>
+ <ul>
+  <li><b>Residual (the <code>x +</code>)</b>: each block adds a correction instead of replacing x. Gradients flow straight through the additions, which is what makes 32 to 100+ blocks trainable.</li>
+  <li><b>Pre-norm</b>: normalize <i>before</i> each sub-layer (modern models) rather than after (2017 original). Training is more stable.</li>
+  <li><b>FFN</b>: widens to 4 × 768 = 3,072 and back. Most of a model's "knowledge" is thought to live in these weights.</li>
+ </ul>
+ <div class="worked"><h4>Worked example: GPT-2 small = 124,439,808 parameters</h4>
+  <div class="scroll"><table><thead><tr><th>Piece</th><th>Shape</th><th style="text-align:right">Parameters</th></tr></thead><tbody>
+   <tr><td>Token embeddings</td><td>50,257 × 768</td><td style="text-align:right">38,597,376</td></tr>
+   <tr><td>Position embeddings</td><td>1,024 × 768</td><td style="text-align:right">786,432</td></tr>
+   <tr><td>Per block: Q, K, V weights + bias</td><td>768 × 2,304 + 2,304</td><td style="text-align:right">1,771,776</td></tr>
+   <tr><td>Per block: attention output</td><td>768 × 768 + 768</td><td style="text-align:right">590,592</td></tr>
+   <tr><td>Per block: FFN up</td><td>768 × 3,072 + 3,072</td><td style="text-align:right">2,362,368</td></tr>
+   <tr><td>Per block: FFN down</td><td>3,072 × 768 + 768</td><td style="text-align:right">2,360,064</td></tr>
+   <tr><td>Per block: 2 layer norms</td><td>2 × (768 + 768)</td><td style="text-align:right">3,072</td></tr>
+   <tr><td><b>One block</b></td><td></td><td style="text-align:right"><b>7,087,872</b></td></tr>
+   <tr><td>× 12 blocks</td><td></td><td style="text-align:right">85,054,464</td></tr>
+   <tr><td>Final layer norm</td><td>768 + 768</td><td style="text-align:right">1,536</td></tr>
+   <tr><td><b>Total</b> (output layer reuses the token embeddings)</td><td></td><td style="text-align:right"><b>124,439,808</b></td></tr>
+  </tbody></table></div>
+  <p>At 2 bytes per parameter that's about 250 MB. An 8B model is 16 GB, a 70B model 140 GB: that's why big models need several GPUs or quantization (shrinking each number to 4 or 8 bits).</p></div>
+ <div class="recap"><h4>Recap</h4><ul><li>Block = attention (mix across tokens) + FFN (per token), each with residual and pre-norm.</li><li>Parameters = embeddings + 12 × (attention + FFN); you can count them exactly.</li><li>Memory ≈ parameters × bytes per parameter.</li></ul></div>
+</div></section>
+
+<section class="band alt" id="p7"><div class="wrap">
+ <h2>7 · Three stages of training: from autocomplete to assistant</h2>
+ <div class="fig"><svg viewBox="0 0 760 170" role="img" aria-label="Training pipeline: pretraining on trillions of tokens gives a base model; instruction tuning on prompt-answer pairs gives an SFT model; RLHF with human preferences gives the chat assistant">
+  <g font-size="14" text-anchor="middle">
+   <rect x="10" y="40" width="220" height="90" rx="8" fill="var(--pl2)" stroke="var(--line)"/><text x="120" y="66" font-weight="700">1 · Pretraining</text><text x="120" y="88" font-size="12">trillions of web tokens</text><text x="120" y="106" font-size="12">predict next token</text><text x="120" y="124" font-size="12">→ base model</text>
+   <rect x="270" y="40" width="220" height="90" rx="8" fill="var(--pl2)" stroke="var(--line)"/><text x="380" y="66" font-weight="700">2 · Instruction tuning</text><text x="380" y="88" font-size="12">~10k to 1M prompt → answer pairs</text><text x="380" y="106" font-size="12">same loss, curated data</text><text x="380" y="124" font-size="12">→ SFT model</text>
+   <rect x="530" y="40" width="220" height="90" rx="8" fill="var(--y)" stroke="var(--yi)"/><text x="640" y="66" font-weight="700" style="fill:var(--yi)">3 · RLHF / DPO</text><text x="640" y="88" font-size="12" style="fill:var(--yi)">humans rank answers A vs B</text><text x="640" y="106" font-size="12" style="fill:var(--yi)">push toward preferred</text><text x="640" y="124" font-size="12" style="fill:var(--yi)">→ chat assistant</text>
+   <g stroke="var(--mut)" stroke-width="2"><line x1="230" y1="85" x2="268" y2="85"/><line x1="490" y1="85" x2="528" y2="85"/></g>
+   <text x="120" y="25" font-size="12" fill="var(--mut)">months, thousands of GPUs</text><text x="380" y="25" font-size="12" fill="var(--mut)">days</text><text x="640" y="25" font-size="12" fill="var(--mut)">days to weeks</text>
+  </g></svg></div>
+ <div class="worked"><h4>Worked example: the same prompt at each stage</h4>
+  <p>Prompt: <code>What is the capital of France?</code></p>
+  <ul>
+   <li><b>Base model</b> might continue: <code>What is the capital of Germany? What is the capital of Spain?</code> It has seen quiz lists on the web, so it continues the list. It's an autocomplete, not an assistant.</li>
+   <li><b>After instruction tuning (SFT)</b>: <code>The capital of France is Paris.</code> It learned the pattern "instruction → helpful answer" from many examples. The notebook calls this meta-learning: it learns the <i>format</i> of being helpful, and that generalizes to tasks it never saw.</li>
+   <li><b>After RLHF</b>: <code>The capital of France is Paris.</code> plus better judgement: refuses harmful requests, admits uncertainty more often, prefers clear formatting. Humans compared pairs of answers; a reward model learned their taste; the LLM was nudged toward high reward. <b>DPO</b> is a simpler newer method that learns from the same A-vs-B pairs without a separate reward model.</li>
+  </ul></div>
+ <h3>Chat fine-tuning and chat templates</h3>
+ <p>A chat model is instruction-tuned on whole conversations written in a special format with role markers, e.g. <code>&lt;|im_start|&gt;user … &lt;|im_end|&gt;</code>. Each model family has its own template; use the wrong one with an open model and quality drops sharply. Chapter 3 shows the templates side by side.</p>
+ <div class="prod"><b>Production lens</b>As an AI engineer you'll rarely pretrain. You might do stage 2 (fine-tune on a few thousand of your own examples, often with LoRA, which trains small add-on matrices instead of all weights) when prompting can't reach the quality or format you need, or to make a small cheap model behave like a big one on one narrow task. Try prompting and RAG first; they're cheaper to change.</div>
+ <div class="recap"><h4>Recap</h4><ul><li>Pretraining makes a knowledgeable autocomplete (base model).</li><li>Instruction tuning teaches the helpful-answer format (SFT).</li><li>RLHF or DPO aligns with human preferences (chat assistant).</li></ul></div>
+</div></section>
+
+<section class="band" id="vids"><div class="wrap">
+ <h2>Videos, visuals and reading</h2>
+ <ul class="vids">
+  <li><a href="https://www.youtube.com/watch?v=wjZofJX0v4M">3Blue1Brown · Transformers, the tech behind LLMs</a> and <a href="https://www.youtube.com/watch?v=eMlx5fFNoYc">Attention in transformers, step by step</a>. The best animations of embeddings and attention anywhere. Watch both.</li>
+  <li><a href="https://www.youtube.com/watch?v=kCc8FmEb1nY">Andrej Karpathy · Let's build GPT from scratch, in code</a> (2 h). Builds everything in this chapter in PyTorch. Do it over a weekend.</li>
+  <li><a href="https://www.youtube.com/watch?v=zduSFxRajkE">Andrej Karpathy · Let's build the GPT tokenizer</a>. BPE in depth.</li>
+  <li><a href="https://jalammar.github.io/illustrated-gpt2/">Jay Alammar · The Illustrated GPT-2</a>, the notebook's main reference, full of diagrams.</li>
+  <li><a href="https://poloclub.github.io/transformer-explainer/">Transformer Explainer (interactive)</a>: run GPT-2 in your browser and click through every step.</li>
+  <li><a href="https://bbycroft.net/llm">Brendan Bycroft · LLM visualization</a>: a 3D walk through every matrix multiply of a small GPT.</li>
+  <li><a href="https://cameronrwolfe.substack.com/p/decoder-only-transformers-the-workhorse">Cameron Wolfe · Decoder-only transformers</a>, the notebook's second reference.</li>
+ </ul>
+</div></section>
+
+<section class="band alt" id="quiz"><div class="wrap quiz">
+ <h2>Quick check</h2>
+ <details><summary>1. A model has d_k = 256. Raw dot products between random vectors have a spread of about what, and what should you divide by?</summary><div>Spread ≈ √256 = 16; divide by √d_k = 16 so scores land around ±1 to ±3 and softmax stays soft.</div></details>
+ <details><summary>2. Prompt length goes from 2,000 to 16,000 tokens. Roughly how much more attention work during prefill?</summary><div>(16,000 / 2,000)² = 8² = <b>64×</b> for the attention score grid (the FFN part grows only 8×). This is why huge prompts have slow first tokens.</div></details>
+ <details><summary>3. Using the Llama 8B numbers, how much KV cache for 20 users each at 4,000 tokens?</summary><div>128 KB × 4,000 = 512,000 KB ≈ 500 MB per user (exactly 4,000 × 131,072 = 524 MB). × 20 ≈ <b>10.5 GB</b>.</div></details>
+ <details><summary>4. Why does a base model answer a question with more questions?</summary><div>It only learned to continue text like the web. Question lists are common on the web. Instruction tuning teaches it the question → answer format.</div></details>
+ <details><summary>5. In the worked attention example, what would "it" become with no √d scaling?</summary><div>Scores 1, 1, 2 → e¹ = 2.718, 2.718, e² = 7.389, sum 12.825 → weights 0.212, 0.212, 0.576 → [0.788, 0.788]. Sharper toward itself.</div></details>
+ <details><summary>6. Why can GPT-2 not read 2,000 tokens, while RoPE models can often be stretched past their training length?</summary><div>GPT-2's learned position table has only 1,024 rows; there is no vector for position 1,025. RoPE computes rotations from a formula for any position, and since scores depend on relative distance, scaling tricks (like interpolating the angles) extend it.</div></details>
+</div></section>
+
+<section class="band" id="lab"><div class="wrap">
+ <h2>Lab: build the insides of a transformer in NumPy</h2>
+ <p>These run real NumPy in your browser. They mirror the notebook's PyTorch practice cells (self-attention, causal mask, multi-head, positional encoding, decoder block), but you write each one.</p>
+ 
+<div class="lab" data-id="b1">
+ <h4>Exercise b1 · Scaled dot-product attention with a causal mask <span class="tag core">CORE</span> <span class="mins">about 35 min</span></h4>
+ <p>Write <code>softmax(x, axis=-1)</code> that is numerically stable (subtract the row max first, so <code>softmax([1000, 1001])</code> doesn't overflow) and <code>attention(Q, K, V, causal=False)</code> returning <code>(output, weights)</code> using softmax(Q·Kᵀ/√d<sub>k</sub>)·V. With <code>causal=True</code>, set scores where key index &gt; query index to <code>-np.inf</code> before softmax.</p>
+<p>Check against Part 4's worked example: X = [[1,0],[0,1],[1,1]] (cat, sat, it) used as Q, K and V. The weights for "it" are 0.248, 0.248, 0.503 and its output is [0.752, 0.752].</p>
+ <textarea class="ed" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Code editor for exercise b1">import numpy as np
+
+def softmax(x, axis=-1):
+    raise NotImplementedError
+
+def attention(Q, K, V, causal=False):
+    raise NotImplementedError
+
+# ---------- tests: leave these below, press Run ----------
+X = np.array([[1, 0], [0, 1], [1, 1]], dtype=float)
+out, w = attention(X, X, X)
+assert np.allclose(w[2], [0.2483, 0.2483, 0.5035], atol=1e-3), w[2]
+assert np.allclose(out[2], [0.7518, 0.7518], atol=1e-3), out[2]
+assert np.allclose(w.sum(axis=1), 1)
+assert np.allclose(softmax(np.array([1000.0, 1001.0])), [0.26894142, 0.73105858])
+out_c, w_c = attention(X, X, X, causal=True)
+assert np.allclose(w_c[0], [1, 0, 0]) and np.allclose(np.triu(w_c, 1), 0)
+assert np.allclose(out_c[2], out[2])  # last token sees everything either way
+rng = np.random.default_rng(0)
+Q, K, V = rng.normal(size=(5, 8)), rng.normal(size=(5, 8)), rng.normal(size=(5, 3))
+o, ww = attention(Q, K, V, causal=True)
+assert o.shape == (5, 3) and np.allclose(o[0], V[0])
+print(np.round(w, 3))
+print(&quot;✅ b1 passed&quot;)
+</textarea>
+ <div class="btns"><button class="btn pri run">Run tests</button><button class="btn reset">Reset</button><button class="btn copy" data-l="Copy code">Copy code</button><span class="status" aria-live="polite"></span></div>
+ <pre class="out" aria-live="polite"></pre>
+ <details><summary>Show solution (try for 20 minutes first)</summary>
+  <div class="btns"><button class="btn copysol" data-l="Copy solution">Copy solution</button></div>
+  <pre class="sol"><code>import numpy as np
+
+def softmax(x, axis=-1):
+    x = np.asarray(x, dtype=float)
+    m = np.max(x, axis=axis, keepdims=True)
+    e = np.exp(x - m)
+    return e / e.sum(axis=axis, keepdims=True)
+
+def attention(Q, K, V, causal=False):
+    Q, K, V = (np.asarray(a, dtype=float) for a in (Q, K, V))
+    d = Q.shape[-1]
+    scores = Q @ K.T / np.sqrt(d)
+    if causal:
+        n, m = scores.shape
+        scores = np.where(np.triu(np.ones((n, m)), k=1) == 1, -np.inf, scores)
+    w = softmax(scores, axis=-1)
+    return w @ V, w</code></pre>
+ </details>
+</div>
+ 
+<div class="lab" data-id="b2">
+ <h4>Exercise b2 · Byte pair encoding from scratch <span class="tag core">CORE</span> <span class="mins">about 45 min</span></h4>
+ <p>Write <code>learn_bpe(word_counts, num_merges)</code>: split each word into characters plus an end marker <code>"_"</code>; repeat <code>num_merges</code> times: count adjacent pairs weighted by word count, pick the most frequent pair (ties: the alphabetically smallest pair, comparing as tuples), merge it everywhere. Return the list of merges as tuples, e.g. <code>[("e", "s"), ("es", "t"), ("est", "_")]</code>. Stop early if no pairs remain.</p>
+<p>Then <code>encode(word, merges)</code>: split into characters + <code>"_"</code> and apply the merges <b>in the order they were learned</b>. Return the token list.</p>
+<p>The test uses Part 2's worked example: <code>{"low": 5, "lower": 2, "newest": 6, "widest": 3}</code>.</p>
+ <textarea class="ed" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Code editor for exercise b2">from collections import Counter
+
+def learn_bpe(word_counts, num_merges):
+    raise NotImplementedError
+
+def encode(word, merges):
+    raise NotImplementedError
+
+# ---------- tests: leave these below, press Run ----------
+wc = {&quot;low&quot;: 5, &quot;lower&quot;: 2, &quot;newest&quot;: 6, &quot;widest&quot;: 3}
+m = learn_bpe(wc, 3)
+assert m == [(&quot;e&quot;, &quot;s&quot;), (&quot;es&quot;, &quot;t&quot;), (&quot;est&quot;, &quot;_&quot;)], m
+assert encode(&quot;newest&quot;, m) == [&quot;n&quot;, &quot;e&quot;, &quot;w&quot;, &quot;est_&quot;], encode(&quot;newest&quot;, m)
+m10 = learn_bpe(wc, 10)
+assert encode(&quot;lowest&quot;, m10)[-1] == &quot;est_&quot; and &quot;&quot;.join(encode(&quot;lowest&quot;, m10)) == &quot;lowest_&quot;
+assert len(encode(&quot;newest&quot;, m10)) &lt; len(encode(&quot;newest&quot;, m))
+assert learn_bpe({&quot;a&quot;: 1}, 5) == [(&quot;a&quot;, &quot;_&quot;)]
+print(&quot;merges:&quot;, m10)
+print(&quot;lowest -&gt;&quot;, encode(&quot;lowest&quot;, m10))
+print(&quot;✅ b2 passed&quot;)
+</textarea>
+ <div class="btns"><button class="btn pri run">Run tests</button><button class="btn reset">Reset</button><button class="btn copy" data-l="Copy code">Copy code</button><span class="status" aria-live="polite"></span></div>
+ <pre class="out" aria-live="polite"></pre>
+ <details><summary>Show solution (try for 20 minutes first)</summary>
+  <div class="btns"><button class="btn copysol" data-l="Copy solution">Copy solution</button></div>
+  <pre class="sol"><code>from collections import Counter
+
+def _merge(symbols, pair):
+    out, i = [], 0
+    while i &lt; len(symbols):
+        if i &lt; len(symbols) - 1 and (symbols[i], symbols[i + 1]) == pair:
+            out.append(symbols[i] + symbols[i + 1]); i += 2
+        else:
+            out.append(symbols[i]); i += 1
+    return out
+
+def learn_bpe(word_counts, num_merges):
+    words = {w: list(w) + [&quot;_&quot;] for w in word_counts}
+    merges = []
+    for _ in range(num_merges):
+        pairs = Counter()
+        for w, syms in words.items():
+            for a, b in zip(syms, syms[1:]):
+                pairs[(a, b)] += word_counts[w]
+        if not pairs:
+            break
+        best = min(pairs, key=lambda p: (-pairs[p], p))
+        merges.append(best)
+        words = {w: _merge(s, best) for w, s in words.items()}
+    return merges
+
+def encode(word, merges):
+    syms = list(word) + [&quot;_&quot;]
+    for m in merges:
+        syms = _merge(syms, m)
+    return syms</code></pre>
+ </details>
+</div>
+ 
+<div class="lab" data-id="b3">
+ <h4>Exercise b3 · Multi-head attention: split, attend, merge <span class="tag stretch">STRETCH</span> <span class="mins">about 45 min</span></h4>
+ <p>Write <code>multi_head(X, Wq, Wk, Wv, Wo, n_heads, causal=True)</code>. X is (n, d_model); each W is (d_model, d_model). Steps: Q = X·Wq (same for K, V); split the last dimension into <code>n_heads</code> heads of size d_model/n_heads (raise <code>ValueError</code> if it doesn't divide); run your attention per head; concatenate the head outputs back to (n, d_model); multiply by Wo. Return the (n, d_model) result.</p>
+<p>Tip: <code>Q.reshape(n, h, dh).transpose(1, 0, 2)</code> gives (h, n, dh). The test checks your answer against a slow loop that slices columns <code>[i*dh:(i+1)*dh]</code> per head, which is exactly what reshape does. A helper <code>attention</code> is provided.</p>
+ <textarea class="ed" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Code editor for exercise b3">import numpy as np
+
+def attention(Q, K, V, causal=False):
+    s = Q @ K.T / np.sqrt(Q.shape[-1])
+    if causal:
+        s = np.where(np.triu(np.ones(s.shape), 1) == 1, -np.inf, s)
+    s = np.exp(s - s.max(-1, keepdims=True)); w = s / s.sum(-1, keepdims=True)
+    return w @ V
+
+def multi_head(X, Wq, Wk, Wv, Wo, n_heads, causal=True):
+    raise NotImplementedError
+
+# ---------- tests: leave these below, press Run ----------
+rng = np.random.default_rng(1)
+n, d, h = 6, 12, 3
+X = rng.normal(size=(n, d)); Wq, Wk, Wv, Wo = (rng.normal(size=(d, d)) * 0.3 for _ in range(4))
+got = multi_head(X, Wq, Wk, Wv, Wo, h)
+dh = d // h
+Q, K, V = X @ Wq, X @ Wk, X @ Wv
+slow = np.concatenate([attention(Q[:, i*dh:(i+1)*dh], K[:, i*dh:(i+1)*dh], V[:, i*dh:(i+1)*dh], True) for i in range(h)], axis=1) @ Wo
+assert got.shape == (n, d) and np.allclose(got, slow), &quot;mismatch with per-head loop&quot;
+one = multi_head(X, Wq, Wk, Wv, Wo, 1)
+assert not np.allclose(one, got), &quot;1 head and 3 heads should differ&quot;
+try:
+    multi_head(X, Wq, Wk, Wv, Wo, 5); raise AssertionError(&quot;should raise&quot;)
+except ValueError:
+    pass
+print(&quot;✅ b3 passed&quot;)
+</textarea>
+ <div class="btns"><button class="btn pri run">Run tests</button><button class="btn reset">Reset</button><button class="btn copy" data-l="Copy code">Copy code</button><span class="status" aria-live="polite"></span></div>
+ <pre class="out" aria-live="polite"></pre>
+ <details><summary>Show solution (try for 20 minutes first)</summary>
+  <div class="btns"><button class="btn copysol" data-l="Copy solution">Copy solution</button></div>
+  <pre class="sol"><code>import numpy as np
+
+def attention(Q, K, V, causal=False):
+    s = Q @ K.T / np.sqrt(Q.shape[-1])
+    if causal:
+        s = np.where(np.triu(np.ones(s.shape), 1) == 1, -np.inf, s)
+    s = np.exp(s - s.max(-1, keepdims=True)); w = s / s.sum(-1, keepdims=True)
+    return w @ V
+
+def multi_head(X, Wq, Wk, Wv, Wo, n_heads, causal=True):
+    n, d = X.shape
+    if d % n_heads:
+        raise ValueError(f&quot;d_model {d} not divisible by {n_heads} heads&quot;)
+    dh = d // n_heads
+    split = lambda M: M.reshape(n, n_heads, dh).transpose(1, 0, 2)
+    Q, K, V = split(X @ Wq), split(X @ Wk), split(X @ Wv)
+    heads = [attention(Q[h], K[h], V[h], causal) for h in range(n_heads)]
+    return np.concatenate(heads, axis=-1) @ Wo</code></pre>
+ </details>
+</div>
+ 
+<div class="lab" data-id="b4">
+ <h4>Exercise b4 · Positions: sinusoidal table and a RoPE proof <span class="tag stretch">STRETCH</span> <span class="mins">about 40 min</span></h4>
+ <p>Part A: <code>sinusoidal(n_pos, d)</code> returns the original transformer's (n_pos, d) table: for column pairs i = 0, 1, …, d/2 − 1, <code>PE[p, 2i] = sin(p / 10000**(2i/d))</code> and <code>PE[p, 2i+1] = cos(p / 10000**(2i/d))</code>.</p>
+<p>Part B: <code>rope(x, pos, base=10000)</code> rotates a vector x (even length d) at position pos: for each pair (x[2i], x[2i+1]) use angle θ = pos / base**(2i/d) and return (x₀cosθ − x₁sinθ, x₀sinθ + x₁cosθ) for each pair. The test proves Part 3's claim: <code>rope(q, m) · rope(k, n)</code> depends only on m − n.</p>
+ <textarea class="ed" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Code editor for exercise b4">import numpy as np
+
+def sinusoidal(n_pos, d):
+    raise NotImplementedError
+
+def rope(x, pos, base=10000):
+    raise NotImplementedError
+
+# ---------- tests: leave these below, press Run ----------
+pe = sinusoidal(50, 8)
+assert pe.shape == (50, 8) and np.allclose(pe[0], [0, 1] * 4)
+assert np.isclose(pe[3, 0], np.sin(3)) and np.isclose(pe[3, 3], np.cos(3 / 10000 ** (2 / 8)))
+rng = np.random.default_rng(2)
+q, k = rng.normal(size=16), rng.normal(size=16)
+s1 = rope(q, 7) @ rope(k, 5)
+s2 = rope(q, 107) @ rope(k, 105)
+s3 = rope(q, 9) @ rope(k, 5)
+assert np.isclose(s1, s2), (s1, s2)
+assert not np.isclose(s1, s3)
+assert np.isclose(np.linalg.norm(rope(q, 33)), np.linalg.norm(q)), &quot;rotation must keep length&quot;
+r = rope([1.0, 0.0], 3, base=1)  # 2-d, angle = 3 radians
+assert np.allclose(r, [np.cos(3), np.sin(3)])
+print(&quot;score gap 2 at pos 7:&quot;, round(float(s1), 4), &quot; at pos 107:&quot;, round(float(s2), 4))
+print(&quot;✅ b4 passed&quot;)
+</textarea>
+ <div class="btns"><button class="btn pri run">Run tests</button><button class="btn reset">Reset</button><button class="btn copy" data-l="Copy code">Copy code</button><span class="status" aria-live="polite"></span></div>
+ <pre class="out" aria-live="polite"></pre>
+ <details><summary>Show solution (try for 20 minutes first)</summary>
+  <div class="btns"><button class="btn copysol" data-l="Copy solution">Copy solution</button></div>
+  <pre class="sol"><code>import numpy as np
+
+def sinusoidal(n_pos, d):
+    pe = np.zeros((n_pos, d))
+    p = np.arange(n_pos)[:, None]
+    i = np.arange(d // 2)[None, :]
+    ang = p / 10000 ** (2 * i / d)
+    pe[:, 0::2] = np.sin(ang)
+    pe[:, 1::2] = np.cos(ang)
+    return pe
+
+def rope(x, pos, base=10000):
+    x = np.asarray(x, dtype=float)
+    d = x.shape[-1]
+    i = np.arange(d // 2)
+    th = pos / base ** (2 * i / d)
+    a, b = x[0::2], x[1::2]
+    out = np.empty_like(x)
+    out[0::2] = a * np.cos(th) - b * np.sin(th)
+    out[1::2] = a * np.sin(th) + b * np.cos(th)
+    return out</code></pre>
+ </details>
+</div>
+ 
+<div class="lab" data-id="b5">
+ <h4>Exercise b5 · Count parameters and KV cache like a capacity planner <span class="tag boss">BOSS</span> <span class="mins">about 40 min</span></h4>
+ <p>Write <code>gpt_params(vocab, n_ctx, d, n_layers, ffn_mult=4)</code> for a GPT-2-style model exactly as in Part 6's table: token + position embeddings; per layer QKV (d×3d + 3d), output (d×d + d), FFN up (d×ffn_mult·d + ffn_mult·d), FFN down (ffn_mult·d×d + d), 2 layer norms (2×2d); final layer norm (2d); output layer tied (no extra).</p>
+<p>Then <code>kv_cache_bytes(n_tokens, n_layers, n_kv_heads, head_dim, bytes_per=2, batch=1)</code> = 2 × layers × kv_heads × head_dim × bytes × tokens × batch.</p>
+<p>And <code>max_users(gpu_gb, weights_gb, tokens_per_user, **kv)</code>: how many full-length users fit in the memory left after weights (use 1 GB = 1e9 bytes, round down, never negative).</p>
+ <textarea class="ed" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Code editor for exercise b5">def gpt_params(vocab, n_ctx, d, n_layers, ffn_mult=4):
+    raise NotImplementedError
+
+def kv_cache_bytes(n_tokens, n_layers, n_kv_heads, head_dim, bytes_per=2, batch=1):
+    raise NotImplementedError
+
+def max_users(gpu_gb, weights_gb, tokens_per_user, **kv):
+    raise NotImplementedError
+
+# ---------- tests: leave these below, press Run ----------
+assert gpt_params(50257, 1024, 768, 12) == 124_439_808, gpt_params(50257, 1024, 768, 12)
+assert gpt_params(50257, 1024, 1600, 48) == 1_557_611_200  # GPT-2 XL, &quot;1.5B&quot;
+llama = dict(n_layers=32, n_kv_heads=8, head_dim=128)
+assert kv_cache_bytes(1, **llama) == 131072
+assert kv_cache_bytes(8192, **llama) == 1 &lt;&lt; 30
+assert kv_cache_bytes(1, n_layers=32, n_kv_heads=32, head_dim=128) == 4 * 131072
+assert max_users(80, 16, 8192, **llama) == 59, max_users(80, 16, 8192, **llama)
+assert max_users(16, 16, 100, **llama) == 0
+print(&quot;GPT-2 small:&quot;, f&quot;{gpt_params(50257, 1024, 768, 12):,}&quot;)
+print(&quot;✅ b5 passed&quot;)
+</textarea>
+ <div class="btns"><button class="btn pri run">Run tests</button><button class="btn reset">Reset</button><button class="btn copy" data-l="Copy code">Copy code</button><span class="status" aria-live="polite"></span></div>
+ <pre class="out" aria-live="polite"></pre>
+ <details><summary>Show solution (try for 20 minutes first)</summary>
+  <div class="btns"><button class="btn copysol" data-l="Copy solution">Copy solution</button></div>
+  <pre class="sol"><code>def gpt_params(vocab, n_ctx, d, n_layers, ffn_mult=4):
+    f = ffn_mult * d
+    emb = vocab * d + n_ctx * d
+    per = (d * 3 * d + 3 * d) + (d * d + d) + (d * f + f) + (f * d + d) + 2 * 2 * d
+    return emb + n_layers * per + 2 * d
+
+def kv_cache_bytes(n_tokens, n_layers, n_kv_heads, head_dim, bytes_per=2, batch=1):
+    return 2 * n_layers * n_kv_heads * head_dim * bytes_per * n_tokens * batch
+
+def max_users(gpu_gb, weights_gb, tokens_per_user, **kv):
+    free = (gpu_gb - weights_gb) * 1e9
+    per = kv_cache_bytes(tokens_per_user, **kv)
+    return max(0, int(free // per))</code></pre>
+ </details>
+</div>
+ <h3>Homework</h3>
+ <ol>
+  <li>Open the notebook's PyTorch cells in Colab and compare your NumPy attention to <code>torch.nn.functional.scaled_dot_product_attention</code> on the same random inputs.</li>
+  <li>Use <code>tiktoken</code> to count tokens for the same sentence in English and in Tamil or Hindi. Write down the ratio.</li>
+  <li>Explain-back: in five sentences, explain the KV cache to a backend engineer using the words "cache", "memory" and "per user".</li>
+ </ol>
+ <div class="foot">git commit -m "genai ch02: numpy attention, BPE, multi-head, RoPE proof, param counter"</div>
+ <div class="chnav"><a class="btn" href="/genai/ch01/">← The AI engineering map</a><a class="btn pri" href="/genai/ch03/">Next: Talking to LLMs →</a></div>
+</div></section>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const KEYPREFIX = "genai-ch02-";
+/* ---------- hero: attention heatmap (hand-made toy logits) ---------- */
+{
+  const T = ["The","bank","raised","the","interest","rate","because","inflation","rose"];
+  const n = T.length;
+  // toy relevance logits (row = query word, col = key word), on a "raw dot product" scale
+  const L = Array.from({length:n}, (_, i) => Array.from({length:n}, (_, j) => (i === j ? 10 : 2)));
+  const set = (i, j, v) => { L[i][j] = v; };
+  set(1,0,12); set(2,1,26); set(2,2,14); set(3,2,8); set(4,1,22); set(4,3,10);
+  set(5,4,30); set(5,1,24); set(5,2,14); set(6,2,16); set(6,5,14);
+  set(7,5,18); set(7,4,12); set(8,7,30); set(8,5,16); set(8,2,12);
+  // non-causal extras: "bank" looking ahead at interest/rate
+  set(1,4,28); set(1,5,26); set(0,1,12);
+  let sel = 5;
+  const sm = r => { const m = Math.max(...r.filter(isFinite)); const e = r.map(v => isFinite(v) ? Math.exp(v - m) : 0); const s = e.reduce((a, b) => a + b, 0); return e.map(v => v / s); };
+  function W(){
+    const causal = $("atCausal").checked, d = +$("atScale").value;
+    return L.map((row, i) => sm(row.map((v, j) => (causal && j > i) ? -Infinity : v / d)));
+  }
+  function draw(){
+    const d = +$("atScale").value; $("atScaleV").textContent = d === 1 ? "1 (no scaling)" : d + (d === 8 ? " (√64, GPT-2's head size)" : "");
+    const w = W();
+    $("atToks").innerHTML = T.map((t, i) => `<button class="tok${i === sel ? " sel" : ""}" data-i="${i}">${esc(t)}</button>`).join("");
+    let g = `<div class="attgrid" style="grid-template-columns:5.5em repeat(${n},minmax(0,1fr))"><div class="lab2"></div>` + T.map(t => `<div class="top" title="${esc(t)}">${esc(t.slice(0, 4))}</div>`).join("");
+    w.forEach((row, i) => {
+      g += `<div class="lab2" style="${i === sel ? "font-weight:700" : ""}">${esc(T[i])}</div>` + row.map(v => `<div style="background:color-mix(in srgb,var(--ink) ${Math.round(v * 100)}%,transparent);color:${v > .5 ? "var(--bg)" : "var(--ink)"}">${v >= .05 ? Math.round(v * 100) : ""}</div>`).join("");
+    });
+    $("atGrid").innerHTML = g + "</div>";
+    const r = w[sel].map((v, j) => [T[j], v]).filter(x => x[1] > 0);
+    r.sort((a, b) => b[1] - a[1]);
+    $("atBars").innerHTML = `<b>${esc(T[sel])}</b> spreads its attention like this:<div class="bars">` + r.slice(0, 6).map(([t, v]) => `<div class="bar"><span>${esc(t)}</span><i style="width:${v * 100}%"></i><span>${(v * 100).toFixed(1)}%</span></div>`).join("") + `</div><p class="mut" style="font-size:14px">Its new vector = these percentages × each word's value vector, added up.</p>`;
+    for (const b of $("atToks").querySelectorAll(".tok")) b.addEventListener("click", () => { sel = +b.dataset.i; draw(); });
+  }
+  $("atCausal").addEventListener("change", draw); $("atScale").addEventListener("input", draw);
+  draw();
+}
+
+/* ---------- exercises: editor + Pyodide runner ---------- */
+const store = {
+  get(k){ try { return localStorage.getItem(k); } catch { return null; } },
+  set(k, v){ try { localStorage.setItem(k, v); } catch {} },
+  del(k){ try { localStorage.removeItem(k); } catch {} }
+};
+let pyPromise = null;
+function loadPy(){
+  if (!pyPromise) pyPromise = new Promise((res, rej) => {
+    const base = "https://cdn.jsdelivr.net/pyodide/v0.26.4/full/";
+    const s = document.createElement("script");
+    s.src = base + "pyodide.js";
+    s.onload = () => loadPyodide({ indexURL: base }).then(res, rej);
+    s.onerror = () => rej(new Error("Could not download Python. Run the code on your machine instead (copy it into a .py file)."));
+    document.head.appendChild(s);
+  }).catch(e => { pyPromise = null; throw e; });
+  return pyPromise;
+}
+let busy = false;
+async function runLab(lab){
+  if (busy) return;
+  const ed = lab.querySelector(".ed"), out = lab.querySelector(".out"), st = lab.querySelector(".status");
+  busy = true; out.className = "out show"; out.textContent = "";
+  st.textContent = pyPromise ? "running…" : "loading Python (about 10 MB, first time only)…";
+  let text = "", images = [];
+  let figs = lab.querySelector(".figs");
+  if (!figs) { figs = document.createElement("div"); figs.className = "figs"; out.after(figs); }
+  figs.innerHTML = "";
+  try {
+    const py = await loadPy();
+    st.textContent = "running…";
+    await new Promise(r => setTimeout(r, 20));
+    py.setStdout({ batched: s => { text += s + "\n"; } });
+    py.setStderr({ batched: s => { text += s + "\n"; } });
+    let code = ed.value;
+    const usesAsync = /asyncio\.run\(/.test(code);
+    if (usesAsync) code = code.replace(/^asyncio\.run\(/gm, "await (");
+    if (/^\s*(from|import)\s+(numpy|pandas|pydantic|matplotlib|scipy)/m.test(code)) { st.textContent = "loading libraries (first time only)…"; await py.loadPackagesFromImports(code); st.textContent = "running…"; }
+    py.runPython("import warnings; warnings.filterwarnings('ignore', category=DeprecationWarning)");
+    const ns = py.globals.get("dict")();
+    py.runPython(`import os, sys
+os.environ.setdefault("MPLBACKEND", "Agg")
+if "matplotlib.pyplot" in sys.modules:
+    sys.modules["matplotlib.pyplot"].close("all")
+__images__ = []
+def show(fig):
+    import io, base64
+    buf = io.BytesIO()
+    fig.savefig(buf, format="png", dpi=100)
+    __images__.append(base64.b64encode(buf.getvalue()).decode())
+`, { globals: ns });
+    try {
+      if (usesAsync) await py.runPythonAsync(code, { globals: ns }); else py.runPython(code, { globals: ns });
+      out.classList.add(text.includes("✅") ? "ok" : "show");
+    } catch (e) {
+      const lines = String(e.message).split("\n").filter(l => !l.includes("/lib/python3") || l.includes("<exec>"));
+      const tb = lines.filter(l => !/_pyodide|pyodide\/|^\s+\^+$|\.run\(globals|coroutine = eval/.test(l)).slice(-14).join("\n");
+      text += "\n" + tb.replace(/File "<exec>"/g, "your code");
+      out.classList.add("err");
+    } finally {
+      const im = ns.get("__images__");
+      if (im) { images = im.toJs(); im.destroy(); }
+      ns.destroy();
+    }
+    st.textContent = out.classList.contains("err") ? "not yet: read the last line of the error" : (text.includes("✅") ? "passed" : "ran");
+  } catch (e) {
+    text = e.message; st.textContent = ""; out.classList.add("err");
+  }
+  out.textContent = text.trim() || "(no output)";
+  for (const b64 of images) { const img = new Image(); img.src = "data:image/png;base64," + b64; img.alt = "Figure drawn by your code"; figs.appendChild(img); }
+  busy = false;
+}
+async function copyText(btn, txt){
+  try { await navigator.clipboard.writeText(txt); btn.textContent = "Copied"; }
+  catch { btn.textContent = "Select and copy manually"; }
+  setTimeout(() => btn.textContent = btn.dataset.l, 1500);
+}
+for (const lab of document.querySelectorAll(".lab[data-id]")) {
+  const id = lab.dataset.id, ed = lab.querySelector(".ed"), key = KEYPREFIX + id;
+  const orig = ed.value;
+  const saved = store.get(key); if (saved) ed.value = saved;
+  const fit = () => { ed.style.height = "auto"; ed.style.height = Math.min(ed.scrollHeight + 4, 640) + "px"; };
+  fit();
+  ed.addEventListener("input", () => { store.set(key, ed.value); fit(); });
+  ed.addEventListener("keydown", e => {
+    if (e.key === "Tab" && !e.shiftKey) { e.preventDefault(); ed.setRangeText("    ", ed.selectionStart, ed.selectionEnd, "end"); store.set(key, ed.value); }
+    if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); runLab(lab); }
+  });
+  lab.querySelector(".run").addEventListener("click", () => runLab(lab));
+  lab.querySelector(".reset").addEventListener("click", () => { ed.value = orig; store.del(key); fit(); lab.querySelector(".out").className = "out"; lab.querySelector(".status").textContent = ""; });
+  const cb = lab.querySelector(".copy"); cb.addEventListener("click", () => copyText(cb, ed.value));
+  const sb = lab.querySelector(".copysol"); sb.addEventListener("click", () => copyText(sb, lab.querySelector(".sol code").textContent));
+}
+
+}
+</script>
+<script src="/assets/site.js" defer></script>
+</body></html>

@@ -1,0 +1,1134 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Beyond text · 7 · Diffusers in production: the brief-to-render playbook</title>
+<meta name="claude:search" content="Chapter 7 of a beginner course on audio, video and image generation: Hugging Face diffusers pipelines, schedulers and loaders, safetensors and pinned revisions, attention slicing and CPU offload, SDXL and its fp16 VAE bug, SD Turbo adversarial diffusion distillation, DiT and flow matching models, checkpoints versus LoRA versus textual inversion, prompt anatomy, DPM++ 2M Karras, seeds and reproducibility sidecars, inpainting and x4 upscaling. Render bill calculator and Python exercises.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* VOICE patient teacher, workbook density; simple words, deep content
+   IDEA a lab notebook: every idea is a drawing you can poke, then code you can run
+   PICTURE one live mechanism per chapter (agent loop stepper, router, memory scorer, supervisor)
+   COLOUR white ground, black ink, safety-yellow "you are here" accents, same as Python for AI
+   TYPE Hanken Grotesk + JetBrains Mono
+   LAYOUT nav strip, hero with the live picture, sticky section links, alternating bands */
+
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#1a1a19);--ink:light-dark(#141414,#ecebe6);--mut:light-dark(#5b5b57,#a9a8a1);--pl:light-dark(#d8d8d4,#2c2c2a);--pl2:light-dark(#efefec,#232321);--y:#ffe600;--yi:#141414;--ok:light-dark(#1e7a3c,#6ad08a);--bad:light-dark(#b3261e,#ff8a80);--line:light-dark(#c9c9c4,#3a3a37);--blue:light-dark(#1d4ed8,#8ab4ff)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Hanken Grotesk",system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(28px,4vw,56px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1100px;margin:0 auto}
+.alt{background:var(--pl2)}
+h1{font-size:clamp(34px,5vw,50px);line-height:1.05;letter-spacing:-.02em;margin:.1em 0 .2em;font-weight:700;text-wrap:balance}
+h2{font-size:clamp(24px,3vw,30px);line-height:1.15;letter-spacing:-.01em;margin:0 0 .5em;font-weight:700}
+h3{font-size:19px;margin:1.4em 0 .3em}
+p{margin:.5em 0;max-width:75ch}
+.meta{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;color:var(--mut);font-size:15px}
+code,pre,.mono{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:14px}
+pre{overflow-x:auto;background:var(--pl2);border:1px solid var(--line);border-radius:6px;padding:14px;line-height:1.5;margin:10px 0}
+.alt pre{background:var(--bg)}
+:not(pre)>code{background:var(--pl);padding:1px 5px;border-radius:3px;font-size:.9em;overflow-wrap:anywhere}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(320px,100%),1fr));gap:18px 36px}
+.jb{border-left:4px solid var(--y);background:var(--pl2);padding:10px 14px;margin:12px 0;border-radius:0 6px 6px 0}
+.alt .jb{background:var(--bg)}
+.trap{border-left:4px solid var(--bad);background:var(--pl2);padding:10px 14px;margin:12px 0;border-radius:0 6px 6px 0}
+.alt .trap{background:var(--bg)}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:700}
+td code{white-space:nowrap}
+a{color:inherit;text-decoration-thickness:1px;text-underline-offset:3px}
+ol,ul{padding-left:1.3em}li{margin:.3em 0}
+details{border:1px solid var(--line);border-radius:6px;padding:10px 14px;margin:8px 0;background:var(--bg)}
+summary{cursor:pointer;font-weight:500}
+.why{color:var(--mut);font-size:15px}
+.links{display:flex;flex-wrap:wrap;gap:10px;margin:14px 0}
+.links a{display:inline-block;padding:8px 14px;border:1px solid var(--ink);border-radius:6px;text-decoration:none;font-weight:500;min-height:44px;line-height:26px}
+.tocwrap{background:var(--bg);border-bottom:1px solid var(--line)}
+.toc{display:flex;gap:8px;overflow-x:auto;padding:8px max(5vw,16px)}.toc a{flex:none;padding:6px 12px;border:1px solid var(--line);border-radius:16px;text-decoration:none;font-size:14px}
+@media(min-width:900px){.tocwrap{position:sticky;top:0;z-index:5}}
+.tag{display:inline-block;font-size:12px;font-weight:700;padding:2px 8px;border-radius:10px;margin-left:6px;vertical-align:middle}
+.core{background:#141414;color:#ffe600}.stretch{background:#ffe600;color:#141414}.boss{background:#b3261e;color:#fff}
+:root[data-theme=dark] .core,.x{outline:1px solid #555}
+.lab{border:2px solid var(--ink);border-radius:8px;padding:14px 16px;margin:18px 0;background:var(--bg)}
+.lab h4{margin:0 0 6px;font-size:17px}
+.lab .mins{color:var(--mut);font-size:14px;font-weight:400}
+.ed{width:100%;min-height:220px;font:14px/1.5 "JetBrains Mono",monospace;padding:12px;border:1px solid var(--line);border-radius:6px;background:var(--pl2);color:var(--ink);tab-size:4;resize:vertical;white-space:pre;overflow:auto}
+.btns{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
+.btn{font:500 15px "Hanken Grotesk",sans-serif;padding:8px 14px;border:1px solid var(--ink);border-radius:6px;background:var(--bg);color:var(--ink);cursor:pointer;min-height:44px}
+.btn.pri{background:var(--ink);color:var(--bg)}
+.btn:focus-visible,.ed:focus-visible,a:focus-visible{outline:3px solid var(--y);outline-offset:2px}
+.out{margin:6px 0 0;min-height:0;white-space:pre-wrap;display:none}
+.out.show{display:block}.out.ok{border-color:var(--ok)}.out.err{border-color:var(--bad)}
+.fig{position:relative;border:1px solid var(--line);border-radius:8px;background:var(--bg);margin:14px 0;overflow:hidden}
+.alt .fig{background:var(--bg)}
+.fig svg{display:block;width:100%;height:auto}
+.fig svg text{font-family:"Hanken Grotesk",system-ui,sans-serif;fill:var(--ink)}
+.fig svg .mono{font-family:"JetBrains Mono",monospace}
+.cap{padding:8px 14px;border-top:1px solid var(--line);font-size:15px;color:var(--mut)}
+.stepper{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);gap:0}
+@media(max-width:700px){.stepper{grid-template-columns:1fr}}
+.codecol{padding:14px;border-right:1px solid var(--line);font:14px/1.9 "JetBrains Mono",monospace}
+.codecol div{padding:0 8px;border-radius:4px}
+.codecol div.now{background:var(--y);color:var(--yi)}
+.codecol div.done{color:var(--mut)}
+.ruler{display:flex;flex-wrap:wrap;gap:4px;margin:10px 0}
+.cell{width:44px;text-align:center;border:1px solid var(--line);border-radius:6px;padding:4px 0;font:14px "JetBrains Mono",monospace}
+.cell b{display:block;font-size:20px;line-height:1.4}
+.cell small{display:block;color:var(--mut);font-size:12px}
+.cell.on{background:var(--y);color:var(--yi);border-color:var(--yi)}
+.cell.on small{color:var(--yi)}
+.ctl{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin:10px 0}
+label{font-weight:500;display:block;margin-bottom:4px;font-size:15px}
+input[type=text]{width:100%;font:16px "JetBrains Mono",monospace;padding:10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink)}
+input[type=range]{width:100%;accent-color:var(--ink);height:28px}
+.res{font:18px "JetBrains Mono",monospace;padding:10px 14px;background:var(--ink);color:var(--bg);border-radius:6px;overflow-wrap:anywhere}
+.pace{display:grid;gap:6px;margin:14px 0}
+.pace div{display:grid;grid-template-columns:minmax(0,13em) minmax(0,1fr) 5.5em;gap:10px;align-items:center;font-size:15px}
+.pace i{display:block;height:14px;background:var(--ink);border-radius:3px}
+.pace i.s{background:var(--y);border:1px solid var(--yi)}
+.pace span:last-child{text-align:right;white-space:nowrap;color:var(--mut)}
+@media(max-width:600px){.pace div{grid-template-columns:minmax(0,1fr) 4.5em}.pace div i{grid-column:1/-1;grid-row:2}table{font-size:13px}th,td{padding:6px 4px}}
+.cmp{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.cmp pre{margin:0}
+.cmp h5{margin:0 0 4px;font-size:14px;color:var(--mut)}
+@media(max-width:600px){.cmp{grid-template-columns:1fr}}
+.c1{color:#c2410c}.c2{color:var(--blue)}.c3{color:#15803d}.c4{color:#9333ea}
+:root[data-theme=dark] .c1{color:#fb923c}:root[data-theme=dark] .c3{color:#4ade80}:root[data-theme=dark] .c4{color:#c084fc}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .c1{color:#fb923c}:root:not([data-theme=light]) .c3{color:#4ade80}:root:not([data-theme=light]) .c4{color:#c084fc}}
+.anat{font:clamp(15px,2.6vw,22px)/1.6 "JetBrains Mono",monospace;padding:16px;overflow-x:auto;white-space:nowrap}
+.pipe{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:10px 0}
+.stage{border:1px solid var(--line);border-radius:8px;padding:10px;min-height:96px;background:var(--pl2)}
+.stage b{display:block;font-size:14px}
+.stage .slot{font:13px "JetBrains Mono",monospace;margin-top:8px;min-height:22px;padding:2px 6px;border-radius:4px;transition:background .2s}
+.stage .slot.hot{background:var(--y);color:var(--yi)}
+.memrow{display:grid;grid-template-columns:8em minmax(0,1fr) 6em;gap:10px;align-items:center;font-size:15px;margin:4px 0}
+.memrow i{display:block;height:16px;border-radius:3px;background:var(--ink);transition:width .3s}
+.memrow span:last-child{text-align:right;white-space:nowrap}
+@media(max-width:600px){.pipe{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+.foot{font-family:"JetBrains Mono",monospace;font-size:15px;background:var(--ink);color:var(--bg);padding:12px 14px;border-radius:6px;overflow-wrap:anywhere}
+.status{font-size:14px;color:var(--mut);margin-left:4px;align-self:center}
+select.sel{width:100%;font:16px "Hanken Grotesk",sans-serif;padding:10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);min-height:44px}
+.gantt{display:grid;gap:6px;margin:12px 0}
+.grow{display:grid;grid-template-columns:4.5em minmax(0,1fr);gap:8px;align-items:center;font:13px "JetBrains Mono",monospace}
+.gtrack{position:relative;height:22px;background:var(--pl2);border-radius:4px}
+.gbar{position:absolute;top:2px;bottom:2px;background:var(--ink);border-radius:3px;transition:left .4s,width .4s}
+.gbar.q{background:transparent;border:1px dashed var(--mut)}
+.nums{display:grid;grid-template-columns:repeat(auto-fit,minmax(10em,1fr));gap:10px}
+.nums div{border:1px solid var(--line);border-radius:6px;padding:8px 12px}
+.nums b{display:block;font-size:clamp(22px,3vw,30px);line-height:1.1;white-space:nowrap}
+.nums span{color:var(--mut);font-size:14px}
+
+.bcrow{display:flex;flex-wrap:wrap;gap:18px;align-items:center;margin:14px 0}
+.bgrid{display:grid;gap:3px}
+.bgrid i{width:26px;height:26px;border-radius:4px;background:var(--ink);display:block}
+.bgrid i.v{background:transparent;border:2px dashed var(--mut)}
+.bgrid i.r{background:var(--y);border:1px solid var(--yi)}
+.bop{font:700 22px "JetBrains Mono",monospace}
+.blab{font:13px "JetBrains Mono",monospace;color:var(--mut);text-align:center;margin-top:4px}
+.axisdemo{padding:14px;display:flex;flex-wrap:wrap;gap:24px;align-items:center;font:15px "JetBrains Mono",monospace}
+.axisdemo table{width:auto;border-collapse:separate;border-spacing:4px}
+.axisdemo td{border:1px solid var(--line);border-radius:4px;text-align:center;min-width:36px;padding:6px}
+.axisdemo td.hl{background:var(--y);color:var(--yi)}
+.bars{display:grid;gap:5px;margin-top:12px}
+.bar{display:grid;grid-template-columns:7em minmax(0,1fr) 4.5em;gap:8px;align-items:center;font-size:15px}
+.bar i{display:block;height:18px;background:var(--ink);border-radius:3px;transition:width .2s}
+.bar.off i{background:var(--pl)}.bar.off{color:var(--mut)}
+.bar span:last-child{text-align:right;font-family:"JetBrains Mono",monospace;font-size:13px}
+.attgrid{display:grid;grid-template-columns:5.5em repeat(6,minmax(0,1fr));gap:3px;font-size:13px;max-width:560px}
+.attgrid div{aspect-ratio:1/1;border-radius:3px;display:flex;align-items:center;justify-content:center;font:11px "JetBrains Mono",monospace}
+.attgrid .lab2{aspect-ratio:auto;justify-content:flex-start;font:13px "Hanken Grotesk",sans-serif}
+.attgrid .top{aspect-ratio:auto;font:12px "Hanken Grotesk",sans-serif;overflow:hidden}
+
+.sac{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1.3fr) minmax(0,1fr);gap:12px;margin-top:12px}
+@media(max-width:700px){.sac{grid-template-columns:1fr}}
+.sac h5{margin:0 0 6px;font-size:14px;color:var(--mut)}
+.sac .col{border:1px solid var(--line);border-radius:8px;padding:8px;min-height:120px;background:var(--bg)}
+.rowc{display:grid;grid-template-columns:3em 1fr 4.5em;gap:6px;font:13px "JetBrains Mono",monospace;padding:3px 6px;border-radius:4px;margin:2px 0;transition:opacity .3s}
+.rowc span:last-child{text-align:right}
+.k-luna{background:color-mix(in srgb,var(--y) 70%,transparent)}.k-pro{background:color-mix(in srgb,var(--blue) 25%,transparent)}.k-mini{background:color-mix(in srgb,var(--ok) 25%,transparent)}
+.grp{border:1px dashed var(--line);border-radius:6px;padding:4px;margin:6px 0}
+.dim{opacity:.25}
+.jt table{font:13px "JetBrains Mono",monospace}.jt td,.jt th{padding:4px 8px}
+.jt tr.keep td{background:color-mix(in srgb,var(--y) 55%,transparent)}
+.jt td.na{color:var(--mut)}
+
+.fig svg .pb{fill:var(--ink);opacity:.75}
+.fig svg .mb{fill:var(--y);stroke:var(--yi);stroke-width:.5}
+.fig svg .pick{stroke:var(--bad);stroke-width:2}
+.fig svg .mu,.fig svg .truth{stroke:var(--bad);stroke-width:2}
+.fig svg .grid{stroke:var(--line);stroke-width:1}
+.fig svg .ciOk{stroke:var(--ink);stroke-width:2.2}.fig svg .ciBad{stroke:var(--bad);stroke-width:3}
+.fig svg .dotOk{fill:var(--ink)}.fig svg .dotBad{fill:var(--bad)}
+.rd{font-size:15px;padding:10px 14px;border-top:1px solid var(--line)}
+.bygrid{display:grid;grid-template-columns:repeat(40,1fr);gap:2px;padding:12px 14px}
+.bygrid i{display:block;aspect-ratio:1/1;border-radius:1px}
+.tp{background:var(--y);outline:1px solid var(--yi)}.fn{background:transparent;outline:2px solid var(--yi);outline-offset:-2px}
+.fp{background:var(--bad)}.tn{background:var(--pl)}
+:root[data-theme=dark] .fn{outline-color:var(--y)}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .fn{outline-color:var(--y)}}
+.kf{display:inline-block;width:12px;height:12px;vertical-align:-1px;border-radius:2px}
+.chips{display:flex;flex-wrap:wrap;gap:4px;padding:12px 14px 0}
+.chip{font:13px "JetBrains Mono",monospace;padding:3px 7px;border-radius:12px;border:1px solid var(--line)}
+.chip.A{background:var(--pl2)}.chip.B{background:var(--y);color:var(--yi);border-color:var(--yi)}
+.figs img{display:block;max-width:100%;height:auto;margin:8px 0;border:1px solid var(--line);border-radius:6px;background:#fff}
+.anat2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0}
+@media(max-width:700px){.anat2{grid-template-columns:1fr}}
+
+.fig svg .lvl{fill:none;stroke:var(--line);stroke-width:1.2}
+.fig svg .minpt{fill:var(--ok)}
+.fig svg .gdpath{fill:none;stroke:var(--bad);stroke-width:2}
+.fig svg .ball{fill:var(--y);stroke:var(--yi);stroke-width:2}
+.fig svg .startpt{fill:var(--ink)}
+.fig svg .grid0{stroke:var(--pl);stroke-width:1}
+.fig svg .tgrid{stroke:var(--blue);stroke-width:1;opacity:.45}
+.fig svg .usq{fill:color-mix(in srgb,var(--y) 60%,transparent);stroke:var(--yi);stroke-width:1}
+.fig svg .vu{stroke:#c2410c;stroke-width:3}.fig svg .vv{stroke:var(--blue);stroke-width:3}
+.fig svg .fu{fill:#c2410c}.fig svg .fv{fill:var(--blue)}
+.fig svg .hdl{fill:transparent;stroke:var(--mut);stroke-dasharray:3 3;cursor:grab;touch-action:none}
+.fig svg .proj{stroke:var(--ink);stroke-width:6;opacity:.5}.fig svg .projl{stroke:var(--mut);stroke-dasharray:4 4}
+.fig svg .curve{fill:none;stroke:var(--ink);stroke-width:2.5}
+.fig svg .tang{stroke:var(--ok);stroke-width:2.5}.fig svg .sec{stroke:var(--bad);stroke-width:2;stroke-dasharray:6 4}
+#gdSvg,#vecSvg{cursor:crosshair;touch-action:none}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0;align-items:start}
+@media(max-width:700px){.two{grid-template-columns:1fr}}
+.two .side{padding:14px;font-size:15px;border-left:1px solid var(--line)}
+@media(max-width:700px){.two .side{border-left:0;border-top:1px solid var(--line)}}
+.mut{color:var(--mut)}.cu{color:#c2410c;font-weight:700}.cv{color:var(--blue);font-weight:700}
+.pres{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.pres .btn{min-height:40px;padding:6px 10px}
+#cgSvg .nd rect{fill:var(--pl2);stroke:var(--ink);stroke-width:1.5}
+#cgSvg .nd.now rect{fill:var(--y);stroke:var(--yi)}
+#cgSvg .nd.now text{fill:var(--yi)}
+#cgSvg .gr{fill:var(--bad);font-weight:700}
+#cgSvg .hid{opacity:.12}
+#cgSvg .gr.hid{opacity:0}
+#cgSvg .edge{stroke:var(--mut);stroke-width:1.5;fill:none}
+.topnav{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between;padding:10px max(5vw,16px);border-bottom:1px solid var(--line);font-size:15px}
+.topnav a{text-decoration:none}.topnav a:hover{text-decoration:underline}
+.kid{border-left:4px solid var(--blue);background:var(--pl2);padding:10px 14px;margin:12px 0;border-radius:0 6px 6px 0}
+.net{border-left:4px solid #9333ea;background:var(--pl2);padding:10px 14px;margin:12px 0;border-radius:0 6px 6px 0}
+.prod{border-left:4px solid var(--ok);background:var(--pl2);padding:10px 14px;margin:12px 0;border-radius:0 6px 6px 0}
+.alt .kid,.alt .net,.alt .prod,.alt .recap,.alt .worked{background:var(--bg)}
+.kid>b:first-child,.net>b:first-child,.prod>b:first-child,.jb>b:first-child,.trap>b:first-child{display:block;font-size:14px;margin-bottom:2px}
+.worked{border:1px solid var(--line);border-radius:8px;padding:12px 16px;margin:14px 0;background:var(--pl2)}
+.worked h4{margin:0 0 6px;font-size:16px}
+.recap{border:2px solid var(--ink);border-radius:8px;padding:10px 16px;margin:20px 0 6px;background:var(--pl2)}
+.recap h4{margin:0 0 4px;font-size:15px}
+.recap ul{margin:4px 0}
+.src{font-size:14px;color:var(--mut);margin:6px 0 14px}
+.src b{color:var(--ink)}
+.vids li{margin:.5em 0}
+.quiz details summary{font-weight:500}
+.quiz details>div{padding-top:6px}
+.pillrow{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
+.pill{font:13px "JetBrains Mono",monospace;padding:4px 9px;border-radius:14px;border:1px solid var(--line);background:var(--bg)}
+.pill.on{background:var(--y);color:var(--yi);border-color:var(--yi)}
+.tok{display:inline-block;font:14px "JetBrains Mono",monospace;padding:2px 6px;margin:2px;border-radius:4px;border:1px solid var(--line);cursor:pointer;background:var(--bg)}
+.tok.sel{outline:3px solid var(--y)}
+.chunkview{font:14px/1.9 "JetBrains Mono",monospace;padding:12px 14px;white-space:pre-wrap;overflow-wrap:anywhere}
+.chunkview span{border-radius:3px;padding:1px 0}
+.k0{background:color-mix(in srgb,#2f6fde 25%,transparent)}.k1{background:color-mix(in srgb,#ffe600 55%,transparent)}.k2{background:color-mix(in srgb,#15803d 25%,transparent)}.k3{background:color-mix(in srgb,#c2410c 25%,transparent)}
+.ov{text-decoration:underline wavy var(--bad);text-underline-offset:4px}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(260px,100%),1fr));gap:12px;margin:14px 0}
+.cards>div{border:1px solid var(--line);border-radius:8px;padding:12px 14px;background:var(--bg)}
+.cards h5{margin:0 0 4px;font-size:15px}
+.cards p{font-size:15px;margin:.3em 0}
+textarea.box{width:100%;min-height:110px;font:15px/1.5 "JetBrains Mono",monospace;padding:10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink)}
+.meter{display:grid;grid-template-columns:minmax(0,11em) minmax(0,1fr) 4.5em;gap:8px;align-items:center;font-size:15px;margin:4px 0}
+.meter i{display:block;height:16px;background:var(--ink);border-radius:3px;transition:width .2s}
+.meter i.hot{background:var(--bad)}
+.meter span:last-child{text-align:right;font-family:"JetBrains Mono",monospace;font-size:13px}
+.chnav{display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between;margin-top:18px}
+.trace{font:14px/1.6 "JetBrains Mono",monospace;padding:12px 14px;max-height:360px;overflow:auto}
+.trace div{padding:3px 8px;border-radius:4px;margin:2px 0;border-left:4px solid var(--line);white-space:pre-wrap;overflow-wrap:anywhere}
+.trace .t-th{border-left-color:var(--blue)}.trace .t-act{border-left-color:#9333ea}.trace .t-obs{border-left-color:var(--ok)}.trace .t-ans{border-left-color:var(--ink);font-weight:700}.trace .t-err{border-left-color:var(--bad);color:var(--bad)}.trace .t-sys{border-left-color:var(--y)}
+.trace div.now{background:var(--y);color:var(--yi)}
+.kv{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;padding:10px 14px}
+.kv div{border:1px solid var(--line);border-radius:6px;padding:8px 10px;background:var(--pl2)}
+.kv b{display:block;font:700 20px "JetBrains Mono",monospace}
+.kv small{color:var(--mut);font-size:13px}
+.kv .bad b{color:var(--bad)}.kv .good b{color:var(--ok)}
+.flow{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:12px 14px}
+.flow span{font:13px "JetBrains Mono",monospace;padding:6px 10px;border:1px solid var(--line);border-radius:6px;background:var(--pl2)}
+.flow span.hot{background:var(--y);color:var(--yi);border-color:var(--yi)}
+.flow span.dead{opacity:.45;text-decoration:line-through}
+.flow i{font-style:normal;color:var(--mut)}
+.btnrow{display:flex;flex-wrap:wrap;gap:8px;padding:10px 14px}
+
+</style>
+</head>
+<body>
+<nav class="topnav"><a href="/media-ai/">Beyond text: audio, video and image generation · all chapters</a><span><a href="/media-ai/ch06/">← Ch 6</a> · Chapter 7 of 9 · <a href="/media-ai/ch08/">Ch 8 →</a></span></nav>
+<section class="band">
+ <div class="wrap">
+  <div class="meta"><span>Beyond text · Chapter 7 of 9</span><span>core path about 3 hours · everything about 6 hours</span><span>5 tested exercises</span></div>
+  <h1>Diffusers in production: the brief-to-render playbook</h1>
+  <p>Chapter 6 took the machine apart. This chapter runs it like a studio would: load models safely, pick the right engine for the job (SD 1.5, SDXL, Turbo or a 2026 flagship), give it a house style without retraining everything, turn every knob one at a time with numbers, make every render reproducible, and finish a real client ticket end to end. The running example is still Larkspur Staging, now with <b>Job #114</b>: remove luggage from a hotel photo, restage a dated room, and deliver a print-ready poster with an audit trail.</p>
+  <p class="src">Built from <b>Agentic AI 26 · Diffusion models best practices, Parts 5–9 and the wrap</b>: what diffusers is (models, schedulers, pipelines, loaders), the first-render levers, best-practice loading, the memory and speed toolbox, call-level features, Larkspur's deploy checklist, SDXL and its fp16 VAE bug, Turbo and ADD, the 2026 open-weights map, UNet → DiT and flow matching, checkpoints vs LoRA vs embeddings and the decision table, prompt anatomy, the 77-token window, step tiers, the scheduler cheat sheet, the fine print on seeds, Job #114 (inpainting, strength, x4 upscaling, sidecars) and the "three organs" wrap. Extra material added: a render bill model, LoRA parameter maths, a config linter, a reproducibility checker and the paste-back rule.</p>
+  <div class="fig" aria-label="Render bill calculator">
+   <div style="padding:14px 14px 0"><div class="ctl">
+    <div><label for="rbM">Model</label><select id="rbM" class="sel"><option value="sd15">SD 1.5 (×1, 512²)</option><option value="sdxl" selected>SDXL (×3, 1024²)</option><option value="sd-turbo">SD-Turbo (×1, 512²)</option><option value="sdxl-turbo">SDXL-Turbo (×3, 512²)</option></select></div>
+    <div><label for="rbS">Steps: <span id="rbSv"></span></label><input type="range" id="rbS" min="1" max="60" step="1" value="25"></div>
+    <div><label for="rbG">Guidance: <span id="rbGv"></span></label><input type="range" id="rbG" min="0" max="15" step="0.5" value="7"></div>
+    <div><label for="rbR">Side (px)</label><select id="rbR" class="sel"><option value="512">512</option><option value="768">768</option><option value="1024" selected>1024</option><option value="1536">1536</option><option value="1000">1000 (not ÷ 8)</option></select></div>
+    <div><label for="rbN">Images per month: <span id="rbNv"></span></label><input type="range" id="rbN" min="100" max="50000" step="100" value="2000"></div>
+    <div><label for="rbP">GPU $ per hour</label><select id="rbP" class="sel"><option value="0.5">0.50</option><option value="1.2" selected>1.20</option><option value="2.5">2.50</option><option value="4">4.00</option></select></div>
+   </div></div>
+   <div id="rbSvg" style="padding:6px 14px"></div>
+   <div class="kv" id="rbOut"></div>
+   <div class="rd" id="rbRead"></div>
+   <div class="cap">Cost of one render ≈ steps × UNet passes (2 with guidance above 1) × model size × image area. The model multipliers and 0.04 GPU-seconds per unit are rough, illustrative inputs; measure your own hardware and plug them into Exercise g2.</div>
+  </div>
+ </div>
+</section>
+<div class="tocwrap"><nav class="toc" aria-label="Sections"><a href="#p1">1 · Diffusers, properly</a><a href="#p2">2 · SDXL and Turbo</a><a href="#p3">3 · The 2026 map</a><a href="#p4">4 · House style</a><a href="#p5">5 · The playbook</a><a href="#p6">6 · Seeds and sidecars</a><a href="#p7">7 · Job #114</a><a href="#p8">8 · Three organs</a><a href="#vids">Videos</a><a href="#quiz">Quick check</a><a href="#lab">Lab</a></nav></div>
+
+<section class="band alt" id="p1"><div class="wrap">
+ <h2>1 · Diffusers, properly</h2>
+ <p>The 🤗 diffusers library is small: <b>two kinds of part, and one thing built out of them</b>.</p>
+<pre>diffusers
+├─ the PARTS
+│  ├─ models       things that HAVE weights: neural networks you call on a tensor
+│  │               UNet2DModel · UNet2DConditionModel · AutoencoderKL
+│  └─ schedulers   things with NO weights: a noise table and a formula
+│                  DDPMScheduler · DDIMScheduler · DPMSolverMultistepScheduler
+└─ the ASSEMBLY
+   └─ pipelines    model(s) + ONE scheduler + the for-loop, behind __call__
+      │            DDPMPipeline · StableDiffusionPipeline · …Img2Img · …XL · …Inpaint
+      └─ loaders   NOT a fourth kind of object: extra METHODS mixed into a pipeline
+                   .load_lora_weights · .load_textual_inversion · .from_single_file</pre>
+ <p>The one structural idea to hold on to: <b>a pipeline is a model plus a scheduler plus the loop that runs them</b>. Everything else is a question of <i>which</i> model and <i>which</i> scheduler.</p>
+ <div class="net"><b>.NET bridge</b>Models are your EF Core entities with state (the weights); schedulers are stateless static helpers; a pipeline is a service class composed by dependency injection with a single <code>Execute()</code>; loaders are extension methods that bolt new capabilities onto an existing instance.</div>
+ <h3>Every argument of the first render is a lever</h3>
+ <div class="scroll"><table class="stack"><thead><tr><th>Lever</th><th>Meaning</th><th>Where it's explained</th></tr></thead><tbody>
+  <tr><td><code>stable-diffusion-v1-5</code></td><td>which pre-trained model</td><td>Ch 6 §6, this chapter §2–3</td></tr>
+  <tr><td><code>torch_dtype</code> / <code>variant="fp16"</code></td><td>half-precision loading</td><td>below</td></tr>
+  <tr><td><code>prompt</code></td><td>the brief</td><td>§5</td></tr>
+  <tr><td><code>negative_prompt</code></td><td>the anti-brief</td><td>Ch 6 §7, §5</td></tr>
+  <tr><td><code>num_inference_steps</code></td><td>how many denoising steps</td><td>Ch 6 §5, §5</td></tr>
+  <tr><td><code>guidance_scale</code></td><td>how hard to obey the brief</td><td>Ch 6 §7, §5</td></tr>
+  <tr><td><code>generator</code> (seed)</td><td>reproducibility</td><td>§6</td></tr>
+ </tbody></table></div>
+ <h3>Best-practice loading, line by line</h3>
+<pre>StableDiffusionPipeline.from_pretrained(
+    "stable-diffusion-v1-5/stable-diffusion-v1-5",
+    torch_dtype=torch.float16,   # half the memory, about 2× speed on GPU/MPS; quality loss ≈ nil
+    variant="fp16",              # download the fp16 FILES (half the bytes on disk)
+    use_safetensors=True,        # tensors-only format: no pickle, no code execution on load
+    revision="&lt;sha&gt;",            # pin the exact weights, forever
+    safety_checker=None,         # a DECISION: skips a ~600 MB NSFW classifier; document it,
+)                                #   and keep it ON for user-facing products</pre>
+ <ul>
+  <li><b>Pin things.</b> Package versions, and for the "enterprise" tier, the model <b>revision</b>. The Hub resolves <code>main</code> to a commit sha; a pinned sha is byte-stable forever.</li>
+  <li><b><code>HF_HUB_OFFLINE=1</code> in production.</b> Deploys must not depend on a Hub outage, and model updates should be deliberate.</li>
+  <li><b><code>AutoPipelineForText2Image</code></b> reads the checkpoint's <code>model_index.json</code> and picks the right class: handy when a checkpoint might be SD, SDXL or something newer.</li>
+  <li><b>Never load <code>.ckpt</code> pickles from strangers.</b> safetensors exists because model files were an arbitrary-code-execution vector.</li>
+  <li><b>Components are reusable.</b> <code>AutoPipelineForImage2Image.from_pipe(pipe15)</code> re-wraps the same weight objects into another task's pipeline for <b>0 extra bytes</b>. The capstone does exactly this.</li>
+  <li><b>Schedulers swap for free</b>: <code>pipe.scheduler = SomeScheduler.from_config(pipe.scheduler.config)</code>. No download, no reload, no GPU transfer.</li>
+ </ul>
+ <h3>The memory and speed toolbox</h3>
+ <div class="scroll"><table class="stack"><thead><tr><th>Helper</th><th>What it does</th><th>When you need it</th></tr></thead><tbody>
+  <tr><td><code>pipe.enable_attention_slicing()</code></td><td>attention in chunks</td><td>Apple MPS under 64 GB; big resolutions</td></tr>
+  <tr><td><code>pipe.enable_vae_slicing()</code> / <code>enable_vae_tiling()</code></td><td>decode in chunks or tiles</td><td>large batches; 2K–4K decodes</td></tr>
+  <tr><td><code>pipe.enable_model_cpu_offload()</code></td><td>park idle components in system RAM</td><td>CUDA cards with 6–12 GB VRAM</td></tr>
+  <tr><td><code>pipe.enable_sequential_cpu_offload()</code></td><td>extreme offload, slow</td><td>4 GB VRAM emergencies</td></tr>
+  <tr><td><code>torch.compile(pipe.unet)</code></td><td>kernel fusion, about 5–50% faster</td><td>CUDA, long-running services</td></tr>
+  <tr><td>fp16 / bf16 dtypes</td><td>half memory, about 2× speed</td><td>everywhere it doesn't produce NaNs (see §2)</td></tr>
+ </tbody></table></div>
+ <p>A 128 GB Mac needs none of them; an 8 GB laptop needs half the table. The skill is knowing they're <b>one line each</b>, so hardware problems stay config problems. Exercise g1 turns this table into a function.</p>
+ <p>Two call-level features people discover months too late:</p>
+ <ul>
+  <li><b><code>num_images_per_prompt=N</code> with a list of N generators</b> renders N images in one batched pass, each with its own seed: a contact sheet in one call.</li>
+  <li><b><code>callback_on_step_end=fn</code></b> fires after every <code>scheduler.step()</code>: the official hook into the loop. Live previews, early abort (<code>pipe._interrupt = True</code>) or edits to the latents mid-walk.</li>
+ </ul>
+ <div class="prod"><b>Larkspur's deploy checklist</b>Pin package versions and model revisions · safetensors only · <code>HF_HUB_OFFLINE=1</code> after warm-up · decide <code>safety_checker</code> deliberately · log every render's params (the sidecar, §6) · budget steps per product tier · watermark and disclose per market rules.</div>
+ <div class="recap"><h4>Recap</h4><ul><li>Pipeline = model(s) + scheduler + loop.</li><li>Load with fp16, safetensors, a pinned revision, offline mode.</li><li>Memory problems are one-line config changes.</li></ul></div>
+</div></section>
+
+<section class="band" id="p2"><div class="wrap">
+ <h2>2 · The flagships: SDXL and Turbo</h2>
+ <p>SD 1.5 (2022) is the teaching skeleton: small, open, hackable. Larkspur's deliverables ship on bigger engines. <b>SDXL (2023)</b> is the same anatomy from Chapter 6, upgraded where it hurt:</p>
+ <div class="scroll"><table class="stack"><thead><tr><th></th><th>SD 1.5</th><th>SDXL base</th></tr></thead><tbody>
+  <tr><td>UNet</td><td>860M</td><td><b>2.6B</b></td></tr>
+  <tr><td>Text encoders</td><td>1 × CLIP-L (123M)</td><td><b>CLIP-L + OpenCLIP-bigG</b> (about 1.7B in total): a richer reading of the brief</td></tr>
+  <tr><td>Native canvas</td><td>512²</td><td><b>1024²</b></td></tr>
+  <tr><td>Extra conditioning</td><td>none</td><td>micro-conditioning on original size, crop and target size (fewer awkward crops)</td></tr>
+  <tr><td>Famous gotcha</td><td>none</td><td>fp16 VAE NaNs → <b>solid black images</b></td></tr>
+ </tbody></table></div>
+ <div class="trap"><b>War story: the black images</b>The original SDXL VAE overflows in fp16, a number becomes NaN ("not a number"), and the decoded image is solid black. The community fix, <code>madebyollin/sdxl-vae-fp16-fix</code>, is a drop-in replacement VAE, installed by passing <code>vae=AutoencoderKL.from_pretrained("madebyollin/sdxl-vae-fp16-fix", torch_dtype=torch.float16)</code> to <code>from_pretrained</code>. Pipelines are assemblies; components swap.</div>
+ <p>SDXL also accepts a second brief, <code>prompt_2</code>, which feeds the big OpenCLIP encoder separately (terse tags for one, flowing art direction for the other). Pass only <code>prompt</code> and both encoders get the same text.</p>
+ <h3>Turbo models: one step</h3>
+ <p><b>SD-Turbo and SDXL-Turbo (2023)</b> are <b>distilled</b>: a student is trained to reproduce in <i>one</i> step what the 25-step teacher makes. Two networks supervise it: the teacher's output, and a <b>discriminator</b>, a classifier trained alongside whose only job is to say "real photo or generated?". The technique is <b>ADD</b>, adversarial diffusion distillation.</p>
+ <ul>
+  <li><code>num_inference_steps=1</code>: the walk is one stop long.</li>
+  <li><code>guidance_scale=0.0</code>: <b>CFG is off</b>. Obedience was baked into the student, and CFG's second UNet pass would double the cost of a model whose whole selling point is cost.</li>
+ </ul>
+ <div class="worked"><h4>Worked example: Turbo vs SDXL proof (Exercise g2)</h4>
+ <ol>
+  <li>SDXL proof: 25 steps × 2 passes = 50 UNet calls; × 3 (bigger UNet) × 4 (1024² is 4× the area of 512²) = <b>600 units</b>.</li>
+  <li>SD-Turbo thumbnail: 1 step × 1 pass × 1 × 1 = <b>1 unit</b>.</li>
+  <li>That's 600× cheaper per image. Turbo gives 512 px, less prompt nuance and occasional mush: perfect for live sales-call thumbnails, never for a final render.</li>
+ </ol></div>
+ <div class="recap"><h4>Recap</h4><ul><li>SDXL: 2.6B UNet, two text encoders, 1024² native.</li><li>Black images in fp16 → swap in the fixed VAE.</li><li>Turbo: 1 step, guidance 0, for previews.</li></ul></div>
+</div></section>
+
+<section class="band alt" id="p3"><div class="wrap">
+ <h2>3 · The 2026 open-weights map</h2>
+ <p>What Larkspur evaluates this quarter. Asterisk = gated on Hugging Face and/or restricted terms: legal review before commercial use.</p>
+ <div class="scroll"><table class="stack"><thead><tr><th>Model</th><th>Year</th><th>Core generator</th><th>Text encoders</th><th>Licence</th><th>Runs on</th><th>Verdict for Larkspur</th></tr></thead><tbody>
+  <tr><td>SD 1.5</td><td>2022</td><td>0.86B UNet</td><td>CLIP-L</td><td>OpenRAIL-M</td><td>any laptop</td><td>iteration and teaching</td></tr>
+  <tr><td>SDXL</td><td>2023</td><td>2.6B UNet</td><td>2 × CLIP</td><td>OpenRAIL++</td><td>8 GB+ GPU or Mac</td><td><b>today's workhorse</b></td></tr>
+  <tr><td>SD 3.5 Medium / Large</td><td>2024</td><td>2.5B / 8B <b>MMDiT</b></td><td>2 × CLIP + <b>T5-XXL</b></td><td>Stability Community*</td><td>10–24 GB</td><td>text-in-image, gated</td></tr>
+  <tr><td>FLUX.1 schnell / dev</td><td>2024</td><td>12B rectified-flow DiT</td><td>CLIP + T5</td><td>Apache / non-commercial*</td><td>24 GB (less if quantized)</td><td>quality ceiling, licence care</td></tr>
+  <tr><td>FLUX.2 dev / Klein</td><td>2025</td><td><b>32B</b> rectified flow (Klein: 9B / 4B)</td><td>VLM-based</td><td>non-commercial* / Apache VAE</td><td>24 GB+ quantized</td><td>multi-reference editing</td></tr>
+  <tr><td>Qwen-Image</td><td>2025</td><td>20B MMDiT</td><td>Qwen2.5-VL</td><td><b>Apache 2.0</b></td><td>24 GB+</td><td>best open text rendering</td></tr>
+  <tr><td>HunyuanImage 3.0</td><td>2025</td><td>about 80B MoE</td><td>built-in LLM</td><td>community*</td><td>multi-GPU</td><td>watch, not adopt</td></tr>
+  <tr><td>Sana</td><td>2024–25</td><td>0.6–4.8B linear DiT</td><td>small LLM</td><td>non-commercial*</td><td>8 GB laptop</td><td>speed experiments</td></tr>
+ </tbody></table></div>
+ <h3>Two architecture shifts to have opinions about</h3>
+ <ol>
+  <li><b>UNet → DiT / MMDiT.</b> The new flagships replace the convolutional UNet with transformer blocks over latent <b>patches</b> (exactly the patch idea from Chapter 5). In MMDiT ("multi-modal DiT"), image tokens and text tokens attend to each other jointly instead of through one-way cross-attention. It scales better, and text inside images finally works. Latents, schedulers, CFG and LoRA all carry over unchanged.</li>
+  <li><b>DDPM-style noise → flow matching.</b> Instead of predicting noise along a curved schedule, these models predict a <b>velocity</b>: the direction from noise to image along a straight path. Same contract as Chapter 6 ("predict the correction"), straighter route, fewer steps. DDIM was the first step down that road.</li>
+ </ol>
+ <div class="kid"><b>Like you're ten</b>Old models walked home from school along a curvy street, checking the map at every corner. Flow-matching models learned the straight-line shortcut across the park, so they need fewer map checks (steps) to get home.</div>
+ <p><b>Why still learn on SD 1.5 and SDXL?</b> Fully open, fits any hardware, and the concepts are the durable part. Swap the generator; keep the mental model.</p>
+ <div class="recap"><h4>Recap</h4><ul><li>Check the licence column before the quality column.</li><li>DiT/MMDiT replace the UNet; flow matching replaces noise prediction.</li><li>Everything else you learned carries over.</li></ul></div>
+</div></section>
+
+<section class="band" id="p4"><div class="wrap">
+ <h2>4 · House style: checkpoints, LoRA and embeddings</h2>
+ <p>New client requirement: <i>"Every Larkspur render should feel like Larkspur."</i> Prompting alone drifts. The ecosystem's answer comes in three sizes:</p>
+<pre> CHECKPOINT  (~2–7 GB)     every weight re-baked          a different ARTIST
+ LORA        (~20–300 MB)  low-rank nudge on attention    a STYLE the artist can wear
+ EMBEDDING   (~4–100 KB)   one new word for CLIP          a WORD in the artist's vocabulary</pre>
+ <h3>Checkpoints</h3>
+ <p>The notebook loads <b>DreamShaper 8</b>, a popular community full checkpoint: SD 1.5's exact architecture with retrained taste. It ships as a single <code>.safetensors</code> file (the Civitai convention), so it needs the third loading grammar: <code>StableDiffusionPipeline.from_single_file(path)</code>. Same prompt, same seed, same scheduler: a different photographer showed up.</p>
+ <ul>
+  <li><b>safetensors or walk away.</b> The old <code>.ckpt</code> format is a Python pickle: arbitrary code execution on load. Community files are where this bites.</li>
+  <li><b>"pruned" / "EMA-only"</b> = slimmed for inference. Training keeps a smoothed (EMA, exponential moving average) copy of the weights alongside the live ones; to render you only need one set.</li>
+  <li>Checkpoints are heavy to store, slow to swap, and they fork your quality baseline. Treat a checkpoint change like a <b>vendor</b> change.</li>
+ </ul>
+ <h3>LoRA in one picture</h3>
+<pre>frozen weight W (d × d)                      W is never modified
+learned:  A (d × r) · B (r × d),  r ≈ 8–64   you train a few % as many parameters
+effective weight  W' = W + α · (A · B)       α = a "scale" knob you set at RUNTIME
+injected into the UNet's attention layers    ← where style and composition live</pre>
+ <div class="worked"><h4>Worked example: how small is a LoRA? (Exercise g3)</h4>
+ <ol>
+  <li>One attention matrix in SD 1.5 is about 768 × 768 = <b>589,824</b> numbers.</li>
+  <li>A rank-8 LoRA adds A (768 × 8) + B (8 × 768) = 6,144 + 6,144 = <b>12,288</b> numbers.</li>
+  <li>12,288 ÷ 589,824 = <b>2.08%</b> of that layer.</li>
+  <li>A LoRA on 140 such matrices at rank 16, stored in fp16 (2 bytes): 140 × 2 × 768 × 16 × 2 = 6,881,280 bytes ≈ <b>6.9 MB</b>. Compare with a 2 GB checkpoint: about 300× smaller.</li>
+  <li>The change A·B has rank at most r. That's the "low-rank" in LoRA: a nudge along a few directions, not a rewrite.</li>
+ </ol></div>
+ <p>Faders, not paint. A LoRA is megabytes, <b>hot-swappable per request</b>, stackable, and trainable on 20–50 house images in under an hour on one GPU.</p>
+ <h3>Textual inversion (embeddings)</h3>
+ <p>Smallest of all: teach CLIP a <b>new word</b>. No UNet changes: gradient descent tunes a single 768-number token vector until it summons a concept. 768 numbers × 4 bytes = <b>3,072 bytes</b>, about 3 KB (the notebook says "about 4 KB" once file headers are counted). <code>pipe.load_textual_inversion(...)</code> adds one token to the tokenizer and one row to the text encoder's embedding table. It works only because the UNet re-reads the brief at every step. The same trick pointed backwards gives <b>negative embeddings</b> (like <code>EasyNegative</code>): "everything that looks amateur" packed into one word for <code>negative_prompt</code>.</p>
+ <h3>The house-style decision table</h3>
+ <div class="scroll"><table class="stack"><thead><tr><th></th><th>Full fine-tune</th><th>Checkpoint (someone's fine-tune)</th><th>DreamBooth</th><th>LoRA</th><th>Embedding (TI)</th></tr></thead><tbody>
+  <tr><td>Size</td><td>GBs</td><td>GBs</td><td>GBs (or LoRA-ized)</td><td><b>MBs</b></td><td><b>KBs</b></td></tr>
+  <tr><td>Training data</td><td>10k+ images</td><td>n/a (download)</td><td>3–20 images</td><td>20–200 images</td><td>3–10 images</td></tr>
+  <tr><td>Training cost</td><td>$$$$</td><td>free</td><td>$</td><td><b>$</b></td><td>¢</td></tr>
+  <tr><td>New subject</td><td>✓</td><td>no</td><td>✓✓ (identity)</td><td>✓</td><td>weak</td></tr>
+  <tr><td>New style</td><td>✓</td><td>✓</td><td>✓</td><td>✓✓</td><td>✓ (soft)</td></tr>
+  <tr><td>Hot-swap per request</td><td>✗</td><td>✗ (reload GBs)</td><td>✗</td><td><b>✓ (and compose)</b></td><td>✓</td></tr>
+  <tr><td>Larkspur uses it for…</td><td>never (yet)</td><td>base engine choice</td><td>a client's furniture line</td><td><b>house style</b></td><td>negatives, quick motifs</td></tr>
+ </tbody></table></div>
+ <p>Rule of thumb: <b>as much as possible in the prompt; a LoRA when the prompt stops being enough; a checkpoint when you're changing artists, not styles.</b> Chapter 9 goes deep on DreamBooth and identity.</p>
+ <div class="net"><b>.NET bridge</b>Checkpoint = a different NuGet package major version (a fork). LoRA = a decorator wrapped around one interface at runtime, swappable per request. Textual inversion = adding one entry to a resource dictionary that the existing code already knows how to look up.</div>
+ <div class="recap"><h4>Recap</h4><ul><li>GB checkpoint, MB LoRA, KB embedding.</li><li>LoRA: W' = W + α·A·B, a few percent of the parameters.</li><li>Prompt first, then LoRA, then checkpoint.</li></ul></div>
+</div></section>
+
+<section class="band alt" id="p5"><div class="wrap">
+ <h2>5 · The brief-to-render playbook (all the knobs, measured)</h2>
+ <p>Larkspur's SOP, the checklist a new hire runs on every job. Method discipline: <b>one brief, one seed, move ONE dial at a time</b>. Dials in order: the prompt → negatives → guidance → steps → the scheduler (one swap, not a sweep) → seed policy.</p>
+ <h3>Prompt anatomy: subject → style → lighting → camera → quality</h3>
+<pre>brief_114 = {
+    "subject":  "master bedroom with a low platform bed and two nightstands",
+    "style":    "japandi, warm minimalism, natural oak and cream linen",
+    "lighting": "soft morning light through sheer curtains",
+    "camera":   "wide angle interior editorial photograph, eye level",
+    "quality":  "high detail, professional color grading",
+}
+NEG_HOUSE = "cluttered, oversaturated, cartoon, illustration, blurry, watermark, text, deformed"</pre>
+ <ul>
+  <li>CLIP reads a prompt more like a <b>bag of concepts</b> than a sentence: presence beats grammar, and earlier tokens carry slightly more weight. Hence comma-separated clauses, subject first.</li>
+  <li><b>Photography vocabulary is control vocabulary.</b> "editorial photograph", "eye level", "soft morning light" activate coherent bundles from the training captions. In interior work, the lighting clause is the highest-leverage line.</li>
+  <li><b>Skip incantations.</b> "8k masterpiece best quality" is folklore from other models' training data. Test tags on <i>your</i> model before adopting them.</li>
+  <li><b>Prompts are assets.</b> Version brief templates like code. Exercise g4 builds <code>build_prompt</code>.</li>
+  <li><b>The 77-token window</b> (Chapter 6): CLIP reads 75 prompt tokens; the rest are silently dropped. The notebook proves it with the tokenizer's <code>truncation=True, max_length=77</code>.</li>
+ </ul>
+ <p>In the notebook, the lazy brief "a nice bedroom" and the structured brief, same seed 114, produce visibly different quality: structure is the cheapest improvement you'll ever make.</p>
+ <h3>Guidance and steps</h3>
+ <p>Guidance 6–8 is the working range (Chapter 6 §7). For steps, read the strip like an accountant: <b>4 steps is mush, 20–30 is the plateau</b> with a modern scheduler, and 50 pays double for a rounding-error improvement. Larkspur's tiers:</p>
+ <div class="scroll"><table class="stack"><thead><tr><th>Tier</th><th>Steps</th><th>Used for</th></tr></thead><tbody>
+  <tr><td>thumbnail</td><td>12</td><td>sales-call previews (or Turbo at 1 step)</td></tr>
+  <tr><td>proof</td><td>25</td><td>client proofs</td></tr>
+  <tr><td>print</td><td>40+</td><td>final print only</td></tr>
+ </tbody></table></div>
+ <h3>The scheduler cheat sheet (SD 1.5 and SDXL alike)</h3>
+ <div class="scroll"><table class="stack"><thead><tr><th>Scheduler</th><th>Family</th><th>Character</th><th>Grab it when</th></tr></thead><tbody>
+  <tr><td>PNDM</td><td>legacy</td><td>the 2022 shipping default; fine, dated</td><td>never on purpose</td></tr>
+  <tr><td>DDIM</td><td>deterministic</td><td>the original fast walk; clean, slightly soft</td><td>interpolations, papers</td></tr>
+  <tr><td>Euler</td><td>deterministic</td><td>crisp, reliable, simple</td><td>good default #2</td></tr>
+  <tr><td>Euler <b>a</b>ncestral</td><td><b>stochastic</b></td><td>re-injects noise each step: more creative variance; changing steps changes the image</td><td>exploration</td></tr>
+  <tr><td><b>DPM++ 2M Karras</b></td><td>deterministic</td><td>best quality at ≤ 25 steps; the community favourite</td><td><b>house default</b></td></tr>
+  <tr><td>UniPC</td><td>deterministic, fast</td><td>5–10 step specialist</td><td>speed experiments</td></tr>
+ </tbody></table></div>
+ <div class="trap"><b>Trap: ancestral samplers and "same seed"</b>An ancestral (or SDE) sampler draws fresh random numbers at every step, like DDPM. "Same seed" only reproduces if <i>every other setting</i> matches too, including the step count. Teams get bitten when someone changes 25 → 30 steps and the composition changes completely.</div>
+ <div class="worked"><h4>Worked example: the condensed playbook as numbers</h4>
+ <ol>
+  <li>Structured prompt + curated negative.</li>
+  <li>Guidance 7 → 2 UNet passes per step.</li>
+  <li>25 steps of DPM++ 2M Karras → 50 UNet calls.</li>
+  <li>A contact sheet of 4 seeds in one batched call (4 generators) → 200 UNet calls of work, one round-trip.</li>
+  <li>Sidecar everything (next section).</li>
+ </ol></div>
+ <div class="recap"><h4>Recap</h4><ul><li>Subject → style → lighting → camera → quality.</li><li>Guidance 6–8, 25 steps of DPM++ 2M Karras.</li><li>Ancestral samplers break "same seed" when anything changes.</li></ul></div>
+</div></section>
+
+<section class="band" id="p6"><div class="wrap">
+ <h2>6 · Seeds, sidecars and the fine print on reproducibility</h2>
+ <p>A seed pins the <b>starting noise</b>. The image is a function of everything:</p>
+<pre>image = f(noise(seed), prompt, negative, steps, guidance, scheduler, model, revision, width, height)</pre>
+ <p>Change any input and the guarantee is gone, which is why the sidecar stores all of them plus library versions:</p>
+<pre>def save_out(img, name, **params):
+    img.save(OUT / f"{name}.png")
+    (OUT / f"{name}.json").write_text(json.dumps({**params, "versions": VERSIONS}, indent=2))
+    return img</pre>
+ <ul>
+  <li><b>Bit-identity holds on the same device class with the same versions.</b> CUDA vs MPS vs CPU, or a diffusers/torch upgrade, can shift pixels subtly (same scene, different grain). So Larkspur archives the sidecar <i>and</i> the PNG: the params to regenerate, the pixels as ground truth.</li>
+  <li><b>Generators live on the CPU</b> even when the model runs on a GPU: <code>torch.Generator("cpu").manual_seed(114)</code>. Each device has its own random-number generator, so seed 114 on <code>cpu</code> and on <code>mps</code> are different numbers. CPU is the most portable, and it's the documented pattern for Apple silicon.</li>
+  <li>Galleries like Civitai share seed + params for the same reason: it's the community's version of the sidecar habit.</li>
+ </ul>
+ <div class="kid"><b>Like you're ten</b>A seed is the page number in a giant book of random scribbles. If you and your friend open the same page and follow the same recipe card exactly, you draw the same picture. Change one word on the recipe card, or use a different edition of the book (another device or version), and the pictures drift apart.</div>
+ <p>Exercise g4 builds the check that answers "should these two renders match?": <i>different inputs</i>, <i>pixels may shift</i> (same inputs, different device or versions) or <i>bit-identical</i>.</p>
+ <div class="net"><b>.NET bridge</b>A sidecar is a lock file plus a build manifest: <code>packages.lock.json</code> pins versions, and the JSON pins every argument. Reproducible builds need both, plus the same SDK, which is the "same device class" rule.</div>
+ <div class="recap"><h4>Recap</h4><ul><li>Seed pins noise, not the image.</li><li>Store params + versions + the PNG.</li><li>CPU generators for portable seeds.</li></ul></div>
+</div></section>
+
+<section class="band alt" id="p7"><div class="wrap">
+ <h2>7 · Capstone: Job #114, end to end</h2>
+ <p>The ticket from the account manager:</p>
+ <div class="worked"><h4>Job #114: Hillside Suites (boutique hotel)</h4>
+ <ol>
+  <li>The photographer left <b>luggage in the fireplace shot</b> (room B): remove it.</li>
+  <li>Room A photographs <i>dated</i>. Restage toward the approved <b>warm Japandi</b> concept (seed 115), keeping the room's geometry.</li>
+  <li>Deliver a <b>print-ready detail</b> for the lobby poster.</li>
+  <li>Package: before/after contact sheet + the params sidecar (their brand team re-orders).</li>
+ </ol>
+ <p>Photos: real rooms from Wikimedia Commons (A © Tess Mattew, CC BY-SA 4.0; B © jjmusgrove, CC BY 2.0).</p></div>
+ <h3>Task 1: inpainting, and the mask is scope</h3>
+ <p>The one new pipeline is <b>inpainting</b>: SD 1.5's sibling checkpoint, fine-tuned for masked edits. Its UNet reads <b>9 input channels</b> instead of 4: the noisy latent (4) + the mask (1) + the masked photo's latent (4). In plain English: "dream only inside the hole, and agree with everything outside it." The call takes <code>image</code> and <code>mask_image</code> (white = repaint, black = keep).</p>
+ <div class="trap"><b>Gotcha: the model dreams to the edge of its scope</b>The notebook's first attempt uses a lazy rectangle that spills over the TV cabinet, with a prompt saying "fireplace hearth". The model, perfectly reasonably, turns the television into a fireplace. Inside the mask, <i>anything the prompt suggests can happen anywhere the mask allows</i>.</div>
+ <p>Fix both halves of the contract:</p>
+ <ul>
+  <li><b>Mask hygiene.</b> Cover all the luggage (including the purse the first mask missed) with a margin, and <i>nothing you love</i>. In production the mask comes from a segmentation model (SAM, or the ones in Chapter 8) or a human lasso, feathered at the edges.</li>
+  <li><b>Prompt the replacement, not the removal.</b> Describe what should <i>be</i> there ("stone fireplace with black metal fire screen, empty hearth, clean bench seat") and park the removals in the negative ("fire, flames, smoke, luggage, bags, backpack, clutter"). The model paints nouns, not absences.</li>
+ </ul>
+ <p>Two honest observations: the model kept a <b>warm glow in the firebox</b> despite the negative, because the surrounding tungsten lighting is strong evidence and the model votes with the evidence; Larkspur accepts it as a staging upgrade. And everything outside the mask is meant to be untouched. In practice the VAE round trip shifts outside pixels very slightly, so production code <b>pastes the original back</b> outside the mask (Exercise g5). Then when legal asks "what did the AI change?", the mask <i>is</i> the answer. Archive it in the sidecar.</p>
+ <h3>Task 2: img2img, where strength is the forward process in a suit</h3>
+ <p><code>strength=0.55</code> means "noise the photo 55% of the way to static (t ≈ 0.55 × 1,000 = 550), then denoise back with the new brief". It's Chapter 6's one-line formula used as a product feature.</p>
+ <div class="worked"><h4>Worked example: the strength ladder (Exercise g5)</h4>
+ <ol>
+  <li>30 steps at strength 0.55: diffusers runs int(30 × 0.55) = int(16.5) = <b>16</b> denoising steps, starting from t ≈ 550.</li>
+  <li><b>0.3</b> → same furniture, new mood (safe for listings: geometry is evidence).</li>
+  <li><b>0.55</b> → new furnishings, same bones: the virtual-staging sweet spot. The account manager picks this one.</li>
+  <li><b>0.75+</b> → the photo becomes a suggestion: concept-board territory.</li>
+ </ol></div>
+ <p>The restage reuses the loaded SD 1.5 weights through <code>AutoPipelineForImage2Image.from_pipe(pipe15)</code>: zero extra memory.</p>
+ <h3>Task 3: the poster, and when not to use generative upscaling</h3>
+ <p><code>stabilityai/stable-diffusion-x4-upscaler</code> is a <b>conditioned</b> diffusion model: Chapter 6's machinery with the low-resolution image riding along as conditioning while noise turns into detail. It takes both a prompt (what kind of detail to invent) and an image.</p>
+ <div class="worked"><h4>Worked example: how big is the poster?</h4>
+ <ol>
+  <li>Crop 384 × 288 around the bed.</li>
+  <li>×4 per side → 1,536 × 1,152 pixels (16× the pixels, and slow).</li>
+  <li>At 300 dpi print quality: 1,536 ÷ 300 = <b>5.1</b> by 1,152 ÷ 300 = <b>3.8</b> inches.</li>
+ </ol></div>
+ <div class="prod"><b>Larkspur policy</b>Generative super-resolution <b>invents plausible texture</b>: perfect for fabric and wood, a liability for faces, logos and text. Generative SR for materials; classical upscalers for anything that is <i>evidence</i>.</div>
+ <h3>Task 4: the deliverable</h3>
+ <p>A proof sheet titled "virtually staged imagery", written to disk, plus a sidecar per asset: task, model, mask rectangle (the audit trail), prompt, negative, steps, guidance, seed, strength and versions.</p>
+ <div class="recap"><h4>Recap</h4><ul><li>Inpaint: 9 channels; the mask is scope; prompt the replacement.</li><li>Strength 0.55 = start at t ≈ 550, run 55% of the steps.</li><li>Generative upscaling for materials, never for evidence.</li></ul></div>
+</div></section>
+
+<section class="band" id="p8"><div class="wrap">
+ <h2>8 · What you actually learned: the three organs</h2>
+ <div class="scroll"><table class="stack"><thead><tr><th>Moment in the job</th><th>The concept behind it</th></tr></thead><tbody>
+  <tr><td>none of it was magic</td><td>one network predicting noise, mse(ε̂, ε)</td></tr>
+  <tr><td>"remove the luggage" worked at all</td><td>masked latents + the 9-channel inpaint UNet</td></tr>
+  <tr><td>strength 0.55 felt predictable</td><td>the forward process and its schedule</td></tr>
+  <tr><td>25–30 steps, DPM++ Karras, no debate</td><td>sampling economics and the scheduler choice</td></tr>
+  <tr><td>the prompt steered composition, not just style</td><td>cross-attention + CFG</td></tr>
+  <tr><td>seed 115 re-rendered the approved look</td><td>determinism + sidecars</td></tr>
+  <tr><td>the poster detail was affordable</td><td>latent diffusion (and its limits → x4 SR)</td></tr>
+  <tr><td>a laptop did all of it</td><td>fp16 loading, component reuse, memory hygiene</td></tr>
+  <tr><td>"make it feel like Larkspur" has three answers</td><td>checkpoint / LoRA / embedding</td></tr>
+  <tr><td>the client trusts the pixels</td><td>disclosure, licences, provenance</td></tr>
+ </tbody></table></div>
+<pre>a COMPRESSOR   (VAE)              makes the room small enough to work in
+a DENOISER     (UNet / DiT)       the only part that learned anything about images
+a READER       (CLIP / T5 / VLM)  turns your words into something the denoiser can attend to
+              + a SCHEDULER, which has no weights and decides the route</pre>
+ <p>Every model in this chapter (SD 1.5, SDXL, Turbo, the inpainter, the upscaler) is some arrangement of those three organs. The 2026 flagships swap organs (a transformer for the UNet, flow matching for noise, a VLM for CLIP), but the assembly is the one you took apart in Chapter 6.</p>
+ <div class="prod"><b>Production lens</b>Credits and licences travel with the work: LSUN Bedrooms (Yu et al. 2015), client photos under CC BY-SA 4.0 and CC BY 2.0, SD 1.5 and inpainting (CreativeML OpenRAIL-M), SDXL (OpenRAIL++), SD-Turbo (Stability AI licence), DreamShaper (Lykon). <i>All AI-modified listing imagery must be disclosed as virtually staged.</i></div>
+</div></section>
+
+<section class="band alt" id="vids"><div class="wrap">
+ <h2>Videos and reading</h2>
+ <ul class="vids">
+  <li><a href="https://huggingface.co/docs/diffusers/quicktour">diffusers docs · Quickstart</a>: models, schedulers and pipelines in a few lines, the same layering as Section 1.</li>
+  <li><a href="https://huggingface.co/docs/diffusers/using-diffusers/loading">diffusers docs · Load pipelines</a>: variants, revisions, safetensors, swapping components and schedulers.</li>
+  <li><a href="https://huggingface.co/docs/diffusers/stable_diffusion">diffusers docs · Basic performance</a>: fp16, schedulers, memory and speed levers, measured.</li>
+  <li><a href="https://huggingface.co/learn/diffusion-course/unit3/1">Hugging Face diffusion course · Unit 3: Stable Diffusion</a>: guidance, img2img and inpainting in Colab.</li>
+  <li>Papers in reading order: <a href="https://arxiv.org/abs/2307.01952">SDXL</a> → <a href="https://arxiv.org/abs/2311.17042">ADD / Turbo</a> → <a href="https://arxiv.org/abs/2106.09685">LoRA</a> → <a href="https://arxiv.org/abs/2208.01618">Textual Inversion</a> → <a href="https://arxiv.org/abs/2212.09748">DiT</a> → <a href="https://arxiv.org/abs/2210.02747">Flow Matching</a>.</li>
+ </ul>
+</div></section>
+
+<section class="band" id="quiz"><div class="wrap quiz">
+ <h2>Quick check</h2>
+ <details><summary>1. Is a "loader" a fourth kind of object in diffusers?</summary><div>No. Loaders are methods mixed into a pipeline (load_lora_weights, load_textual_inversion, from_single_file).</div></details>
+ <details><summary>2. Your SDXL renders come out solid black in fp16. Fix?</summary><div>Swap in the fp16-fixed VAE (madebyollin/sdxl-vae-fp16-fix) via vae= in from_pretrained.</div></details>
+ <details><summary>3. Why does SD-Turbo use guidance 0?</summary><div>Obedience was distilled into the model; CFG would double the cost (2 UNet passes) of a model sold on cost.</div></details>
+ <details><summary>4. A rank-8 LoRA on a 768 × 768 layer trains what share of it?</summary><div>2 × 768 × 8 ÷ 768² = 2.08%.</div></details>
+ <details><summary>5. Client wants the same style on every render, swappable per request. Which tool?</summary><div>A LoRA: MBs, hot-swappable, stackable, trained on 20–200 images.</div></details>
+ <details><summary>6. You changed Euler a from 25 to 30 steps with the same seed. Same composition?</summary><div>Not guaranteed: ancestral samplers draw fresh noise each step, so any setting change changes the image.</div></details>
+ <details><summary>7. Strength 0.55, 30 steps. How many steps run, from which t?</summary><div>int(16.5) = 16 steps, starting around t = 550.</div></details>
+ <details><summary>8. Should you upscale a client's logo with the x4 diffusion upscaler?</summary><div>No. It invents texture; use a classical upscaler for logos, text, faces and evidence.</div></details>
+ <details><summary>9. Legal asks what the AI changed in the declutter shot. What do you show?</summary><div>The mask (archived in the sidecar), and the paste-back guarantees nothing outside it changed.</div></details>
+</div></section>
+
+<section class="band alt" id="lab"><div class="wrap">
+ <h2>Lab: config linter, render bill, LoRA maths, sidecars and Job #114</h2>
+ 
+<div class="lab" data-id="g1">
+ <h4>Exercise g1 · A loading-config linter and the memory toolbox <span class="tag core">CORE</span> <span class="mins">about 30 min</span></h4>
+ <p>Larkspur's deploy doc turns into code. A pipeline is loaded from a dict of settings like <code>{"use_safetensors": True, "revision": "3f2a…", "torch_dtype": "float16", "device": "cuda", "safety_checker": None, "safety_decision_doc": "ADR-12", "offline": True}</code>.</p>
+<ol>
+<li><code>lint(cfg)</code> returns a <b>sorted</b> list of problem codes:
+ <ul>
+ <li><code>"unsafe-format"</code> if <code>use_safetensors</code> is not True (pickle files can run code on load);</li>
+ <li><code>"unpinned"</code> unless <code>revision</code> is a 40-character lowercase hex string (a commit sha);</li>
+ <li><code>"fp16-on-cpu"</code> if dtype is <code>"float16"</code> and device is <code>"cpu"</code> (no fast fp16 path there);</li>
+ <li><code>"undocumented-safety"</code> if <code>safety_checker</code> is None and there's no non-empty <code>safety_decision_doc</code>;</li>
+ <li><code>"online"</code> if <code>offline</code> is not True (production must not depend on the hub).</li>
+ </ul></li>
+<li><code>toolbox(vram_gb, device, side)</code> returns the list of helpers to enable, in this order, from the notebook's table: <code>"attention_slicing"</code> if device is <code>"mps"</code> or side ≥ 1536; <code>"vae_tiling"</code> if side ≥ 2048; <code>"model_cpu_offload"</code> if device is <code>"cuda"</code> and 6 ≤ vram_gb &lt; 12; <code>"sequential_cpu_offload"</code> if device is <code>"cuda"</code> and vram_gb &lt; 6; <code>"torch_compile"</code> if device is <code>"cuda"</code> and vram_gb ≥ 12.</li>
+</ol>
+ <textarea class="ed" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Code editor for exercise g1">def lint(cfg):
+    return []
+
+def toolbox(vram_gb, device, side):
+    return []
+
+# ---------- tests: leave these below, press Run ----------
+good = {&quot;use_safetensors&quot;: True, &quot;revision&quot;: &quot;a&quot; * 40, &quot;torch_dtype&quot;: &quot;float16&quot;, &quot;device&quot;: &quot;cuda&quot;,
+        &quot;safety_checker&quot;: None, &quot;safety_decision_doc&quot;: &quot;ADR-12&quot;, &quot;offline&quot;: True}
+assert lint(good) == [], lint(good)
+bad = {&quot;use_safetensors&quot;: False, &quot;revision&quot;: &quot;main&quot;, &quot;torch_dtype&quot;: &quot;float16&quot;, &quot;device&quot;: &quot;cpu&quot;, &quot;safety_checker&quot;: None}
+assert lint(bad) == [&quot;fp16-on-cpu&quot;, &quot;online&quot;, &quot;undocumented-safety&quot;, &quot;unpinned&quot;, &quot;unsafe-format&quot;], lint(bad)
+assert lint({**good, &quot;revision&quot;: &quot;A&quot; * 40}) == [&quot;unpinned&quot;]
+assert lint({**good, &quot;safety_decision_doc&quot;: &quot;&quot;}) == [&quot;undocumented-safety&quot;]
+assert &quot;undocumented-safety&quot; not in lint({k: v for k, v in good.items() if k != &quot;safety_checker&quot;})
+assert toolbox(128, &quot;mps&quot;, 1024) == [&quot;attention_slicing&quot;]
+assert toolbox(8, &quot;cuda&quot;, 1024) == [&quot;model_cpu_offload&quot;]
+assert toolbox(4, &quot;cuda&quot;, 512) == [&quot;sequential_cpu_offload&quot;]
+assert toolbox(24, &quot;cuda&quot;, 2048) == [&quot;attention_slicing&quot;, &quot;vae_tiling&quot;, &quot;torch_compile&quot;]
+print(&quot;lint(bad) →&quot;, lint(bad))
+print(&quot;✅ g1 passed&quot;)
+</textarea>
+ <div class="btns"><button class="btn pri run">Run tests</button><button class="btn reset">Reset</button><button class="btn copy" data-l="Copy code">Copy code</button><span class="status" aria-live="polite"></span></div>
+ <pre class="out" aria-live="polite"></pre>
+ <details><summary>Show solution (try for 20 minutes first)</summary>
+  <div class="btns"><button class="btn copysol" data-l="Copy solution">Copy solution</button></div>
+  <pre class="sol"><code>import re
+
+def lint(cfg):
+    issues = []
+    if cfg.get(&quot;use_safetensors&quot;) is not True:
+        issues.append(&quot;unsafe-format&quot;)
+    if not re.fullmatch(r&quot;[0-9a-f]{40}&quot;, str(cfg.get(&quot;revision&quot;) or &quot;&quot;)):
+        issues.append(&quot;unpinned&quot;)
+    if cfg.get(&quot;torch_dtype&quot;) == &quot;float16&quot; and cfg.get(&quot;device&quot;) == &quot;cpu&quot;:
+        issues.append(&quot;fp16-on-cpu&quot;)
+    if cfg.get(&quot;safety_checker&quot;, &quot;default&quot;) is None and not cfg.get(&quot;safety_decision_doc&quot;):
+        issues.append(&quot;undocumented-safety&quot;)
+    if cfg.get(&quot;offline&quot;) is not True:
+        issues.append(&quot;online&quot;)
+    return sorted(issues)
+
+def toolbox(vram_gb, device, side):
+    out = []
+    if device == &quot;mps&quot; or side &gt;= 1536:
+        out.append(&quot;attention_slicing&quot;)
+    if side &gt;= 2048:
+        out.append(&quot;vae_tiling&quot;)
+    if device == &quot;cuda&quot; and 6 &lt;= vram_gb &lt; 12:
+        out.append(&quot;model_cpu_offload&quot;)
+    if device == &quot;cuda&quot; and vram_gb &lt; 6:
+        out.append(&quot;sequential_cpu_offload&quot;)
+    if device == &quot;cuda&quot; and vram_gb &gt;= 12:
+        out.append(&quot;torch_compile&quot;)
+    return out</code></pre>
+ </details>
+</div>
+ 
+<div class="lab" data-id="g2">
+ <h4>Exercise g2 · The render bill <span class="tag core">CORE</span> <span class="mins">about 35 min</span></h4>
+ <p>The price of a render is steps × UNet passes × the size of the room. Make it a function so product tiers can be priced before anyone renders. Model multipliers are rough, illustrative inputs (measure your own): <code>MODELS = {"sd15": (1.0, 512), "sdxl": (3.0, 1024), "sd-turbo": (1.0, 512), "sdxl-turbo": (3.0, 512)}</code>, meaning (cost per UNet call per 512 × 512 area, native side).</p>
+<ol>
+<li><code>tier_steps(tier)</code>: <code>"thumbnail"</code> → 12, <code>"proof"</code> → 25, <code>"print"</code> → 40 (the notebook's tiers). Unknown tier → <code>ValueError</code>.</li>
+<li><code>units(model, steps, guidance, side=None)</code>: side defaults to the model's native side. UNet calls = steps × (2 if guidance &gt; 1 else 1). Units = calls × multiplier × (side ÷ 512)². Round to 2.</li>
+<li><code>gpu_seconds(u, sec_per_unit=0.04)</code>: rounded to 2.</li>
+<li><code>monthly_cost(jobs, gpu_dollars_per_hour)</code>: jobs is a list of <code>(count_per_month, model, steps, guidance, side)</code> tuples; total GPU seconds ÷ 3600 × price, rounded to 2.</li>
+</ol>
+ <textarea class="ed" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Code editor for exercise g2">MODELS = {&quot;sd15&quot;: (1.0, 512), &quot;sdxl&quot;: (3.0, 1024), &quot;sd-turbo&quot;: (1.0, 512), &quot;sdxl-turbo&quot;: (3.0, 512)}
+
+def tier_steps(tier):
+    return 25
+
+def units(model, steps, guidance, side=None):
+    return 0.0
+
+def gpu_seconds(u, sec_per_unit=0.04):
+    return 0.0
+
+def monthly_cost(jobs, gpu_dollars_per_hour):
+    return 0.0
+
+# ---------- tests: leave these below, press Run ----------
+assert [tier_steps(t) for t in (&quot;thumbnail&quot;, &quot;proof&quot;, &quot;print&quot;)] == [12, 25, 40]
+try:
+    tier_steps(&quot;poster&quot;); raise AssertionError(&quot;unknown tier must raise&quot;)
+except ValueError:
+    pass
+assert units(&quot;sd15&quot;, 25, 7.5) == 50.0
+assert units(&quot;sdxl&quot;, 25, 7.0) == 600.0, &quot;3x the UNet, 4x the area, 2 passes&quot;
+assert units(&quot;sd-turbo&quot;, 1, 0.0) == 1.0
+assert units(&quot;sd15&quot;, 25, 7.5, 768) == 112.5
+assert gpu_seconds(600.0) == 24.0
+jobs = [(10000, &quot;sd-turbo&quot;, 1, 0.0, 512), (2000, &quot;sdxl&quot;, 25, 7.0, 1024), (200, &quot;sdxl&quot;, 40, 7.0, 1024)]
+assert monthly_cost(jobs, 1.2) == 18.69, monthly_cost(jobs, 1.2)  # 400 + 48,000 + 7,680 GPU-s = 15.58 h
+print(&quot;SDXL proof:&quot;, units(&quot;sdxl&quot;, 25, 7.0), &quot;units =&quot;, gpu_seconds(units(&quot;sdxl&quot;, 25, 7.0)), &quot;GPU-s; turbo thumbnail:&quot;, units(&quot;sd-turbo&quot;, 1, 0.0))
+print(&quot;✅ g2 passed&quot;)
+</textarea>
+ <div class="btns"><button class="btn pri run">Run tests</button><button class="btn reset">Reset</button><button class="btn copy" data-l="Copy code">Copy code</button><span class="status" aria-live="polite"></span></div>
+ <pre class="out" aria-live="polite"></pre>
+ <details><summary>Show solution (try for 20 minutes first)</summary>
+  <div class="btns"><button class="btn copysol" data-l="Copy solution">Copy solution</button></div>
+  <pre class="sol"><code>MODELS = {&quot;sd15&quot;: (1.0, 512), &quot;sdxl&quot;: (3.0, 1024), &quot;sd-turbo&quot;: (1.0, 512), &quot;sdxl-turbo&quot;: (3.0, 512)}
+
+def tier_steps(tier):
+    table = {&quot;thumbnail&quot;: 12, &quot;proof&quot;: 25, &quot;print&quot;: 40}
+    if tier not in table:
+        raise ValueError(tier)
+    return table[tier]
+
+def units(model, steps, guidance, side=None):
+    mult, native = MODELS[model]
+    side = native if side is None else side
+    calls = steps * (2 if guidance &gt; 1 else 1)
+    return round(calls * mult * (side / 512) ** 2, 2)
+
+def gpu_seconds(u, sec_per_unit=0.04):
+    return round(u * sec_per_unit, 2)
+
+def monthly_cost(jobs, gpu_dollars_per_hour):
+    secs = sum(n * units(m, s, g, side) * 0.04 for n, m, s, g, side in jobs)
+    return round(secs / 3600 * gpu_dollars_per_hour, 2)</code></pre>
+ </details>
+</div>
+ 
+<div class="lab" data-id="g3">
+ <h4>Exercise g3 · House style: LoRA maths and the decision table <span class="tag stretch">STRETCH</span> <span class="mins">about 40 min</span></h4>
+ <p>Three sizes of "make it feel like Larkspur": a checkpoint (every weight), a LoRA (a low-rank nudge) and a textual-inversion embedding (one new word).</p>
+<ol>
+<li><code>lora_delta(W, A, B, alpha)</code>: return W + alpha · (A @ B), with W (d × d), A (d × r), B (r × d). W itself must not be modified.</li>
+<li><code>lora_share(d, r)</code>: trainable parameters of A and B as a percentage of W's d × d, rounded to 2.</li>
+<li><code>lora_mb(layers, d, r, bytes_per=2)</code>: file size in MB (10⁶ bytes) of a LoRA covering <code>layers</code> square d × d matrices, rounded to 1.</li>
+<li><code>ti_bytes(dim=768, bytes_per=4)</code>: size of one textual-inversion vector.</li>
+<li><code>choose(goal, n_images, hot_swap)</code>: goal is <code>"new-artist"</code>, <code>"style"</code>, <code>"subject"</code> or <code>"motif"</code>. Rules: new-artist → <code>"checkpoint"</code>; subject → <code>"dreambooth-lora"</code> if n_images ≥ 3 else <code>"prompt"</code>; style → <code>"lora"</code> if n_images ≥ 20 else <code>"embedding"</code> if n_images ≥ 3 else <code>"prompt"</code>; motif → <code>"embedding"</code> if n_images ≥ 3 else <code>"prompt"</code>. If hot_swap is required and the answer is <code>"checkpoint"</code>, return <code>"lora"</code> instead (checkpoints can't be swapped per request).</li>
+</ol>
+ <textarea class="ed" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Code editor for exercise g3">import numpy as np
+
+def lora_delta(W, A, B, alpha):
+    return W
+
+def lora_share(d, r):
+    return 0.0
+
+def lora_mb(layers, d, r, bytes_per=2):
+    return 0.0
+
+def ti_bytes(dim=768, bytes_per=4):
+    return 0
+
+def choose(goal, n_images, hot_swap):
+    return &quot;checkpoint&quot;
+
+# ---------- tests: leave these below, press Run ----------
+rng = np.random.default_rng(0)
+W = rng.standard_normal((6, 6)); W0 = W.copy()
+A, B = rng.standard_normal((6, 2)), rng.standard_normal((2, 6))
+out = lora_delta(W, A, B, 0.8)
+assert np.array_equal(W, W0), &quot;W is frozen: never modify it&quot;
+assert np.allclose(out, W0 + 0.8 * A @ B) and np.allclose(lora_delta(W, A, B, 0.0), W0)
+assert np.linalg.matrix_rank(out - W0) == 2, &quot;the change has rank r&quot;
+assert lora_share(768, 8) == 2.08 and lora_share(1280, 64) == 10.0
+assert lora_mb(140, 768, 16) == 6.9, lora_mb(140, 768, 16)
+assert ti_bytes() == 3072
+assert choose(&quot;new-artist&quot;, 0, False) == &quot;checkpoint&quot; and choose(&quot;new-artist&quot;, 0, True) == &quot;lora&quot;
+assert choose(&quot;style&quot;, 40, True) == &quot;lora&quot; and choose(&quot;style&quot;, 5, True) == &quot;embedding&quot; and choose(&quot;style&quot;, 1, False) == &quot;prompt&quot;
+assert choose(&quot;subject&quot;, 6, False) == &quot;dreambooth-lora&quot; and choose(&quot;motif&quot;, 4, True) == &quot;embedding&quot;
+print(&quot;LoRA r=8 on a 768x768 layer trains&quot;, lora_share(768, 8), &quot;% of it; TI vector =&quot;, ti_bytes(), &quot;bytes&quot;)
+print(&quot;✅ g3 passed&quot;)
+</textarea>
+ <div class="btns"><button class="btn pri run">Run tests</button><button class="btn reset">Reset</button><button class="btn copy" data-l="Copy code">Copy code</button><span class="status" aria-live="polite"></span></div>
+ <pre class="out" aria-live="polite"></pre>
+ <details><summary>Show solution (try for 20 minutes first)</summary>
+  <div class="btns"><button class="btn copysol" data-l="Copy solution">Copy solution</button></div>
+  <pre class="sol"><code>import numpy as np
+
+def lora_delta(W, A, B, alpha):
+    return W + alpha * (A @ B)
+
+def lora_share(d, r):
+    return round(2 * d * r / (d * d) * 100, 2)
+
+def lora_mb(layers, d, r, bytes_per=2):
+    return round(layers * 2 * d * r * bytes_per / 1e6, 1)
+
+def ti_bytes(dim=768, bytes_per=4):
+    return dim * bytes_per
+
+def choose(goal, n_images, hot_swap):
+    if goal == &quot;new-artist&quot;:
+        ans = &quot;checkpoint&quot;
+    elif goal == &quot;subject&quot;:
+        ans = &quot;dreambooth-lora&quot; if n_images &gt;= 3 else &quot;prompt&quot;
+    elif goal == &quot;style&quot;:
+        ans = &quot;lora&quot; if n_images &gt;= 20 else &quot;embedding&quot; if n_images &gt;= 3 else &quot;prompt&quot;
+    else:
+        ans = &quot;embedding&quot; if n_images &gt;= 3 else &quot;prompt&quot;
+    if hot_swap and ans == &quot;checkpoint&quot;:
+        ans = &quot;lora&quot;
+    return ans</code></pre>
+ </details>
+</div>
+ 
+<div class="lab" data-id="g4">
+ <h4>Exercise g4 · Prompt anatomy, sidecars and the reproducibility check <span class="tag core">CORE</span> <span class="mins">about 35 min</span></h4>
+ <p>"The one the client picked" must be re-renderable a year later. That needs a structured prompt, a sidecar with every input, and a check that tells you whether two renders <i>should</i> match.</p>
+<ol>
+<li><code>build_prompt(brief)</code>: join <code>subject, style, lighting, camera, quality</code> in that order with <code>", "</code>, skipping missing or empty parts.</li>
+<li><code>sidecar(**params)</code>: a JSON string with sorted keys and <code>indent=2</code>; it must include every param plus <code>"versions"</code> (a dict you take from params, default <code>{}</code>).</li>
+<li><code>is_ancestral(scheduler)</code>: True if the name ends in <code>"Ancestral"</code> or <code>" a"</code> (like "Euler a"), or contains <code>"SDE"</code>.</li>
+<li><code>diff(a, b)</code>: compare two sidecar dicts on KEYS = <code>model, revision, prompt, negative_prompt, steps, guidance, scheduler, width, height, seed</code>; return the sorted list of keys that differ.</li>
+<li><code>verdict(a, b)</code>: <code>"different inputs"</code> if diff is non-empty; else <code>"pixels may shift"</code> if <code>device</code> or <code>versions</code> differ; else <code>"bit-identical"</code>.</li>
+</ol>
+ <textarea class="ed" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Code editor for exercise g4">import json
+
+KEYS = [&quot;model&quot;, &quot;revision&quot;, &quot;prompt&quot;, &quot;negative_prompt&quot;, &quot;steps&quot;, &quot;guidance&quot;, &quot;scheduler&quot;, &quot;width&quot;, &quot;height&quot;, &quot;seed&quot;]
+
+def build_prompt(brief):
+    return &quot;&quot;
+
+def sidecar(**params):
+    return &quot;{}&quot;
+
+def is_ancestral(scheduler):
+    return False
+
+def diff(a, b):
+    return []
+
+def verdict(a, b):
+    return &quot;bit-identical&quot;
+
+# ---------- tests: leave these below, press Run ----------
+brief = {&quot;subject&quot;: &quot;master bedroom with a low platform bed&quot;, &quot;style&quot;: &quot;japandi, natural oak&quot;,
+         &quot;lighting&quot;: &quot;soft morning light through sheer curtains&quot;, &quot;camera&quot;: &quot;&quot;, &quot;quality&quot;: &quot;high detail&quot;}
+assert build_prompt(brief) == &quot;master bedroom with a low platform bed, japandi, natural oak, soft morning light through sheer curtains, high detail&quot;
+s = sidecar(model=&quot;sd15&quot;, seed=115, steps=30, versions={&quot;diffusers&quot;: &quot;0.39.0&quot;})
+d = json.loads(s)
+assert d[&quot;seed&quot;] == 115 and d[&quot;versions&quot;] == {&quot;diffusers&quot;: &quot;0.39.0&quot;} and s.index(&#x27;&quot;model&quot;&#x27;) &lt; s.index(&#x27;&quot;seed&quot;&#x27;)
+assert json.loads(sidecar(seed=1))[&quot;versions&quot;] == {}
+assert is_ancestral(&quot;EulerAncestral&quot;) and is_ancestral(&quot;Euler a&quot;) and is_ancestral(&quot;DPM++ 2M SDE Karras&quot;)
+assert not is_ancestral(&quot;DPM++ 2M Karras&quot;) and not is_ancestral(&quot;DDIM&quot;)
+a = {&quot;model&quot;: &quot;sd15&quot;, &quot;revision&quot;: &quot;x&quot;, &quot;prompt&quot;: &quot;p&quot;, &quot;negative_prompt&quot;: &quot;n&quot;, &quot;steps&quot;: 30, &quot;guidance&quot;: 7.5,
+     &quot;scheduler&quot;: &quot;DPM++ 2M Karras&quot;, &quot;width&quot;: 512, &quot;height&quot;: 512, &quot;seed&quot;: 115, &quot;device&quot;: &quot;cuda&quot;, &quot;versions&quot;: {&quot;torch&quot;: &quot;2.9&quot;}}
+assert verdict(a, dict(a)) == &quot;bit-identical&quot;
+assert verdict(a, {**a, &quot;device&quot;: &quot;mps&quot;}) == &quot;pixels may shift&quot;
+assert diff(a, {**a, &quot;seed&quot;: 116, &quot;steps&quot;: 25}) == [&quot;seed&quot;, &quot;steps&quot;] and verdict(a, {**a, &quot;seed&quot;: 116}) == &quot;different inputs&quot;
+print(build_prompt(brief))
+print(&quot;✅ g4 passed&quot;)
+</textarea>
+ <div class="btns"><button class="btn pri run">Run tests</button><button class="btn reset">Reset</button><button class="btn copy" data-l="Copy code">Copy code</button><span class="status" aria-live="polite"></span></div>
+ <pre class="out" aria-live="polite"></pre>
+ <details><summary>Show solution (try for 20 minutes first)</summary>
+  <div class="btns"><button class="btn copysol" data-l="Copy solution">Copy solution</button></div>
+  <pre class="sol"><code>import json
+
+KEYS = [&quot;model&quot;, &quot;revision&quot;, &quot;prompt&quot;, &quot;negative_prompt&quot;, &quot;steps&quot;, &quot;guidance&quot;, &quot;scheduler&quot;, &quot;width&quot;, &quot;height&quot;, &quot;seed&quot;]
+
+def build_prompt(brief):
+    order = [&quot;subject&quot;, &quot;style&quot;, &quot;lighting&quot;, &quot;camera&quot;, &quot;quality&quot;]
+    return &quot;, &quot;.join(brief[k] for k in order if brief.get(k))
+
+def sidecar(**params):
+    params.setdefault(&quot;versions&quot;, {})
+    return json.dumps(params, sort_keys=True, indent=2)
+
+def is_ancestral(scheduler):
+    return scheduler.endswith(&quot;Ancestral&quot;) or scheduler.endswith(&quot; a&quot;) or &quot;SDE&quot; in scheduler
+
+def diff(a, b):
+    return sorted(k for k in KEYS if a.get(k) != b.get(k))
+
+def verdict(a, b):
+    if diff(a, b):
+        return &quot;different inputs&quot;
+    if a.get(&quot;device&quot;) != b.get(&quot;device&quot;) or a.get(&quot;versions&quot;) != b.get(&quot;versions&quot;):
+        return &quot;pixels may shift&quot;
+    return &quot;bit-identical&quot;</code></pre>
+ </details>
+</div>
+ 
+<div class="lab" data-id="g5">
+ <h4>Exercise g5 · Job #114: strength, masks, the paste-back and the poster <span class="tag boss">BOSS</span> <span class="mins">about 45 min</span></h4>
+ <p>The capstone's three tasks, as code you could put behind an API.</p>
+<ol>
+<li><code>i2i_steps(n, strength)</code>: diffusers runs <code>min(int(n × strength), n)</code> denoising steps in img2img. <code>start_t(strength, T=1000)</code> = <code>int(T × strength)</code>: how far into the forward process the photo is pushed.</li>
+<li><code>band(strength)</code>: &lt; 0.4 → <code>"new mood"</code>; &lt; 0.7 → <code>"virtual staging"</code>; else <code>"concept board"</code>.</li>
+<li><code>inpaint_channels(latent=4)</code>: noisy latent + 1 mask channel + masked-image latent.</li>
+<li><code>paste_back(original, generated, mask)</code>: arrays H × W × 3 in 0–255 and a mask H × W in 0–1 (1 = repaint). Return original × (1 − m) + generated × m, as uint8 after rounding. Outside the mask the result must equal the original <b>exactly</b>; that's the audit trail ("the mask is what the AI changed"), and it also undoes the VAE's small round-trip drift.</li>
+<li><code>changed_fraction(mask)</code>: share of pixels with mask &gt; 0, rounded to 3.</li>
+<li><code>poster(w, h, factor=4, dpi=300)</code>: return <code>(W, H, inches_w, inches_h)</code> with inches rounded to 1.</li>
+<li><code>sr_method(content)</code>: <code>"classical"</code> for anything in <code>{"face", "logo", "text", "evidence"}</code>, else <code>"generative"</code> (it invents texture).</li>
+</ol>
+ <textarea class="ed" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Code editor for exercise g5">import numpy as np
+
+def i2i_steps(n, strength):
+    return n
+
+def start_t(strength, T=1000):
+    return 0
+
+def band(strength):
+    return &quot;&quot;
+
+def inpaint_channels(latent=4):
+    return 4
+
+def paste_back(original, generated, mask):
+    return generated
+
+def changed_fraction(mask):
+    return 0.0
+
+def poster(w, h, factor=4, dpi=300):
+    return w, h, 0.0, 0.0
+
+def sr_method(content):
+    return &quot;generative&quot;
+
+# ---------- tests: leave these below, press Run ----------
+assert i2i_steps(30, 0.55) == 16 and i2i_steps(30, 1.0) == 30 and i2i_steps(25, 0.3) == 7
+assert start_t(0.55) == 550
+assert [band(s) for s in (0.3, 0.55, 0.75)] == [&quot;new mood&quot;, &quot;virtual staging&quot;, &quot;concept board&quot;]
+assert inpaint_channels() == 9
+rng = np.random.default_rng(1)
+orig = rng.integers(0, 256, (40, 60, 3)).astype(np.uint8)
+gen = rng.integers(0, 256, (40, 60, 3)).astype(np.uint8)
+mask = np.zeros((40, 60)); mask[10:30, 20:45] = 1.0; mask[10:30, 19] = 0.5
+out = paste_back(orig, gen, mask)
+assert out.dtype == np.uint8 and np.array_equal(out[mask == 0], orig[mask == 0]), &quot;outside the mask: untouched&quot;
+assert np.array_equal(out[mask == 1], gen[mask == 1])
+assert np.array_equal(out[15, 19], np.round((orig[15, 19].astype(float) + gen[15, 19]) / 2).astype(np.uint8))
+assert changed_fraction(mask) == 0.217, changed_fraction(mask)
+assert poster(384, 288) == (1536, 1152, 5.1, 3.8)
+assert sr_method(&quot;fabric&quot;) == &quot;generative&quot; and sr_method(&quot;logo&quot;) == &quot;classical&quot;
+print(&quot;strength 0.55 on 30 steps runs&quot;, i2i_steps(30, 0.55), &quot;steps from t =&quot;, start_t(0.55), &quot;→&quot;, band(0.55))
+print(&quot;✅ g5 passed&quot;)
+</textarea>
+ <div class="btns"><button class="btn pri run">Run tests</button><button class="btn reset">Reset</button><button class="btn copy" data-l="Copy code">Copy code</button><span class="status" aria-live="polite"></span></div>
+ <pre class="out" aria-live="polite"></pre>
+ <details><summary>Show solution (try for 20 minutes first)</summary>
+  <div class="btns"><button class="btn copysol" data-l="Copy solution">Copy solution</button></div>
+  <pre class="sol"><code>import numpy as np
+
+def i2i_steps(n, strength):
+    return min(int(n * strength), n)
+
+def start_t(strength, T=1000):
+    return int(T * strength)
+
+def band(strength):
+    return &quot;new mood&quot; if strength &lt; 0.4 else &quot;virtual staging&quot; if strength &lt; 0.7 else &quot;concept board&quot;
+
+def inpaint_channels(latent=4):
+    return latent + 1 + latent
+
+def paste_back(original, generated, mask):
+    m = mask[..., None].astype(float)
+    out = original.astype(float) * (1 - m) + generated.astype(float) * m
+    return np.round(out).astype(np.uint8)
+
+def changed_fraction(mask):
+    return round(float(np.mean(mask &gt; 0)), 3)
+
+def poster(w, h, factor=4, dpi=300):
+    W, H = w * factor, h * factor
+    return W, H, round(W / dpi, 1), round(H / dpi, 1)
+
+def sr_method(content):
+    return &quot;classical&quot; if content in {&quot;face&quot;, &quot;logo&quot;, &quot;text&quot;, &quot;evidence&quot;} else &quot;generative&quot;</code></pre>
+ </details>
+</div>
+ <h3>Homework (free Colab GPU)</h3>
+ <ol>
+  <li>Load SD 1.5 with the full best-practice call (fp16, safetensors, a pinned revision). Run your g1 linter on the dict you passed.</li>
+  <li>Render the structured brief with seed 114 at 12, 25 and 40 steps on PNDM and on DPM++ 2M Karras. Time each and compare with your g2 bill.</li>
+  <li>Use <code>AutoPipelineForInpainting</code> on any room photo with a sloppy mask, then a careful mask. Paste the original back with g5 and write a g4 sidecar for each.</li>
+ </ol>
+ <div class="foot">git commit -m "media ch07: diffusers loading linter, render bill, LoRA maths and house-style decisions, sidecars and reproducibility, Job #114 strength, paste-back and poster maths"</div>
+ <div class="chnav"><a class="btn" href="/media-ai/ch06/">← Diffusion from scratch</a><a class="btn pri" href="/media-ai/ch08/">Next: Controlling diffusion →</a></div>
+</div></section>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const KEYPREFIX = "media-ch07-";
+/* ---------- hero: the render bill ---------- */
+{
+  const MODELS = { sd15: [1.0, 512, "SD 1.5"], sdxl: [3.0, 1024, "SDXL"], "sd-turbo": [1.0, 512, "SD-Turbo"], "sdxl-turbo": [3.0, 512, "SDXL-Turbo"] };
+  const units = (m, steps, g, side) => steps * (g > 1 ? 2 : 1) * MODELS[m][0] * (side / 512) ** 2;
+  function draw() {
+    const m = $("rbM").value, steps = +$("rbS").value, g = +$("rbG").value, side = +$("rbR").value, n = +$("rbN").value, price = +$("rbP").value, spu = 0.04;
+    $("rbSv").textContent = steps; $("rbGv").textContent = g.toFixed(1); $("rbNv").textContent = n.toLocaleString();
+    const u = units(m, steps, g, side), calls = steps * (g > 1 ? 2 : 1), secs = u * spu, monthly = n * secs / 3600 * price;
+    $("rbOut").innerHTML =
+      `<div><b>${calls}</b><small>UNet calls (${steps} steps × ${g > 1 ? "2 passes, CFG on" : "1 pass, CFG off"})</small></div>` +
+      `<div><b>${u.toLocaleString(undefined, { maximumFractionDigits: 1 })}</b><small>cost units (× ${MODELS[m][0]} model × ${((side / 512) ** 2).toFixed(2)} area)</small></div>` +
+      `<div><b>${secs.toFixed(2)} s</b><small>GPU time per image at 0.04 s per unit (illustrative)</small></div>` +
+      `<div class="${monthly > 500 ? "bad" : "good"}"><b>$${monthly.toLocaleString(undefined, { maximumFractionDigits: 2 })}</b><small>per month for ${n.toLocaleString()} images at $${price}/GPU-hour</small></div>`;
+    // bar chart: this setting vs the three Larkspur tiers on SD 1.5 and SDXL
+    const rows = [["your setting", u, "var(--y)"], ["SD 1.5 thumbnail (12 steps)", units("sd15", 12, 7.5, 512), "var(--ok)"], ["SD 1.5 proof (25)", units("sd15", 25, 7.5, 512), "var(--ok)"], ["SDXL proof (25)", units("sdxl", 25, 7, 1024), "var(--bad)"], ["SDXL print (40)", units("sdxl", 40, 7, 1024), "var(--bad)"], ["SD-Turbo (1 step, g 0)", units("sd-turbo", 1, 0, 512), "var(--ok)"]];
+    const mx = Math.max(...rows.map(r => r[1])), W = 640, H = 28 * rows.length + 10;
+    let s = `<svg viewBox="0 0 ${W} ${H}" style="width:100%;max-width:${W}px;display:block;margin:auto" role="img" aria-label="render cost comparison">`;
+    rows.forEach(([lab, v, c], i) => { const y = 6 + i * 28, w = Math.max(2, 380 * v / mx); s += `<text x="190" y="${y + 15}" font-size="12" text-anchor="end" fill="var(--ink)">${lab}</text><rect x="198" y="${y}" width="${w}" height="20" rx="3" fill="${c}" stroke="var(--ink)" stroke-width="${i ? 0 : 1.5}"/><text x="${204 + w}" y="${y + 15}" font-size="11" fill="var(--mut)">${v.toLocaleString(undefined, { maximumFractionDigits: 1 })}</text>`; });
+    $("rbSvg").innerHTML = s + "</svg>";
+    const tips = [];
+    if (g > 1 && (m === "sd-turbo" || m === "sdxl-turbo")) tips.push("Turbo models are distilled to work with guidance 0: CFG here doubles the bill and usually makes the image worse.");
+    if (side % 8) tips.push(`${side} is not a multiple of 8: the VAE can't make a latent from it.`);
+    if (m === "sdxl" && side < 1024) tips.push("SDXL was trained at 1024²; much smaller sizes tend to look worse, not just cheaper.");
+    if (steps > 30 && !(m.includes("turbo"))) tips.push("Past about 30 steps with DPM++ 2M Karras you pay more for a rounding-error improvement.");
+    $("rbRead").innerHTML = tips.length ? tips.join(" ") : `Halve the steps and the bill halves. Turn guidance to 1 or below and it halves again (one UNet pass). Double the side and it goes up 4× (area).`;
+  }
+  ["rbM", "rbS", "rbG", "rbR", "rbN", "rbP"].forEach(k => $(k).addEventListener("input", draw));
+  draw();
+}
+
+/* ---------- exercises: editor + Pyodide runner ---------- */
+const store = {
+  get(k){ try { return localStorage.getItem(k); } catch { return null; } },
+  set(k, v){ try { localStorage.setItem(k, v); } catch {} },
+  del(k){ try { localStorage.removeItem(k); } catch {} }
+};
+let pyPromise = null;
+function loadPy(){
+  if (!pyPromise) pyPromise = new Promise((res, rej) => {
+    const base = "https://cdn.jsdelivr.net/pyodide/v0.26.4/full/";
+    const s = document.createElement("script");
+    s.src = base + "pyodide.js";
+    s.onload = () => loadPyodide({ indexURL: base }).then(res, rej);
+    s.onerror = () => rej(new Error("Could not download Python. Run the code on your machine instead (copy it into a .py file)."));
+    document.head.appendChild(s);
+  }).catch(e => { pyPromise = null; throw e; });
+  return pyPromise;
+}
+let busy = false;
+async function runLab(lab){
+  if (busy) return;
+  const ed = lab.querySelector(".ed"), out = lab.querySelector(".out"), st = lab.querySelector(".status");
+  busy = true; out.className = "out show"; out.textContent = "";
+  st.textContent = pyPromise ? "running…" : "loading Python (about 10 MB, first time only)…";
+  let text = "", images = [];
+  let figs = lab.querySelector(".figs");
+  if (!figs) { figs = document.createElement("div"); figs.className = "figs"; out.after(figs); }
+  figs.innerHTML = "";
+  try {
+    const py = await loadPy();
+    st.textContent = "running…";
+    await new Promise(r => setTimeout(r, 20));
+    py.setStdout({ batched: s => { text += s + "\n"; } });
+    py.setStderr({ batched: s => { text += s + "\n"; } });
+    let code = ed.value;
+    const usesAsync = /asyncio\.run\(/.test(code);
+    if (usesAsync) code = code.replace(/^asyncio\.run\(/gm, "await (");
+    if (/^\s*(from|import)\s+(numpy|pandas|pydantic|matplotlib|scipy)/m.test(code)) { st.textContent = "loading libraries (first time only)…"; await py.loadPackagesFromImports(code); st.textContent = "running…"; }
+    py.runPython("import warnings; warnings.filterwarnings('ignore', category=DeprecationWarning)");
+    const ns = py.globals.get("dict")();
+    py.runPython(`import os, sys
+os.environ.setdefault("MPLBACKEND", "Agg")
+if "matplotlib.pyplot" in sys.modules:
+    sys.modules["matplotlib.pyplot"].close("all")
+__images__ = []
+def show(fig):
+    import io, base64
+    buf = io.BytesIO()
+    fig.savefig(buf, format="png", dpi=100)
+    __images__.append(base64.b64encode(buf.getvalue()).decode())
+`, { globals: ns });
+    try {
+      if (usesAsync) await py.runPythonAsync(code, { globals: ns }); else py.runPython(code, { globals: ns });
+      out.classList.add(text.includes("✅") ? "ok" : "show");
+    } catch (e) {
+      const lines = String(e.message).split("\n").filter(l => !l.includes("/lib/python3") || l.includes("<exec>"));
+      const tb = lines.filter(l => !/_pyodide|pyodide\/|^\s+\^+$|\.run\(globals|coroutine = eval/.test(l)).slice(-14).join("\n");
+      text += "\n" + tb.replace(/File "<exec>"/g, "your code");
+      out.classList.add("err");
+    } finally {
+      const im = ns.get("__images__");
+      if (im) { images = im.toJs(); im.destroy(); }
+      ns.destroy();
+    }
+    st.textContent = out.classList.contains("err") ? "not yet: read the last line of the error" : (text.includes("✅") ? "passed" : "ran");
+  } catch (e) {
+    text = e.message; st.textContent = ""; out.classList.add("err");
+  }
+  out.textContent = text.trim() || "(no output)";
+  for (const b64 of images) { const img = new Image(); img.src = "data:image/png;base64," + b64; img.alt = "Figure drawn by your code"; figs.appendChild(img); }
+  busy = false;
+}
+async function copyText(btn, txt){
+  try { await navigator.clipboard.writeText(txt); btn.textContent = "Copied"; }
+  catch { btn.textContent = "Select and copy manually"; }
+  setTimeout(() => btn.textContent = btn.dataset.l, 1500);
+}
+for (const lab of document.querySelectorAll(".lab[data-id]")) {
+  const id = lab.dataset.id, ed = lab.querySelector(".ed"), key = KEYPREFIX + id;
+  const orig = ed.value;
+  const saved = store.get(key); if (saved) ed.value = saved;
+  const fit = () => { ed.style.height = "auto"; ed.style.height = Math.min(ed.scrollHeight + 4, 640) + "px"; };
+  fit();
+  ed.addEventListener("input", () => { store.set(key, ed.value); fit(); });
+  ed.addEventListener("keydown", e => {
+    if (e.key === "Tab" && !e.shiftKey) { e.preventDefault(); ed.setRangeText("    ", ed.selectionStart, ed.selectionEnd, "end"); store.set(key, ed.value); }
+    if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); runLab(lab); }
+  });
+  lab.querySelector(".run").addEventListener("click", () => runLab(lab));
+  lab.querySelector(".reset").addEventListener("click", () => { ed.value = orig; store.del(key); fit(); lab.querySelector(".out").className = "out"; lab.querySelector(".status").textContent = ""; });
+  const cb = lab.querySelector(".copy"); cb.addEventListener("click", () => copyText(cb, ed.value));
+  const sb = lab.querySelector(".copysol"); sb.addEventListener("click", () => copyText(sb, lab.querySelector(".sol code").textContent));
+}
+
+}
+</script>
+<script src="/assets/site.js" defer></script>
+</body></html>

@@ -1,0 +1,354 @@
+### EX g1 | core | A loading-config linter and the memory toolbox | 30
+### PROMPT
+<p>Larkspur's deploy doc turns into code. A pipeline is loaded from a dict of settings like <code>{"use_safetensors": True, "revision": "3f2a…", "torch_dtype": "float16", "device": "cuda", "safety_checker": None, "safety_decision_doc": "ADR-12", "offline": True}</code>.</p>
+<ol>
+<li><code>lint(cfg)</code> returns a <b>sorted</b> list of problem codes:
+ <ul>
+ <li><code>"unsafe-format"</code> if <code>use_safetensors</code> is not True (pickle files can run code on load);</li>
+ <li><code>"unpinned"</code> unless <code>revision</code> is a 40-character lowercase hex string (a commit sha);</li>
+ <li><code>"fp16-on-cpu"</code> if dtype is <code>"float16"</code> and device is <code>"cpu"</code> (no fast fp16 path there);</li>
+ <li><code>"undocumented-safety"</code> if <code>safety_checker</code> is None and there's no non-empty <code>safety_decision_doc</code>;</li>
+ <li><code>"online"</code> if <code>offline</code> is not True (production must not depend on the hub).</li>
+ </ul></li>
+<li><code>toolbox(vram_gb, device, side)</code> returns the list of helpers to enable, in this order, from the notebook's table: <code>"attention_slicing"</code> if device is <code>"mps"</code> or side ≥ 1536; <code>"vae_tiling"</code> if side ≥ 2048; <code>"model_cpu_offload"</code> if device is <code>"cuda"</code> and 6 ≤ vram_gb &lt; 12; <code>"sequential_cpu_offload"</code> if device is <code>"cuda"</code> and vram_gb &lt; 6; <code>"torch_compile"</code> if device is <code>"cuda"</code> and vram_gb ≥ 12.</li>
+</ol>
+### STARTER
+def lint(cfg):
+    return []
+
+def toolbox(vram_gb, device, side):
+    return []
+### SOLUTION
+import re
+
+def lint(cfg):
+    issues = []
+    if cfg.get("use_safetensors") is not True:
+        issues.append("unsafe-format")
+    if not re.fullmatch(r"[0-9a-f]{40}", str(cfg.get("revision") or "")):
+        issues.append("unpinned")
+    if cfg.get("torch_dtype") == "float16" and cfg.get("device") == "cpu":
+        issues.append("fp16-on-cpu")
+    if cfg.get("safety_checker", "default") is None and not cfg.get("safety_decision_doc"):
+        issues.append("undocumented-safety")
+    if cfg.get("offline") is not True:
+        issues.append("online")
+    return sorted(issues)
+
+def toolbox(vram_gb, device, side):
+    out = []
+    if device == "mps" or side >= 1536:
+        out.append("attention_slicing")
+    if side >= 2048:
+        out.append("vae_tiling")
+    if device == "cuda" and 6 <= vram_gb < 12:
+        out.append("model_cpu_offload")
+    if device == "cuda" and vram_gb < 6:
+        out.append("sequential_cpu_offload")
+    if device == "cuda" and vram_gb >= 12:
+        out.append("torch_compile")
+    return out
+### TESTS
+good = {"use_safetensors": True, "revision": "a" * 40, "torch_dtype": "float16", "device": "cuda",
+        "safety_checker": None, "safety_decision_doc": "ADR-12", "offline": True}
+assert lint(good) == [], lint(good)
+bad = {"use_safetensors": False, "revision": "main", "torch_dtype": "float16", "device": "cpu", "safety_checker": None}
+assert lint(bad) == ["fp16-on-cpu", "online", "undocumented-safety", "unpinned", "unsafe-format"], lint(bad)
+assert lint({**good, "revision": "A" * 40}) == ["unpinned"]
+assert lint({**good, "safety_decision_doc": ""}) == ["undocumented-safety"]
+assert "undocumented-safety" not in lint({k: v for k, v in good.items() if k != "safety_checker"})
+assert toolbox(128, "mps", 1024) == ["attention_slicing"]
+assert toolbox(8, "cuda", 1024) == ["model_cpu_offload"]
+assert toolbox(4, "cuda", 512) == ["sequential_cpu_offload"]
+assert toolbox(24, "cuda", 2048) == ["attention_slicing", "vae_tiling", "torch_compile"]
+print("lint(bad) →", lint(bad))
+print("✅ g1 passed")
+
+### EX g2 | core | The render bill | 35
+### PROMPT
+<p>The price of a render is steps × UNet passes × the size of the room. Make it a function so product tiers can be priced before anyone renders. Model multipliers are rough, illustrative inputs (measure your own): <code>MODELS = {"sd15": (1.0, 512), "sdxl": (3.0, 1024), "sd-turbo": (1.0, 512), "sdxl-turbo": (3.0, 512)}</code>, meaning (cost per UNet call per 512 × 512 area, native side).</p>
+<ol>
+<li><code>tier_steps(tier)</code>: <code>"thumbnail"</code> → 12, <code>"proof"</code> → 25, <code>"print"</code> → 40 (the notebook's tiers). Unknown tier → <code>ValueError</code>.</li>
+<li><code>units(model, steps, guidance, side=None)</code>: side defaults to the model's native side. UNet calls = steps × (2 if guidance &gt; 1 else 1). Units = calls × multiplier × (side ÷ 512)². Round to 2.</li>
+<li><code>gpu_seconds(u, sec_per_unit=0.04)</code>: rounded to 2.</li>
+<li><code>monthly_cost(jobs, gpu_dollars_per_hour)</code>: jobs is a list of <code>(count_per_month, model, steps, guidance, side)</code> tuples; total GPU seconds ÷ 3600 × price, rounded to 2.</li>
+</ol>
+### STARTER
+MODELS = {"sd15": (1.0, 512), "sdxl": (3.0, 1024), "sd-turbo": (1.0, 512), "sdxl-turbo": (3.0, 512)}
+
+def tier_steps(tier):
+    return 25
+
+def units(model, steps, guidance, side=None):
+    return 0.0
+
+def gpu_seconds(u, sec_per_unit=0.04):
+    return 0.0
+
+def monthly_cost(jobs, gpu_dollars_per_hour):
+    return 0.0
+### SOLUTION
+MODELS = {"sd15": (1.0, 512), "sdxl": (3.0, 1024), "sd-turbo": (1.0, 512), "sdxl-turbo": (3.0, 512)}
+
+def tier_steps(tier):
+    table = {"thumbnail": 12, "proof": 25, "print": 40}
+    if tier not in table:
+        raise ValueError(tier)
+    return table[tier]
+
+def units(model, steps, guidance, side=None):
+    mult, native = MODELS[model]
+    side = native if side is None else side
+    calls = steps * (2 if guidance > 1 else 1)
+    return round(calls * mult * (side / 512) ** 2, 2)
+
+def gpu_seconds(u, sec_per_unit=0.04):
+    return round(u * sec_per_unit, 2)
+
+def monthly_cost(jobs, gpu_dollars_per_hour):
+    secs = sum(n * units(m, s, g, side) * 0.04 for n, m, s, g, side in jobs)
+    return round(secs / 3600 * gpu_dollars_per_hour, 2)
+### TESTS
+assert [tier_steps(t) for t in ("thumbnail", "proof", "print")] == [12, 25, 40]
+try:
+    tier_steps("poster"); raise AssertionError("unknown tier must raise")
+except ValueError:
+    pass
+assert units("sd15", 25, 7.5) == 50.0
+assert units("sdxl", 25, 7.0) == 600.0, "3x the UNet, 4x the area, 2 passes"
+assert units("sd-turbo", 1, 0.0) == 1.0
+assert units("sd15", 25, 7.5, 768) == 112.5
+assert gpu_seconds(600.0) == 24.0
+jobs = [(10000, "sd-turbo", 1, 0.0, 512), (2000, "sdxl", 25, 7.0, 1024), (200, "sdxl", 40, 7.0, 1024)]
+assert monthly_cost(jobs, 1.2) == 18.69, monthly_cost(jobs, 1.2)  # 400 + 48,000 + 7,680 GPU-s = 15.58 h
+print("SDXL proof:", units("sdxl", 25, 7.0), "units =", gpu_seconds(units("sdxl", 25, 7.0)), "GPU-s; turbo thumbnail:", units("sd-turbo", 1, 0.0))
+print("✅ g2 passed")
+
+### EX g3 | stretch | House style: LoRA maths and the decision table | 40
+### PROMPT
+<p>Three sizes of "make it feel like Larkspur": a checkpoint (every weight), a LoRA (a low-rank nudge) and a textual-inversion embedding (one new word).</p>
+<ol>
+<li><code>lora_delta(W, A, B, alpha)</code>: return W + alpha · (A @ B), with W (d × d), A (d × r), B (r × d). W itself must not be modified.</li>
+<li><code>lora_share(d, r)</code>: trainable parameters of A and B as a percentage of W's d × d, rounded to 2.</li>
+<li><code>lora_mb(layers, d, r, bytes_per=2)</code>: file size in MB (10⁶ bytes) of a LoRA covering <code>layers</code> square d × d matrices, rounded to 1.</li>
+<li><code>ti_bytes(dim=768, bytes_per=4)</code>: size of one textual-inversion vector.</li>
+<li><code>choose(goal, n_images, hot_swap)</code>: goal is <code>"new-artist"</code>, <code>"style"</code>, <code>"subject"</code> or <code>"motif"</code>. Rules: new-artist → <code>"checkpoint"</code>; subject → <code>"dreambooth-lora"</code> if n_images ≥ 3 else <code>"prompt"</code>; style → <code>"lora"</code> if n_images ≥ 20 else <code>"embedding"</code> if n_images ≥ 3 else <code>"prompt"</code>; motif → <code>"embedding"</code> if n_images ≥ 3 else <code>"prompt"</code>. If hot_swap is required and the answer is <code>"checkpoint"</code>, return <code>"lora"</code> instead (checkpoints can't be swapped per request).</li>
+</ol>
+### STARTER
+import numpy as np
+
+def lora_delta(W, A, B, alpha):
+    return W
+
+def lora_share(d, r):
+    return 0.0
+
+def lora_mb(layers, d, r, bytes_per=2):
+    return 0.0
+
+def ti_bytes(dim=768, bytes_per=4):
+    return 0
+
+def choose(goal, n_images, hot_swap):
+    return "checkpoint"
+### SOLUTION
+import numpy as np
+
+def lora_delta(W, A, B, alpha):
+    return W + alpha * (A @ B)
+
+def lora_share(d, r):
+    return round(2 * d * r / (d * d) * 100, 2)
+
+def lora_mb(layers, d, r, bytes_per=2):
+    return round(layers * 2 * d * r * bytes_per / 1e6, 1)
+
+def ti_bytes(dim=768, bytes_per=4):
+    return dim * bytes_per
+
+def choose(goal, n_images, hot_swap):
+    if goal == "new-artist":
+        ans = "checkpoint"
+    elif goal == "subject":
+        ans = "dreambooth-lora" if n_images >= 3 else "prompt"
+    elif goal == "style":
+        ans = "lora" if n_images >= 20 else "embedding" if n_images >= 3 else "prompt"
+    else:
+        ans = "embedding" if n_images >= 3 else "prompt"
+    if hot_swap and ans == "checkpoint":
+        ans = "lora"
+    return ans
+### TESTS
+rng = np.random.default_rng(0)
+W = rng.standard_normal((6, 6)); W0 = W.copy()
+A, B = rng.standard_normal((6, 2)), rng.standard_normal((2, 6))
+out = lora_delta(W, A, B, 0.8)
+assert np.array_equal(W, W0), "W is frozen: never modify it"
+assert np.allclose(out, W0 + 0.8 * A @ B) and np.allclose(lora_delta(W, A, B, 0.0), W0)
+assert np.linalg.matrix_rank(out - W0) == 2, "the change has rank r"
+assert lora_share(768, 8) == 2.08 and lora_share(1280, 64) == 10.0
+assert lora_mb(140, 768, 16) == 6.9, lora_mb(140, 768, 16)
+assert ti_bytes() == 3072
+assert choose("new-artist", 0, False) == "checkpoint" and choose("new-artist", 0, True) == "lora"
+assert choose("style", 40, True) == "lora" and choose("style", 5, True) == "embedding" and choose("style", 1, False) == "prompt"
+assert choose("subject", 6, False) == "dreambooth-lora" and choose("motif", 4, True) == "embedding"
+print("LoRA r=8 on a 768x768 layer trains", lora_share(768, 8), "% of it; TI vector =", ti_bytes(), "bytes")
+print("✅ g3 passed")
+
+### EX g4 | core | Prompt anatomy, sidecars and the reproducibility check | 35
+### PROMPT
+<p>"The one the client picked" must be re-renderable a year later. That needs a structured prompt, a sidecar with every input, and a check that tells you whether two renders <i>should</i> match.</p>
+<ol>
+<li><code>build_prompt(brief)</code>: join <code>subject, style, lighting, camera, quality</code> in that order with <code>", "</code>, skipping missing or empty parts.</li>
+<li><code>sidecar(**params)</code>: a JSON string with sorted keys and <code>indent=2</code>; it must include every param plus <code>"versions"</code> (a dict you take from params, default <code>{}</code>).</li>
+<li><code>is_ancestral(scheduler)</code>: True if the name ends in <code>"Ancestral"</code> or <code>" a"</code> (like "Euler a"), or contains <code>"SDE"</code>.</li>
+<li><code>diff(a, b)</code>: compare two sidecar dicts on KEYS = <code>model, revision, prompt, negative_prompt, steps, guidance, scheduler, width, height, seed</code>; return the sorted list of keys that differ.</li>
+<li><code>verdict(a, b)</code>: <code>"different inputs"</code> if diff is non-empty; else <code>"pixels may shift"</code> if <code>device</code> or <code>versions</code> differ; else <code>"bit-identical"</code>.</li>
+</ol>
+### STARTER
+import json
+
+KEYS = ["model", "revision", "prompt", "negative_prompt", "steps", "guidance", "scheduler", "width", "height", "seed"]
+
+def build_prompt(brief):
+    return ""
+
+def sidecar(**params):
+    return "{}"
+
+def is_ancestral(scheduler):
+    return False
+
+def diff(a, b):
+    return []
+
+def verdict(a, b):
+    return "bit-identical"
+### SOLUTION
+import json
+
+KEYS = ["model", "revision", "prompt", "negative_prompt", "steps", "guidance", "scheduler", "width", "height", "seed"]
+
+def build_prompt(brief):
+    order = ["subject", "style", "lighting", "camera", "quality"]
+    return ", ".join(brief[k] for k in order if brief.get(k))
+
+def sidecar(**params):
+    params.setdefault("versions", {})
+    return json.dumps(params, sort_keys=True, indent=2)
+
+def is_ancestral(scheduler):
+    return scheduler.endswith("Ancestral") or scheduler.endswith(" a") or "SDE" in scheduler
+
+def diff(a, b):
+    return sorted(k for k in KEYS if a.get(k) != b.get(k))
+
+def verdict(a, b):
+    if diff(a, b):
+        return "different inputs"
+    if a.get("device") != b.get("device") or a.get("versions") != b.get("versions"):
+        return "pixels may shift"
+    return "bit-identical"
+### TESTS
+brief = {"subject": "master bedroom with a low platform bed", "style": "japandi, natural oak",
+         "lighting": "soft morning light through sheer curtains", "camera": "", "quality": "high detail"}
+assert build_prompt(brief) == "master bedroom with a low platform bed, japandi, natural oak, soft morning light through sheer curtains, high detail"
+s = sidecar(model="sd15", seed=115, steps=30, versions={"diffusers": "0.39.0"})
+d = json.loads(s)
+assert d["seed"] == 115 and d["versions"] == {"diffusers": "0.39.0"} and s.index('"model"') < s.index('"seed"')
+assert json.loads(sidecar(seed=1))["versions"] == {}
+assert is_ancestral("EulerAncestral") and is_ancestral("Euler a") and is_ancestral("DPM++ 2M SDE Karras")
+assert not is_ancestral("DPM++ 2M Karras") and not is_ancestral("DDIM")
+a = {"model": "sd15", "revision": "x", "prompt": "p", "negative_prompt": "n", "steps": 30, "guidance": 7.5,
+     "scheduler": "DPM++ 2M Karras", "width": 512, "height": 512, "seed": 115, "device": "cuda", "versions": {"torch": "2.9"}}
+assert verdict(a, dict(a)) == "bit-identical"
+assert verdict(a, {**a, "device": "mps"}) == "pixels may shift"
+assert diff(a, {**a, "seed": 116, "steps": 25}) == ["seed", "steps"] and verdict(a, {**a, "seed": 116}) == "different inputs"
+print(build_prompt(brief))
+print("✅ g4 passed")
+
+### EX g5 | boss | Job #114: strength, masks, the paste-back and the poster | 45
+### PROMPT
+<p>The capstone's three tasks, as code you could put behind an API.</p>
+<ol>
+<li><code>i2i_steps(n, strength)</code>: diffusers runs <code>min(int(n × strength), n)</code> denoising steps in img2img. <code>start_t(strength, T=1000)</code> = <code>int(T × strength)</code>: how far into the forward process the photo is pushed.</li>
+<li><code>band(strength)</code>: &lt; 0.4 → <code>"new mood"</code>; &lt; 0.7 → <code>"virtual staging"</code>; else <code>"concept board"</code>.</li>
+<li><code>inpaint_channels(latent=4)</code>: noisy latent + 1 mask channel + masked-image latent.</li>
+<li><code>paste_back(original, generated, mask)</code>: arrays H × W × 3 in 0–255 and a mask H × W in 0–1 (1 = repaint). Return original × (1 − m) + generated × m, as uint8 after rounding. Outside the mask the result must equal the original <b>exactly</b>; that's the audit trail ("the mask is what the AI changed"), and it also undoes the VAE's small round-trip drift.</li>
+<li><code>changed_fraction(mask)</code>: share of pixels with mask &gt; 0, rounded to 3.</li>
+<li><code>poster(w, h, factor=4, dpi=300)</code>: return <code>(W, H, inches_w, inches_h)</code> with inches rounded to 1.</li>
+<li><code>sr_method(content)</code>: <code>"classical"</code> for anything in <code>{"face", "logo", "text", "evidence"}</code>, else <code>"generative"</code> (it invents texture).</li>
+</ol>
+### STARTER
+import numpy as np
+
+def i2i_steps(n, strength):
+    return n
+
+def start_t(strength, T=1000):
+    return 0
+
+def band(strength):
+    return ""
+
+def inpaint_channels(latent=4):
+    return 4
+
+def paste_back(original, generated, mask):
+    return generated
+
+def changed_fraction(mask):
+    return 0.0
+
+def poster(w, h, factor=4, dpi=300):
+    return w, h, 0.0, 0.0
+
+def sr_method(content):
+    return "generative"
+### SOLUTION
+import numpy as np
+
+def i2i_steps(n, strength):
+    return min(int(n * strength), n)
+
+def start_t(strength, T=1000):
+    return int(T * strength)
+
+def band(strength):
+    return "new mood" if strength < 0.4 else "virtual staging" if strength < 0.7 else "concept board"
+
+def inpaint_channels(latent=4):
+    return latent + 1 + latent
+
+def paste_back(original, generated, mask):
+    m = mask[..., None].astype(float)
+    out = original.astype(float) * (1 - m) + generated.astype(float) * m
+    return np.round(out).astype(np.uint8)
+
+def changed_fraction(mask):
+    return round(float(np.mean(mask > 0)), 3)
+
+def poster(w, h, factor=4, dpi=300):
+    W, H = w * factor, h * factor
+    return W, H, round(W / dpi, 1), round(H / dpi, 1)
+
+def sr_method(content):
+    return "classical" if content in {"face", "logo", "text", "evidence"} else "generative"
+### TESTS
+assert i2i_steps(30, 0.55) == 16 and i2i_steps(30, 1.0) == 30 and i2i_steps(25, 0.3) == 7
+assert start_t(0.55) == 550
+assert [band(s) for s in (0.3, 0.55, 0.75)] == ["new mood", "virtual staging", "concept board"]
+assert inpaint_channels() == 9
+rng = np.random.default_rng(1)
+orig = rng.integers(0, 256, (40, 60, 3)).astype(np.uint8)
+gen = rng.integers(0, 256, (40, 60, 3)).astype(np.uint8)
+mask = np.zeros((40, 60)); mask[10:30, 20:45] = 1.0; mask[10:30, 19] = 0.5
+out = paste_back(orig, gen, mask)
+assert out.dtype == np.uint8 and np.array_equal(out[mask == 0], orig[mask == 0]), "outside the mask: untouched"
+assert np.array_equal(out[mask == 1], gen[mask == 1])
+assert np.array_equal(out[15, 19], np.round((orig[15, 19].astype(float) + gen[15, 19]) / 2).astype(np.uint8))
+assert changed_fraction(mask) == 0.217, changed_fraction(mask)
+assert poster(384, 288) == (1536, 1152, 5.1, 3.8)
+assert sr_method("fabric") == "generative" and sr_method("logo") == "classical"
+print("strength 0.55 on 30 steps runs", i2i_steps(30, 0.55), "steps from t =", start_t(0.55), "→", band(0.55))
+print("✅ g5 passed")

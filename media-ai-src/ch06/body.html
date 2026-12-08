@@ -1,0 +1,352 @@
+<section class="band">
+ <div class="wrap">
+  <div class="meta"><span>Beyond text · Chapter 6 of 9</span><span>core path about 3 hours · everything about 6 hours</span><span>5 tested exercises</span></div>
+  <h1>Diffusion from scratch: noise, schedules, samplers and guidance</h1>
+  <p>Every image generator you have heard of since 2022 (Stable Diffusion, SDXL, FLUX, Imagen, Midjourney's engines) is built on one surprisingly boring idea: <b>destroy photos with noise on purpose, then train a network to point at the noise</b>. This chapter builds that idea from zero, with nothing bolted on, then adds the three things that turned it into Stable Diffusion: a faster walk (DDIM), a smaller room to walk in (the VAE latent) and a way to read a prompt (CLIP plus classifier-free guidance). By the end, every knob in a Stable Diffusion call is something you have computed by hand.</p>
+  <p class="src">Built from <b>Agentic AI 25 · Live class: Diffusion models</b> and <b>Agentic AI 26 · Diffusion models best practices, Parts 0–4</b>: the Larkspur Staging case study, what diffusers is, the first render, Part 1 applications and the responsibility box, Part 2 unconditional diffusion (forward process, linear vs cosine schedules, the model's one skill with <code>google/ddpm-bedroom-256</code>, sampling), Part 3 DDPM vs DDIM and what a scheduler is, Part 4 latent diffusion (VAE, CLIP, cross-attention, CFG, negative prompts). Extra material added: exact schedule numbers, SNR in decibels, the oracle DDIM sampler, latent arithmetic and the "why it works" maths in kid-sized steps.</p>
+  <div class="fig" aria-label="The forward process with two noise schedules">
+   <div style="padding:14px 14px 0"><div class="ctl">
+    <div><label for="fpT">Timestep t: <span id="fpTv"></span></label><input type="range" id="fpT" min="0" max="999" step="1" value="500"></div>
+    <div><button class="btn" id="fpNew" type="button">New noise ε</button></div>
+   </div></div>
+   <div style="display:flex;flex-wrap:wrap;gap:18px;justify-content:center;align-items:center;padding:8px 14px">
+    <figure style="margin:0;text-align:center"><canvas id="fpLin" width="64" height="64" style="width:192px;height:192px;image-rendering:pixelated;border:1px solid var(--line)"></canvas><figcaption class="cap" style="padding:4px 0">linear schedule</figcaption></figure>
+    <figure style="margin:0;text-align:center"><canvas id="fpCos" width="64" height="64" style="width:192px;height:192px;image-rendering:pixelated;border:1px solid var(--line)"></canvas><figcaption class="cap" style="padding:4px 0">cosine schedule</figcaption></figure>
+    <div id="fpCurve" style="flex:1 1 320px;max-width:380px"></div>
+   </div>
+   <div class="kv" id="fpOut"></div>
+   <div class="rd" id="fpRead"></div>
+   <div class="cap">A tiny 64 × 64 "bedroom" (wall, window, bed, pillow, lamp) noised with x<sub>t</sub> = √ᾱ<sub>t</sub>·x₀ + √(1 − ᾱ<sub>t</sub>)·ε, using the same noise ε for both rows. Left: DDPM's linear schedule. Right: the cosine schedule. Slide t to 600 and compare: the left is static, the right is still a room.</div>
+  </div>
+ </div>
+</section>
+<div class="tocwrap"><nav class="toc" aria-label="Sections"><a href="#p1">1 · What it's used for</a><a href="#p2">2 · The forward process</a><a href="#p3">3 · Schedules</a><a href="#p4">4 · The one skill</a><a href="#p5">5 · Sampling, DDPM, DDIM</a><a href="#p6">6 · Latent diffusion</a><a href="#p7">7 · Guidance</a><a href="#p8">8 · The whole machine</a><a href="#vids">Videos</a><a href="#quiz">Quick check</a><a href="#lab">Lab</a></nav></div>
+
+<section class="band alt" id="p1"><div class="wrap">
+ <h2>1 · What the world does with diffusion (and the case study)</h2>
+ <p>The notebooks follow one fictional company the whole way: <b>Larkspur Staging Co.</b>, a boutique studio that makes listing photos for estate agents and small hotels. Their core service is <b>staging</b>: making an empty or messy room look like somewhere you'd want to live.</p>
+ <div class="scroll"><table class="stack"><thead><tr><th></th><th>Physical staging</th><th>Larkspur's "Easel" engine (goal)</th></tr></thead><tbody>
+  <tr><td>Cost per listing</td><td>$2,000–$8,000 (furniture rental, movers, stylist)</td><td>tens of dollars of compute</td></tr>
+  <tr><td>Turnaround</td><td>3–10 days</td><td>minutes</td></tr>
+  <tr><td>"Can we see it in walnut instead of oak?"</td><td>another truck</td><td>another seed</td></tr>
+  <tr><td>Re-render the exact same look at print size</td><td>impossible</td><td><b>only if we engineer for it</b> (Chapter 7)</td></tr>
+ </tbody></table></div>
+ <p>Four product lines pay the bills, and each one is a different diffusion technique:</p>
+ <div class="scroll"><table class="stack"><thead><tr><th>Application</th><th>Who uses it in production</th><th>Larkspur product</th><th>Where in this course</th></tr></thead><tbody>
+  <tr><td><b>Text-to-image</b></td><td>stock imagery, ad creative, concept art, architecture visuals, game assets</td><td>Concept boards ("six Japandi bedrooms by Friday")</td><td>Ch 6–7</td></tr>
+  <tr><td><b>Inpainting</b> (masked edit)</td><td>photo retouching, object removal, virtual staging, product placement</td><td>Declutter / restage</td><td>Ch 7–8</td></tr>
+  <tr><td><b>Super-resolution</b></td><td>print, restoration, satellite and medical enhancement</td><td>Print-ready enlargements</td><td>Ch 7, 9</td></tr>
+  <tr><td><b>Image-to-image</b></td><td>style transfer, sketch → render, "same but different"</td><td>Style variations ("same room, moodier")</td><td>Ch 8</td></tr>
+  <tr><td>Outpainting, video, 3-D, audio</td><td>film previs, VFX plates, textures, music tools</td><td>watch-list</td><td>Ch 8–9</td></tr>
+ </tbody></table></div>
+ <p>Look at what every row shares: <b>the model is being told what to do</b>, by a prompt, a mask or a low-resolution photo. That steering is called <b>conditioning</b>. It's the difference between a demo and a product. But to see the machinery clearly, we first take every bit of steering away.</p>
+ <div class="jb"><b>Jargon buster</b><b>Diffusion model</b>: a network that turns noise into an image by removing a little noise many times. <b>Conditioning</b>: extra input that steers it (text, mask, image). <b>Unconditional</b>: no steering at all; it draws "a" plausible image. <b>diffusers</b>: Hugging Face's Python library of diffusion models, schedulers and pipelines.</div>
+ <div class="trap"><b>The responsibility box (five minutes now saves lawsuits later)</b>
+ <ul>
+  <li><b>Disclosure.</b> Property-listing boards and consumer-protection rules generally require virtually staged photos to be labelled. Larkspur ships every image with metadata (the params sidecar in Chapter 7) and a "virtually staged" tag, in the same spirit as C2PA content credentials.</li>
+  <li><b>Model licences are real licences.</b> SD 1.5 and SDXL ship under Open RAIL licences with use restrictions; FLUX.1-dev is non-commercial; FLUX.1-schnell and Qwen-Image are Apache 2.0. "Open weights" does not mean "do anything". Legal reads these before procurement.</li>
+  <li><b>Data provenance.</b> LSUN (the bedroom dataset below) was scraped from the web for research; LAION-scale scraping is being litigated in several jurisdictions. Know what your model saw.</li>
+  <li><b>People.</b> Bedrooms are safe territory; faces, real people and brands are not. Keep the safety-checker choice (Chapter 7) a decision, not an accident.</li>
+ </ul></div>
+ <div class="recap"><h4>Recap</h4><ul><li>Four money-making techniques: text-to-image, inpainting, super-resolution, image-to-image.</li><li>All of them are conditioning on top of one loop.</li><li>Labels, licences, provenance and people are part of the engineering, not an afterthought.</li></ul></div>
+</div></section>
+
+<section class="band" id="p2"><div class="wrap">
+ <h2>2 · The forward process: destroying a photo on purpose</h2>
+ <p>Diffusion has exactly two moving parts:</p>
+<pre>FORWARD (fixed arithmetic, no learning)   photo ──► + a little noise ──► … ──► pure static
+                                           x₀        x₁                         x_T
+
+REVERSE (learned)                     pure static ──► − a little noise ──► … ──► new photo
+                                           x_T        x_{T−1}                     x₀</pre>
+ <p>The forward process is one line. To make a version of photo x₀ at noise level t (t runs 0 to 999):</p>
+<pre>x_t  =  √ᾱ_t · x₀   +   √(1 − ᾱ_t) · ε
+        ─────────       ─────────────
+        the photo,       fresh Gaussian noise,
+        faded            scaled up</pre>
+ <p><b>ᾱ<sub>t</sub></b> (say "alpha-bar at t") is <b>the fraction of the photo's signal that survives at step t</b>: 1.0 is untouched, about 0.0 is pure static. ε (epsilon) is a fresh array of random numbers from a bell curve with mean 0 and spread 1, the same shape as the image.</p>
+ <div class="kid"><b>Like you're ten</b>Take a photo and a glass of sand. Mix in a pinch of sand: you still see the photo. Mix in a bucket: all you see is sand. ᾱ is "how much photo is left in the mix". The trick of diffusion is training a helper who, looking at any mix, can say "this much of it is sand, and here's exactly where".</div>
+ <div class="worked"><h4>Worked example: one pixel through the forward process (linear schedule)</h4>
+ <p>A pixel of bright window has value x₀ = 0.9 (images are scaled to −1 … 1). The noise drawn for it is ε = −0.5.</p>
+ <ol>
+  <li><b>t = 100.</b> ᾱ = 0.8951, so √ᾱ = 0.946 and √(1 − ᾱ) = 0.324. x₁₀₀ = 0.946 × 0.9 + 0.324 × (−0.5) = 0.851 − 0.162 = <b>0.689</b>. Still clearly bright.</li>
+  <li><b>t = 500.</b> ᾱ = 0.0778, so √ᾱ = 0.279 and √(1 − ᾱ) = 0.960. x₅₀₀ = 0.251 − 0.480 = <b>−0.229</b>. The noise now outweighs the window.</li>
+  <li><b>t = 900.</b> ᾱ = 0.0003, so √ᾱ = 0.016 and √(1 − ᾱ) ≈ 1.000. x₉₀₀ = 0.014 − 0.500 = <b>−0.486</b>. Basically just the noise.</li>
+ </ol>
+ <p>Why the square roots? Signal and noise are independent, so their <i>variances</i> add. If x₀ and ε each have spread 1, then x<sub>t</sub> has variance ᾱ + (1 − ᾱ) = 1 at every t. The square roots keep the image at the same overall "loudness" while swapping photo for noise. That's why it's called <b>variance-preserving</b>.</p></div>
+ <h3>The point people usually miss: t is a dial, not a place you walk to</h3>
+ <p>Each noisy image is computed <b>directly from the clean photo, in one line</b>. You don't need x₄₉₉ to make x₅₀₀. In the notebook, five timesteps are drawn at random and shown out of order to make this impossible to misread; only after that are they sorted. The hero figure works the same way: drag the slider anywhere and the image is recomputed from x₀.</p>
+ <p>Three facts you can check with your own eyes on the slider:</p>
+ <ol>
+  <li><b>Gradual.</b> Neighbouring steps look almost identical, so undoing <i>one</i> step is a small, learnable task. Making a bedroom from static in a single shot is the impossible version of the same problem.</li>
+  <li><b>Free.</b> Any photo + any t + any noise = one training example, made with one line of arithmetic on a CPU. Training data for the reverse process is unlimited and costs nothing (Exercise f2 builds this pipeline).</li>
+  <li><b>The schedule is a choice.</b> When a model card says "cosine schedule", it means one particular curve of ᾱ values.</li>
+ </ol>
+ <div class="net"><b>.NET bridge</b>The forward process is a pure function: <code>Func&lt;Image, int, Noise, Image&gt;</code> with no state and no loop. A model's training set is effectively <code>Enumerable.Range(0, ∞).Select(_ =&gt; Noisify(RandomPhoto(), rng.Next(1000), RandomNoise()))</code>: lazy and endless.</div>
+ <div class="recap"><h4>Recap</h4><ul><li>x<sub>t</sub> = √ᾱ<sub>t</sub>·x₀ + √(1 − ᾱ<sub>t</sub>)·ε, one line, no loop.</li><li>ᾱ is "how much photo is left".</li><li>The square roots keep the variance at 1.</li></ul></div>
+</div></section>
+
+<section class="band alt" id="p3"><div class="wrap">
+ <h2>3 · Noise schedules: linear vs cosine, by the numbers</h2>
+ <p>The list of 1,000 ᾱ values is the <b>noise schedule</b>. Two dominate:</p>
+ <ul>
+  <li><b>Linear</b> (DDPM, Ho et al. 2020): each step removes a fraction β<sub>t</sub> of what's left, with β growing evenly from 0.0001 to 0.02. Then ᾱ<sub>t</sub> = (1 − β₀)(1 − β₁)…(1 − β<sub>t</sub>), a running product.</li>
+  <li><b>Cosine</b> (Nichol and Dhariwal 2021, <code>squaredcos_cap_v2</code> in diffusers): ᾱ follows a cos² curve, gentle at the start and end.</li>
+ </ul>
+ <div class="worked"><h4>Worked example: the first steps of the linear schedule</h4>
+ <ol>
+  <li>t = 0: β = 0.0001, so ᾱ₀ = 1 − 0.0001 = <b>0.9999</b>.</li>
+  <li>t = 1: β ≈ 0.00012, so ᾱ₁ = 0.9999 × 0.99988 ≈ <b>0.9998</b>.</li>
+  <li>Each early step barely matters, but β keeps growing and the product keeps shrinking. By t = 100, ᾱ = 0.8951; by t = 250, 0.5214; by t = 500, only <b>0.0778</b> (7.8% of the photo).</li>
+ </ol></div>
+ <p>Exercise f1 measures both schedules exactly. These are the numbers you will get:</p>
+ <div class="scroll"><table class="stack"><thead><tr><th>Measure</th><th>Linear</th><th>Cosine</th><th>What it means</th></tr></thead><tbody>
+  <tr><td>ᾱ at t = 100</td><td>0.8951</td><td>0.9716</td><td>cosine destroys more gently at the start</td></tr>
+  <tr><td>ᾱ at t = 500 (halfway)</td><td>0.0786</td><td>0.4938</td><td>halfway through, cosine still keeps half the photo</td></tr>
+  <tr><td>Half-life (first t with ᾱ &lt; 0.5)</td><td><b>259</b></td><td><b>496</b></td><td>linear has lost half the photo after a quarter of the steps</td></tr>
+  <tr><td>"Wasted" steps (ᾱ &lt; 0.01)</td><td><b>32.7%</b></td><td><b>6.5%</b></td><td>a third of linear's training steps are pure static</td></tr>
+  <tr><td>SNR crosses 0 dB at</td><td>t ≈ 259</td><td>t ≈ 496</td><td>after this point there is more noise than photo</td></tr>
+ </tbody></table></div>
+ <div class="worked"><h4>Worked example: signal-to-noise ratio in decibels</h4>
+ <p>SNR = ᾱ ÷ (1 − ᾱ): how much photo per unit of noise. Decibels turn ratios into an easy scale: dB = 10 × log₁₀(ratio).</p>
+ <ol>
+  <li>t = 0: ᾱ = 0.9999, ratio = 0.9999 ÷ 0.0001 = 9,999, so 10 × log₁₀(9,999) = <b>40.0 dB</b>. Nearly pure photo.</li>
+  <li>t = 250: ᾱ = 0.5214, ratio = 0.5214 ÷ 0.4786 = 1.089, so <b>0.4 dB</b>. Almost exactly half and half.</li>
+  <li>t = 500: ratio = 0.0778 ÷ 0.9222 = 0.0844, so <b>−10.7 dB</b>. Ten times more noise than photo.</li>
+  <li>t = 999: <b>−43.9 dB</b>. Static.</li>
+ </ol></div>
+ <p>Why it matters: the model spends its training budget evenly over all 1,000 timesteps (t is drawn uniformly). On the linear schedule, about 327 of every 1,000 training examples are "find the noise in pure noise", which teaches almost nothing about rooms. Cosine spends that budget where structure is still there to be recovered. That's the whole case for it, and why most modern models use cosine-like or shifted schedules.</p>
+ <div class="trap"><b>Trap</b>A schedule is baked into a trained model. You can't swap the training schedule of a downloaded checkpoint, but you <i>can</i> swap the <b>sampler</b> (next section). People mix up the two because both live in the "scheduler" object.</div>
+ <div class="recap"><h4>Recap</h4><ul><li>Linear: half-life 259, a third of steps wasted.</li><li>Cosine: half-life 496, 6.5% wasted.</li><li>The schedule decides where the training budget goes.</li></ul></div>
+</div></section>
+
+<section class="band" id="p4"><div class="wrap">
+ <h2>4 · The model's one skill: point at the noise</h2>
+ <p>Training is one flashcard, repeated a few billion times:</p>
+<pre>take a photo x₀ · pick a random t · draw noise ε · build x_t
+        ↓
+    ε̂ = model(x_t, t)            ← the model's ONLY output: "which noise is in here?"
+        ↓
+    loss = mean((ε̂ − ε)²)        ← ordinary regression (mean squared error). That's the whole objective.</pre>
+ <p>Notice what the model is <i>not</i> asked to do: not "draw a bedroom", not "judge if this is realistic". Just "point at the noise". It's boring, supervised and stable to train, and that boringness is why diffusion scaled when earlier approaches (GANs) kept collapsing. The second input, t, tells the one network which noise level it's looking at.</p>
+ <div class="kid"><b>Like you're ten</b>Imagine a teacher who scribbles over a drawing with a pencil and asks you: "show me which lines are my scribbles". You never have to invent a drawing; you only learn to spot scribbles. Later, if someone hands you a page that is <i>only</i> scribbles and you keep erasing "the scribbles" a bit at a time, a drawing appears, because your idea of "not scribble" is shaped like the drawings you practised on.</div>
+ <p>The network is a <b>UNet</b>: a convolutional network that takes an image and returns something image-shaped. It shrinks the image step by step (to see the big picture), then grows it back (to place detail), with <b>skip connections</b> that pass fine detail straight across from the shrinking half to the growing half. In diffusers it's <code>UNet2DModel</code>.</p>
+ <h3>Why predicting the noise is enough</h3>
+ <p>If you know the noise, you can solve the forward equation for the photo:</p>
+<pre>x̂₀ = (x_t − √(1 − ᾱ_t) · ε̂) ÷ √ᾱ_t</pre>
+ <div class="worked"><h4>Worked example: recovering the window pixel, and why late steps are hard</h4>
+ <ol>
+  <li>From Section 2: at t = 100, x₁₀₀ = 0.689. If the model predicts ε̂ = −0.5 exactly: x̂₀ = (0.689 − 0.324 × (−0.5)) ÷ 0.946 = (0.689 + 0.162) ÷ 0.946 = <b>0.90</b>. Perfect.</li>
+  <li>Same pixel at t = 900: x₉₀₀ = −0.486, √ᾱ = 0.016. With the true noise: (−0.486 + 0.500) ÷ 0.016 ≈ 0.9. Still perfect, in theory.</li>
+  <li>But make the prediction 10% wrong, ε̂ = −0.45: (−0.486 + 0.450) ÷ 0.016 = <b>−2.25</b>. Wildly wrong, because dividing by 0.016 multiplies every error by about 60.</li>
+ </ol>
+ <p>So at high noise the model <b>can't</b> recover the original. Exercise f2 tests exactly this.</p></div>
+ <p>The notebook loads <code>google/ddpm-bedroom-256</code>, Ho et al.'s 2020 model trained on LSUN bedrooms (the same kind of photos as Larkspur's archive), noises a real archive photo and asks it to recover:</p>
+ <ul>
+  <li><b>t = 100</b>: the recovery is nearly the original. Easy exam.</li>
+  <li><b>t = 700</b>: too much is gone, so the model produces <i>a plausible bedroom consistent with whatever survived</i>. The furniture moves. That is generation peeking through, and it's the entire reason this works: a model that could only recover the exact input would be a denoiser, not a generator.</li>
+ </ul>
+ <p>The <code>mse</code> numbers printed under those images <i>are</i> the training loss. Every model in this course, up to the 32-billion-parameter ones in Chapter 7, was pre-trained by minimising that column.</p>
+ <div class="net"><b>.NET bridge</b>Training is an xUnit theory with infinite generated <code>[MemberData]</code>: each case is (x<sub>t</sub>, t) and the expected answer is ε. The "test" is graded by squared error instead of pass/fail, and the network adjusts after every batch.</div>
+ <div class="recap"><h4>Recap</h4><ul><li>One objective: predict ε, loss = MSE.</li><li>Knowing ε̂ gives x̂₀, but errors are multiplied by 1 ÷ √ᾱ.</li><li>At high noise the model invents, which is what makes it a generator.</li></ul></div>
+</div></section>
+
+<section class="band alt" id="p5"><div class="wrap">
+ <h2>5 · Sampling: DDPM, DDIM and what a scheduler really is</h2>
+ <p>If the model can turn a 70%-destroyed photo into a plausible bedroom, what happens if we give it a <b>100%</b>-destroyed photo, pure noise? That's <b>sampling</b>: start from static, ask "what noise is in here?", remove a small slice of it, repeat. <code>DDPMPipeline</code> (the smallest pipeline in diffusers: just <code>.unet</code> and <code>.scheduler</code>) does exactly this. Its whole API is <code>batch_size</code>, <code>num_inference_steps</code> and <code>generator</code> (the seed). <b>There is no prompt argument. There is nowhere to put one.</b></p>
+ <p>In the notebook, the 114-million-parameter 2020 model produces a bedroom that never existed, at 256 pixels, in well over a minute on a laptop. Two honest problems follow: it's <b>slow</b> (Larkspur sells 40-photo packages) and it's <b>deaf</b> (you can't ask for "Japandi" or "morning light").</p>
+ <h3>What a scheduler actually is</h3>
+ <p>The <b>scheduler</b> is the most misunderstood object in the library. It has <b>zero learned weights</b>: it's a table of numbers plus arithmetic, and it has two jobs.</p>
+<pre>AT TRAINING TIME   how much noise belongs at timestep t?         ← the ᾱ table
+AT SAMPLING TIME   given the model's prediction ε̂ at step t,
+                   what is the next, slightly cleaner x?         ← scheduler.step(...)</pre>
+ <p>Its entire API is three calls in a loop:</p>
+<pre>scheduler.set_timesteps(1000)                        # "we'll take 1000 stops"
+x = torch.randn(1, 3, 256, 256)                      # pure static
+for t in scheduler.timesteps:                        # 999, 998, …, 1, 0
+    eps_hat = unet(x, t).sample                      # "which noise is in here?"
+    x = scheduler.step(eps_hat, t, x).prev_sample    # remove a slice (and maybe add a puff back)</pre>
+ <h3>DDPM vs DDIM: one letter, 20× the speed</h3>
+ <div class="scroll"><table class="stack"><thead><tr><th></th><th>Expands to</th><th>What it is</th><th>Trained?</th></tr></thead><tbody>
+  <tr><td><b>DDPM</b></td><td>Denoising Diffusion <b>Probabilistic</b> Models (Ho et al. 2020)</td><td>the original recipe: how to <i>train</i>, and a way to sample with 1,000 small randomised steps</td><td>this is the training recipe</td></tr>
+  <tr><td><b>DDIM</b></td><td>Denoising Diffusion <b>Implicit</b> Models (Song et al. 2020)</td><td>a different way to <i>sample</i> from a model trained the DDPM way</td><td><b>no</b>: reuses the DDPM weights</td></tr>
+ </tbody></table></div>
+ <p>DDPM's step adds a small amount of <i>fresh</i> random noise back at every stop (the "probabilistic"), which is why it must walk in tiny increments. DDIM drops that re-injected randomness. With η = 0 each step is:</p>
+<pre>x̂₀     = (x_t − √(1 − ᾱ_t) · ε̂) ÷ √ᾱ_t           # where does the model think we're heading?
+x_prev = √ᾱ_prev · x̂₀ + √(1 − ᾱ_prev) · ε̂        # jump to a less noisy level along that line</pre>
+ <p>The route becomes <b>deterministic</b>, fixed by the starting noise alone, and a smooth deterministic route can be <b>subsampled</b>: you may skip stops. 1,000 → 50 → 25, same weights, no retraining.</p>
+ <div class="worked"><h4>Worked example: the bill for steps</h4>
+ <ol>
+  <li>Cost of a render ≈ steps × cost of one UNet call.</li>
+  <li>DDPM: 1,000 steps. DDIM: 50 steps. Ratio 1,000 ÷ 50 = <b>20× less work</b> for the same model.</li>
+  <li>diffusers' default "leading" spacing for 50 steps uses step = 1,000 ÷ 50 = 20, so the timesteps are 980, 960, …, 20, 0. Exercise f3 builds this list and a full DDIM sampler.</li>
+  <li>Modern solvers (DPM++ and UniPC) reach full quality in about 20 steps: 50× less than DDPM.</li>
+ </ol></div>
+ <p>What determinism buys in production:</p>
+ <ul>
+  <li><b>Same start noise → the same image, exactly.</b> The seed alone is the handle. All of Chapter 7's reproducibility is built on this.</li>
+  <li><b>The step count is a dial.</b> You choose 20 or 50 and fix the price of a render before you make it.</li>
+ </ul>
+ <div class="trap"><b>Trap</b>Swapping DDPM for DDIM does <b>not</b> give you the same bedroom faster. It gives you a <i>different</i> bedroom, fast. Two samplers on one model are two different samples: compare them for character, not for a match.</div>
+ <div class="kid"><b>Like you're ten</b>DDPM walks down a foggy hill one tiny step at a time and gets spun around a little after every step. DDIM is the same walker on the same hill, but nobody spins them, so they can take big strides in a straight line and still arrive at the bottom.</div>
+ <div class="recap"><h4>Recap</h4><ul><li>DDIM is a walk, not a model.</li><li>A scheduler has zero weights and three calls.</li><li>Deterministic walks can skip steps; 1,000 → 50 is 20× cheaper.</li></ul></div>
+</div></section>
+
+<section class="band" id="p6"><div class="wrap">
+ <h2>6 · Latent diffusion: Stable Diffusion opened on the table</h2>
+ <p>Even a 25-step walk runs the UNet over <b>every pixel, at every step</b>. 256 pixels was affordable; Larkspur sells 4K. Stable Diffusion (Rombach et al. 2022, <i>Latent Diffusion Models</i>) adds two fixes to the same loop.</p>
+ <h3>Fix 1: don't diffuse pixels</h3>
+ <p>Most pixels are redundant to the eye. Learn a good compressor first, then run the whole noisy walk in the compressed space. The compressor is a <b>VAE</b> (variational autoencoder): an <i>encoder</i> that squeezes an image into a much smaller array called the <b>latent</b>, and a <i>decoder</i> that rebuilds it. It never sees noise; its only job is a faithful round trip. In diffusers it's <code>AutoencoderKL</code>, about 84 million parameters.</p>
+ <div class="worked"><h4>Worked example: 48× fewer numbers (Exercise f5)</h4>
+ <ol>
+  <li>A 512 × 512 colour photo: 512 × 512 × 3 = <b>786,432</b> numbers.</li>
+  <li>The latent shrinks each side by 8 and keeps 4 channels: 4 × 64 × 64 = <b>16,384</b> numbers.</li>
+  <li>786,432 ÷ 16,384 = <b>48×</b> fewer numbers.</li>
+  <li>The UNet's cost scales with the <i>area</i> it runs on: 512² ÷ 64² = 64× less area per step (about 50× less work in practice, because the UNet has more channels in latent space). That's the difference between a data centre and a laptop.</li>
+  <li>Side effect: width and height must be multiples of 8, or the latent shape doesn't divide. Exercise f5 makes you raise an error for that.</li>
+ </ol></div>
+ <div class="trap"><b>Trap</b>The VAE round trip is lossy at the finest scale. Fine text and hair-thin edges are the casualties. Remember this when a client's logo has to survive: composite the real logo back afterwards (Chapter 8).</div>
+ <h3>Fix 2: let the UNet read</h3>
+ <p>A frozen <b>CLIP text encoder</b> (about 123 million parameters) turns the prompt into <b>77 vectors of 768 numbers</b>. At every step, the UNet looks at them through <b>cross-attention</b>: every latent patch asks every word vector "does the brief say anything about me?". That per-step re-reading is why prompts steer <i>composition</i>, not just style.</p>
+<pre>              THE STABLE DIFFUSION ASSEMBLY LINE
+                                                     "japandi bedroom…"
+                                                            │
+                                                       [tokenizer]
+                                                            │
+                                                   [CLIP text encoder]   (frozen, ~123M)
+                                                            │  77 × 768 word vectors
+                                                            ▼
+   noise z_T ──►┌──────────── UNet (~860M) ───────────┐
+   4 × 64 × 64  │  predicts noise in LATENT space,     │◄─── scheduler
+                │  reads the text through              │     (the walk, 0 weights)
+                │  CROSS-ATTENTION at every step       │
+                └──────────────┬───────────────────────┘
+                               │  × 20–50 steps
+                               ▼
+                        clean latent z₀  ──►  [VAE decoder ~84M]  ──►  512 × 512 × 3 photo</pre>
+ <div class="worked"><h4>Worked example: the 77-token limit</h4>
+ <ol>
+  <li>CLIP has 77 slots. One is the start token and one is the end token, leaving 75 for the prompt.</li>
+  <li>A 90-token prompt: the first 75 tokens are read, the last 15 are <b>silently dropped</b>. diffusers prints a warning; most people never see it.</li>
+  <li>So the most important words go first. Exercise f5 simulates this with one token per word (real tokenizers often split words into several tokens, so the real limit arrives sooner).</li>
+ </ol></div>
+ <p>The cast, with the reason each name matters:</p>
+ <ul>
+  <li><b>tokenizer + text_encoder</b> (CLIP, frozen): the UNet learned to read CLIP's language, not the other way round. Chapter 7's textual-inversion trick lives entirely inside this part.</li>
+  <li><b>unet</b> (<code>UNet2DConditionModel</code>, ~860M): the only diffusion-trained part. "Condition" in the name is the text.</li>
+  <li><b>scheduler</b> (0 parameters): the walk from Section 5, unchanged.</li>
+  <li><b>vae</b> (~84M): the doors between pixel world and latent world, used once at the end.</li>
+  <li><b>safety_checker / feature_extractor</b>: optional; the notebook disables them in its first render and Chapter 7 discusses when that's acceptable.</li>
+ </ul>
+ <div class="net"><b>.NET bridge</b>The VAE is like a serializer: <code>Encode</code> to a compact wire format, do all the heavy work on the compact form, <code>Decode</code> once at the edge. Same reason you don't run business logic on raw HTTP bytes.</div>
+ <div class="recap"><h4>Recap</h4><ul><li>VAE: 786,432 → 16,384 numbers (48×).</li><li>CLIP: 77 slots × 768 numbers, frozen.</li><li>Cross-attention lets every step re-read the prompt.</li></ul></div>
+</div></section>
+
+<section class="band alt" id="p7"><div class="wrap">
+ <h2>7 · Classifier-free guidance and the negative prompt</h2>
+ <p>Here is all of Stable Diffusion in ten lines. You've met every line except one:</p>
+<pre>emb  = text_encoder(tokenizer(prompt))     # the brief      → 77 × 768 vectors
+emb0 = text_encoder(tokenizer(""))         # a BLANK brief  → 77 × 768 vectors
+z    = randn(1, 4, 64, 64)                 # seeded latent static, not pixels
+
+for t in scheduler.timesteps:              # 20–50 stops: exactly Section 5's loop
+    eps_tx = unet(z, t, emb)               # "where's the noise?" having read the brief
+    eps_un = unet(z, t, emb0)              # "where's the noise?" having read nothing
+    eps    = eps_un + guidance * (eps_tx - eps_un)     # ← the one extra line
+    z      = scheduler.step(eps, t, z)     # identical call to Section 5
+
+image = vae.decode(z)                      # latent → pixels, once, at the end</pre>
+ <p>The UNet is asked the same question twice. The difference between the two answers, ε<sub>text</sub> − ε<sub>uncond</sub>, is precisely <b>what the prompt contributes</b>. Classifier-free guidance (CFG) multiplies that difference: <code>guidance</code> is an extrapolation knob, and 7.5 means "apply the brief's influence 7.5 times".</p>
+ <div class="worked"><h4>Worked example: CFG on three numbers (Exercise f4)</h4>
+ <p>ε<sub>uncond</sub> = [0.10, −0.20, 0.30], ε<sub>text</sub> = [0.30, −0.10, 0.10], guidance g = 7.5.</p>
+ <ol>
+  <li>Difference: [0.30 − 0.10, −0.10 − (−0.20), 0.10 − 0.30] = [0.20, 0.10, −0.20].</li>
+  <li>Times 7.5: [1.50, 0.75, −1.50].</li>
+  <li>Add back ε<sub>uncond</sub>: [0.10 + 1.50, −0.20 + 0.75, 0.30 − 1.50] = <b>[1.60, 0.55, −1.20]</b>.</li>
+  <li>Check the edges: g = 1 gives exactly ε<sub>text</sub> (no amplification); g = 0 gives ε<sub>uncond</sub> (prompt ignored).</li>
+ </ol></div>
+ <div class="scroll"><table class="stack"><thead><tr><th>Guidance</th><th>Behaviour</th></tr></thead><tbody>
+  <tr><td>0</td><td>ignores the prompt</td></tr>
+  <tr><td>1</td><td>free-associates: the prompt's influence isn't amplified at all</td></tr>
+  <tr><td>≈ 5–9</td><td>obedient and natural: the working range you'll sweep in Chapter 7</td></tr>
+  <tr><td>20</td><td>prompt tunnel vision: fried colours, poster-like images</td></tr>
+ </tbody></table></div>
+ <p>Two consequences engineers care about:</p>
+ <ul>
+  <li><b>Cost.</b> Every guided step costs <b>2 UNet passes</b>. 25 steps at g = 7.5 = 50 UNet calls. diffusers skips the blank pass when g ≤ 1, which is why 1-step "turbo" models (Chapter 7) throw CFG away entirely.</li>
+  <li><b>Negative prompts.</b> <code>negative_prompt</code> is nothing but <b>replacing the blank brief</b> with words you want to steer away from: ε = ε<sub>neg</sub> + g · (ε<sub>text</sub> − ε<sub>neg</sub>). Same line, no new machinery. That's why negatives only work when guidance is on.</li>
+ </ul>
+ <div class="kid"><b>Like you're ten</b>You ask two friends to point towards the park. One heard the word "park", one didn't. The arrow from the confused friend to the one who heard is "the direction the word 'park' adds". Guidance 7.5 means: walk 7.5 times further along that arrow than the friend who heard. Too far, and you overshoot into the lake: that's the "fried" look.</div>
+ <div class="recap"><h4>Recap</h4><ul><li>ε = ε<sub>uncond</sub> + g · (ε<sub>text</sub> − ε<sub>uncond</sub>).</li><li>Guidance doubles UNet calls.</li><li>A negative prompt replaces the blank brief.</li></ul></div>
+</div></section>
+
+<section class="band" id="p8"><div class="wrap">
+ <h2>8 · The whole machine, and why "latent" won</h2>
+ <div class="scroll"><table class="stack"><thead><tr><th></th><th>Where diffusion runs</th><th>512-px cost per step</th><th>Typical steps</th><th>Feel</th></tr></thead><tbody>
+  <tr><td>DDPM 2020 (Sections 2–5)</td><td>pixels, 256²</td><td>~50× more</td><td>1,000</td><td>overnight batch</td></tr>
+  <tr><td>SD 1.5</td><td>latents, 64²</td><td>1×</td><td>20–50</td><td>interactive</td></tr>
+ </tbody></table></div>
+ <p>Compression (VAE) + fast walks (the DDIM family) + text steering (CLIP + CFG). That triple <i>is</i> Stable Diffusion, and each section of this chapter owns one leg of it.</p>
+ <div class="worked"><h4>Worked example: pricing one render (Exercise f5)</h4>
+ <ol>
+  <li>25 DDIM steps at g = 7.5 → 2 × 25 = 50 UNet calls.</li>
+  <li>At 512 × 512, relative cost 1.0 → <b>50 units</b>.</li>
+  <li>At 1024 × 1024: area 4× → 200 units. Same prompt, four times the bill, before you've changed a single model.</li>
+  <li>A 1-step turbo model at g = 0, 512 px: 1 unit, 50× cheaper (with trade-offs covered in Chapter 7).</li>
+ </ol></div>
+ <div class="prod"><b>Production lens</b>
+ <ul>
+  <li><b>Offline mode.</b> The notebook pre-fetches weights and sets <code>HF_HUB_OFFLINE=1</code> so <code>from_pretrained</code> never touches the network. That's how a production image service should behave: no surprise downloads, no dependency on an upstream outage.</li>
+  <li><b>Precision.</b> fp16 halves memory and roughly doubles speed on GPU or Apple MPS. CPUs have no fast fp16 path, so stay in fp32 there.</li>
+  <li><b>Seeds on a CPU generator.</b> <code>torch.Generator("cpu").manual_seed(n)</code> draws the 4 × 64 × 64 starting latent identically on every machine. It is the only randomness in a DDIM-style render.</li>
+  <li><b>Cost is part of the curriculum.</b> The notebook times every cell; do the same in your services (Chapter 7's render bill).</li>
+ </ul></div>
+ <div class="recap"><h4>Chapter recap</h4><ul>
+  <li>Forward: x<sub>t</sub> = √ᾱ·x₀ + √(1 − ᾱ)·ε, a dial, not a walk.</li>
+  <li>Schedule: cosine keeps structure longer (half-life 496 vs 259).</li>
+  <li>Training: predict ε with MSE; unlimited free data.</li>
+  <li>Sampling: DDIM walks deterministically and skips steps (20× cheaper).</li>
+  <li>Latents: 48× fewer numbers; CLIP: 77 × 768; CFG: 2 passes per step; negative prompt = replaced blank.</li>
+ </ul></div>
+</div></section>
+
+<section class="band alt" id="vids"><div class="wrap">
+ <h2>Videos and reading</h2>
+ <ul class="vids">
+  <li><a href="https://huggingface.co/docs/diffusers/quicktour">Hugging Face diffusers · Quickstart</a>: load a model and a scheduler and run the denoising loop from Section 5 yourself.</li>
+  <li><a href="https://lilianweng.github.io/posts/2021-07-11-diffusion-models/">Lilian Weng · What are diffusion models?</a>: the maths of forward, reverse, DDIM and guidance in one long, careful post.</li>
+  <li><a href="https://jalammar.github.io/illustrated-stable-diffusion/">Jay Alammar · The illustrated Stable Diffusion</a>: pictures of every box in Section 6.</li>
+  <li><a href="https://huggingface.co/learn/diffusion-course/unit1/1">Hugging Face diffusion course · Unit 1</a>: train a tiny unconditional model in Colab with diffusers.</li>
+  <li>Papers: <a href="https://arxiv.org/abs/2006.11239">DDPM</a> (Ho et al. 2020), <a href="https://arxiv.org/abs/2010.02502">DDIM</a> (Song et al. 2020), <a href="https://arxiv.org/abs/2102.09672">Improved DDPM / cosine schedule</a> (Nichol and Dhariwal 2021), <a href="https://arxiv.org/abs/2112.10752">Latent Diffusion</a> (Rombach et al. 2022), <a href="https://arxiv.org/abs/2207.12598">Classifier-free guidance</a> (Ho and Salimans 2022).</li>
+ </ul>
+</div></section>
+
+<section class="band" id="quiz"><div class="wrap quiz">
+ <h2>Quick check</h2>
+ <details><summary>1. To make x₅₀₀, do you need x₄₉₉?</summary><div>No. x<sub>t</sub> is computed directly from x₀ in one line; t is a dial.</div></details>
+ <details><summary>2. ᾱ = 0.25 at some t. What are the two coefficients?</summary><div>√0.25 = 0.5 on the photo and √0.75 ≈ 0.866 on the noise. Check: 0.25 + 0.75 = 1, variance preserved.</div></details>
+ <details><summary>3. Why is cosine preferred over linear?</summary><div>Linear wastes about a third of training steps on pure static (ᾱ &lt; 0.01); cosine only 6.5%, so the budget goes where structure can still be recovered.</div></details>
+ <details><summary>4. What is the model's single output?</summary><div>Its prediction ε̂ of the noise in x<sub>t</sub>, trained with mean squared error.</div></details>
+ <details><summary>5. How many trained weights does a scheduler have?</summary><div>Zero. It's a table of ᾱ values plus the step arithmetic.</div></details>
+ <details><summary>6. You switch DDPM to DDIM with the same seed. Same image?</summary><div>No: a different sample, much faster. DDIM is deterministic, so the same seed with DDIM always gives the same DDIM image.</div></details>
+ <details><summary>7. 30 steps at guidance 7: how many UNet calls?</summary><div>60, because each guided step runs the conditional and unconditional passes.</div></details>
+ <details><summary>8. Why does a negative prompt do nothing at guidance 1?</summary><div>At g = 1, ε = ε<sub>text</sub> exactly; the negative (which replaced the blank) is multiplied away. diffusers also skips that pass entirely.</div></details>
+ <details><summary>9. Why must SD image sizes be multiples of 8?</summary><div>The VAE shrinks each side by 8 to make the latent; other sizes don't divide evenly.</div></details>
+</div></section>
+
+<section class="band alt" id="lab"><div class="wrap">
+ <h2>Lab: schedules, the forward process, a DDIM sampler, guidance and latent arithmetic</h2>
+ {{EX:f1}}
+ {{EX:f2}}
+ {{EX:f3}}
+ {{EX:f4}}
+ {{EX:f5}}
+ <h3>Homework (free Colab GPU)</h3>
+ <ol>
+  <li>Load <code>google/ddpm-bedroom-256</code> with <code>DDPMPipeline</code>. Noise one LSUN-style photo to t = 100 and t = 700 using <code>scheduler.add_noise</code>, predict the noise with the UNet, recover x̂₀ with your f2 function, and print the MSE for each.</li>
+  <li>Swap in <code>DDIMScheduler.from_config(pipe.scheduler.config)</code> and sample at 1,000 (DDPM), 50 and 25 steps with the same seed. Time each run and compute the speed-up.</li>
+  <li>With <code>runwayml/stable-diffusion-v1-5</code> (or its maintained mirror), render one prompt at guidance 1, 4, 7.5, 12 and 20 with a fixed CPU generator. Describe each in one word, and compare with your f4 <code>describe()</code>.</li>
+ </ol>
+ <div class="foot">git commit -m "media ch06: noise schedules, forward process and x0 recovery, DDIM sampler with an oracle, classifier-free guidance, latent diffusion arithmetic"</div>
+ {{FOOTNAV}}
+</div></section>

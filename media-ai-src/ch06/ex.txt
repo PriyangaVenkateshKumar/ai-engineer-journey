@@ -1,0 +1,293 @@
+### EX f1 | core | Noise schedules: linear vs cosine, by the numbers | 35
+### PROMPT
+<p>A noise schedule is a list of T = 1000 numbers ᾱ<sub>t</sub> (alpha-bar): the fraction of the original image's signal that survives at step t. Build both classic schedules and measure them.</p>
+<ol>
+<li><code>linear_alpha_bar(T=1000, b0=1e-4, b1=0.02)</code>: β<sub>t</sub> = <code>np.linspace(b0, b1, T)</code>; α<sub>t</sub> = 1 − β<sub>t</sub>; ᾱ<sub>t</sub> = cumulative product of α (DDPM, Ho et al. 2020).</li>
+<li><code>cosine_alpha_bar(T=1000, s=0.008)</code>: f(u) = cos²(((u ÷ T) + s) ÷ (1 + s) × π ÷ 2) for u = 0 … T; ᾱ<sub>t</sub> = f(t + 1) ÷ f(0) for t = 0 … T − 1 (Nichol &amp; Dhariwal 2021). Then derive β<sub>t</sub> = 1 − ᾱ<sub>t</sub> ÷ ᾱ<sub>t−1</sub> (with ᾱ<sub>−1</sub> = 1), clip β to at most 0.999, and rebuild ᾱ as the cumulative product of 1 − β so it is consistent.</li>
+<li><code>half_life(ab)</code>: the first t where ᾱ<sub>t</sub> &lt; 0.5.</li>
+<li><code>wasted_fraction(ab, eps=0.01)</code>: the share of steps (rounded to 3) where ᾱ<sub>t</sub> &lt; eps: steps that are effectively pure static and teach the model little.</li>
+</ol>
+### STARTER
+import numpy as np
+
+def linear_alpha_bar(T=1000, b0=1e-4, b1=0.02):
+    return np.ones(T)
+
+def cosine_alpha_bar(T=1000, s=0.008):
+    return np.ones(T)
+
+def half_life(ab):
+    return 0
+
+def wasted_fraction(ab, eps=0.01):
+    return 0.0
+### SOLUTION
+import numpy as np
+
+def linear_alpha_bar(T=1000, b0=1e-4, b1=0.02):
+    return np.cumprod(1 - np.linspace(b0, b1, T))
+
+def cosine_alpha_bar(T=1000, s=0.008):
+    u = np.arange(T + 1)
+    f = np.cos(((u / T) + s) / (1 + s) * np.pi / 2) ** 2
+    ab = f[1:] / f[0]
+    prev = np.concatenate([[1.0], ab[:-1]])
+    beta = np.clip(1 - ab / prev, 0, 0.999)
+    return np.cumprod(1 - beta)
+
+def half_life(ab):
+    return int(np.argmax(ab < 0.5))
+
+def wasted_fraction(ab, eps=0.01):
+    return round(float(np.mean(ab < eps)), 3)
+### TESTS
+lin, cos = linear_alpha_bar(), cosine_alpha_bar()
+assert lin.shape == cos.shape == (1000,)
+assert abs(lin[0] - 0.9999) < 1e-9 and lin[-1] < 1e-4
+assert np.all(np.diff(lin) < 0) and np.all(np.diff(cos) <= 0)
+assert half_life(lin) == 259, half_life(lin)
+assert half_life(cos) == 496, half_life(cos)
+wl, wc = wasted_fraction(lin), wasted_fraction(cos)
+assert wl == 0.327 and wc == 0.065, (wl, wc)
+assert abs(lin[499] - 0.0786) < 1e-3 and abs(cos[499] - 0.4938) < 1e-3, (lin[499], cos[499])
+print(f"half the signal gone at t={half_life(lin)} (linear) vs t={half_life(cos)} (cosine)")
+print(f"steps that are basically static: linear {wl:.0%}, cosine {wc:.0%}")
+print("✅ f1 passed")
+
+### EX f2 | core | The forward process and its inverse | 30
+### PROMPT
+<p>The forward process jumps straight to any noise level in one line, no loop: <code>x_t = √ᾱ_t · x₀ + √(1 − ᾱ_t) · ε</code>. If you know the noise ε (which is exactly what the model learns to predict), you can solve for x₀.</p>
+<ol>
+<li><code>q_sample(x0, t, eps, ab)</code>: return x_t.</li>
+<li><code>predict_x0(xt, t, eps_hat, ab)</code>: x̂₀ = (x_t − √(1 − ᾱ_t) · ε̂) ÷ √ᾱ_t.</li>
+<li><code>snr_db(t, ab)</code>: signal-to-noise ratio of step t in dB: 10 · log10(ᾱ_t ÷ (1 − ᾱ_t)), rounded to 1.</li>
+<li><code>training_example(x0, ab, rng)</code>: draw t = <code>rng.integers(0, len(ab))</code> then ε = <code>rng.standard_normal(x0.shape)</code> (in that order), return <code>(t, x_t, ε)</code>. This is the whole data pipeline of diffusion training: free, unlimited examples.</li>
+<li><code>loss(eps_hat, eps)</code>: mean squared error, as a float.</li>
+</ol>
+### STARTER
+import numpy as np
+
+def q_sample(x0, t, eps, ab):
+    return x0
+
+def predict_x0(xt, t, eps_hat, ab):
+    return xt
+
+def snr_db(t, ab):
+    return 0.0
+
+def training_example(x0, ab, rng):
+    return 0, x0, np.zeros_like(x0)
+
+def loss(eps_hat, eps):
+    return 0.0
+### SOLUTION
+import numpy as np
+
+def q_sample(x0, t, eps, ab):
+    return np.sqrt(ab[t]) * x0 + np.sqrt(1 - ab[t]) * eps
+
+def predict_x0(xt, t, eps_hat, ab):
+    return (xt - np.sqrt(1 - ab[t]) * eps_hat) / np.sqrt(ab[t])
+
+def snr_db(t, ab):
+    return round(float(10 * np.log10(ab[t] / (1 - ab[t]))), 1)
+
+def training_example(x0, ab, rng):
+    t = int(rng.integers(0, len(ab)))
+    eps = rng.standard_normal(x0.shape)
+    return t, q_sample(x0, t, eps, ab), eps
+
+def loss(eps_hat, eps):
+    return float(np.mean((eps_hat - eps) ** 2))
+### TESTS
+ab = np.cumprod(1 - np.linspace(1e-4, 0.02, 1000))
+rng = np.random.default_rng(0)
+x0 = rng.uniform(-1, 1, (8, 8))
+eps = rng.standard_normal((8, 8))
+x100, x900 = q_sample(x0, 100, eps, ab), q_sample(x0, 900, eps, ab)
+assert np.corrcoef(x0.ravel(), x100.ravel())[0, 1] > 0.8 and abs(np.corrcoef(x0.ravel(), x900.ravel())[0, 1]) < 0.2
+assert np.allclose(predict_x0(x900, 900, eps, ab), x0), "with the true noise, even t=900 is recoverable"
+wrong = predict_x0(x900, 900, eps * 0.9, ab)
+assert np.abs(wrong - x0).mean() > 1, "a 10% error in eps at t=900 is a disaster: tiny sqrt(ab) amplifies it"
+assert snr_db(0, ab) == 40.0 and snr_db(250, ab) == 0.4 and snr_db(300, ab) < 0 < snr_db(240, ab)
+t, xt, e = training_example(x0, ab, np.random.default_rng(7))
+assert t == int(np.random.default_rng(7).integers(0, 1000)) and np.allclose(xt, q_sample(x0, t, e, ab))
+assert loss(eps, eps) == 0.0 and abs(loss(np.zeros(4), np.ones(4)) - 1.0) < 1e-12
+print("SNR at t=0:", snr_db(0, ab), "dB; t=500:", snr_db(500, ab), "dB; t=999:", snr_db(999, ab), "dB")
+print("✅ f2 passed")
+
+### EX f3 | stretch | A DDIM sampler, with a perfect oracle | 45
+### PROMPT
+<p>DDIM is not a new model; it's a different <b>walk</b> using the same noise-predicting network. With η = 0 each step is deterministic: estimate x̂₀ from the current noise prediction, then jump to the previous (less noisy) timestep: <code>x_prev = √ᾱ_prev · x̂₀ + √(1 − ᾱ_prev) · ε̂</code>.</p>
+<ol>
+<li><code>ddim_timesteps(T, n)</code>: diffusers' default "leading" spacing: step = T // n, timesteps = <code>list(range(0, T, step))[:n]</code> reversed (largest first). For T = 1000, n = 50: 980, 960, …, 0.</li>
+<li><code>ddim_step(x, t, t_prev, eps_hat, ab)</code>: one step as above; for the final step pass t_prev = −1 and use ᾱ_prev = 1.0.</li>
+<li><code>sample(x_T, model, ab, n)</code>: run the walk over ddim_timesteps(len(ab), n), with <code>eps_hat = model(x, t)</code> each step, and t_prev = the next timestep in the list (−1 after the last). Return the final x and the number of model calls.</li>
+</ol>
+<p>The test uses an <b>oracle</b> model that knows the target image, to show that the walk itself is exact; a real UNet only approximates the oracle, and that approximation is everything that makes images.</p>
+### STARTER
+import numpy as np
+
+def ddim_timesteps(T, n):
+    return list(range(T))[::-1]
+
+def ddim_step(x, t, t_prev, eps_hat, ab):
+    return x
+
+def sample(x_T, model, ab, n):
+    return x_T, 0
+### SOLUTION
+import numpy as np
+
+def ddim_timesteps(T, n):
+    step = T // n
+    return list(range(0, T, step))[:n][::-1]
+
+def ddim_step(x, t, t_prev, eps_hat, ab):
+    x0 = (x - np.sqrt(1 - ab[t]) * eps_hat) / np.sqrt(ab[t])
+    a_prev = 1.0 if t_prev < 0 else ab[t_prev]
+    return np.sqrt(a_prev) * x0 + np.sqrt(1 - a_prev) * eps_hat
+
+def sample(x_T, model, ab, n):
+    ts = ddim_timesteps(len(ab), n)
+    x, calls = x_T, 0
+    for i, t in enumerate(ts):
+        eps_hat = model(x, t); calls += 1
+        x = ddim_step(x, t, ts[i + 1] if i + 1 < len(ts) else -1, eps_hat, ab)
+    return x, calls
+### TESTS
+ab = np.cumprod(1 - np.linspace(1e-4, 0.02, 1000))
+ts = ddim_timesteps(1000, 50)
+assert ts[:3] == [980, 960, 940] and ts[-1] == 0 and len(ts) == 50
+assert ddim_timesteps(1000, 25)[:2] == [960, 920]
+rng = np.random.default_rng(1)
+target = rng.uniform(-1, 1, (6, 6))
+def oracle(x, t):
+    return (x - np.sqrt(ab[t]) * target) / np.sqrt(1 - ab[t])
+x_T = rng.standard_normal((6, 6))
+out, calls = sample(x_T, oracle, ab, 50)
+assert calls == 50 and np.allclose(out, target, atol=1e-6)
+out20, calls20 = sample(x_T, oracle, ab, 20)
+assert calls20 == 20 and np.allclose(out20, target, atol=1e-6), "fewer stops, same destination: that's the DDIM bargain"
+again, _ = sample(x_T, oracle, ab, 20)
+assert np.array_equal(again, out20), "deterministic: same start noise, same image"
+print("50 steps vs 1000: 20x fewer UNet calls; 20 steps: 50x fewer")
+print("✅ f3 passed")
+
+### EX f4 | core | Classifier-free guidance and the negative prompt | 30
+### PROMPT
+<p>Every guided step asks the UNet "where's the noise?" twice: once having read the prompt (ε<sub>text</sub>) and once with a blank prompt (ε<sub>uncond</sub>). The difference is what the prompt contributes; CFG turns it up: <code>ε = ε_uncond + g · (ε_text − ε_uncond)</code>.</p>
+<ol>
+<li><code>cfg(eps_uncond, eps_text, g)</code>: the combined prediction.</li>
+<li><code>with_negative(eps_neg, eps_text, g)</code>: a negative prompt simply <b>replaces</b> the blank prompt: same formula with ε<sub>neg</sub> in place of ε<sub>uncond</sub>.</li>
+<li><code>unet_calls(steps, g)</code>: 2 × steps when g &gt; 1 (diffusers skips the unconditional pass when guidance ≤ 1); else steps.</li>
+<li><code>describe(g)</code>: <code>"ignores the prompt"</code> if g == 0, <code>"free-associates"</code> if g ≤ 1, <code>"obedient and natural"</code> if g ≤ 9, else <code>"fried and poster-like"</code>.</li>
+</ol>
+### STARTER
+import numpy as np
+
+def cfg(eps_uncond, eps_text, g):
+    return eps_text
+
+def with_negative(eps_neg, eps_text, g):
+    return eps_text
+
+def unet_calls(steps, g):
+    return steps
+
+def describe(g):
+    return "obedient and natural"
+### SOLUTION
+import numpy as np
+
+def cfg(eps_uncond, eps_text, g):
+    return eps_uncond + g * (eps_text - eps_uncond)
+
+def with_negative(eps_neg, eps_text, g):
+    return cfg(eps_neg, eps_text, g)
+
+def unet_calls(steps, g):
+    return 2 * steps if g > 1 else steps
+
+def describe(g):
+    if g == 0:
+        return "ignores the prompt"
+    if g <= 1:
+        return "free-associates"
+    if g <= 9:
+        return "obedient and natural"
+    return "fried and poster-like"
+### TESTS
+u = np.array([0.10, -0.20, 0.30]); tx = np.array([0.30, -0.10, 0.10])
+assert np.allclose(cfg(u, tx, 1.0), tx) and np.allclose(cfg(u, tx, 0.0), u)
+assert np.allclose(cfg(u, tx, 7.5), [1.6, 0.55, -1.2]), cfg(u, tx, 7.5)
+neg = np.array([0.0, -0.3, 0.5])
+assert np.allclose(with_negative(neg, tx, 7.5), neg + 7.5 * (tx - neg))
+assert unet_calls(25, 7.5) == 50 and unet_calls(1, 0.0) == 1 and unet_calls(4, 1.0) == 4
+assert [describe(g) for g in (0, 1, 7.5, 20)] == ["ignores the prompt", "free-associates", "obedient and natural", "fried and poster-like"]
+print("CFG 7.5 pushes", u, "→", cfg(u, tx, 7.5))
+print("✅ f4 passed")
+
+### EX f5 | core | Latent diffusion arithmetic: why Stable Diffusion runs on a laptop | 30
+### PROMPT
+<p>Stable Diffusion runs the whole noisy walk on a small <b>latent</b> made by a VAE: 8× smaller in each side, 4 channels. Do the sums that justify it.</p>
+<ol>
+<li><code>latent_shape(h, w, f=8, c=4)</code> → <code>(c, h // f, w // f)</code>. Raise <code>ValueError</code> if h or w is not a multiple of f.</li>
+<li><code>compression(h, w)</code>: pixel numbers (h × w × 3) ÷ latent numbers, as a float rounded to 1.</li>
+<li><code>relative_cost(h1, w1, h2, w2)</code>: UNet cost scales with the area it runs on: (h1 × w1) ÷ (h2 × w2), rounded to 1.</li>
+<li><code>clip_truncate(words, limit=77)</code>: CLIP reads 77 token slots including a start and an end token. With one token per word (a simplification), return <code>(kept_words, dropped_words)</code>: the first limit − 2 words are kept.</li>
+<li><code>render_cost(steps, g, h, w)</code>: UNet calls × relative cost vs a 512 × 512 image (use unet_calls from guidance: 2 × steps if g &gt; 1 else steps), rounded to 1.</li>
+</ol>
+### STARTER
+def latent_shape(h, w, f=8, c=4):
+    return (c, h, w)
+
+def compression(h, w):
+    return 1.0
+
+def relative_cost(h1, w1, h2, w2):
+    return 1.0
+
+def clip_truncate(words, limit=77):
+    return words, []
+
+def render_cost(steps, g, h, w):
+    return float(steps)
+### SOLUTION
+def latent_shape(h, w, f=8, c=4):
+    if h % f or w % f:
+        raise ValueError("height and width must be multiples of 8")
+    return (c, h // f, w // f)
+
+def compression(h, w):
+    c, a, b = latent_shape(h, w)
+    return round(h * w * 3 / (c * a * b), 1)
+
+def relative_cost(h1, w1, h2, w2):
+    return round(h1 * w1 / (h2 * w2), 1)
+
+def clip_truncate(words, limit=77):
+    k = limit - 2
+    return words[:k], words[k:]
+
+def render_cost(steps, g, h, w):
+    calls = 2 * steps if g > 1 else steps
+    return round(calls * h * w / (512 * 512), 1)
+### TESTS
+assert latent_shape(512, 512) == (4, 64, 64) and latent_shape(1024, 1024) == (4, 128, 128)
+try:
+    latent_shape(500, 512); raise AssertionError("must reject 500")
+except ValueError:
+    pass
+assert compression(512, 512) == 48.0, "786,432 numbers → 16,384"
+assert relative_cost(512, 512, 64, 64) == 64.0, "pixel-space diffusion at 512 would be 64x the work per step"
+assert relative_cost(1024, 1024, 512, 512) == 4.0
+prompt = ("interior design photograph of a japandi style bedroom low oak platform bed cream linen bedding paper lantern "
+          "soft morning light through sheer curtains editorial magazine photography high detail ").split() * 3
+kept, dropped = clip_truncate(prompt)
+assert len(kept) == 75 and len(dropped) == len(prompt) - 75 and dropped[0] == prompt[75]
+assert render_cost(25, 7.5, 512, 512) == 50.0 and render_cost(1, 0.0, 512, 512) == 1.0
+assert render_cost(30, 7.0, 1024, 1024) == 240.0
+print("SD 1.5 latent:", latent_shape(512, 512), "| 48x fewer numbers | SDXL 1024² at 30 steps with CFG =", render_cost(30, 7.0, 1024, 1024), "x a 1-step 512² Turbo render")
+print("✅ f5 passed")

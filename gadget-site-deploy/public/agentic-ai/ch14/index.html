@@ -1,0 +1,1238 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Agentic AI · 14 · Making models yours: fine-tuning and quantization</title>
+<meta name="claude:search" content="Chapter 14 of a beginner agentic AI course: supervised fine-tuning with completion-only label masking, LoRA low-rank adapters and parameter counts, rank and alpha, training memory for weights, gradients and Adam states, DDP vs FSDP, and symmetric and asymmetric int8 quantization with per-channel and per-group scales. Quantization visualiser and NumPy exercises.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* VOICE patient teacher, workbook density; simple words, deep content
+   IDEA a lab notebook: every idea is a drawing you can poke, then code you can run
+   PICTURE one live mechanism per chapter (agent loop stepper, router, memory scorer, supervisor)
+   COLOUR white ground, black ink, safety-yellow "you are here" accents, same as Python for AI
+   TYPE Hanken Grotesk + JetBrains Mono
+   LAYOUT nav strip, hero with the live picture, sticky section links, alternating bands */
+
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#1a1a19);--ink:light-dark(#141414,#ecebe6);--mut:light-dark(#5b5b57,#a9a8a1);--pl:light-dark(#d8d8d4,#2c2c2a);--pl2:light-dark(#efefec,#232321);--y:#ffe600;--yi:#141414;--ok:light-dark(#1e7a3c,#6ad08a);--bad:light-dark(#b3261e,#ff8a80);--line:light-dark(#c9c9c4,#3a3a37);--blue:light-dark(#1d4ed8,#8ab4ff)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Hanken Grotesk",system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(28px,4vw,56px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1100px;margin:0 auto}
+.alt{background:var(--pl2)}
+h1{font-size:clamp(34px,5vw,50px);line-height:1.05;letter-spacing:-.02em;margin:.1em 0 .2em;font-weight:700;text-wrap:balance}
+h2{font-size:clamp(24px,3vw,30px);line-height:1.15;letter-spacing:-.01em;margin:0 0 .5em;font-weight:700}
+h3{font-size:19px;margin:1.4em 0 .3em}
+p{margin:.5em 0;max-width:75ch}
+.meta{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;color:var(--mut);font-size:15px}
+code,pre,.mono{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:14px}
+pre{overflow-x:auto;background:var(--pl2);border:1px solid var(--line);border-radius:6px;padding:14px;line-height:1.5;margin:10px 0}
+.alt pre{background:var(--bg)}
+:not(pre)>code{background:var(--pl);padding:1px 5px;border-radius:3px;font-size:.9em;overflow-wrap:anywhere}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(320px,100%),1fr));gap:18px 36px}
+.jb{border-left:4px solid var(--y);background:var(--pl2);padding:10px 14px;margin:12px 0;border-radius:0 6px 6px 0}
+.alt .jb{background:var(--bg)}
+.trap{border-left:4px solid var(--bad);background:var(--pl2);padding:10px 14px;margin:12px 0;border-radius:0 6px 6px 0}
+.alt .trap{background:var(--bg)}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:700}
+td code{white-space:nowrap}
+a{color:inherit;text-decoration-thickness:1px;text-underline-offset:3px}
+ol,ul{padding-left:1.3em}li{margin:.3em 0}
+details{border:1px solid var(--line);border-radius:6px;padding:10px 14px;margin:8px 0;background:var(--bg)}
+summary{cursor:pointer;font-weight:500}
+.why{color:var(--mut);font-size:15px}
+.links{display:flex;flex-wrap:wrap;gap:10px;margin:14px 0}
+.links a{display:inline-block;padding:8px 14px;border:1px solid var(--ink);border-radius:6px;text-decoration:none;font-weight:500;min-height:44px;line-height:26px}
+.tocwrap{background:var(--bg);border-bottom:1px solid var(--line)}
+.toc{display:flex;gap:8px;overflow-x:auto;padding:8px max(5vw,16px)}.toc a{flex:none;padding:6px 12px;border:1px solid var(--line);border-radius:16px;text-decoration:none;font-size:14px}
+@media(min-width:900px){.tocwrap{position:sticky;top:0;z-index:5}}
+.tag{display:inline-block;font-size:12px;font-weight:700;padding:2px 8px;border-radius:10px;margin-left:6px;vertical-align:middle}
+.core{background:#141414;color:#ffe600}.stretch{background:#ffe600;color:#141414}.boss{background:#b3261e;color:#fff}
+:root[data-theme=dark] .core,.x{outline:1px solid #555}
+.lab{border:2px solid var(--ink);border-radius:8px;padding:14px 16px;margin:18px 0;background:var(--bg)}
+.lab h4{margin:0 0 6px;font-size:17px}
+.lab .mins{color:var(--mut);font-size:14px;font-weight:400}
+.ed{width:100%;min-height:220px;font:14px/1.5 "JetBrains Mono",monospace;padding:12px;border:1px solid var(--line);border-radius:6px;background:var(--pl2);color:var(--ink);tab-size:4;resize:vertical;white-space:pre;overflow:auto}
+.btns{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
+.btn{font:500 15px "Hanken Grotesk",sans-serif;padding:8px 14px;border:1px solid var(--ink);border-radius:6px;background:var(--bg);color:var(--ink);cursor:pointer;min-height:44px}
+.btn.pri{background:var(--ink);color:var(--bg)}
+.btn:focus-visible,.ed:focus-visible,a:focus-visible{outline:3px solid var(--y);outline-offset:2px}
+.out{margin:6px 0 0;min-height:0;white-space:pre-wrap;display:none}
+.out.show{display:block}.out.ok{border-color:var(--ok)}.out.err{border-color:var(--bad)}
+.fig{position:relative;border:1px solid var(--line);border-radius:8px;background:var(--bg);margin:14px 0;overflow:hidden}
+.alt .fig{background:var(--bg)}
+.fig svg{display:block;width:100%;height:auto}
+.fig svg text{font-family:"Hanken Grotesk",system-ui,sans-serif;fill:var(--ink)}
+.fig svg .mono{font-family:"JetBrains Mono",monospace}
+.cap{padding:8px 14px;border-top:1px solid var(--line);font-size:15px;color:var(--mut)}
+.stepper{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);gap:0}
+@media(max-width:700px){.stepper{grid-template-columns:1fr}}
+.codecol{padding:14px;border-right:1px solid var(--line);font:14px/1.9 "JetBrains Mono",monospace}
+.codecol div{padding:0 8px;border-radius:4px}
+.codecol div.now{background:var(--y);color:var(--yi)}
+.codecol div.done{color:var(--mut)}
+.ruler{display:flex;flex-wrap:wrap;gap:4px;margin:10px 0}
+.cell{width:44px;text-align:center;border:1px solid var(--line);border-radius:6px;padding:4px 0;font:14px "JetBrains Mono",monospace}
+.cell b{display:block;font-size:20px;line-height:1.4}
+.cell small{display:block;color:var(--mut);font-size:12px}
+.cell.on{background:var(--y);color:var(--yi);border-color:var(--yi)}
+.cell.on small{color:var(--yi)}
+.ctl{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin:10px 0}
+label{font-weight:500;display:block;margin-bottom:4px;font-size:15px}
+input[type=text]{width:100%;font:16px "JetBrains Mono",monospace;padding:10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink)}
+input[type=range]{width:100%;accent-color:var(--ink);height:28px}
+.res{font:18px "JetBrains Mono",monospace;padding:10px 14px;background:var(--ink);color:var(--bg);border-radius:6px;overflow-wrap:anywhere}
+.pace{display:grid;gap:6px;margin:14px 0}
+.pace div{display:grid;grid-template-columns:minmax(0,13em) minmax(0,1fr) 5.5em;gap:10px;align-items:center;font-size:15px}
+.pace i{display:block;height:14px;background:var(--ink);border-radius:3px}
+.pace i.s{background:var(--y);border:1px solid var(--yi)}
+.pace span:last-child{text-align:right;white-space:nowrap;color:var(--mut)}
+@media(max-width:600px){.pace div{grid-template-columns:minmax(0,1fr) 4.5em}.pace div i{grid-column:1/-1;grid-row:2}table{font-size:13px}th,td{padding:6px 4px}}
+.cmp{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.cmp pre{margin:0}
+.cmp h5{margin:0 0 4px;font-size:14px;color:var(--mut)}
+@media(max-width:600px){.cmp{grid-template-columns:1fr}}
+.c1{color:#c2410c}.c2{color:var(--blue)}.c3{color:#15803d}.c4{color:#9333ea}
+:root[data-theme=dark] .c1{color:#fb923c}:root[data-theme=dark] .c3{color:#4ade80}:root[data-theme=dark] .c4{color:#c084fc}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .c1{color:#fb923c}:root:not([data-theme=light]) .c3{color:#4ade80}:root:not([data-theme=light]) .c4{color:#c084fc}}
+.anat{font:clamp(15px,2.6vw,22px)/1.6 "JetBrains Mono",monospace;padding:16px;overflow-x:auto;white-space:nowrap}
+.pipe{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:10px 0}
+.stage{border:1px solid var(--line);border-radius:8px;padding:10px;min-height:96px;background:var(--pl2)}
+.stage b{display:block;font-size:14px}
+.stage .slot{font:13px "JetBrains Mono",monospace;margin-top:8px;min-height:22px;padding:2px 6px;border-radius:4px;transition:background .2s}
+.stage .slot.hot{background:var(--y);color:var(--yi)}
+.memrow{display:grid;grid-template-columns:8em minmax(0,1fr) 6em;gap:10px;align-items:center;font-size:15px;margin:4px 0}
+.memrow i{display:block;height:16px;border-radius:3px;background:var(--ink);transition:width .3s}
+.memrow span:last-child{text-align:right;white-space:nowrap}
+@media(max-width:600px){.pipe{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+.foot{font-family:"JetBrains Mono",monospace;font-size:15px;background:var(--ink);color:var(--bg);padding:12px 14px;border-radius:6px;overflow-wrap:anywhere}
+.status{font-size:14px;color:var(--mut);margin-left:4px;align-self:center}
+select.sel{width:100%;font:16px "Hanken Grotesk",sans-serif;padding:10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);min-height:44px}
+.gantt{display:grid;gap:6px;margin:12px 0}
+.grow{display:grid;grid-template-columns:4.5em minmax(0,1fr);gap:8px;align-items:center;font:13px "JetBrains Mono",monospace}
+.gtrack{position:relative;height:22px;background:var(--pl2);border-radius:4px}
+.gbar{position:absolute;top:2px;bottom:2px;background:var(--ink);border-radius:3px;transition:left .4s,width .4s}
+.gbar.q{background:transparent;border:1px dashed var(--mut)}
+.nums{display:grid;grid-template-columns:repeat(auto-fit,minmax(10em,1fr));gap:10px}
+.nums div{border:1px solid var(--line);border-radius:6px;padding:8px 12px}
+.nums b{display:block;font-size:clamp(22px,3vw,30px);line-height:1.1;white-space:nowrap}
+.nums span{color:var(--mut);font-size:14px}
+
+.bcrow{display:flex;flex-wrap:wrap;gap:18px;align-items:center;margin:14px 0}
+.bgrid{display:grid;gap:3px}
+.bgrid i{width:26px;height:26px;border-radius:4px;background:var(--ink);display:block}
+.bgrid i.v{background:transparent;border:2px dashed var(--mut)}
+.bgrid i.r{background:var(--y);border:1px solid var(--yi)}
+.bop{font:700 22px "JetBrains Mono",monospace}
+.blab{font:13px "JetBrains Mono",monospace;color:var(--mut);text-align:center;margin-top:4px}
+.axisdemo{padding:14px;display:flex;flex-wrap:wrap;gap:24px;align-items:center;font:15px "JetBrains Mono",monospace}
+.axisdemo table{width:auto;border-collapse:separate;border-spacing:4px}
+.axisdemo td{border:1px solid var(--line);border-radius:4px;text-align:center;min-width:36px;padding:6px}
+.axisdemo td.hl{background:var(--y);color:var(--yi)}
+.bars{display:grid;gap:5px;margin-top:12px}
+.bar{display:grid;grid-template-columns:7em minmax(0,1fr) 4.5em;gap:8px;align-items:center;font-size:15px}
+.bar i{display:block;height:18px;background:var(--ink);border-radius:3px;transition:width .2s}
+.bar.off i{background:var(--pl)}.bar.off{color:var(--mut)}
+.bar span:last-child{text-align:right;font-family:"JetBrains Mono",monospace;font-size:13px}
+.attgrid{display:grid;grid-template-columns:5.5em repeat(6,minmax(0,1fr));gap:3px;font-size:13px;max-width:560px}
+.attgrid div{aspect-ratio:1/1;border-radius:3px;display:flex;align-items:center;justify-content:center;font:11px "JetBrains Mono",monospace}
+.attgrid .lab2{aspect-ratio:auto;justify-content:flex-start;font:13px "Hanken Grotesk",sans-serif}
+.attgrid .top{aspect-ratio:auto;font:12px "Hanken Grotesk",sans-serif;overflow:hidden}
+
+.sac{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1.3fr) minmax(0,1fr);gap:12px;margin-top:12px}
+@media(max-width:700px){.sac{grid-template-columns:1fr}}
+.sac h5{margin:0 0 6px;font-size:14px;color:var(--mut)}
+.sac .col{border:1px solid var(--line);border-radius:8px;padding:8px;min-height:120px;background:var(--bg)}
+.rowc{display:grid;grid-template-columns:3em 1fr 4.5em;gap:6px;font:13px "JetBrains Mono",monospace;padding:3px 6px;border-radius:4px;margin:2px 0;transition:opacity .3s}
+.rowc span:last-child{text-align:right}
+.k-luna{background:color-mix(in srgb,var(--y) 70%,transparent)}.k-pro{background:color-mix(in srgb,var(--blue) 25%,transparent)}.k-mini{background:color-mix(in srgb,var(--ok) 25%,transparent)}
+.grp{border:1px dashed var(--line);border-radius:6px;padding:4px;margin:6px 0}
+.dim{opacity:.25}
+.jt table{font:13px "JetBrains Mono",monospace}.jt td,.jt th{padding:4px 8px}
+.jt tr.keep td{background:color-mix(in srgb,var(--y) 55%,transparent)}
+.jt td.na{color:var(--mut)}
+
+.fig svg .pb{fill:var(--ink);opacity:.75}
+.fig svg .mb{fill:var(--y);stroke:var(--yi);stroke-width:.5}
+.fig svg .pick{stroke:var(--bad);stroke-width:2}
+.fig svg .mu,.fig svg .truth{stroke:var(--bad);stroke-width:2}
+.fig svg .grid{stroke:var(--line);stroke-width:1}
+.fig svg .ciOk{stroke:var(--ink);stroke-width:2.2}.fig svg .ciBad{stroke:var(--bad);stroke-width:3}
+.fig svg .dotOk{fill:var(--ink)}.fig svg .dotBad{fill:var(--bad)}
+.rd{font-size:15px;padding:10px 14px;border-top:1px solid var(--line)}
+.bygrid{display:grid;grid-template-columns:repeat(40,1fr);gap:2px;padding:12px 14px}
+.bygrid i{display:block;aspect-ratio:1/1;border-radius:1px}
+.tp{background:var(--y);outline:1px solid var(--yi)}.fn{background:transparent;outline:2px solid var(--yi);outline-offset:-2px}
+.fp{background:var(--bad)}.tn{background:var(--pl)}
+:root[data-theme=dark] .fn{outline-color:var(--y)}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .fn{outline-color:var(--y)}}
+.kf{display:inline-block;width:12px;height:12px;vertical-align:-1px;border-radius:2px}
+.chips{display:flex;flex-wrap:wrap;gap:4px;padding:12px 14px 0}
+.chip{font:13px "JetBrains Mono",monospace;padding:3px 7px;border-radius:12px;border:1px solid var(--line)}
+.chip.A{background:var(--pl2)}.chip.B{background:var(--y);color:var(--yi);border-color:var(--yi)}
+.figs img{display:block;max-width:100%;height:auto;margin:8px 0;border:1px solid var(--line);border-radius:6px;background:#fff}
+.anat2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0}
+@media(max-width:700px){.anat2{grid-template-columns:1fr}}
+
+.fig svg .lvl{fill:none;stroke:var(--line);stroke-width:1.2}
+.fig svg .minpt{fill:var(--ok)}
+.fig svg .gdpath{fill:none;stroke:var(--bad);stroke-width:2}
+.fig svg .ball{fill:var(--y);stroke:var(--yi);stroke-width:2}
+.fig svg .startpt{fill:var(--ink)}
+.fig svg .grid0{stroke:var(--pl);stroke-width:1}
+.fig svg .tgrid{stroke:var(--blue);stroke-width:1;opacity:.45}
+.fig svg .usq{fill:color-mix(in srgb,var(--y) 60%,transparent);stroke:var(--yi);stroke-width:1}
+.fig svg .vu{stroke:#c2410c;stroke-width:3}.fig svg .vv{stroke:var(--blue);stroke-width:3}
+.fig svg .fu{fill:#c2410c}.fig svg .fv{fill:var(--blue)}
+.fig svg .hdl{fill:transparent;stroke:var(--mut);stroke-dasharray:3 3;cursor:grab;touch-action:none}
+.fig svg .proj{stroke:var(--ink);stroke-width:6;opacity:.5}.fig svg .projl{stroke:var(--mut);stroke-dasharray:4 4}
+.fig svg .curve{fill:none;stroke:var(--ink);stroke-width:2.5}
+.fig svg .tang{stroke:var(--ok);stroke-width:2.5}.fig svg .sec{stroke:var(--bad);stroke-width:2;stroke-dasharray:6 4}
+#gdSvg,#vecSvg{cursor:crosshair;touch-action:none}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0;align-items:start}
+@media(max-width:700px){.two{grid-template-columns:1fr}}
+.two .side{padding:14px;font-size:15px;border-left:1px solid var(--line)}
+@media(max-width:700px){.two .side{border-left:0;border-top:1px solid var(--line)}}
+.mut{color:var(--mut)}.cu{color:#c2410c;font-weight:700}.cv{color:var(--blue);font-weight:700}
+.pres{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.pres .btn{min-height:40px;padding:6px 10px}
+#cgSvg .nd rect{fill:var(--pl2);stroke:var(--ink);stroke-width:1.5}
+#cgSvg .nd.now rect{fill:var(--y);stroke:var(--yi)}
+#cgSvg .nd.now text{fill:var(--yi)}
+#cgSvg .gr{fill:var(--bad);font-weight:700}
+#cgSvg .hid{opacity:.12}
+#cgSvg .gr.hid{opacity:0}
+#cgSvg .edge{stroke:var(--mut);stroke-width:1.5;fill:none}
+.topnav{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between;padding:10px max(5vw,16px);border-bottom:1px solid var(--line);font-size:15px}
+.topnav a{text-decoration:none}.topnav a:hover{text-decoration:underline}
+.kid{border-left:4px solid var(--blue);background:var(--pl2);padding:10px 14px;margin:12px 0;border-radius:0 6px 6px 0}
+.net{border-left:4px solid #9333ea;background:var(--pl2);padding:10px 14px;margin:12px 0;border-radius:0 6px 6px 0}
+.prod{border-left:4px solid var(--ok);background:var(--pl2);padding:10px 14px;margin:12px 0;border-radius:0 6px 6px 0}
+.alt .kid,.alt .net,.alt .prod,.alt .recap,.alt .worked{background:var(--bg)}
+.kid>b:first-child,.net>b:first-child,.prod>b:first-child,.jb>b:first-child,.trap>b:first-child{display:block;font-size:14px;margin-bottom:2px}
+.worked{border:1px solid var(--line);border-radius:8px;padding:12px 16px;margin:14px 0;background:var(--pl2)}
+.worked h4{margin:0 0 6px;font-size:16px}
+.recap{border:2px solid var(--ink);border-radius:8px;padding:10px 16px;margin:20px 0 6px;background:var(--pl2)}
+.recap h4{margin:0 0 4px;font-size:15px}
+.recap ul{margin:4px 0}
+.src{font-size:14px;color:var(--mut);margin:6px 0 14px}
+.src b{color:var(--ink)}
+.vids li{margin:.5em 0}
+.quiz details summary{font-weight:500}
+.quiz details>div{padding-top:6px}
+.pillrow{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
+.pill{font:13px "JetBrains Mono",monospace;padding:4px 9px;border-radius:14px;border:1px solid var(--line);background:var(--bg)}
+.pill.on{background:var(--y);color:var(--yi);border-color:var(--yi)}
+.tok{display:inline-block;font:14px "JetBrains Mono",monospace;padding:2px 6px;margin:2px;border-radius:4px;border:1px solid var(--line);cursor:pointer;background:var(--bg)}
+.tok.sel{outline:3px solid var(--y)}
+.chunkview{font:14px/1.9 "JetBrains Mono",monospace;padding:12px 14px;white-space:pre-wrap;overflow-wrap:anywhere}
+.chunkview span{border-radius:3px;padding:1px 0}
+.k0{background:color-mix(in srgb,#2f6fde 25%,transparent)}.k1{background:color-mix(in srgb,#ffe600 55%,transparent)}.k2{background:color-mix(in srgb,#15803d 25%,transparent)}.k3{background:color-mix(in srgb,#c2410c 25%,transparent)}
+.ov{text-decoration:underline wavy var(--bad);text-underline-offset:4px}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(260px,100%),1fr));gap:12px;margin:14px 0}
+.cards>div{border:1px solid var(--line);border-radius:8px;padding:12px 14px;background:var(--bg)}
+.cards h5{margin:0 0 4px;font-size:15px}
+.cards p{font-size:15px;margin:.3em 0}
+textarea.box{width:100%;min-height:110px;font:15px/1.5 "JetBrains Mono",monospace;padding:10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink)}
+.meter{display:grid;grid-template-columns:minmax(0,11em) minmax(0,1fr) 4.5em;gap:8px;align-items:center;font-size:15px;margin:4px 0}
+.meter i{display:block;height:16px;background:var(--ink);border-radius:3px;transition:width .2s}
+.meter i.hot{background:var(--bad)}
+.meter span:last-child{text-align:right;font-family:"JetBrains Mono",monospace;font-size:13px}
+.chnav{display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between;margin-top:18px}
+.trace{font:14px/1.6 "JetBrains Mono",monospace;padding:12px 14px;max-height:360px;overflow:auto}
+.trace div{padding:3px 8px;border-radius:4px;margin:2px 0;border-left:4px solid var(--line);white-space:pre-wrap;overflow-wrap:anywhere}
+.trace .t-th{border-left-color:var(--blue)}.trace .t-act{border-left-color:#9333ea}.trace .t-obs{border-left-color:var(--ok)}.trace .t-ans{border-left-color:var(--ink);font-weight:700}.trace .t-err{border-left-color:var(--bad);color:var(--bad)}.trace .t-sys{border-left-color:var(--y)}
+.trace div.now{background:var(--y);color:var(--yi)}
+.kv{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;padding:10px 14px}
+.kv div{border:1px solid var(--line);border-radius:6px;padding:8px 10px;background:var(--pl2)}
+.kv b{display:block;font:700 20px "JetBrains Mono",monospace}
+.kv small{color:var(--mut);font-size:13px}
+.kv .bad b{color:var(--bad)}.kv .good b{color:var(--ok)}
+.flow{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:12px 14px}
+.flow span{font:13px "JetBrains Mono",monospace;padding:6px 10px;border:1px solid var(--line);border-radius:6px;background:var(--pl2)}
+.flow span.hot{background:var(--y);color:var(--yi);border-color:var(--yi)}
+.flow span.dead{opacity:.45;text-decoration:line-through}
+.flow i{font-style:normal;color:var(--mut)}
+.btnrow{display:flex;flex-wrap:wrap;gap:8px;padding:10px 14px}
+
+</style>
+</head>
+<body>
+<nav class="topnav"><a href="/agentic-ai/">Agentic AI and Advanced Agents · all chapters</a><span><a href="/agentic-ai/ch13/">← Ch 13</a> · Chapter 14 of 15 · <a href="/agentic-ai/ch15/">Ch 15 →</a></span></nav>
+<section class="band">
+ <div class="wrap">
+  <div class="meta"><span>Agentic AI and Advanced Agents · Chapter 14 of 15</span><span>core path about 4 hours · everything about 8 hours</span><span>5 tested exercises</span></div>
+  <h1>Making models yours: fine-tuning and quantization</h1>
+  <p>Up to now you changed what goes <i>into</i> the model: prompts, tools, retrieved context, memory. This last chapter changes the model itself. First the question most teams get wrong: <b>when</b> is fine-tuning the right fix for an agent? Then how it works: the next-token loss, why SFT only grades the assistant's words, why full fine-tuning needs 112 GB for a 7B model, how LoRA trains 0.5% of the weights and still matches it, what "LoRA without regret" found in 2025, and how FSDP splits training across GPUs. Then the other direction: shrinking a model to 4 bits so it runs on cheaper hardware, with every scale and zero point worked by hand.</p>
+  <p class="src">Built from <b>Advanced Agents 04 and 05 · Supervised fine-tuning with LoRA</b> (pretraining vs post-training, token shifting, Alpaca/ChatML/prompt-completion formats, the memory bill, W′ = W₀ + (α/r)BA, hyperparameters, TRL SFTTrainer), <b>05 · LoRA without regret experiments</b> (Schulman and Thinking Machines Lab, Sep 2025, adapted to TinyLlama and Alpaca), <b>06 · LoRA assignment</b>, <b>07 · Distributed fine-tuning</b> (training memory, NCCL primitives, DDP, ZeRO, FSDP), <b>10 · A visual guide to quantization</b> (FP16/BF16, absmax, zero-point, granularity, calibration, PTQ, GPTQ, GGUF, QAT) and <b>Agentic AI 31 · Quantization live class</b> (the "Cairn" intent router on bert-mini and CLINC150, per-tensor vs per-channel vs per-group, torchao and optimum-quanto).</p>
+  <div class="fig" aria-label="Quantization visualiser">
+   <div style="padding:14px 14px 0"><div class="ctl">
+    <div><label for="qB">Bits per weight</label><select id="qB" class="sel"><option value="8">8 (INT8)</option><option value="4" selected>4 (INT4)</option><option value="3">3</option><option value="2">2</option></select></div>
+    <div><label for="qG">Granularity (one scale per…)</label><select id="qG" class="sel"><option value="tensor" selected>whole tensor</option><option value="16">group of 16</option><option value="8">group of 8</option></select></div>
+    <div><label for="qO"><input type="checkbox" id="qO" checked> include one outlier weight</label></div>
+   </div></div>
+   <div id="qSvg" style="padding:6px 14px"></div>
+   <div style="padding:0 14px;font-size:.8rem"><span style="color:var(--blue)">●</span> original weight · <span style="color:var(--ok)">■</span> after quantize → dequantize · <span style="color:var(--bad)">■</span> a real weight rounded to exactly zero · red line = error</div>
+   <div class="kv" id="qOut"></div>
+   <div class="rd" id="qRead"></div>
+   <div class="cap">48 weights from one row of a layer: the left half spread wide, the right half narrow, plus one outlier like the ones real LLMs have. Start at 4-bit, whole tensor, outlier on: most of the right half becomes zero. Then switch to groups of 8. Sections 7 and 8 derive every number.</div>
+  </div>
+ </div>
+</section>
+<div class="tocwrap"><nav class="toc" aria-label="Sections"><a href="#p1">1 · Should you fine-tune?</a><a href="#p2">2 · SFT: the loss and the labels</a><a href="#p3">3 · The memory bill</a><a href="#p4">4 · LoRA</a><a href="#p5">5 · LoRA without regret</a><a href="#p6">6 · DDP, ZeRO and FSDP</a><a href="#p7">7 · Number formats</a><a href="#p8">8 · Quantization</a><a href="#p9">9 · QLoRA and shipping</a><a href="#vids">Videos</a><a href="#quiz">Quick check</a><a href="#lab">Lab</a></nav></div>
+
+<section class="band alt" id="p1"><div class="wrap">
+ <h2>1 · Should you fine-tune your agent's model? Usually not first.</h2>
+ <p>The notebooks start with the big picture of how a chat model is made, because it tells you which stage you're touching.</p>
+ <div class="flow"><span>Pretraining · trillions of tokens of web text · learns language and facts</span><i>→</i><span class="hot">SFT · thousands of example conversations · learns to follow instructions</span><i>→</i><span>Preference tuning (RLHF, DPO) · pairs of better/worse answers · learns what people prefer</span></div>
+ <p>Pretraining costs millions of dollars. You will only ever do the last two stages, on top of someone else's model: that's <b>post-training</b>, and fine-tuning in this chapter means SFT.</p>
+ <div class="kid"><b>Like you're ten</b>Pretraining is twelve years of school: the model reads everything and knows a lot. SFT is the first week at a new job: a manager shows 2,000 examples of "when a customer says this, you reply like that". The new employee doesn't learn new facts that week. They learn <i>how this company does things</i>: the tone, the forms, the steps.</div>
+ <h3>The ladder: try the cheaper fix first</h3>
+ <div class="scroll"><table class="stack"><thead><tr><th>Problem with your agent</th><th>Fix first with</th><th>Fine-tune when</th></tr></thead><tbody>
+  <tr><td>Doesn't know your company's facts or documents</td><td>RAG (Chapter 10). Fine-tuning teaches facts badly and they go stale.</td><td>Almost never for facts.</td></tr>
+  <tr><td>Wrong format, wrong tone</td><td>Better prompt, few-shot examples, structured outputs (Chapter 2)</td><td>Prompts are 3,000 tokens of rules and it still drifts.</td></tr>
+  <tr><td>Picks the wrong tool or malformed arguments</td><td>Clearer tool descriptions, fewer tools, validation (Chapters 2 and 3)</td><td>You have hundreds of tools or a private API it has never seen.</td></tr>
+  <tr><td>Too slow or too expensive at scale</td><td>Smaller model + prompt caching (Chapter 13)</td><td><b>Distillation</b>: fine-tune a small model on a big model's good traces. The most common real reason.</td></tr>
+  <tr><td>Must run on-device or offline</td><td>—</td><td>Fine-tune a small open model, then quantize it (section 8).</td></tr>
+ </tbody></table></div>
+ <div class="prod"><b>Real cases</b><b>Gorilla</b> (UC Berkeley, 2023) fine-tuned a 7B LLaMA on API documentation and examples; on their API-calling benchmark it wrote correct calls more often than GPT-4 and hallucinated far fewer non-existent APIs. That's fine-tuning for tool use. <b>Apple Intelligence</b> (2024) runs one roughly 3B model on the iPhone with small LoRA adapters swapped in per task (summaries, mail replies, tone), and compresses the base to about 3.5 bits per weight on average. That's sections 4 and 8 of this chapter in your pocket.</div>
+ <div class="net"><b>.NET bridge</b>Prompting is configuration (<code>appsettings.json</code>): change it any time, no rebuild. RAG is a database lookup at runtime. Fine-tuning is recompiling the assembly with new behaviour: powerful, slower to iterate, and you now version, test and deploy a binary artifact (the adapter).</div>
+ <div class="recap"><h4>Recap</h4><ul><li>You do post-training (SFT, preference), never pretraining.</li><li>Fine-tune for behaviour, format, tool reliability, cost and on-device; use RAG for facts.</li><li>Have an eval set (Chapter 12) before you fine-tune, or you can't tell if it helped.</li></ul></div>
+</div></section>
+
+<section class="band" id="p2"><div class="wrap">
+ <h2>2 · SFT: the same loss as pretraining, graded only on the answer</h2>
+ <h3>Next-token prediction and token shifting</h3>
+ <p>Training shows the model a sequence and asks, at every position, "what comes next?". The labels are the inputs shifted left by one.</p>
+ <div class="worked"><h4>Worked example: one sentence, five predictions</h4>
+ <p>Tokens: <code>[The, cat, sat, on, mats]</code>.</p>
+ <ul>
+  <li>Sees "The" → must predict "cat". Sees "The cat" → "sat". Sees "The cat sat" → "on". Sees "The cat sat on" → "mats".</li>
+  <li>Four predictions from five tokens, all computed in one parallel pass.</li>
+ </ul>
+ <p><b>The loss</b> at each position is −ln(probability the model gave the correct token). If it gave "cat" 50%: −ln 0.5 = 0.693. If 90%: −ln 0.9 = 0.105. If 1%: −ln 0.01 = 4.6. Confident and right costs almost nothing; confident and wrong is punished hard. The training loss is the average over positions. That's cross-entropy, the same formula from Python for AI Module 6.</p></div>
+ <h3>The one difference: completion-only labels</h3>
+ <p>In SFT the input contains the system prompt and the user's question. We don't want to teach the model to <i>write user questions</i>. So those positions get the special label <b>−100</b>, which PyTorch's loss ignores. Only the assistant's reply (and its end marker) is graded.</p>
+ <div class="worked"><h4>Worked example: what's graded in a refund conversation</h4>
+ <p>A toy tokenizer splitting on spaces, ChatML markers around each turn:</p>
+ <div class="trace">
+  <div class="t-sys">&lt;|im_start|&gt; system You are a refund agent. &lt;|im_end|&gt; <small>(8 tokens, all −100)</small></div>
+  <div class="t-th">&lt;|im_start|&gt; user Refund order 42 please &lt;|im_end|&gt; <small>(7 tokens, all −100)</small></div>
+  <div class="t-ans">&lt;|im_start|&gt; assistant <b>Checking order 42 now. &lt;|im_end|&gt;</b> <small>(7 tokens: the first 2 are −100, the bold 5 are graded)</small></div>
+ </div>
+ <p>22 tokens, 5 graded: 5 ÷ 22 = 0.227 of the sequence. If the model gave those 5 tokens probabilities 0.5, 0.25, 0.9, 0.8 and 0.95, the loss is the average of 0.693, 1.386, 0.105, 0.223 and 0.051 = 2.459 ÷ 5 = <b>0.4918</b>. The 17 masked positions don't count at all, however wrong the model is there. Exercise n1 builds this exactly.</p>
+ <p>Why grade <code>&lt;|im_end|&gt;</code>? Because the model must learn <b>when to stop</b>. Forget it and your fine-tuned agent rambles until max_tokens.</p></div>
+ <div class="trap"><b>The tokenizer boundary bug (the notebook's "reviewer fix #1")</b>A common way to build the mask is: tokenize the prompt alone, count its tokens, and mask that many. That breaks because BPE tokenizers are context-sensitive: the last word of the prompt can split differently when the answer follows it. The robust fix the LoRA-without-regret notebook uses is to tokenize the full text once and <b>search for the assistant marker tokens</b> to find where grading starts. TRL's SFTTrainer does this for you with <code>assistant_only_loss</code> / completion-only settings; check it's on.</div>
+ <h3>Dataset formats</h3>
+ <div class="scroll"><table class="stack"><thead><tr><th>Format</th><th>Shape</th><th>Use for</th></tr></thead><tbody>
+  <tr><td>Alpaca</td><td><code>{"instruction", "input", "output"}</code></td><td>single-turn tasks (the notebooks use Alpaca-cleaned)</td></tr>
+  <tr><td>ChatML / conversational</td><td><code>{"messages": [{"role", "content"}, …]}</code></td><td>multi-turn chat, and <b>agent traces</b> with tool calls</td></tr>
+  <tr><td>Prompt-completion</td><td><code>{"prompt", "completion"}</code></td><td>the simplest completion-only training</td></tr>
+ </tbody></table></div>
+ <div class="prod"><b>For agents</b>Training data is a set of good trajectories: system prompt, user task, assistant tool calls, tool results, final answer. Mask the tool results too (role "tool"): the model should learn to <i>call</i> tools and <i>use</i> their output, not to invent tool output. In the n1 test, adding one tool turn and a second assistant turn raises the graded share to 13 ÷ 41 = 0.317. Get trajectories from your best model on real tasks, filter them with your Chapter 12 evals (only successful, efficient runs), and you have a distillation set.</div>
+ <div class="recap"><h4>Recap</h4><ul><li>Labels = inputs shifted by one; loss = average −ln p(correct).</li><li>SFT masks everything but the assistant's tokens (label −100), and grades the end marker.</li><li>Agent data: train on calls and answers, mask tool outputs.</li></ul></div>
+</div></section>
+
+<section class="band alt" id="p3"><div class="wrap">
+ <h2>3 · Why full fine-tuning is so expensive: the memory bill</h2>
+ <p>Running a model needs its weights. Training it needs four things in GPU memory at once.</p>
+ <ol>
+  <li><b>Weights</b> (FP16/BF16): 2 bytes each.</li>
+  <li><b>Gradients</b>: one per trainable weight, "which direction to nudge it", 2 bytes each.</li>
+  <li><b>Optimizer states</b>: Adam keeps, for every weight, a running average of gradients (momentum), a running average of squared gradients (variance), and an FP32 master copy of the weight. 3 × 4 bytes = 12 bytes each. This is the part that surprises everyone.</li>
+  <li><b>Activations</b>: intermediate results kept for the backward pass; they grow with batch size and sequence length (left out of the formulas, as in the notebook).</li>
+ </ol>
+ <div class="worked"><h4>Worked example: a 7B model, full fine-tune, the ZeRO paper's formula</h4>
+ <p>Bytes = (2 + 2 + 12) × Ψ = 16 × Ψ, where Ψ is the parameter count.</p>
+ <ul>
+  <li>Weights: 2 × 7 billion = 14 GB.</li>
+  <li>Gradients: 2 × 7 billion = 14 GB.</li>
+  <li>Adam: FP32 copy 28 GB + momentum 28 GB + variance 28 GB = 84 GB.</li>
+  <li>Total: 14 + 14 + 84 = <b>112 GB</b>, before a single activation. An 80 GB A100 can't hold it.</li>
+ </ul>
+ <p>Rule of thumb: <b>about 16 GB of GPU memory per billion parameters</b> for full fine-tuning. Inference of the same model needs about 2 GB per billion. Training is roughly 8× hungrier.</p></div>
+ <div class="kid"><b>Like you're ten</b>To read a book you need the book. To <i>edit</i> it carefully you need the book, a sheet of notes for every page (gradients), and three more notebooks per page tracking how your edits have been going (Adam). The notebooks are bigger than the book.</div>
+ <p>And the storage bill: every fine-tuned copy is a full model. Ten customers, ten 16 GB checkpoints. Two problems, one solution: train far fewer parameters.</p>
+ <div class="recap"><h4>Recap</h4><ul><li>Full fine-tune ≈ 16 bytes per parameter: 112 GB for 7B.</li><li>Adam's states are three quarters of it.</li></ul></div>
+</div></section>
+
+<section class="band" id="p4"><div class="wrap">
+ <h2>4 · LoRA: learn a small correction, keep the big model frozen</h2>
+ <p>Every layer has big weight matrices, for example a 4,096 × 4,096 attention projection: 16.8 million numbers. LoRA (low-rank adaptation) freezes it and learns a correction made of two thin matrices.</p>
+ <p style="text-align:center;font-size:1.15rem"><b>W′ = W₀ + (α ÷ r) · B · A</b></p>
+ <p>W₀ (d × k) is frozen. A is r × k, B is d × r, and the rank r is small (4 to 64). B × A has the same shape as W₀, but it's built from only r × (d + k) numbers.</p>
+ <div class="kid"><b>Like you're ten</b>A huge colouring picture with 16 million squares. Instead of repainting squares one by one, you make a small stencil: one strip across the top (A) and one strip down the side (B). Wherever both strips have colour, the square gets tinted. Two thin strips, and you can still change the whole picture in a smooth, organised way. You can't paint any random pattern with them, but it turns out fine-tuning rarely needs random patterns: the change it needs has a simple shape. That's the "intrinsic low rank" idea the notebooks cite.</div>
+ <div class="worked"><h4>Worked example: how few parameters?</h4>
+ <ul>
+  <li>One 4,096 × 4,096 matrix, full: 16,777,216 trainable.</li>
+  <li>LoRA r = 8: 8 × (4,096 + 4,096) = 65,536. That's 0.39%, a 99.6% reduction.</li>
+  <li>LoRA r = 16: 131,072 (99.2% reduction).</li>
+ </ul>
+ <p><b>The whole Llama 3.1 8B, r = 16, on all seven linear layers per block</b> (hidden 4,096, MLP 14,336, key/value width 1,024, 32 blocks):</p>
+ <ul>
+  <li>q and o: 16 × (4,096 + 4,096) = 131,072 each.</li>
+  <li>k and v: 16 × (4,096 + 1,024) = 81,920 each.</li>
+  <li>gate, up and down: 16 × (4,096 + 14,336) = 294,912 each.</li>
+  <li>Per block: 2 × 131,072 + 2 × 81,920 + 3 × 294,912 = 1,310,720. Times 32 blocks: <b>41,943,040</b>, which is 0.52% of 8.03 billion.</li>
+ </ul>
+ <p>Exercise n2 computes this and checks it against the number PEFT prints.</p></div>
+ <h3>Three details that make it work</h3>
+ <ol>
+  <li><b>B starts at zero.</b> So B × A = 0 and on step 0 the model is exactly the original. Training then grows the correction from nothing.</li>
+  <li><b>The α ÷ r scale.</b> With α fixed, doubling r halves the scale, so the same learning rate works across ranks. Rule of thumb: α = r to 2r (r = 16, α = 32).</li>
+  <li><b>Merge for free.</b> After training, compute W₀ + (α ÷ r) B A once and save it: same shape, same speed as the original. Or keep adapters separate and hot-swap them per customer (vLLM serves many LoRA adapters on one base model).</li>
+ </ol>
+ <div class="worked"><h4>Worked example: one tiny layer, forward pass and merge</h4>
+ <p>W₀ = [[1, 0, 2], [0, 1, −1]], input x = [1, 2, 3], r = 1, A = [[1, 0, 1]], B = [[0.5], [−0.25]], α = 2 (scale α ÷ r = 2).</p>
+ <ol>
+  <li>W₀ x = [1 + 0 + 6, 0 + 2 − 3] = [7, −1].</li>
+  <li>A x = 1 + 0 + 3 = 4. B (A x) = [2, −1]. Times the scale 2: [4, −2].</li>
+  <li>Output = [7 + 4, −1 − 2] = <b>[11, −3]</b>.</li>
+  <li>Merge: B A = [[0.5, 0, 0.5], [−0.25, 0, −0.25]], times 2, plus W₀ = [[2, 0, 3], [−0.5, 1, −1.5]]. Check: [2 + 0 + 9, −0.5 + 2 − 4.5] = [11, −3]. Same answer, one matrix.</li>
+ </ol></div>
+ <h3>Hyperparameters, as the notebooks set them</h3>
+ <div class="scroll"><table class="stack"><thead><tr><th>Knob</th><th>Start with</th><th>Why</th></tr></thead><tbody>
+  <tr><td>rank r</td><td>16</td><td>raise if loss plateaus on a big dataset; lower for tiny data</td></tr>
+  <tr><td>alpha α</td><td>32 (1–2× r)</td><td>keeps the learning rate rank-independent</td></tr>
+  <tr><td>target modules</td><td>all linear: q, k, v, o, gate, up, down</td><td>the original paper used only q and v; later work shows all layers, especially the MLP, do much better</td></tr>
+  <tr><td>learning rate</td><td><b>2e-4</b> (vs 2e-5 for full fine-tuning)</td><td>LoRA's optimum is about 10× higher</td></tr>
+  <tr><td>dropout</td><td>0.05</td><td>0 for speed, 0.1 if overfitting</td></tr>
+ </tbody></table></div>
+ <div class="fig" aria-label="Training memory: full vs LoRA vs QLoRA">
+  <div style="padding:14px 14px 0"><div class="ctl">
+   <div><label for="tmM">Model</label><select id="tmM" class="sel"><option value="1b">Llama 3.2 1B</option><option value="8b" selected>Llama 3.1 8B</option><option value="70b">Llama 3.1 70B</option></select></div>
+   <div><label for="tmX">Method</label><select id="tmX" class="sel"><option value="full" selected>Full fine-tune</option><option value="lora">LoRA (16-bit base)</option><option value="qlora">QLoRA (4-bit base)</option></select></div>
+   <div><label for="tmR">LoRA rank: <span id="tmRv"></span></label><input type="range" id="tmR" min="0" max="8" value="4"></div>
+   <div><label for="tmG">GPU</label><select id="tmG" class="sel"><option value="16">T4 · 16 GB (free Colab)</option><option value="24" selected>L4 · 24 GB</option><option value="48">A6000 · 48 GB</option><option value="80">A100 · 80 GB</option></select></div>
+  </div></div>
+  <div style="position:relative;margin:6px 14px">
+   <div id="tmBar" style="display:flex;height:24px;border:1px solid var(--line);border-radius:6px;overflow:hidden"></div>
+   <div id="tmLine" style="position:absolute;top:-4px;bottom:-4px;width:2px;background:var(--ink)" title="GPU memory"></div>
+  </div>
+  <div style="padding:0 14px;font-size:.8rem"><span style="color:var(--blue)">■</span> weights · <span style="color:var(--y)">■</span> gradients · <span style="color:var(--bad)">■</span> Adam states · black line = GPU size</div>
+  <div class="kv" id="tmOut"></div>
+  <div class="rd" id="tmRead"></div>
+  <div class="cap">The same 16-bytes-per-trainable-parameter rule, applied three ways. Try 8B full on an A100 (does not fit), then LoRA on an L4, then QLoRA on a free T4.</div>
+ </div>
+ <div class="net"><b>.NET bridge</b>A LoRA adapter is like a NuGet package of patches applied to a sealed base assembly: the base DLL (W₀) never changes, the patch is tiny, several patches can ship for several customers, and "merge" is like ILMerge: bake the patch in for one fast binary.</div>
+ <div class="recap"><h4>Recap</h4><ul><li>W′ = W₀ + (α/r)BA; B = 0 at start; train r(d + k) numbers per matrix.</li><li>Llama 3.1 8B, r = 16, all linear: 41.9M trainable (0.52%).</li><li>All linear layers, α ≈ 2r, LR ≈ 10× full fine-tuning.</li></ul></div>
+</div></section>
+
+<section class="band alt" id="p5"><div class="wrap">
+ <h2>5 · "LoRA without regret": what the 2025 experiments found</h2>
+ <p>In September 2025, John Schulman and Thinking Machines Lab published a large study: 14 models (Llama 3 from 1B to 70B, Qwen3 including mixture-of-experts), ranks 1 to 512, supervised and reinforcement learning, on datasets like Tulu3, OpenThoughts3, MATH and GSM8K. The notebook re-runs scaled-down versions on TinyLlama 1.1B with 3,000 Alpaca examples, and is honest that a single Colab GPU can only show the <i>trends</i>, not prove the numbers.</p>
+ <div class="scroll"><table class="stack"><thead><tr><th>Claim</th><th>What it means for you</th></tr></thead><tbody>
+  <tr><td>C1 · Learning curves for different ranks overlap early</td><td>Because of the 1/r scaling, r = 4 and r = 64 train identically at first; high rank only matters later, on large datasets.</td></tr>
+  <tr><td>C2 · Best LoRA learning rate ≈ 10× the best full fine-tuning rate</td><td>Don't reuse a full-FT learning rate. 2e-4 instead of 2e-5.</td></tr>
+  <tr><td>C3 · MLP layers matter more than attention</td><td>Attention-only LoRA (the 2021 default) underperforms. Target all linear layers.</td></tr>
+  <tr><td>C4 · Very low ranks (1 to 4) work for small SFT sets, and rank 1 is enough for RL</td><td>RL gives very few bits of information per episode, so it needs little capacity.</td></tr>
+  <tr><td>C5 · LoRA matches full fine-tuning when configured right</td><td>For typical post-training datasets. It falls behind only when the dataset holds more information than the adapter can store, and it tolerates very large batch sizes worse.</td></tr>
+ </tbody></table></div>
+ <div class="worked"><h4>Worked example: why low rank is enough for most agent fine-tunes</h4>
+ <p>Suppose you fine-tune on 5,000 agent trajectories of 800 graded tokens each: 4 million graded tokens. Even if every token taught the model a whole bit (it doesn't: most are predictable), that's 4 million bits. A rank-16 adapter on Llama 3.1 8B has 41.9 million parameters, each able to store a few bits. Capacity is not the bottleneck; data quality is. That's the study's "capacity" argument in one line: LoRA only loses when the dataset is bigger than the adapter can absorb.</p></div>
+ <div class="trap"><b>The notebook's honesty, worth copying</b>It lists what it does <i>not</i> prove: that the 9.8× learning-rate multiplier holds for its model, or that its LoRA vs full-FT comparison is fair (full FT ran with a smaller micro-batch to fit in memory). It fixes every random seed (reviewer fix #3) and only uses bfloat16 on GPUs that support it. Treat your own fine-tuning results with the same suspicion, and test the difference with Chapter 12's significance tools before you claim a win.</div>
+ <div class="recap"><h4>Recap</h4><ul><li>Target all layers, use ~10× the full-FT learning rate, small rank is usually fine.</li><li>LoRA ≈ full fine-tuning for normal post-training data sizes.</li></ul></div>
+</div></section>
+
+<section class="band" id="p6"><div class="wrap">
+ <h2>6 · Training across GPUs: DDP, ZeRO and FSDP</h2>
+ <p>Chapter 13 split a model for <i>serving</i>. Training has the same three ideas (data, tensor, pipeline parallel), plus the extra problem of gradients and optimizer states. The notebook first explains the messages GPUs send each other (NCCL primitives), since every strategy is just a choice of which ones to use.</p>
+ <div class="scroll"><table class="stack"><thead><tr><th>Primitive</th><th>What happens</th><th>Everyday picture</th></tr></thead><tbody>
+  <tr><td>Broadcast</td><td>one GPU sends the same data to all</td><td>the teacher hands out copies</td></tr>
+  <tr><td>Reduce</td><td>everyone's numbers are summed onto one GPU</td><td>everyone hands their score to the teacher, who adds them</td></tr>
+  <tr><td>AllReduce</td><td>sum everyone's numbers, everyone gets the total</td><td>the teacher adds them and reads the total to the class</td></tr>
+  <tr><td>AllGather</td><td>each GPU has one piece, everyone ends with all pieces</td><td>each student brings one chapter, everyone photocopies the whole book</td></tr>
+  <tr><td>ReduceScatter</td><td>sum, but each GPU keeps only its own slice of the result</td><td>add up all the scores, but each student only keeps the total for their own chapter</td></tr>
+ </tbody></table></div>
+ <h3>DDP: copy the model everywhere</h3>
+ <p>Each GPU holds the full model, gets a different slice of the batch, computes gradients, then an <b>AllReduce</b> averages the gradients so every copy takes the same step. Simple and fast, but every GPU still needs the full 16Ψ bytes. Eight GPUs don't help a 7B model fit; they just train it 8× faster once it does.</p>
+ <h3>ZeRO and FSDP: stop storing everything everywhere</h3>
+ <p>The ZeRO paper's insight: in DDP, every GPU stores identical copies of the optimizer states, gradients and weights. Split them instead.</p>
+ <div class="worked"><h4>Worked example: 7B parameters on 8 GPUs, per-GPU memory</h4>
+ <ul>
+  <li><b>Stage 0 (plain DDP)</b>: 16 × 7 = <b>112 GB</b> per GPU.</li>
+  <li><b>Stage 1</b>, shard the optimizer states: weights + gradients 4 × 7 = 28 GB, plus 12 × 7 ÷ 8 = 10.5 GB → <b>38.5 GB</b>.</li>
+  <li><b>Stage 2</b>, also shard gradients: weights 14 GB + (2 + 12) × 7 ÷ 8 = 12.25 GB → <b>26.25 GB</b>.</li>
+  <li><b>Stage 3 / FSDP full shard</b>, also shard weights: 112 ÷ 8 = <b>14 GB</b>.</li>
+ </ul>
+ <p>Stage 1 already fits on 80 GB A100s; stage 3 fits even on 24 GB cards. The price is communication: stage 3 must <b>AllGather</b> each layer's weights just before using it and <b>ReduceScatter</b> the gradients after, every step. Use the lowest stage that fits (exercise n3's <code>cheapest_stage</code>).</p></div>
+ <div class="kid"><b>Like you're ten</b>Eight friends doing one giant jigsaw puzzle. DDP: everyone owns a full copy of the box (heavy!). FSDP: the box is split into eight bags, one each. When the group works on the sky, everyone briefly borrows the sky pieces (AllGather), places them, and gives them back. Lighter backpacks, more passing pieces around.</div>
+ <div class="net"><b>.NET bridge</b>DDP is like every web server holding the full in-memory cache. FSDP is a distributed cache (Redis Cluster with sharding): each node owns a slice, and a request fetches the slices it needs. Less memory per node, more network calls.</div>
+ <div class="prod"><b>Production lens</b>You rarely need this for agents: a LoRA or QLoRA fine-tune of an 8B model fits on one GPU. FSDP matters when you full-fine-tune 7B+ or LoRA-tune 70B. In Hugging Face it's a config flag (Accelerate's <code>fsdp_config</code>, or <code>--fsdp "full_shard auto_wrap"</code> in the Trainer). Managed options (Azure AI Foundry, OpenAI fine-tuning API, Together, Fireworks) hide all of it and charge per training token.</div>
+ <div class="recap"><h4>Recap</h4><ul><li>DDP: full copy per GPU, AllReduce gradients. Faster, not smaller.</li><li>ZeRO 1/2/3 shard optimizer, gradients, weights; FSDP full shard = stage 3.</li><li>7B on 8 GPUs: 112 → 38.5 → 26.25 → 14 GB per GPU.</li></ul></div>
+</div></section>
+
+<section class="band alt" id="p7"><div class="wrap">
+ <h2>7 · Number formats: FP32, FP16, BF16 and INT8</h2>
+ <p>A floating-point number is stored as a sign, an <b>exponent</b> (how big: the range) and a <b>mantissa</b> (how precise: the detail).</p>
+ <div class="scroll"><table class="stack"><thead><tr><th>Format</th><th>Bits: sign / exponent / mantissa</th><th>Largest value</th><th>Bytes</th><th>7B model</th></tr></thead><tbody>
+  <tr><td>FP32</td><td>1 / 8 / 23</td><td>≈ 3.4 × 10³⁸</td><td>4</td><td>28 GB</td></tr>
+  <tr><td>FP16</td><td>1 / 5 / 10</td><td>65,504</td><td>2</td><td>14 GB</td></tr>
+  <tr><td>BF16</td><td>1 / 8 / 7</td><td>≈ 3.4 × 10³⁸ (same as FP32)</td><td>2</td><td>14 GB</td></tr>
+  <tr><td>INT8</td><td>whole numbers −128 … 127</td><td>127</td><td>1</td><td>7 GB</td></tr>
+  <tr><td>INT4</td><td>whole numbers −8 … 7</td><td>7</td><td>0.5</td><td>3.5 GB</td></tr>
+ </tbody></table></div>
+ <p>The notebook's one-liner: <b>FP16 has more precision but can overflow or underflow during training; BF16 trades some precision for FP32's full range, so training is stable without loss scaling.</b> That's why BF16 is the default for modern LLM training. A gradient of 0.00000001 becomes 0 in FP16 (underflow) but survives in BF16. <b>Mixed precision</b> computes in BF16/FP16 but keeps an FP32 master copy of the weights (that's the 4 bytes in Adam's 12).</p>
+ <div class="net"><b>.NET bridge</b><code>double</code> = FP64, <code>float</code> = FP32, <code>System.Half</code> (.NET 5+) = FP16. There's no built-in BF16, but the idea is the same as choosing <code>float</code> over <code>decimal</code>: you trade exactness for speed and size, deliberately.</div>
+ <div class="recap"><h4>Recap</h4><ul><li>Exponent bits = range, mantissa bits = precision.</li><li>BF16: FP32's range in 2 bytes, the training default.</li></ul></div>
+</div></section>
+
+<section class="band" id="p8"><div class="wrap">
+ <h2>8 · Quantization: storing weights in 8 or 4 bits</h2>
+ <p>Quantization maps many floating-point values onto a few integers, plus a <b>scale</b> (and sometimes a <b>zero point</b>) to map back. The model then needs 2× (INT8) or 4× (INT4) less memory than BF16 and, because decoding is limited by moving weights from memory (Chapter 13), it often runs faster too.</p>
+ <div class="kid"><b>Like you're ten</b>Measuring every child's height to the millimetre and writing it down takes a lot of ink. Instead you draw 256 lines on the wall, 1 cm apart, and write only "line 137". To get the height back: line number × 1 cm. You lose the millimetres, but you saved a lot of ink. The distance between lines is the scale. Fewer lines (4-bit = 16 lines) = more error.</div>
+ <h3>Symmetric (absmax) quantization</h3>
+ <p>scale = max |x| ÷ 127 (for INT8); q = round(x ÷ scale); back: x̂ = q × scale. Zero stays exactly zero.</p>
+ <div class="worked"><h4>Worked example: 4-bit absmax by hand</h4>
+ <p>Values [0.5, −1.0, 0.25, 0.0], 4 bits (−8 … 7, so qmax = 7).</p>
+ <ol>
+  <li>max |x| = 1.0. scale = 1.0 ÷ 7 = 0.1429.</li>
+  <li>0.5 ÷ 0.1429 = 3.5 → round → 4 (Python rounds 3.5 to the even number 4). −1.0 ÷ 0.1429 = −7. 0.25 ÷ 0.1429 = 1.75 → 2. 0 → 0.</li>
+  <li>q = [4, −7, 2, 0]. Back: [0.571, −1.0, 0.286, 0.0]. Errors: 0.071, 0, 0.036, 0.</li>
+ </ol></div>
+ <h3>Asymmetric (zero-point) quantization</h3>
+ <p>When values are lopsided (mostly positive), absmax wastes half of the integer range on negatives that never occur. Zero-point maps min → −128 and max → 127.</p>
+ <div class="worked"><h4>Worked example: the notebook's 3 × 3 tensor</h4>
+ <p>Values: 191.6, −13.5, 728.6, 92.14, 295.5, −184, 0, 684.6, 245.5.</p>
+ <ol>
+  <li>Range: min −184, max 728.6. scale = (728.6 − (−184)) ÷ (127 − (−128)) = 912.6 ÷ 255 = <b>3.5788</b>.</li>
+  <li>zero point = round(−128 − (−184 ÷ 3.5788)) = round(−128 + 51.41) = round(−76.59) = <b>−77</b>.</li>
+  <li>Quantize 191.6: 191.6 ÷ 3.5788 = 53.54; + (−77) = −23.46 → <b>−23</b>.</li>
+  <li>Dequantize: (−23 − (−77)) × 3.5788 = 54 × 3.5788 = <b>193.26</b>. Off by 1.66.</li>
+  <li>All nine: [−23, −81, 127, −51, 6, −128, −77, 114, −8]. Round-trip mean squared error: asymmetric 1.57, symmetric 2.51 (the symmetric version wastes the range below −184).</li>
+ </ol>
+ <p>The live-class notebook's rule: <b>weights are symmetric</b> (they're centred on zero, and zero point 0 makes integer matrix multiplication simpler and faster); <b>activations are asymmetric</b> (outputs of ReLU, GELU and softmax are one-sided).</p></div>
+ <h3>Granularity: one scale for how many numbers?</h3>
+ <p>The hero shows the problem: LLMs have rare <b>outlier</b> weights and activations, sometimes 100× bigger than the rest. One scale for the whole tensor means big steps, and the many small weights round to zero.</p>
+ <ul>
+  <li><b>Per-tensor</b>: one scale per matrix. Cheapest, worst.</li>
+  <li><b>Per-channel</b>: one scale per row. Rows with small values get fine steps. The live notebook's int8 recipe for weights.</li>
+  <li><b>Per-group</b>: one scale per block of, say, 128 values in a row. The standard for 4-bit (GPTQ, AWQ, GGUF's blocks, bitsandbytes NF4 uses 64).</li>
+ </ul>
+ <div class="worked"><h4>Worked example: the hidden cost of groups</h4>
+ <p>Each group stores a 16-bit scale. 4-bit with groups of 128: 4 + 16 ÷ 128 = <b>4.125 bits per weight</b>. Groups of 32: 4 + 16 ÷ 32 = 4.5. Llama 3.1 8B at 4.125 bits: 8.03 billion × 4.125 ÷ 8 = <b>4.14 GB</b>, versus 16.06 GB in BF16. Exercise n5 runs tensor vs channel vs group on a small matrix: relative error 8.7%, 5.0%, 4.5%.</p></div>
+ <h3>The 4-bit family and the methods</h3>
+ <div class="scroll"><table class="stack"><thead><tr><th>Method</th><th>Idea in one line</th><th>Where you meet it</th></tr></thead><tbody>
+  <tr><td>Dynamic PTQ</td><td>weights quantized ahead, activation scales computed on the fly</td><td>PyTorch <code>quantize_dynamic</code>, CPU inference (the live notebook's Cairn router)</td></tr>
+  <tr><td>Static PTQ + calibration</td><td>run ~100 representative inputs, record activation ranges, fix scales</td><td>optimum-quanto's quantize → calibrate → freeze</td></tr>
+  <tr><td>LLM.int8()</td><td>keep the few outlier columns in 16-bit, the rest in INT8</td><td>bitsandbytes <code>load_in_8bit</code></td></tr>
+  <tr><td>GPTQ</td><td>quantize a layer one weight at a time and push each rounding error onto the remaining weights, using the inverse Hessian (how sensitive the output is to each weight)</td><td>GPU 4-bit models on Hugging Face, vLLM</td></tr>
+  <tr><td>AWQ</td><td>protect the ~1% of weights that see large activations by scaling them before quantizing</td><td>vLLM, TGI</td></tr>
+  <tr><td>GGUF (k-quants)</td><td>super-blocks of sub-blocks, each sub-block's scale itself quantized; can offload layers to CPU</td><td>llama.cpp, Ollama, LM Studio on laptops</td></tr>
+  <tr><td>QAT</td><td>train with fake quantize → dequantize in the forward pass; the straight-through estimator lets gradients pass the rounding</td><td>when PTQ loses more than 2–3% accuracy</td></tr>
+ </tbody></table></div>
+ <div class="prod"><b>The live-class case: Cairn, an intent router with a size budget</b>The notebook fine-tunes bert-mini (4 layers, 256 wide) on CLINC150 (22,500 real utterances, 150 intents) as "Cairn", the router that sends each user message to the right agent. Its budgets: a model file of at most 12 MB and under 30 ms per message on CPU. The FP32 model passes on latency but fails on size, so it walks the ladder: an FP16/BF16 cast (free, half the size), then INT8 with symmetric per-channel weights via torchao and optimum-quanto, excluding the 150-way classifier head because the smallest, most sensitive layer isn't worth the risk. Every step is scored on accuracy, size on disk and latency. That's the habit to copy: a budget, a baseline, and a scorecard row for each experiment.</div>
+ <div class="trap"><b>Three traps</b><b>1. Measure files, not memory.</b> The notebook's "same 35 MB, so did anything happen?" moment: some libraries quantize in memory but save FP32. <b>2. INT8 kernels are hardware-specific.</b> Many PyTorch int8 paths run only on CPU; a GPU deployment needs GPTQ/AWQ/FP8 kernels. <b>3. Always re-run your evals.</b> 4-bit usually costs a point or two on benchmarks and can cost more on tool-call formatting. Check the agent's JSON validity and tool accuracy, not just perplexity.</div>
+ <div class="recap"><h4>Recap</h4><ul><li>Symmetric: scale = max|x| ÷ qmax. Asymmetric: scale = range ÷ levels, plus a zero point.</li><li>Outliers ruin per-tensor scales; use per-channel (INT8) or groups (INT4).</li><li>4-bit with groups of 128 = 4.125 bits per weight; 8B model ≈ 4.1 GB.</li></ul></div>
+</div></section>
+
+<section class="band alt" id="p9"><div class="wrap">
+ <h2>9 · QLoRA, and shipping your fine-tuned agent</h2>
+ <p>QLoRA (Dettmers et al., 2023) combines the two halves of this chapter: load the frozen base model in 4-bit (NF4, a 4-bit format shaped for bell-curve weights, with "double quantization" of the scales), and train 16-bit LoRA adapters on top. Gradients flow through the 4-bit weights into the adapters. The paper fine-tuned a 65B model on a single 48 GB GPU.</p>
+ <div class="worked"><h4>Worked example: Llama 3.1 8B, three ways (exercise n3)</h4>
+ <ul>
+  <li>Full fine-tune: 16 × 8.03 = <b>128.5 GB</b>. Several A100s and FSDP.</li>
+  <li>LoRA r = 16: frozen 16-bit weights 2 × 8.03 = 16.06 GB, plus 41.9M adapters × 16 bytes = 0.67 GB → <b>16.73 GB</b>. One 24 GB L4.</li>
+  <li>QLoRA r = 16: 0.5 × 8.03 = 4.02 GB, plus 0.67 GB → <b>4.69 GB</b> before activations. A free 16 GB Colab T4 is enough.</li>
+ </ul></div>
+ <h3>The fine-tuning loop for an agent, end to end</h3>
+ <div class="flow"><span>eval set first (Ch 12)</span><i>→</i><span>collect good trajectories (big model + filters)</span><i>→</i><span>ChatML data, mask tool outputs</span><i>→</i><span class="hot">QLoRA/LoRA SFT · r 16, α 32, all linear, LR 2e-4</span><i>→</i><span>eval vs base with significance</span><i>→</i><span>merge or serve as adapter (vLLM LoRA)</span><i>→</i><span>quantize · re-eval · ship behind the gateway (Ch 13)</span></div>
+ <div class="prod"><b>Production checklist for this chapter</b><ol>
+  <li>Written reason to fine-tune that prompting, tools and RAG couldn't fix, plus a baseline eval score.</li>
+  <li>Training data with consent and no PII (Chapter 11); synthetic or filtered traces only.</li>
+  <li>Completion-only loss verified by printing one example's labels.</li>
+  <li>Held-out eval, compared to the base model with confidence intervals; check tool-call validity specifically.</li>
+  <li>Adapters versioned like any artifact (name, data hash, hyperparameters, eval scores).</li>
+  <li>After quantization: re-run the same evals and the latency/cost benchmark from Chapter 13.</li>
+ </ol></div>
+ <div class="recap"><h4>Recap</h4><ul><li>QLoRA = 4-bit frozen base + 16-bit LoRA adapters: an 8B fine-tune in about 5 GB.</li><li>Eval before, during and after. Fine-tuning is a release, not an experiment you forget.</li></ul></div>
+</div></section>
+
+<section class="band" id="vids"><div class="wrap">
+ <h2>Videos and reading</h2>
+ <ul class="vids">
+  <li><a href="https://thinkingmachines.ai/blog/lora/">Thinking Machines Lab · LoRA without regret</a> (Schulman et al., 2025), the source of section 5.</li>
+  <li><a href="https://arxiv.org/abs/2106.09685">LoRA paper</a> (Hu et al., 2021) and <a href="https://arxiv.org/abs/2305.14314">QLoRA paper</a> (Dettmers et al., 2023).</li>
+  <li><a href="https://newsletter.maartengrootendorst.com/p/a-visual-guide-to-quantization">Maarten Grootendorst · A visual guide to quantization</a>, which the quantization notebook follows.</li>
+  <li><a href="https://arxiv.org/abs/1910.02054">ZeRO paper</a> and <a href="https://pytorch.org/tutorials/intermediate/FSDP_tutorial.html">PyTorch FSDP tutorial</a>.</li>
+  <li><a href="https://huggingface.co/docs/trl/sft_trainer">Hugging Face TRL · SFTTrainer docs</a> (completion-only loss, chat templates, PEFT integration).</li>
+  <li><a href="https://www.deeplearning.ai/short-courses/finetuning-large-language-models/">DeepLearning.AI · Finetuning large language models</a> and <a href="https://www.deeplearning.ai/short-courses/quantization-fundamentals-with-hugging-face/">Quantization fundamentals</a> (short, free).</li>
+ </ul>
+</div></section>
+
+<section class="band alt" id="quiz"><div class="wrap quiz">
+ <h2>Quick check</h2>
+ <details><summary>1. Your agent doesn't know last week's pricing change. Fine-tune?</summary><div>No. That's a fact that will change again: put it in RAG or the prompt. Fine-tune for behaviour, format and tool use.</div></details>
+ <details><summary>2. Why is &lt;|im_end|&gt; graded but the user's message isn't?</summary><div>The model must learn when to stop answering. It should not learn to write user messages, so those positions are masked with −100.</div></details>
+ <details><summary>3. LoRA r = 8 on a 4,096 × 11,008 matrix: how many trainable parameters?</summary><div>8 × (4,096 + 11,008) = 8 × 15,104 = 120,832, versus 45,088,768 for the full matrix (0.27%).</div></details>
+ <details><summary>4. Why is B initialised to zero?</summary><div>So BA = 0 and the adapted model starts identical to the base. Training grows the correction from nothing instead of starting from random damage.</div></details>
+ <details><summary>5. 13B parameters, full fine-tune with Adam on 8 GPUs, ZeRO stage 2. Per-GPU memory?</summary><div>2Ψ + 14Ψ ÷ 8 = 26 + 22.75 = 48.75 GB (Ψ = 13 billion, ignoring activations).</div></details>
+ <details><summary>6. Values [−2, 0.5, 1, 6], INT8 absmax. Scale and the quantized 0.5?</summary><div>scale = 6 ÷ 127 = 0.04724. 0.5 ÷ 0.04724 = 10.58 → 11. Back: 11 × 0.04724 = 0.52.</div></details>
+ <details><summary>7. Why do 4-bit files use groups even though scales cost extra bits?</summary><div>Outliers. With one scale per tensor, an outlier makes the steps so wide that most small weights round to zero. Groups confine the damage to one block, for about 0.125 extra bits per weight at group size 128.</div></details>
+</div></section>
+
+<section class="band" id="lab"><div class="wrap">
+ <h2>Lab: SFT labels, LoRA maths, training memory, and quantization from scratch</h2>
+ 
+<div class="lab" data-id="n1">
+ <h4>Exercise n1 · SFT data: chat template, completion-only labels and the masked loss <span class="tag core">CORE</span> <span class="mins">about 40 min</span></h4>
+ <p>SFT uses the same next-token loss as pretraining, with one change: the model is only graded on the assistant's words. Build the data side of a fine-tuning run by hand, with a toy tokenizer that splits on spaces.</p>
+<ol>
+<li><code>render(turns)</code>: <code>turns</code> is a list of <code>(role, text)</code>. Each turn becomes the tokens <code>["&lt;|im_start|&gt;", role] + text.split() + ["&lt;|im_end|&gt;"]</code>. Return all tokens, concatenated in order.</li>
+<li><code>labels_for(turns)</code>: a list the same length as <code>render(turns)</code>. Positions belonging to an <b>assistant</b> turn's text <b>and</b> its closing <code>&lt;|im_end|&gt;</code> keep their token as the label; everything else (system, user, tool turns, and every turn's <code>&lt;|im_start|&gt;</code> and role tokens) gets <code>-100</code>. The model must learn to stop, so it is graded on <code>&lt;|im_end|&gt;</code>.</li>
+<li><code>train_pairs(tokens, labels)</code>: next-token prediction shifts by one. Return a list of <code>(context_length, target)</code> for every position i ≥ 1 whose <code>labels[i] != -100</code>: the model sees <code>tokens[:i]</code> (length i) and must predict <code>labels[i]</code>.</li>
+<li><code>masked_nll(probs, labels)</code>: <code>probs[i]</code> is the probability the model gave to the correct token at position i. Return the mean of −ln(probs[i]) over positions where <code>labels[i] != -100</code>, rounded to 4. Return 0.0 if there are none.</li>
+<li><code>graded_share(turns)</code>: the fraction of tokens that are graded, rounded to 3.</li>
+</ol>
+ <textarea class="ed" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Code editor for exercise n1">import math
+
+IGNORE = -100
+
+def render(turns):
+    return [w for _, text in turns for w in text.split()]
+
+def labels_for(turns):
+    return render(turns)
+
+def train_pairs(tokens, labels):
+    return []
+
+def masked_nll(probs, labels):
+    return 0.0
+
+def graded_share(turns):
+    return 1.0
+
+# ---------- tests: leave these below, press Run ----------
+turns = [(&quot;system&quot;, &quot;You are a refund agent.&quot;),
+         (&quot;user&quot;, &quot;Refund order 42 please&quot;),
+         (&quot;assistant&quot;, &quot;Checking order 42 now.&quot;)]
+toks = render(turns)
+assert toks[:3] == [&quot;&lt;|im_start|&gt;&quot;, &quot;system&quot;, &quot;You&quot;] and toks[-1] == &quot;&lt;|im_end|&gt;&quot; and len(toks) == 22, (len(toks), toks)
+lab = labels_for(turns)
+assert len(lab) == len(toks)
+graded = [t for t in lab if t != -100]
+assert graded == [&quot;Checking&quot;, &quot;order&quot;, &quot;42&quot;, &quot;now.&quot;, &quot;&lt;|im_end|&gt;&quot;], graded
+assert lab[15] == -100 and lab[16] == -100, &quot;&lt;|im_start|&gt; and the role token are not graded&quot;
+pairs = train_pairs(toks, lab)
+assert pairs[0] == (17, &quot;Checking&quot;) and pairs[-1] == (21, &quot;&lt;|im_end|&gt;&quot;) and len(pairs) == 5, pairs
+probs = [0.01] * 17 + [0.5, 0.25, 0.9, 0.8, 0.95]
+# only the 5 assistant positions count: (0.6931 + 1.3863 + 0.1054 + 0.2231 + 0.0513) / 5
+assert masked_nll(probs, lab) == 0.4918, masked_nll(probs, lab)
+assert masked_nll([0.5, 0.5], [-100, -100]) == 0.0
+assert graded_share(turns) == 0.227, graded_share(turns)
+agent = turns + [(&quot;tool&quot;, &quot;order 42 status shipped amount 30&quot;), (&quot;assistant&quot;, &quot;Order 42 shipped; refund of 30 started.&quot;)]
+assert graded_share(agent) == round(13 / 41, 3), graded_share(agent)
+print(&quot;graded share, simple chat:&quot;, graded_share(turns), &quot;| agent trace with a tool turn:&quot;, graded_share(agent))
+print(&quot;✅ n1 passed&quot;)
+</textarea>
+ <div class="btns"><button class="btn pri run">Run tests</button><button class="btn reset">Reset</button><button class="btn copy" data-l="Copy code">Copy code</button><span class="status" aria-live="polite"></span></div>
+ <pre class="out" aria-live="polite"></pre>
+ <details><summary>Show solution (try for 20 minutes first)</summary>
+  <div class="btns"><button class="btn copysol" data-l="Copy solution">Copy solution</button></div>
+  <pre class="sol"><code>import math
+
+IGNORE = -100
+
+def _turn(role, text):
+    return [&quot;&lt;|im_start|&gt;&quot;, role] + text.split() + [&quot;&lt;|im_end|&gt;&quot;]
+
+def render(turns):
+    out = []
+    for role, text in turns:
+        out += _turn(role, text)
+    return out
+
+def labels_for(turns):
+    out = []
+    for role, text in turns:
+        toks = _turn(role, text)
+        if role == &quot;assistant&quot;:
+            out += [IGNORE, IGNORE] + toks[2:]
+        else:
+            out += [IGNORE] * len(toks)
+    return out
+
+def train_pairs(tokens, labels):
+    return [(i, labels[i]) for i in range(1, len(tokens)) if labels[i] != IGNORE]
+
+def masked_nll(probs, labels):
+    xs = [-math.log(p) for p, l in zip(probs, labels) if l != IGNORE]
+    return round(sum(xs) / len(xs), 4) if xs else 0.0
+
+def graded_share(turns):
+    lab = labels_for(turns)
+    return round(sum(1 for l in lab if l != IGNORE) / len(lab), 3)</code></pre>
+ </details>
+</div>
+ 
+<div class="lab" data-id="n2">
+ <h4>Exercise n2 · LoRA by the numbers: parameter counts, scaling, forward pass and merge <span class="tag core">CORE</span> <span class="mins">about 40 min</span></h4>
+ <p>LoRA freezes a weight matrix W (d × k) and learns a small update <code>(α / r) · B A</code>, with B (d × r) starting at zero and A (r × k). Do the arithmetic and the maths of one layer by hand (plain lists, no NumPy).</p>
+<ol>
+<li><code>lora_params(d, k, r)</code> = r × (d + k). <code>full_params(d, k)</code> = d × k.</li>
+<li><code>model_lora_params(cfg, r, targets)</code>: <code>cfg</code> has <code>hidden</code>, <code>intermediate</code>, <code>kv_dim</code> and <code>layers</code>. Shapes (in → out): q_proj and o_proj hidden → hidden; k_proj and v_proj hidden → kv_dim; gate_proj and up_proj hidden → intermediate; down_proj intermediate → hidden. Sum <code>lora_params</code> over the target modules, times layers.</li>
+<li><code>matvec(M, x)</code> and <code>lora_forward(W, A, B, x, alpha, r)</code> = W x + (alpha / r) · B (A x). Round each output to 4.</li>
+<li><code>merge(W, A, B, alpha, r)</code>: return the merged matrix W + (alpha / r) · B A (round entries to 4). After merging, a plain W x must give the same answer as the LoRA forward pass: no extra latency at inference.</li>
+</ol>
+ <textarea class="ed" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Code editor for exercise n2">def lora_params(d, k, r):
+    return d * k
+
+def full_params(d, k):
+    return d * k
+
+def model_lora_params(cfg, r, targets):
+    return 0
+
+def matvec(M, x):
+    return [0.0 for _ in M]
+
+def lora_forward(W, A, B, x, alpha, r):
+    return matvec(W, x)
+
+def merge(W, A, B, alpha, r):
+    return W
+
+# ---------- tests: leave these below, press Run ----------
+assert full_params(4096, 4096) == 16777216 and lora_params(4096, 4096, 8) == 65536 and lora_params(4096, 4096, 16) == 131072
+print(&quot;r=8 trains&quot;, round(100 * 65536 / 16777216, 2), &quot;% of one 4096x4096 matrix&quot;)
+llama8b = {&quot;hidden&quot;: 4096, &quot;intermediate&quot;: 14336, &quot;kv_dim&quot;: 1024, &quot;layers&quot;: 32}
+ALL = [&quot;q_proj&quot;, &quot;k_proj&quot;, &quot;v_proj&quot;, &quot;o_proj&quot;, &quot;gate_proj&quot;, &quot;up_proj&quot;, &quot;down_proj&quot;]
+assert model_lora_params(llama8b, 16, ALL) == 41943040, model_lora_params(llama8b, 16, ALL)
+assert model_lora_params(llama8b, 16, [&quot;q_proj&quot;, &quot;v_proj&quot;]) == 6815744
+assert model_lora_params(llama8b, 1, ALL) == 41943040 // 16
+print(&quot;Llama 3.1 8B, r=16, all linear:&quot;, model_lora_params(llama8b, 16, ALL), &quot;trainable =&quot;, round(100 * 41943040 / 8.03e9, 2), &quot;% of 8.03B&quot;)
+W = [[1.0, 0.0, 2.0], [0.0, 1.0, -1.0]]          # d=2 out, k=3 in
+A = [[1.0, 0.0, 1.0]]                              # r=1 x k=3
+B0 = [[0.0], [0.0]]                                # B starts at zero
+x = [1.0, 2.0, 3.0]
+assert matvec(W, x) == [7.0, -1.0]
+assert lora_forward(W, A, B0, x, alpha=16, r=1) == [7.0, -1.0], &quot;B = 0 at init: the model starts exactly as it was&quot;
+B = [[0.5], [-0.25]]
+# A x = 4; B (A x) = [2, -1]; alpha/r = 2 -&gt; [7+4, -1-2]
+assert lora_forward(W, A, B, x, alpha=2, r=1) == [11.0, -3.0]
+Wm = merge(W, A, B, alpha=2, r=1)
+assert Wm == [[2.0, 0.0, 3.0], [-0.5, 1.0, -1.5]], Wm
+assert [round(v, 4) for v in matvec(Wm, x)] == [11.0, -3.0], &quot;merged weights reproduce the adapter&quot;
+print(&quot;✅ n2 passed&quot;)
+</textarea>
+ <div class="btns"><button class="btn pri run">Run tests</button><button class="btn reset">Reset</button><button class="btn copy" data-l="Copy code">Copy code</button><span class="status" aria-live="polite"></span></div>
+ <pre class="out" aria-live="polite"></pre>
+ <details><summary>Show solution (try for 20 minutes first)</summary>
+  <div class="btns"><button class="btn copysol" data-l="Copy solution">Copy solution</button></div>
+  <pre class="sol"><code>def lora_params(d, k, r):
+    return r * (d + k)
+
+def full_params(d, k):
+    return d * k
+
+def _shapes(cfg):
+    h, i, kv = cfg[&quot;hidden&quot;], cfg[&quot;intermediate&quot;], cfg[&quot;kv_dim&quot;]
+    return {&quot;q_proj&quot;: (h, h), &quot;o_proj&quot;: (h, h), &quot;k_proj&quot;: (h, kv), &quot;v_proj&quot;: (h, kv),
+            &quot;gate_proj&quot;: (h, i), &quot;up_proj&quot;: (h, i), &quot;down_proj&quot;: (i, h)}
+
+def model_lora_params(cfg, r, targets):
+    s = _shapes(cfg)
+    return cfg[&quot;layers&quot;] * sum(lora_params(*s[t], r) for t in targets)
+
+def matvec(M, x):
+    return [sum(a * b for a, b in zip(row, x)) for row in M]
+
+def lora_forward(W, A, B, x, alpha, r):
+    base = matvec(W, x)
+    delta = matvec(B, matvec(A, x))
+    return [round(b + alpha / r * d, 4) for b, d in zip(base, delta)]
+
+def merge(W, A, B, alpha, r):
+    out = []
+    for i, row in enumerate(W):
+        new = []
+        for j, w in enumerate(row):
+            ba = sum(B[i][t] * A[t][j] for t in range(len(A)))
+            new.append(round(w + alpha / r * ba, 4))
+        out.append(new)
+    return out</code></pre>
+ </details>
+</div>
+ 
+<div class="lab" data-id="n3">
+ <h4>Exercise n3 · Training memory: full fine-tune, LoRA, QLoRA and ZeRO/FSDP sharding <span class="tag stretch">STRETCH</span> <span class="mins">about 45 min</span></h4>
+ <p>The distributed fine-tuning notebook's formula: mixed-precision training with Adam needs <b>(2 + 2 + 12) × Ψ</b> bytes for Ψ parameters (FP16 weights, FP16 gradients, and three FP32 optimizer states). Use 1 GB = 10<sup>9</sup> bytes and ignore activations. Round GB results to 2.</p>
+<ol>
+<li><code>full_ft_gb(params)</code> = 16 × params ÷ 1e9.</li>
+<li><code>lora_gb(params, trainable, weight_bytes=2)</code>: frozen weights cost <code>weight_bytes</code> each; only the trainable adapter parameters pay 16 bytes each (their weights, gradients and Adam states, the notebook's 2 + 2 + 12). QLoRA is the same call with <code>weight_bytes=0.5</code> (4-bit base weights).</li>
+<li><code>zero_gb(params, n_gpus, stage)</code>: memory per GPU with ZeRO sharding across N GPUs (FSDP's full shard is stage 3). Stage 0 (plain DDP): 16Ψ. Stage 1 shards optimizer states: 4Ψ + 12Ψ/N. Stage 2 also shards gradients: 2Ψ + 14Ψ/N. Stage 3 also shards weights: 16Ψ/N.</li>
+<li><code>cheapest_stage(params, n_gpus, gpu_gb)</code>: the lowest stage (0 to 3) whose per-GPU memory ≤ 90% of <code>gpu_gb</code>, or <code>None</code>. Lower stages communicate less, so prefer them.</li>
+<li><code>recipe(params, trainable, gpu_gb, n_gpus)</code>: return the first option that fits in 90% of one GPU, in order <code>"full"</code> (1 GPU), <code>"lora"</code>, <code>"qlora"</code>; if none fits on one GPU, return <code>("full-zero", stage)</code> using <code>cheapest_stage</code> across <code>n_gpus</code>, or <code>None</code>.</li>
+</ol>
+ <textarea class="ed" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Code editor for exercise n3">def full_ft_gb(params):
+    return params * 2 / 1e9
+
+def lora_gb(params, trainable, weight_bytes=2):
+    return 0.0
+
+def zero_gb(params, n_gpus, stage):
+    return 0.0
+
+def cheapest_stage(params, n_gpus, gpu_gb):
+    return 0
+
+def recipe(params, trainable, gpu_gb, n_gpus):
+    return &quot;full&quot;
+
+# ---------- tests: leave these below, press Run ----------
+assert full_ft_gb(7e9) == 112.0 and full_ft_gb(1e9) == 16.0
+lora8 = 41943040
+assert lora_gb(8.03e9, lora8) == 16.73, lora_gb(8.03e9, lora8)
+assert lora_gb(8.03e9, lora8, 0.5) == 4.69, lora_gb(8.03e9, lora8, 0.5)
+assert zero_gb(7e9, 8, 0) == 112.0
+assert zero_gb(7e9, 8, 1) == 38.5 and zero_gb(7e9, 8, 2) == 26.25 and zero_gb(7e9, 8, 3) == 14.0
+assert cheapest_stage(7e9, 8, 80) == 1 and cheapest_stage(7e9, 8, 24) == 3 and cheapest_stage(70e9, 8, 80) is None
+assert recipe(1e9, 4e6, 24, 1) == &quot;full&quot;
+assert recipe(8.03e9, lora8, 24, 1) == &quot;lora&quot;
+assert recipe(8.03e9, lora8, 16, 1) == &quot;qlora&quot;
+assert recipe(70e9, 2e8, 24, 8) is None
+assert recipe(7e9, 4e7, 2, 64) == (&quot;full-zero&quot;, 3)
+print(&quot;8B full fine-tune:&quot;, full_ft_gb(8.03e9), &quot;GB | LoRA:&quot;, lora_gb(8.03e9, lora8), &quot;GB | QLoRA:&quot;, lora_gb(8.03e9, lora8, 0.5), &quot;GB&quot;)
+print(&quot;✅ n3 passed&quot;)
+</textarea>
+ <div class="btns"><button class="btn pri run">Run tests</button><button class="btn reset">Reset</button><button class="btn copy" data-l="Copy code">Copy code</button><span class="status" aria-live="polite"></span></div>
+ <pre class="out" aria-live="polite"></pre>
+ <details><summary>Show solution (try for 20 minutes first)</summary>
+  <div class="btns"><button class="btn copysol" data-l="Copy solution">Copy solution</button></div>
+  <pre class="sol"><code>def full_ft_gb(params):
+    return round(16 * params / 1e9, 2)
+
+def lora_gb(params, trainable, weight_bytes=2):
+    return round((weight_bytes * params + 16 * trainable) / 1e9, 2)
+
+def zero_gb(params, n_gpus, stage):
+    p, n = params, n_gpus
+    b = {0: 16 * p, 1: 4 * p + 12 * p / n, 2: 2 * p + 14 * p / n, 3: 16 * p / n}[stage]
+    return round(b / 1e9, 2)
+
+def cheapest_stage(params, n_gpus, gpu_gb):
+    for s in range(4):
+        if zero_gb(params, n_gpus, s) &lt;= 0.9 * gpu_gb:
+            return s
+    return None
+
+def recipe(params, trainable, gpu_gb, n_gpus):
+    cap = 0.9 * gpu_gb
+    if full_ft_gb(params) &lt;= cap:
+        return &quot;full&quot;
+    if lora_gb(params, trainable) &lt;= cap:
+        return &quot;lora&quot;
+    if lora_gb(params, trainable, 0.5) &lt;= cap:
+        return &quot;qlora&quot;
+    s = cheapest_stage(params, n_gpus, gpu_gb)
+    return (&quot;full-zero&quot;, s) if s is not None else None</code></pre>
+ </details>
+</div>
+ 
+<div class="lab" data-id="n4">
+ <h4>Exercise n4 · Quantization from scratch: absmax, zero-point, and the round-trip error <span class="tag stretch">STRETCH</span> <span class="mins">about 40 min</span></h4>
+ <p>The quantization notebooks' two linear schemes, in plain Python. Integers are signed with <code>bits</code> bits: range <code>[−2<sup>bits−1</sup>, 2<sup>bits−1</sup> − 1]</code> (INT8: −128 to 127). Use Python's <code>round()</code>.</p>
+<ol>
+<li><code>absmax_quant(xs, bits=8)</code> (symmetric): scale = max|x| ÷ qmax where qmax = 2<sup>bits−1</sup> − 1; q = clamp(round(x ÷ scale)). Return <code>(q_list, scale)</code>. If every x is 0, scale = 1.0.</li>
+<li><code>zeropoint_quant(xs, bits=8)</code> (asymmetric): scale = (max − min) ÷ (qmax − qmin); zero = round(qmin − min ÷ scale); q = clamp(round(x ÷ scale + zero)). Return <code>(q_list, scale, zero)</code>.</li>
+<li><code>dequant(q, scale, zero=0)</code> = [(qi − zero) × scale], each rounded to 4.</li>
+<li><code>mse(a, b)</code>: mean squared error, rounded to 4.</li>
+<li><code>clip_absmax(xs, clip, bits=8)</code>: like absmax but with scale = clip ÷ qmax (values beyond ±clip saturate). Returns <code>(q_list, scale)</code>. Used to show the outlier dilemma: keep the outlier and the normal weights lose their resolution; clip it and the outlier itself is destroyed.</li>
+</ol>
+ <textarea class="ed" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Code editor for exercise n4">def absmax_quant(xs, bits=8):
+    return [int(x) for x in xs], 1.0
+
+def zeropoint_quant(xs, bits=8):
+    return [int(x) for x in xs], 1.0, 0
+
+def dequant(q, scale, zero=0):
+    return [float(v) for v in q]
+
+def mse(a, b):
+    return 0.0
+
+def clip_absmax(xs, clip, bits=8):
+    return absmax_quant(xs, bits)
+
+# ---------- tests: leave these below, press Run ----------
+T = [191.6, -13.5, 728.6, 92.14, 295.5, -184, 0, 684.6, 245.5]    # the notebook&#x27;s 3x3 tensor
+q, s, z = zeropoint_quant(T)
+assert round(s, 4) == 3.5788 and z == -77, (s, z)
+assert q == [-23, -81, 127, -51, 6, -128, -77, 114, -8], q
+d = dequant(q, s, z)
+assert abs(d[0] - 193.2565) &lt; 1e-3, d[0]
+print(&quot;191.6 -&gt; int8&quot;, q[0], &quot;-&gt; back to&quot;, d[0], &quot;| error&quot;, round(d[0] - 191.6, 2))
+qs, ss = absmax_quant(T)
+assert round(ss, 4) == 5.737 and qs[2] == 127 and qs[5] == -32 and qs[6] == 0, (ss, qs)
+e_sym = mse(T, dequant(qs, ss))
+e_asym = mse(T, d)
+assert e_asym &lt; e_sym, &quot;asymmetric uses all 256 levels on a lopsided range&quot;
+print(&quot;round-trip MSE: symmetric&quot;, e_sym, &quot;| asymmetric&quot;, e_asym)
+q4, s4 = absmax_quant([0.5, -1.0, 0.25, 0.0], bits=4)
+assert q4 == [4, -7, 2, 0] and round(s4, 4) == 0.1429, (q4, s4)
+assert absmax_quant([0.0, 0.0]) == ([0, 0], 1.0)
+W = [0.01 * i for i in range(-50, 51)] + [12.0]                    # 101 small weights and one outlier
+qf, sf = absmax_quant(W, bits=4)
+qc, sc = clip_absmax(W, 0.5, bits=4)
+assert len(set(qf[:101])) == 1, &quot;with the outlier in range, all 101 normal weights collapse to one level (zero)&quot;
+assert len(set(qc[:101])) == 15, &quot;clipped: the normal weights use all 15 levels&quot;
+e_full, e_clip = mse(W, dequant(qf, sf)), mse(W, dequant(qc, sc))
+assert e_clip &gt; e_full, &quot;but the outlier (12.0 -&gt; 0.5) dominates the error: neither choice is good&quot;
+print(&quot;4-bit, outlier kept:&quot;, e_full, &quot;| outlier clipped:&quot;, e_clip, &quot;-&gt; keep outliers in 16-bit (LLM.int8) or use groups (n5)&quot;)
+print(&quot;✅ n4 passed&quot;)
+</textarea>
+ <div class="btns"><button class="btn pri run">Run tests</button><button class="btn reset">Reset</button><button class="btn copy" data-l="Copy code">Copy code</button><span class="status" aria-live="polite"></span></div>
+ <pre class="out" aria-live="polite"></pre>
+ <details><summary>Show solution (try for 20 minutes first)</summary>
+  <div class="btns"><button class="btn copysol" data-l="Copy solution">Copy solution</button></div>
+  <pre class="sol"><code>def _rng(bits):
+    return -(2 ** (bits - 1)), 2 ** (bits - 1) - 1
+
+def _clamp(v, lo, hi):
+    return max(lo, min(hi, v))
+
+def absmax_quant(xs, bits=8):
+    lo, hi = _rng(bits)
+    m = max(abs(x) for x in xs)
+    scale = m / hi if m else 1.0
+    return [_clamp(round(x / scale), lo, hi) for x in xs], scale
+
+def zeropoint_quant(xs, bits=8):
+    lo, hi = _rng(bits)
+    mn, mx = min(xs), max(xs)
+    scale = (mx - mn) / (hi - lo) if mx &gt; mn else 1.0
+    zero = round(lo - mn / scale)
+    return [_clamp(round(x / scale + zero), lo, hi) for x in xs], scale, zero
+
+def dequant(q, scale, zero=0):
+    return [round((v - zero) * scale, 4) for v in q]
+
+def mse(a, b):
+    return round(sum((x - y) ** 2 for x, y in zip(a, b)) / len(a), 4)
+
+def clip_absmax(xs, clip, bits=8):
+    lo, hi = _rng(bits)
+    scale = clip / hi
+    return [_clamp(round(x / scale), lo, hi) for x in xs], scale</code></pre>
+ </details>
+</div>
+ 
+<div class="lab" data-id="n5">
+ <h4>Exercise n5 · Per-channel and per-group quantization, bits per weight, and a deployment pick <span class="tag boss">BOSS</span> <span class="mins">about 60 min</span></h4>
+ <p>Real 4-bit formats (GPTQ, AWQ, GGUF's blocks) don't use one scale for a whole matrix. Build the granularity ladder and the decision a deployer makes. Use your own symmetric absmax helpers (rewrite them here; each exercise runs on its own).</p>
+<ol>
+<li><code>quant_rows(W, bits, mode, group=None)</code>: W is a list of rows. <code>"tensor"</code>: one absmax scale for the whole matrix. <code>"channel"</code>: one scale per row. <code>"group"</code>: each row cut into consecutive chunks of <code>group</code> values, one scale per chunk. Return <code>(W_hat, n_scales)</code> where W_hat is the de-quantized matrix (entries rounded to 6). A chunk (or row, or tensor) that is all zeros gets scale 1.0.</li>
+<li><code>rel_error(W, W_hat)</code>: √(Σ (w − ŵ)²) ÷ √(Σ w²), rounded to 4.</li>
+<li><code>bits_per_weight(bits, n_weights, n_scales, scale_bits=16)</code>: (bits × n_weights + scale_bits × n_scales) ÷ n_weights, rounded to 3.</li>
+<li><code>model_gb(params, bpw)</code> = params × bpw ÷ 8 ÷ 1e9, rounded to 2.</li>
+<li><code>pick(W, max_rel_error, options)</code>: <code>options</code> is a list of <code>(bits, mode, group)</code>. Return the option with the <b>lowest bits per weight</b> whose rel_error ≤ max_rel_error (ties: first in the list), as <code>{"option", "bpw", "error"}</code>, or <code>None</code>.</li>
+</ol>
+ <textarea class="ed" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Code editor for exercise n5">import math
+
+def quant_rows(W, bits, mode, group=None):
+    return [row[:] for row in W], 1
+
+def rel_error(W, W_hat):
+    return 0.0
+
+def bits_per_weight(bits, n_weights, n_scales, scale_bits=16):
+    return float(bits)
+
+def model_gb(params, bpw):
+    return 0.0
+
+def pick(W, max_rel_error, options):
+    return None
+
+# ---------- tests: leave these below, press Run ----------
+import math
+# 4 rows x 8: rows have very different ranges, and row 2 has one outlier
+W = [[math.sin(i + 8 * r) * s for i in range(8)] for r, s in enumerate([0.02, 0.5, 0.05, 3.0])]
+W[2][5] = 1.5
+Wt, nt = quant_rows(W, 4, &quot;tensor&quot;)
+Wc, nc = quant_rows(W, 4, &quot;channel&quot;)
+Wg, ng = quant_rows(W, 4, &quot;group&quot;, group=4)
+assert (nt, nc, ng) == (1, 4, 8)
+et, ec, eg = rel_error(W, Wt), rel_error(W, Wc), rel_error(W, Wg)
+print(&quot;4-bit relative error: tensor&quot;, et, &quot;| channel&quot;, ec, &quot;| group of 4&quot;, eg)
+assert et &gt; ec &gt; eg, (et, ec, eg)
+assert all(v == 0.0 for v in Wt[0]), &quot;per-tensor scale is set by the 3.0 row: the 0.02 row rounds to all zeros&quot;
+assert any(v != 0.0 for v in Wc[0]), &quot;per-channel gives the small row its own scale&quot;
+assert quant_rows([[0.0, 0.0]], 8, &quot;channel&quot;) == ([[0.0, 0.0]], 1)
+assert bits_per_weight(4, 4096 * 4096, 4096 * 4096 // 128) == 4.125
+assert bits_per_weight(4, 4096 * 4096, 4096 * 4096 // 32) == 4.5
+assert bits_per_weight(8, 4096 * 4096, 4096) == 8.004
+assert model_gb(8.03e9, 16) == 16.06 and model_gb(8.03e9, 4.125) == 4.14
+opts = [(8, &quot;tensor&quot;, None), (4, &quot;tensor&quot;, None), (4, &quot;channel&quot;, None), (4, &quot;group&quot;, 4), (8, &quot;channel&quot;, None)]
+p = pick(W, 0.15, opts)
+assert p is not None and p[&quot;option&quot;][0] == 4 and p[&quot;error&quot;] &lt;= 0.15, p
+assert pick(W, 0.0001, [(4, &quot;tensor&quot;, None)]) is None
+p8 = pick(W, 0.01, opts)
+assert p8[&quot;option&quot;][0] == 8, p8
+print(&quot;cheapest under 15% error:&quot;, p, &quot;| under 1%:&quot;, p8)
+print(&quot;✅ n5 passed&quot;)
+</textarea>
+ <div class="btns"><button class="btn pri run">Run tests</button><button class="btn reset">Reset</button><button class="btn copy" data-l="Copy code">Copy code</button><span class="status" aria-live="polite"></span></div>
+ <pre class="out" aria-live="polite"></pre>
+ <details><summary>Show solution (try for 20 minutes first)</summary>
+  <div class="btns"><button class="btn copysol" data-l="Copy solution">Copy solution</button></div>
+  <pre class="sol"><code>import math
+
+def _qd(xs, bits):
+    hi, lo = 2 ** (bits - 1) - 1, -(2 ** (bits - 1))
+    m = max(abs(x) for x in xs)
+    s = m / hi if m else 1.0
+    return [round(max(lo, min(hi, round(x / s))) * s, 6) for x in xs]
+
+def quant_rows(W, bits, mode, group=None):
+    if mode == &quot;tensor&quot;:
+        flat = [x for r in W for x in r]
+        d = _qd(flat, bits)
+        k, out = 0, []
+        for r in W:
+            out.append(d[k:k + len(r)]); k += len(r)
+        return out, 1
+    if mode == &quot;channel&quot;:
+        return [_qd(r, bits) for r in W], len(W)
+    out, n = [], 0
+    for r in W:
+        row = []
+        for i in range(0, len(r), group):
+            row += _qd(r[i:i + group], bits); n += 1
+        out.append(row)
+    return out, n
+
+def rel_error(W, W_hat):
+    num = sum((a - b) ** 2 for r, rh in zip(W, W_hat) for a, b in zip(r, rh))
+    den = sum(a * a for r in W for a in r)
+    return round(math.sqrt(num) / math.sqrt(den), 4) if den else 0.0
+
+def bits_per_weight(bits, n_weights, n_scales, scale_bits=16):
+    return round((bits * n_weights + scale_bits * n_scales) / n_weights, 3)
+
+def model_gb(params, bpw):
+    return round(params * bpw / 8 / 1e9, 2)
+
+def pick(W, max_rel_error, options):
+    n = sum(len(r) for r in W)
+    best = None
+    for bits, mode, group in options:
+        Wh, ns = quant_rows(W, bits, mode, group)
+        err = rel_error(W, Wh)
+        bpw = bits_per_weight(bits, n, ns)
+        if err &lt;= max_rel_error and (best is None or bpw &lt; best[&quot;bpw&quot;]):
+            best = {&quot;option&quot;: (bits, mode, group), &quot;bpw&quot;: bpw, &quot;error&quot;: err}
+    return best</code></pre>
+ </details>
+</div>
+ <h3>Homework (free Colab T4 is enough)</h3>
+ <ol>
+  <li>QLoRA-fine-tune <code>Qwen2.5-0.5B-Instruct</code> or <code>Llama-3.2-1B-Instruct</code> on 500 of your own Chapter 3 agent's successful traces (or Alpaca-cleaned) with TRL's SFTTrainer and PEFT: r 16, α 32, all linear, LR 2e-4, completion-only loss. Print one example's labels to prove the masking.</li>
+  <li>Run a mini rank sweep (r = 1, 4, 16) for 200 steps each and plot the loss curves. Do they overlap early, as claim C1 says?</li>
+  <li>Quantize the merged model with bitsandbytes 4-bit, check the file size, and re-run your eval set. Report the change with a Wilson interval from Chapter 12.</li>
+ </ol>
+ <div class="foot">git commit -m "agentic ch14: completion-only SFT labels, LoRA parameter maths and merge, training memory with ZeRO, absmax and zero-point quantization, group quantization picker"</div>
+ <div class="chnav"><a class="btn" href="/agentic-ai/ch13/">← Shipping and scaling</a><a class="btn pri" href="/agentic-ai/ch15/">Next: Low-code builders: Langflow →</a></div>
+ <p style="margin-top:1.5em"><b>One more chapter.</b> Chapter 15 shows the other way many teams build agents: on a low-code canvas, and how to ship that like real software.</p>
+</div></section>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const KEYPREFIX = "agentic-ch14-";
+/* ---------- hero: quantization visualiser ---------- */
+{
+  const N = 48;
+  function weights(outlier){
+    const w = [];
+    let seed = 7;
+    const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+    for (let i = 0; i < N; i++) {
+      const u = rnd() + rnd() + rnd() - 1.5;           // roughly bell-shaped, about ±1.5
+      w.push(+(u * (i < 24 ? 0.6 : 0.12)).toFixed(4)); // first half wider, second half narrow
+    }
+    if (outlier) w[30] = 2.4;
+    return w;
+  }
+  function qd(xs, bits){
+    const hi = 2 ** (bits - 1) - 1, lo = -(2 ** (bits - 1));
+    const m = Math.max(...xs.map(Math.abs)), s = m ? m / hi : 1;
+    return {vals: xs.map(x => Math.max(lo, Math.min(hi, Math.round(x / s))) * s), scale: s};
+  }
+  function draw(){
+    const bits = +$("qB").value, g = $("qG").value, out = $("qO").checked;
+    const w = weights(out);
+    let deq = [], scales = [];
+    if (g === "tensor") { const r = qd(w, bits); deq = r.vals; scales = [r.scale]; }
+    else { const k = +g; for (let i = 0; i < N; i += k) { const r = qd(w.slice(i, i + k), bits); deq.push(...r.vals); scales.push(r.scale); } }
+    const W = 640, H = 220, pad = 26, mx = Math.max(...w.map(Math.abs)) * 1.08;
+    const X = i => pad + i * (W - 2 * pad) / (N - 1), Y = v => H / 2 - v / mx * (H / 2 - 14);
+    let svg = `<svg viewBox="0 0 ${W} ${H}" style="width:100%;max-width:${W}px;display:block;margin:auto" role="img" aria-label="original vs quantized weights">`;
+    svg += `<line x1="${pad}" x2="${W - pad}" y1="${Y(0)}" y2="${Y(0)}" stroke="var(--line)"/>`;
+    if (g !== "tensor") { const k = +g; for (let i = k; i < N; i += k) svg += `<line x1="${(X(i - 1) + X(i)) / 2}" x2="${(X(i - 1) + X(i)) / 2}" y1="8" y2="${H - 8}" stroke="var(--line)" stroke-dasharray="3 3"/>`; }
+    w.forEach((v, i) => {
+      const lost = Math.abs(v) > 1e-9 && deq[i] === 0;
+      svg += `<line x1="${X(i)}" x2="${X(i)}" y1="${Y(v)}" y2="${Y(deq[i])}" stroke="var(--bad)" stroke-width="2" opacity=".6"/>`;
+      svg += `<rect x="${X(i) - 3.5}" y="${Y(deq[i]) - 3.5}" width="7" height="7" fill="${lost ? "var(--bad)" : "var(--ok)"}"/>`;
+      svg += `<circle cx="${X(i)}" cy="${Y(v)}" r="3" fill="var(--blue)"/>`;
+    });
+    svg += `</svg>`;
+    $("qSvg").innerHTML = svg;
+    const se = w.reduce((s, v, i) => s + (v - deq[i]) ** 2, 0), sw = w.reduce((s, v) => s + v * v, 0);
+    const rel = Math.sqrt(se / sw), zeroed = w.filter((v, i) => Math.abs(v) > 1e-9 && deq[i] === 0).length;
+    const bpw = g === "tensor" ? bits : bits + 16 / +g;
+    const bpwReal = g === "tensor" ? bits : bits + 16 / 128;
+    $("qOut").innerHTML =
+      `<div class="${rel < 0.05 ? "good" : rel > 0.2 ? "bad" : ""}"><b>${(rel * 100).toFixed(1)}%</b><small>relative error √Σ(w − ŵ)² ÷ √Σw²</small></div>` +
+      `<div class="${zeroed ? "bad" : "good"}"><b>${zeroed} / ${N}</b><small>non-zero weights rounded to exactly 0 (red squares)</small></div>` +
+      `<div><b>${scales.length}</b><small>scale${scales.length > 1 ? "s" : ""} stored (16 bits each) → ${bpw.toFixed(2)} bits per weight here</small></div>` +
+      `<div><b>${(8.03 * bpwReal / 8).toFixed(1)} GB</b><small>Llama 3.1 8B at ${bits}-bit ${g === "tensor" ? "per-tensor" : "with groups of 128"} (16.1 GB in BF16)</small></div>`;
+    $("qRead").textContent = out && g === "tensor"
+      ? `One outlier (2.4) sets the scale for everything: each step is ${scales[0].toFixed(3)} wide, so the small weights on the right collapse to zero. This is exactly the problem LLM.int8() and group quantization were invented for. Switch to groups of 8.`
+      : g === "tensor"
+        ? `Without the outlier the per-tensor scale is ${scales[0].toFixed(3)}. Still, the narrow weights on the right share a scale with the wide ones on the left and get only a few levels. Try groups.`
+        : `Each dashed block has its own scale, so the narrow right half gets fine steps and the outlier only damages its own group. The price is one extra 16-bit scale per group: that's why 4-bit GPTQ/AWQ files are really about 4.1 to 4.5 bits per weight.`;
+  }
+  ["qB", "qG", "qO"].forEach(id => $(id).addEventListener("input", draw));
+  draw();
+}
+
+/* ---------- training memory: full vs LoRA vs QLoRA ---------- */
+{
+  const M = {
+    "1b":  {name: "Llama 3.2 1B", p: 1.24e9, h: 2048, i: 8192, kv: 512, L: 16},
+    "8b":  {name: "Llama 3.1 8B", p: 8.03e9, h: 4096, i: 14336, kv: 1024, L: 32},
+    "70b": {name: "Llama 3.1 70B", p: 70.6e9, h: 8192, i: 28672, kv: 1024, L: 80}
+  };
+  function draw(){
+    const m = M[$("tmM").value], meth = $("tmX").value, r = 2 ** +$("tmR").value, gpu = +$("tmG").value;
+    $("tmRv").textContent = r;
+    const per = r * ((m.h + m.h) * 2 + (m.h + m.kv) * 2 + (m.h + m.i) * 3);
+    const tr = per * m.L;
+    let wB, gB, oB;
+    if (meth === "full") { wB = 2 * m.p; gB = 2 * m.p; oB = 12 * m.p; }
+    else { wB = (meth === "qlora" ? 0.5 : 2) * m.p + 2 * tr; gB = 2 * tr; oB = 12 * tr; }
+    const tot = (wB + gB + oB) / 1e9, cap = gpu * 0.9;
+    const scale = Math.max(tot, gpu) || 1;
+    const seg = (b, col, lab) => `<i style="width:${b / 1e9 / scale * 100}%;background:${col}" title="${lab}"></i>`;
+    $("tmBar").innerHTML = seg(wB, "var(--blue)", "weights") + seg(gB, "var(--y)", "gradients") + seg(oB, "var(--bad)", "Adam states");
+    $("tmLine").style.left = `${gpu / scale * 100}%`;
+    const fits = tot <= cap;
+    $("tmOut").innerHTML =
+      `<div><b>${meth === "full" ? (m.p / 1e9).toFixed(2) + "B" : (tr / 1e6).toFixed(1) + "M"}</b><small>trainable parameters${meth === "full" ? "" : " (" + (tr / m.p * 100).toFixed(2) + "% of the model)"}</small></div>` +
+      `<div><b>${(wB / 1e9).toFixed(1)} GB</b><small>weights (${meth === "qlora" ? "4-bit base + 16-bit adapters" : meth === "lora" ? "16-bit base + adapters" : "16-bit"})</small></div>` +
+      `<div><b>${((gB + oB) / 1e9).toFixed(1)} GB</b><small>gradients + Adam states (16 bytes per trainable parameter in total)</small></div>` +
+      `<div class="${fits ? "good" : "bad"}"><b>${tot.toFixed(1)} GB</b><small>${fits ? "fits" : "does not fit"} in 90% of a ${gpu} GB GPU, before activations</small></div>`;
+    $("tmRead").textContent = meth === "full"
+      ? `Full fine-tuning pays 16 bytes for every one of ${(m.p / 1e9).toFixed(1)} billion parameters, and the Adam states alone are three quarters of it. Switch to LoRA and watch the red bar vanish.`
+      : `Only the adapters are trained, so gradients and Adam states shrink to almost nothing. What's left is mostly the frozen base model${meth === "qlora" ? ", stored in 4 bits" : ": QLoRA would store it in 4 bits"}. Doubling the rank doubles the adapters (${(tr / 1e6).toFixed(1)}M now) but barely moves the total.`;
+  }
+  ["tmM", "tmX", "tmR", "tmG"].forEach(id => $(id).addEventListener("input", draw));
+  draw();
+}
+
+/* ---------- exercises: editor + Pyodide runner ---------- */
+const store = {
+  get(k){ try { return localStorage.getItem(k); } catch { return null; } },
+  set(k, v){ try { localStorage.setItem(k, v); } catch {} },
+  del(k){ try { localStorage.removeItem(k); } catch {} }
+};
+let pyPromise = null;
+function loadPy(){
+  if (!pyPromise) pyPromise = new Promise((res, rej) => {
+    const base = "https://cdn.jsdelivr.net/pyodide/v0.26.4/full/";
+    const s = document.createElement("script");
+    s.src = base + "pyodide.js";
+    s.onload = () => loadPyodide({ indexURL: base }).then(res, rej);
+    s.onerror = () => rej(new Error("Could not download Python. Run the code on your machine instead (copy it into a .py file)."));
+    document.head.appendChild(s);
+  }).catch(e => { pyPromise = null; throw e; });
+  return pyPromise;
+}
+let busy = false;
+async function runLab(lab){
+  if (busy) return;
+  const ed = lab.querySelector(".ed"), out = lab.querySelector(".out"), st = lab.querySelector(".status");
+  busy = true; out.className = "out show"; out.textContent = "";
+  st.textContent = pyPromise ? "running…" : "loading Python (about 10 MB, first time only)…";
+  let text = "", images = [];
+  let figs = lab.querySelector(".figs");
+  if (!figs) { figs = document.createElement("div"); figs.className = "figs"; out.after(figs); }
+  figs.innerHTML = "";
+  try {
+    const py = await loadPy();
+    st.textContent = "running…";
+    await new Promise(r => setTimeout(r, 20));
+    py.setStdout({ batched: s => { text += s + "\n"; } });
+    py.setStderr({ batched: s => { text += s + "\n"; } });
+    let code = ed.value;
+    const usesAsync = /asyncio\.run\(/.test(code);
+    if (usesAsync) code = code.replace(/^asyncio\.run\(/gm, "await (");
+    if (/^\s*(from|import)\s+(numpy|pandas|pydantic|matplotlib|scipy)/m.test(code)) { st.textContent = "loading libraries (first time only)…"; await py.loadPackagesFromImports(code); st.textContent = "running…"; }
+    py.runPython("import warnings; warnings.filterwarnings('ignore', category=DeprecationWarning)");
+    const ns = py.globals.get("dict")();
+    py.runPython(`import os, sys
+os.environ.setdefault("MPLBACKEND", "Agg")
+if "matplotlib.pyplot" in sys.modules:
+    sys.modules["matplotlib.pyplot"].close("all")
+__images__ = []
+def show(fig):
+    import io, base64
+    buf = io.BytesIO()
+    fig.savefig(buf, format="png", dpi=100)
+    __images__.append(base64.b64encode(buf.getvalue()).decode())
+`, { globals: ns });
+    try {
+      if (usesAsync) await py.runPythonAsync(code, { globals: ns }); else py.runPython(code, { globals: ns });
+      out.classList.add(text.includes("✅") ? "ok" : "show");
+    } catch (e) {
+      const lines = String(e.message).split("\n").filter(l => !l.includes("/lib/python3") || l.includes("<exec>"));
+      const tb = lines.filter(l => !/_pyodide|pyodide\/|^\s+\^+$|\.run\(globals|coroutine = eval/.test(l)).slice(-14).join("\n");
+      text += "\n" + tb.replace(/File "<exec>"/g, "your code");
+      out.classList.add("err");
+    } finally {
+      const im = ns.get("__images__");
+      if (im) { images = im.toJs(); im.destroy(); }
+      ns.destroy();
+    }
+    st.textContent = out.classList.contains("err") ? "not yet: read the last line of the error" : (text.includes("✅") ? "passed" : "ran");
+  } catch (e) {
+    text = e.message; st.textContent = ""; out.classList.add("err");
+  }
+  out.textContent = text.trim() || "(no output)";
+  for (const b64 of images) { const img = new Image(); img.src = "data:image/png;base64," + b64; img.alt = "Figure drawn by your code"; figs.appendChild(img); }
+  busy = false;
+}
+async function copyText(btn, txt){
+  try { await navigator.clipboard.writeText(txt); btn.textContent = "Copied"; }
+  catch { btn.textContent = "Select and copy manually"; }
+  setTimeout(() => btn.textContent = btn.dataset.l, 1500);
+}
+for (const lab of document.querySelectorAll(".lab[data-id]")) {
+  const id = lab.dataset.id, ed = lab.querySelector(".ed"), key = KEYPREFIX + id;
+  const orig = ed.value;
+  const saved = store.get(key); if (saved) ed.value = saved;
+  const fit = () => { ed.style.height = "auto"; ed.style.height = Math.min(ed.scrollHeight + 4, 640) + "px"; };
+  fit();
+  ed.addEventListener("input", () => { store.set(key, ed.value); fit(); });
+  ed.addEventListener("keydown", e => {
+    if (e.key === "Tab" && !e.shiftKey) { e.preventDefault(); ed.setRangeText("    ", ed.selectionStart, ed.selectionEnd, "end"); store.set(key, ed.value); }
+    if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); runLab(lab); }
+  });
+  lab.querySelector(".run").addEventListener("click", () => runLab(lab));
+  lab.querySelector(".reset").addEventListener("click", () => { ed.value = orig; store.del(key); fit(); lab.querySelector(".out").className = "out"; lab.querySelector(".status").textContent = ""; });
+  const cb = lab.querySelector(".copy"); cb.addEventListener("click", () => copyText(cb, ed.value));
+  const sb = lab.querySelector(".copysol"); sb.addEventListener("click", () => copyText(sb, lab.querySelector(".sol code").textContent));
+}
+
+}
+</script>
+<script src="/assets/site.js" defer></script>
+</body></html>

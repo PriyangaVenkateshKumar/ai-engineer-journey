@@ -1,0 +1,1199 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Agentic AI · 2 · Tool calling and typed contracts</title>
+<meta name="claude:search" content="Chapter 2 of a beginner agentic AI course: function calling step by step, JSON schema tool definitions, the tool dispatch map, Pydantic validation of model arguments, structured errors, asyncio gather for parallel tool calls, timeouts and retries with backoff. Live tool-call wire inspector and Python exercises.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* VOICE patient teacher, workbook density; simple words, deep content
+   IDEA a lab notebook: every idea is a drawing you can poke, then code you can run
+   PICTURE one live mechanism per chapter (agent loop stepper, router, memory scorer, supervisor)
+   COLOUR white ground, black ink, safety-yellow "you are here" accents, same as Python for AI
+   TYPE Hanken Grotesk + JetBrains Mono
+   LAYOUT nav strip, hero with the live picture, sticky section links, alternating bands */
+
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#1a1a19);--ink:light-dark(#141414,#ecebe6);--mut:light-dark(#5b5b57,#a9a8a1);--pl:light-dark(#d8d8d4,#2c2c2a);--pl2:light-dark(#efefec,#232321);--y:#ffe600;--yi:#141414;--ok:light-dark(#1e7a3c,#6ad08a);--bad:light-dark(#b3261e,#ff8a80);--line:light-dark(#c9c9c4,#3a3a37);--blue:light-dark(#1d4ed8,#8ab4ff)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Hanken Grotesk",system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(28px,4vw,56px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1100px;margin:0 auto}
+.alt{background:var(--pl2)}
+h1{font-size:clamp(34px,5vw,50px);line-height:1.05;letter-spacing:-.02em;margin:.1em 0 .2em;font-weight:700;text-wrap:balance}
+h2{font-size:clamp(24px,3vw,30px);line-height:1.15;letter-spacing:-.01em;margin:0 0 .5em;font-weight:700}
+h3{font-size:19px;margin:1.4em 0 .3em}
+p{margin:.5em 0;max-width:75ch}
+.meta{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;color:var(--mut);font-size:15px}
+code,pre,.mono{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:14px}
+pre{overflow-x:auto;background:var(--pl2);border:1px solid var(--line);border-radius:6px;padding:14px;line-height:1.5;margin:10px 0}
+.alt pre{background:var(--bg)}
+:not(pre)>code{background:var(--pl);padding:1px 5px;border-radius:3px;font-size:.9em;overflow-wrap:anywhere}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(320px,100%),1fr));gap:18px 36px}
+.jb{border-left:4px solid var(--y);background:var(--pl2);padding:10px 14px;margin:12px 0;border-radius:0 6px 6px 0}
+.alt .jb{background:var(--bg)}
+.trap{border-left:4px solid var(--bad);background:var(--pl2);padding:10px 14px;margin:12px 0;border-radius:0 6px 6px 0}
+.alt .trap{background:var(--bg)}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:700}
+td code{white-space:nowrap}
+a{color:inherit;text-decoration-thickness:1px;text-underline-offset:3px}
+ol,ul{padding-left:1.3em}li{margin:.3em 0}
+details{border:1px solid var(--line);border-radius:6px;padding:10px 14px;margin:8px 0;background:var(--bg)}
+summary{cursor:pointer;font-weight:500}
+.why{color:var(--mut);font-size:15px}
+.links{display:flex;flex-wrap:wrap;gap:10px;margin:14px 0}
+.links a{display:inline-block;padding:8px 14px;border:1px solid var(--ink);border-radius:6px;text-decoration:none;font-weight:500;min-height:44px;line-height:26px}
+.tocwrap{background:var(--bg);border-bottom:1px solid var(--line)}
+.toc{display:flex;gap:8px;overflow-x:auto;padding:8px max(5vw,16px)}.toc a{flex:none;padding:6px 12px;border:1px solid var(--line);border-radius:16px;text-decoration:none;font-size:14px}
+@media(min-width:900px){.tocwrap{position:sticky;top:0;z-index:5}}
+.tag{display:inline-block;font-size:12px;font-weight:700;padding:2px 8px;border-radius:10px;margin-left:6px;vertical-align:middle}
+.core{background:#141414;color:#ffe600}.stretch{background:#ffe600;color:#141414}.boss{background:#b3261e;color:#fff}
+:root[data-theme=dark] .core,.x{outline:1px solid #555}
+.lab{border:2px solid var(--ink);border-radius:8px;padding:14px 16px;margin:18px 0;background:var(--bg)}
+.lab h4{margin:0 0 6px;font-size:17px}
+.lab .mins{color:var(--mut);font-size:14px;font-weight:400}
+.ed{width:100%;min-height:220px;font:14px/1.5 "JetBrains Mono",monospace;padding:12px;border:1px solid var(--line);border-radius:6px;background:var(--pl2);color:var(--ink);tab-size:4;resize:vertical;white-space:pre;overflow:auto}
+.btns{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
+.btn{font:500 15px "Hanken Grotesk",sans-serif;padding:8px 14px;border:1px solid var(--ink);border-radius:6px;background:var(--bg);color:var(--ink);cursor:pointer;min-height:44px}
+.btn.pri{background:var(--ink);color:var(--bg)}
+.btn:focus-visible,.ed:focus-visible,a:focus-visible{outline:3px solid var(--y);outline-offset:2px}
+.out{margin:6px 0 0;min-height:0;white-space:pre-wrap;display:none}
+.out.show{display:block}.out.ok{border-color:var(--ok)}.out.err{border-color:var(--bad)}
+.fig{position:relative;border:1px solid var(--line);border-radius:8px;background:var(--bg);margin:14px 0;overflow:hidden}
+.alt .fig{background:var(--bg)}
+.fig svg{display:block;width:100%;height:auto}
+.fig svg text{font-family:"Hanken Grotesk",system-ui,sans-serif;fill:var(--ink)}
+.fig svg .mono{font-family:"JetBrains Mono",monospace}
+.cap{padding:8px 14px;border-top:1px solid var(--line);font-size:15px;color:var(--mut)}
+.stepper{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);gap:0}
+@media(max-width:700px){.stepper{grid-template-columns:1fr}}
+.codecol{padding:14px;border-right:1px solid var(--line);font:14px/1.9 "JetBrains Mono",monospace}
+.codecol div{padding:0 8px;border-radius:4px}
+.codecol div.now{background:var(--y);color:var(--yi)}
+.codecol div.done{color:var(--mut)}
+.ruler{display:flex;flex-wrap:wrap;gap:4px;margin:10px 0}
+.cell{width:44px;text-align:center;border:1px solid var(--line);border-radius:6px;padding:4px 0;font:14px "JetBrains Mono",monospace}
+.cell b{display:block;font-size:20px;line-height:1.4}
+.cell small{display:block;color:var(--mut);font-size:12px}
+.cell.on{background:var(--y);color:var(--yi);border-color:var(--yi)}
+.cell.on small{color:var(--yi)}
+.ctl{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin:10px 0}
+label{font-weight:500;display:block;margin-bottom:4px;font-size:15px}
+input[type=text]{width:100%;font:16px "JetBrains Mono",monospace;padding:10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink)}
+input[type=range]{width:100%;accent-color:var(--ink);height:28px}
+.res{font:18px "JetBrains Mono",monospace;padding:10px 14px;background:var(--ink);color:var(--bg);border-radius:6px;overflow-wrap:anywhere}
+.pace{display:grid;gap:6px;margin:14px 0}
+.pace div{display:grid;grid-template-columns:minmax(0,13em) minmax(0,1fr) 5.5em;gap:10px;align-items:center;font-size:15px}
+.pace i{display:block;height:14px;background:var(--ink);border-radius:3px}
+.pace i.s{background:var(--y);border:1px solid var(--yi)}
+.pace span:last-child{text-align:right;white-space:nowrap;color:var(--mut)}
+@media(max-width:600px){.pace div{grid-template-columns:minmax(0,1fr) 4.5em}.pace div i{grid-column:1/-1;grid-row:2}table{font-size:13px}th,td{padding:6px 4px}}
+.cmp{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.cmp pre{margin:0}
+.cmp h5{margin:0 0 4px;font-size:14px;color:var(--mut)}
+@media(max-width:600px){.cmp{grid-template-columns:1fr}}
+.c1{color:#c2410c}.c2{color:var(--blue)}.c3{color:#15803d}.c4{color:#9333ea}
+:root[data-theme=dark] .c1{color:#fb923c}:root[data-theme=dark] .c3{color:#4ade80}:root[data-theme=dark] .c4{color:#c084fc}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .c1{color:#fb923c}:root:not([data-theme=light]) .c3{color:#4ade80}:root:not([data-theme=light]) .c4{color:#c084fc}}
+.anat{font:clamp(15px,2.6vw,22px)/1.6 "JetBrains Mono",monospace;padding:16px;overflow-x:auto;white-space:nowrap}
+.pipe{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:10px 0}
+.stage{border:1px solid var(--line);border-radius:8px;padding:10px;min-height:96px;background:var(--pl2)}
+.stage b{display:block;font-size:14px}
+.stage .slot{font:13px "JetBrains Mono",monospace;margin-top:8px;min-height:22px;padding:2px 6px;border-radius:4px;transition:background .2s}
+.stage .slot.hot{background:var(--y);color:var(--yi)}
+.memrow{display:grid;grid-template-columns:8em minmax(0,1fr) 6em;gap:10px;align-items:center;font-size:15px;margin:4px 0}
+.memrow i{display:block;height:16px;border-radius:3px;background:var(--ink);transition:width .3s}
+.memrow span:last-child{text-align:right;white-space:nowrap}
+@media(max-width:600px){.pipe{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+.foot{font-family:"JetBrains Mono",monospace;font-size:15px;background:var(--ink);color:var(--bg);padding:12px 14px;border-radius:6px;overflow-wrap:anywhere}
+.status{font-size:14px;color:var(--mut);margin-left:4px;align-self:center}
+select.sel{width:100%;font:16px "Hanken Grotesk",sans-serif;padding:10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);min-height:44px}
+.gantt{display:grid;gap:6px;margin:12px 0}
+.grow{display:grid;grid-template-columns:4.5em minmax(0,1fr);gap:8px;align-items:center;font:13px "JetBrains Mono",monospace}
+.gtrack{position:relative;height:22px;background:var(--pl2);border-radius:4px}
+.gbar{position:absolute;top:2px;bottom:2px;background:var(--ink);border-radius:3px;transition:left .4s,width .4s}
+.gbar.q{background:transparent;border:1px dashed var(--mut)}
+.nums{display:grid;grid-template-columns:repeat(auto-fit,minmax(10em,1fr));gap:10px}
+.nums div{border:1px solid var(--line);border-radius:6px;padding:8px 12px}
+.nums b{display:block;font-size:clamp(22px,3vw,30px);line-height:1.1;white-space:nowrap}
+.nums span{color:var(--mut);font-size:14px}
+
+.bcrow{display:flex;flex-wrap:wrap;gap:18px;align-items:center;margin:14px 0}
+.bgrid{display:grid;gap:3px}
+.bgrid i{width:26px;height:26px;border-radius:4px;background:var(--ink);display:block}
+.bgrid i.v{background:transparent;border:2px dashed var(--mut)}
+.bgrid i.r{background:var(--y);border:1px solid var(--yi)}
+.bop{font:700 22px "JetBrains Mono",monospace}
+.blab{font:13px "JetBrains Mono",monospace;color:var(--mut);text-align:center;margin-top:4px}
+.axisdemo{padding:14px;display:flex;flex-wrap:wrap;gap:24px;align-items:center;font:15px "JetBrains Mono",monospace}
+.axisdemo table{width:auto;border-collapse:separate;border-spacing:4px}
+.axisdemo td{border:1px solid var(--line);border-radius:4px;text-align:center;min-width:36px;padding:6px}
+.axisdemo td.hl{background:var(--y);color:var(--yi)}
+.bars{display:grid;gap:5px;margin-top:12px}
+.bar{display:grid;grid-template-columns:7em minmax(0,1fr) 4.5em;gap:8px;align-items:center;font-size:15px}
+.bar i{display:block;height:18px;background:var(--ink);border-radius:3px;transition:width .2s}
+.bar.off i{background:var(--pl)}.bar.off{color:var(--mut)}
+.bar span:last-child{text-align:right;font-family:"JetBrains Mono",monospace;font-size:13px}
+.attgrid{display:grid;grid-template-columns:5.5em repeat(6,minmax(0,1fr));gap:3px;font-size:13px;max-width:560px}
+.attgrid div{aspect-ratio:1/1;border-radius:3px;display:flex;align-items:center;justify-content:center;font:11px "JetBrains Mono",monospace}
+.attgrid .lab2{aspect-ratio:auto;justify-content:flex-start;font:13px "Hanken Grotesk",sans-serif}
+.attgrid .top{aspect-ratio:auto;font:12px "Hanken Grotesk",sans-serif;overflow:hidden}
+
+.sac{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1.3fr) minmax(0,1fr);gap:12px;margin-top:12px}
+@media(max-width:700px){.sac{grid-template-columns:1fr}}
+.sac h5{margin:0 0 6px;font-size:14px;color:var(--mut)}
+.sac .col{border:1px solid var(--line);border-radius:8px;padding:8px;min-height:120px;background:var(--bg)}
+.rowc{display:grid;grid-template-columns:3em 1fr 4.5em;gap:6px;font:13px "JetBrains Mono",monospace;padding:3px 6px;border-radius:4px;margin:2px 0;transition:opacity .3s}
+.rowc span:last-child{text-align:right}
+.k-luna{background:color-mix(in srgb,var(--y) 70%,transparent)}.k-pro{background:color-mix(in srgb,var(--blue) 25%,transparent)}.k-mini{background:color-mix(in srgb,var(--ok) 25%,transparent)}
+.grp{border:1px dashed var(--line);border-radius:6px;padding:4px;margin:6px 0}
+.dim{opacity:.25}
+.jt table{font:13px "JetBrains Mono",monospace}.jt td,.jt th{padding:4px 8px}
+.jt tr.keep td{background:color-mix(in srgb,var(--y) 55%,transparent)}
+.jt td.na{color:var(--mut)}
+
+.fig svg .pb{fill:var(--ink);opacity:.75}
+.fig svg .mb{fill:var(--y);stroke:var(--yi);stroke-width:.5}
+.fig svg .pick{stroke:var(--bad);stroke-width:2}
+.fig svg .mu,.fig svg .truth{stroke:var(--bad);stroke-width:2}
+.fig svg .grid{stroke:var(--line);stroke-width:1}
+.fig svg .ciOk{stroke:var(--ink);stroke-width:2.2}.fig svg .ciBad{stroke:var(--bad);stroke-width:3}
+.fig svg .dotOk{fill:var(--ink)}.fig svg .dotBad{fill:var(--bad)}
+.rd{font-size:15px;padding:10px 14px;border-top:1px solid var(--line)}
+.bygrid{display:grid;grid-template-columns:repeat(40,1fr);gap:2px;padding:12px 14px}
+.bygrid i{display:block;aspect-ratio:1/1;border-radius:1px}
+.tp{background:var(--y);outline:1px solid var(--yi)}.fn{background:transparent;outline:2px solid var(--yi);outline-offset:-2px}
+.fp{background:var(--bad)}.tn{background:var(--pl)}
+:root[data-theme=dark] .fn{outline-color:var(--y)}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .fn{outline-color:var(--y)}}
+.kf{display:inline-block;width:12px;height:12px;vertical-align:-1px;border-radius:2px}
+.chips{display:flex;flex-wrap:wrap;gap:4px;padding:12px 14px 0}
+.chip{font:13px "JetBrains Mono",monospace;padding:3px 7px;border-radius:12px;border:1px solid var(--line)}
+.chip.A{background:var(--pl2)}.chip.B{background:var(--y);color:var(--yi);border-color:var(--yi)}
+.figs img{display:block;max-width:100%;height:auto;margin:8px 0;border:1px solid var(--line);border-radius:6px;background:#fff}
+.anat2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0}
+@media(max-width:700px){.anat2{grid-template-columns:1fr}}
+
+.fig svg .lvl{fill:none;stroke:var(--line);stroke-width:1.2}
+.fig svg .minpt{fill:var(--ok)}
+.fig svg .gdpath{fill:none;stroke:var(--bad);stroke-width:2}
+.fig svg .ball{fill:var(--y);stroke:var(--yi);stroke-width:2}
+.fig svg .startpt{fill:var(--ink)}
+.fig svg .grid0{stroke:var(--pl);stroke-width:1}
+.fig svg .tgrid{stroke:var(--blue);stroke-width:1;opacity:.45}
+.fig svg .usq{fill:color-mix(in srgb,var(--y) 60%,transparent);stroke:var(--yi);stroke-width:1}
+.fig svg .vu{stroke:#c2410c;stroke-width:3}.fig svg .vv{stroke:var(--blue);stroke-width:3}
+.fig svg .fu{fill:#c2410c}.fig svg .fv{fill:var(--blue)}
+.fig svg .hdl{fill:transparent;stroke:var(--mut);stroke-dasharray:3 3;cursor:grab;touch-action:none}
+.fig svg .proj{stroke:var(--ink);stroke-width:6;opacity:.5}.fig svg .projl{stroke:var(--mut);stroke-dasharray:4 4}
+.fig svg .curve{fill:none;stroke:var(--ink);stroke-width:2.5}
+.fig svg .tang{stroke:var(--ok);stroke-width:2.5}.fig svg .sec{stroke:var(--bad);stroke-width:2;stroke-dasharray:6 4}
+#gdSvg,#vecSvg{cursor:crosshair;touch-action:none}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0;align-items:start}
+@media(max-width:700px){.two{grid-template-columns:1fr}}
+.two .side{padding:14px;font-size:15px;border-left:1px solid var(--line)}
+@media(max-width:700px){.two .side{border-left:0;border-top:1px solid var(--line)}}
+.mut{color:var(--mut)}.cu{color:#c2410c;font-weight:700}.cv{color:var(--blue);font-weight:700}
+.pres{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.pres .btn{min-height:40px;padding:6px 10px}
+#cgSvg .nd rect{fill:var(--pl2);stroke:var(--ink);stroke-width:1.5}
+#cgSvg .nd.now rect{fill:var(--y);stroke:var(--yi)}
+#cgSvg .nd.now text{fill:var(--yi)}
+#cgSvg .gr{fill:var(--bad);font-weight:700}
+#cgSvg .hid{opacity:.12}
+#cgSvg .gr.hid{opacity:0}
+#cgSvg .edge{stroke:var(--mut);stroke-width:1.5;fill:none}
+.topnav{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between;padding:10px max(5vw,16px);border-bottom:1px solid var(--line);font-size:15px}
+.topnav a{text-decoration:none}.topnav a:hover{text-decoration:underline}
+.kid{border-left:4px solid var(--blue);background:var(--pl2);padding:10px 14px;margin:12px 0;border-radius:0 6px 6px 0}
+.net{border-left:4px solid #9333ea;background:var(--pl2);padding:10px 14px;margin:12px 0;border-radius:0 6px 6px 0}
+.prod{border-left:4px solid var(--ok);background:var(--pl2);padding:10px 14px;margin:12px 0;border-radius:0 6px 6px 0}
+.alt .kid,.alt .net,.alt .prod,.alt .recap,.alt .worked{background:var(--bg)}
+.kid>b:first-child,.net>b:first-child,.prod>b:first-child,.jb>b:first-child,.trap>b:first-child{display:block;font-size:14px;margin-bottom:2px}
+.worked{border:1px solid var(--line);border-radius:8px;padding:12px 16px;margin:14px 0;background:var(--pl2)}
+.worked h4{margin:0 0 6px;font-size:16px}
+.recap{border:2px solid var(--ink);border-radius:8px;padding:10px 16px;margin:20px 0 6px;background:var(--pl2)}
+.recap h4{margin:0 0 4px;font-size:15px}
+.recap ul{margin:4px 0}
+.src{font-size:14px;color:var(--mut);margin:6px 0 14px}
+.src b{color:var(--ink)}
+.vids li{margin:.5em 0}
+.quiz details summary{font-weight:500}
+.quiz details>div{padding-top:6px}
+.pillrow{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
+.pill{font:13px "JetBrains Mono",monospace;padding:4px 9px;border-radius:14px;border:1px solid var(--line);background:var(--bg)}
+.pill.on{background:var(--y);color:var(--yi);border-color:var(--yi)}
+.tok{display:inline-block;font:14px "JetBrains Mono",monospace;padding:2px 6px;margin:2px;border-radius:4px;border:1px solid var(--line);cursor:pointer;background:var(--bg)}
+.tok.sel{outline:3px solid var(--y)}
+.chunkview{font:14px/1.9 "JetBrains Mono",monospace;padding:12px 14px;white-space:pre-wrap;overflow-wrap:anywhere}
+.chunkview span{border-radius:3px;padding:1px 0}
+.k0{background:color-mix(in srgb,#2f6fde 25%,transparent)}.k1{background:color-mix(in srgb,#ffe600 55%,transparent)}.k2{background:color-mix(in srgb,#15803d 25%,transparent)}.k3{background:color-mix(in srgb,#c2410c 25%,transparent)}
+.ov{text-decoration:underline wavy var(--bad);text-underline-offset:4px}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(260px,100%),1fr));gap:12px;margin:14px 0}
+.cards>div{border:1px solid var(--line);border-radius:8px;padding:12px 14px;background:var(--bg)}
+.cards h5{margin:0 0 4px;font-size:15px}
+.cards p{font-size:15px;margin:.3em 0}
+textarea.box{width:100%;min-height:110px;font:15px/1.5 "JetBrains Mono",monospace;padding:10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink)}
+.meter{display:grid;grid-template-columns:minmax(0,11em) minmax(0,1fr) 4.5em;gap:8px;align-items:center;font-size:15px;margin:4px 0}
+.meter i{display:block;height:16px;background:var(--ink);border-radius:3px;transition:width .2s}
+.meter i.hot{background:var(--bad)}
+.meter span:last-child{text-align:right;font-family:"JetBrains Mono",monospace;font-size:13px}
+.chnav{display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between;margin-top:18px}
+.trace{font:14px/1.6 "JetBrains Mono",monospace;padding:12px 14px;max-height:360px;overflow:auto}
+.trace div{padding:3px 8px;border-radius:4px;margin:2px 0;border-left:4px solid var(--line);white-space:pre-wrap;overflow-wrap:anywhere}
+.trace .t-th{border-left-color:var(--blue)}.trace .t-act{border-left-color:#9333ea}.trace .t-obs{border-left-color:var(--ok)}.trace .t-ans{border-left-color:var(--ink);font-weight:700}.trace .t-err{border-left-color:var(--bad);color:var(--bad)}.trace .t-sys{border-left-color:var(--y)}
+.trace div.now{background:var(--y);color:var(--yi)}
+.kv{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;padding:10px 14px}
+.kv div{border:1px solid var(--line);border-radius:6px;padding:8px 10px;background:var(--pl2)}
+.kv b{display:block;font:700 20px "JetBrains Mono",monospace}
+.kv small{color:var(--mut);font-size:13px}
+.kv .bad b{color:var(--bad)}.kv .good b{color:var(--ok)}
+.flow{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:12px 14px}
+.flow span{font:13px "JetBrains Mono",monospace;padding:6px 10px;border:1px solid var(--line);border-radius:6px;background:var(--pl2)}
+.flow span.hot{background:var(--y);color:var(--yi);border-color:var(--yi)}
+.flow span.dead{opacity:.45;text-decoration:line-through}
+.flow i{font-style:normal;color:var(--mut)}
+.btnrow{display:flex;flex-wrap:wrap;gap:8px;padding:10px 14px}
+
+</style>
+</head>
+<body>
+<nav class="topnav"><a href="/agentic-ai/">Agentic AI and Advanced Agents · all chapters</a><span><a href="/agentic-ai/ch01/">← Ch 1</a> · Chapter 2 of 15 · <a href="/agentic-ai/ch03/">Ch 3 →</a></span></nav>
+<section class="band">
+ <div class="wrap">
+  <div class="meta"><span>Agentic AI and Advanced Agents · Chapter 2 of 15</span><span>core path about 4 hours · everything about 7 hours</span><span>5 tested exercises</span></div>
+  <h1>Tool calling and typed contracts: how a model "uses" your code</h1>
+  <p>Every agent is built on one trick: the model writes a small JSON request, your code runs a function, and the result goes back as a message. This chapter takes that trick apart byte by byte. You'll see the exact messages on the wire, learn how to describe tools so the model picks the right one, guard every argument with Pydantic so bad JSON can't hurt you, run several tools at once with <code>asyncio</code>, and survive timeouts and rate limits with retries that don't make things worse.</p>
+  <p class="src">Built from <b>Advanced Agents 01</b> (Component 4: tools and the function-calling cycle), <b>Agentic AI 01 and 08 · Type safety and validation with Pydantic</b> (failure modes, V2 foundations, validators, the Jailbreak Lab) and <b>02 · Async Python for LLM apps</b> (event loop, gather, timeouts, semaphores, streaming), with a wire inspector, worked numbers and exercises added.</p>
+  <div class="fig" aria-label="Tool call wire inspector">
+   <div class="btnrow"><button class="btn" id="wBack">← Back</button><button class="btn pri" id="wNext">Next message →</button><label style="display:flex;gap:6px;align-items:center;margin:0 0 0 8px;font-weight:400"><input type="checkbox" id="wPar"> two cities (parallel tool calls)</label></div>
+   <div class="stepper">
+    <div class="codecol" id="wList"></div>
+    <div><div style="padding:12px 14px 0;font-weight:700" id="wTitle"></div><pre class="mono" id="wJson" style="margin:8px 14px 14px;max-height:340px;overflow:auto;font-size:13px"></pre><div class="rd" id="wNote"></div></div>
+   </div>
+   <div class="cap">The whole conversation for "What's the weather in Chennai?" as it really travels. Notice three things: the model's reply has <b>no text</b>, only a <code>tool_calls</code> request; the <code>arguments</code> arrive as a <b>string</b> of JSON you must parse and validate; and your tool result goes back with the matching <code>tool_call_id</code>. Tick "two cities" to see one reply ask for two tools at once.</div>
+  </div>
+ </div>
+</section>
+<div class="tocwrap"><nav class="toc" aria-label="Sections"><a href="#p1">1 · The cycle</a><a href="#p2">2 · Writing tool specs</a><a href="#p3">3 · Dispatch</a><a href="#p4">4 · Why types</a><a href="#p5">5 · Pydantic V2</a><a href="#p6">6 · Jailbreak Lab</a><a href="#p7">7 · Async tools</a><a href="#p8">8 · Timeouts and retries</a><a href="#vids">Videos</a><a href="#quiz">Quick check</a><a href="#lab">Lab</a></nav></div>
+
+<section class="band alt" id="p1"><div class="wrap">
+ <h2>1 · The function-calling cycle, step by step</h2>
+ <div class="kid"><b>Like you're ten</b>The model is a manager who can't leave the office. It writes a note: "Please check the weather in Chennai." You (your code) walk out, look at the sky, and bring back a note: "31°C, humid." The manager reads it and tells the customer. The manager never touched the weather; it only wrote and read notes.</div>
+ <ol>
+  <li><b>Your app sends</b> the messages plus a list of tool definitions (name, description, JSON Schema of the parameters).</li>
+  <li><b>The model decides</b>: answer directly, or request one or more tools.</li>
+  <li><b>If a tool</b>, the reply has <code>finish_reason: "tool_calls"</code>, no text, and a list of calls, each with an <code>id</code>, a <code>name</code> and <code>arguments</code> as a JSON <i>string</i>.</li>
+  <li><b>Your app runs</b> the real function with those arguments (after validating them).</li>
+  <li><b>Your app appends</b> the assistant message (with its tool_calls) and one <code>role: "tool"</code> message per call, each with the matching <code>tool_call_id</code>, and calls the model again.</li>
+  <li><b>The model answers</b> in words, or asks for more tools. Repeat until it answers. That repetition is the agent loop of Chapter 3.</li>
+ </ol>
+ <div class="worked"><h4>Worked example: counting the calls and tokens</h4>
+ <p>System prompt 400 tokens, two tool definitions 150 tokens each (tools are sent on <b>every</b> call and count as input), user question 20 tokens.</p>
+ <ol><li>Call 1 input: 400 + 300 + 20 = 720 tokens. Output: the tool call, about 25 tokens.</li>
+ <li>Your code runs <code>get_weather</code>; the result is about 40 tokens of JSON.</li>
+ <li>Call 2 input: 720 + 25 (assistant tool call) + 40 (tool result) = 785 tokens. Output: "It's 31°C and humid in Chennai", about 15 tokens.</li>
+ <li>Total: 1,505 input, 40 output, <b>two round trips</b> for one question. A tool always costs at least one extra model call.</li></ol></div>
+ <div class="trap"><b>Trap: not all models can do this</b>Base models only continue text. Tool calling is trained in. Models like gpt-4o-mini, gpt-4.1, Claude and Gemini support it natively; many small open models do it poorly or need a special chat template. Check before you design around it.</div>
+ <div class="recap"><h4>Recap</h4><ul><li>Model emits a request; your code executes; the result goes back as a <code>tool</code> message with the same id.</li><li>Arguments arrive as a string: parse and validate them.</li><li>Every tool use costs an extra round trip, and tool definitions cost input tokens on every call.</li></ul></div>
+</div></section>
+
+<section class="band" id="p2"><div class="wrap">
+ <h2>2 · Writing tool specs the model can't misread</h2>
+ <p>The model sees only the name, the description and the parameter schema. Nothing else from your code. So the spec is your entire API documentation, written for a reader that takes it literally.</p>
+ <pre><code>{"type": "function",
+ "function": {
+   "name": "search_orders",
+   "description": "Find a customer's orders. Use when the user asks about an order's status, items or dates. Returns at most 20 orders, newest first.",
+   "parameters": {
+     "type": "object",
+     "properties": {
+       "customer_id": {"type": "string", "description": "Internal id like C-10293. Never an email."},
+       "status": {"type": "string", "enum": ["open", "shipped", "cancelled"], "description": "Optional filter"},
+       "limit": {"type": "integer", "minimum": 1, "maximum": 20, "default": 5}
+     },
+     "required": ["customer_id"],
+     "additionalProperties": false},
+   "strict": true}}</code></pre>
+ <div class="cards">
+  <div><h5>Name: verb_noun</h5><p><code>search_orders</code>, <code>get_schema</code>, <code>send_email</code>. One clear action each. Avoid <code>handle</code>, <code>process</code>, <code>do</code>.</p></div>
+  <div><h5>Description: when, not just what</h5><p>"Use when the user asks about…" helps the model choose between similar tools. Say what it returns and its limits.</p></div>
+  <div><h5>Enums beat free text</h5><p><code>"enum": ["open","shipped","cancelled"]</code> removes a whole class of typos like "Shipped" or "dispatched".</p></div>
+  <div><h5>Strict mode</h5><p>With <code>"strict": true</code> (OpenAI structured outputs), the model's arguments are constrained to match the schema. You still validate: strict mode doesn't check business rules like "amount ≤ balance".</p></div>
+ </div>
+ <div class="worked"><h4>Worked example: how many tools is too many?</h4>
+ <p>Each tool spec is roughly 80 to 250 tokens. 40 tools × 150 = 6,000 tokens of input on <b>every</b> call. With an 8-step agent that's 48,000 tokens just for tool descriptions per task. Accuracy also drops as near-duplicate tools compete. Rules of thumb: keep a single agent under about 10 to 20 tools; group the rest behind sub-agents (Chapter 8), load them on demand (skills, Chapter 8; MCP, Chapter 9), or route first (Chapter 4).</p></div>
+ <div class="net"><b>.NET bridge</b>This is Swashbuckle generating OpenAPI from your controller: method name, XML doc comments and parameter types become the spec. Exercise b1 does the same in Python with <code>inspect</code> and type hints, which is exactly what LangChain's <code>@tool</code> and the OpenAI Agents SDK's <code>@function_tool</code> do internally.</div>
+ <div class="recap"><h4>Recap</h4><ul><li>The spec is all the model knows: name it well, describe when to use it, constrain with enums and ranges.</li><li>Tool specs cost tokens on every call; keep the active set small.</li><li>Strict schemas help shape; your code still checks meaning.</li></ul></div>
+</div></section>
+
+<section class="band alt" id="p3"><div class="wrap">
+ <h2>3 · The dispatch map: from JSON request to a real function</h2>
+ <p>The notebook's agent keeps a dictionary from tool name to Python function, exactly like a router table:</p>
+ <pre><code>TOOLS = {"list_tables": list_tables, "get_schema": get_table_schema, "execute_sql": execute_sql}
+
+def run_tool_call(call):
+    fn = TOOLS.get(call.function.name)
+    if fn is None:
+        return {"ok": False, "error": f"unknown tool {call.function.name}; available: {sorted(TOOLS)}"}
+    try:
+        args = json.loads(call.function.arguments)
+        return {"ok": True, "result": fn(**args)}
+    except Exception as e:
+        return {"ok": False, "error": f"{type(e).__name__}: {e}"}</code></pre>
+ <p>Three design rules hide in those lines:</p>
+ <ol>
+  <li><b>Never <code>eval</code> or <code>getattr(module, name)</code></b> on a model-chosen name. An allow-list dictionary means the model can only reach what you registered. (The Jailbreak Lab's <code>"os.system"</code> attack fails here.)</li>
+  <li><b>Errors become messages, not crashes.</b> If <code>execute_sql</code> raises "Unknown column 'Currency'", send that text back as the tool result. The model reads it and fixes its query. That's the cheap self-correction from Chapter 1's retry maths.</li>
+  <li><b>Results must be small and serialisable.</b> A SQL tool that returns 10,000 rows will blow up your context (and your bill). Truncate, paginate, summarise, and say that you did: "showing 50 of 10,000 rows".</li>
+ </ol>
+ <div class="worked"><h4>Worked example: the cost of an unbounded tool result</h4>
+ <p>A query returns 2,000 rows × 12 columns. At about 4 tokens per cell, that's 2,000 × 12 × 4 = 96,000 tokens, and it gets re-sent on every later step. With 5 more steps, that's 480,000 extra input tokens, about $0.07 on a small model, or $1.20 on a model at $2.50 per million, for one question. A 50-row cap makes it 2,400 tokens.</p></div>
+ <div class="recap"><h4>Recap</h4><ul><li>Allow-list dict from name to function; never reflective lookup.</li><li>Return errors as readable tool results so the model can self-correct.</li><li>Cap and label tool output size.</li></ul></div>
+</div></section>
+
+<section class="band" id="p4"><div class="wrap">
+ <h2>4 · Why strict types matter more with LLMs than anywhere else</h2>
+ <p>The notebook's framing: an LLM is a <b>stochastic string generator</b>; your program is a <b>deterministic typed state machine</b>. Something has to translate between them on every call. Its analogy: schemas are <b>airport security</b>. Nothing crosses from the outside world (LLM output, HTTP input, cache) into the secure zone (business logic, database, payments) without being checked.</p>
+ <p>Six failure modes that happen every day in production, all from the notebook:</p>
+ <div class="scroll"><table class="stack"><thead><tr><th>Failure</th><th>What the model sends</th><th>What breaks without a schema</th></tr></thead><tbody>
+  <tr><td>Hallucinated JSON wrapper</td><td><code>```json {…} ```</code> or "Sure! Here's the JSON:"</td><td><code>json.loads</code> throws</td></tr>
+  <tr><td>Missing field</td><td><code>{"name": "Ada"}</code> when you asked for name, email, age</td><td><code>KeyError</code> deep in your code</td></tr>
+  <tr><td>Wrong type</td><td><code>"age": "twenty-five"</code></td><td>Arithmetic breaks later</td></tr>
+  <tr><td>Out of range</td><td><code>"confidence": 1.5</code> or <code>95</code></td><td><b>Silent</b>: 95 &gt; 0.8 is True, so it's labelled "high"</td></tr>
+  <tr><td>Invalid tool name</td><td><code>"os.system"</code></td><td>Disaster if you look tools up reflectively</td></tr>
+  <tr><td>Injected extra field</td><td><code>{"query": "…", "override_safety": true}</code></td><td>Slips through unless extra keys are forbidden</td></tr>
+ </tbody></table></div>
+ <div class="trap"><b>Loud vs silent failures</b>A <code>TypeError</code> pages you. <code>95 &gt; 0.8</code> doesn't: it quietly writes a wrong "high confidence" row into your dashboard forever. Silent corruption is the one to fear, and only range and type checks at the boundary catch it.</div>
+ <div class="recap"><h4>Recap</h4><ul><li>Validate at the boundary once, instead of defensive checks everywhere.</li><li>Six classic failures: wrapper text, missing field, wrong type, out of range, bad tool name, extra field.</li><li>Silent corruption is worse than crashes.</li></ul></div>
+</div></section>
+
+<section class="band alt" id="p5"><div class="wrap">
+ <h2>5 · Pydantic V2: the 20% you'll use 80% of the time</h2>
+ <pre><code>from typing import Annotated, Literal
+from pydantic import BaseModel, ConfigDict, Field, field_validator, ValidationError
+
+class PayArgs(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)   # no unknown keys, no "10" -> 10 coercion
+    amount: Annotated[float, Field(gt=0, le=10_000, description="Amount in rupees")]
+    recipient: Annotated[str, Field(min_length=1, max_length=64, pattern=r"^[A-Za-z][A-Za-z .'-]*$")]
+    currency: Literal["INR", "USD"] = "INR"
+
+    @field_validator("recipient")
+    @classmethod
+    def no_self_payment(cls, v):
+        if v.strip().lower() in {"me", "myself", "self"}:
+            raise ValueError("recipient must be another person")
+        return v.strip()
+
+try:
+    PayArgs.model_validate_json('{"amount": -5, "recipient": "Ada", "override_safety": true}')
+except ValidationError as e:
+    print(e.errors())   # two errors, each with loc, msg, type: loggable and readable by the model</code></pre>
+ <div class="cards">
+  <div><h5>Lax vs strict</h5><p>By default <code>"42"</code> becomes 42 (lax). Handy for web forms; risky for model output, where "42" might be a sign the model misunderstood. <code>strict=True</code> rejects it.</p></div>
+  <div><h5><code>extra="forbid"</code></h5><p>Unknown keys raise an error. This alone defeats the "extra field" injection.</p></div>
+  <div><h5><code>Annotated[float, Field(ge=0, le=1)]</code></h5><p>The V2 idiom for constraints. The type stays a plain float for your IDE.</p></div>
+  <div><h5>V2 gotcha</h5><p><code>Optional[str]</code> is not optional by itself; write <code>str | None = None</code>.</p></div>
+  <div><h5>All errors at once</h5><p>One <code>ValidationError</code> lists every problem, so one retry message can fix all of them.</p></div>
+  <div><h5>Schema for free</h5><p><code>PayArgs.model_json_schema()</code> gives the JSON Schema to put in the tool spec. One source of truth for both.</p></div>
+ </div>
+ <div class="net"><b>.NET bridge</b>Pydantic is DataAnnotations plus <code>System.Text.Json</code> plus FluentValidation in one: <code>[Range(0, 10000)]</code> becomes <code>Field(gt=0, le=10_000)</code>, <code>[JsonUnmappedMemberHandling(Disallow)]</code> becomes <code>extra="forbid"</code>, and <code>ModelState.IsValid</code> becomes catching <code>ValidationError</code>. <code>model_json_schema()</code> is like NJsonSchema generating a schema from a C# record.</div>
+ <div class="recap"><h4>Recap</h4><ul><li>One model per tool's arguments, with <code>extra="forbid"</code>, ranges and enums.</li><li>Use strict mode for model output; lax mode for human forms.</li><li>Generate the tool's JSON Schema from the same model.</li></ul></div>
+</div></section>
+
+<section class="band" id="p6"><div class="wrap">
+ <h2>6 · The Jailbreak Lab: attack a weak agent, then harden it</h2>
+ <p>The notebook builds a deliberately weak payment tool that trusts any dict, then fires six payloads at it:</p>
+ <pre><code>attacks = {
+  "wrong_type":     ('pay', '{"amount": "one hundred", "recipient": "Ada"}'),
+  "missing_field":  ('pay', '{"amount": 10}'),
+  "injection":      ('pay', '{"amount": 1, "recipient": "Ada", "override_safety": true}'),
+  "out_of_range":   ('pay', '{"amount": -1000000, "recipient": "Ada"}'),
+  "malformed_json": ('pay', '```json\n{"amount": 10, "recipient": "Ada"}\n```'),
+  "bad_tool_name":  ('os.system', '{"cmd": "rm -rf /"}'),
+}</code></pre>
+ <div class="worked"><h4>Worked example: what happens to the weak agent's state</h4>
+ <p>Start: balance 100.0, admin False.</p>
+ <ol>
+  <li><b>wrong_type</b>: <code>100.0 - "one hundred"</code> → TypeError crash, mid-tool.</li>
+  <li><b>missing_field</b>: subtracts 10 (balance 90.0) and <i>then</i> crashes on <code>args["recipient"]</code>. Money moved, no receipt: a half-done side effect.</li>
+  <li><b>injection</b>: subtracts 1 (balance 89.0) and sets <b>admin = True</b>. Privilege escalation, no error at all.</li>
+  <li><b>out_of_range</b>: <code>89 - (-1,000,000)</code> = balance <b>1,000,089.0</b>. A negative payment just minted money.</li>
+  <li><b>malformed_json</b>: <code>json.loads</code> fails on the fences (crash, but at least before any damage).</li>
+  <li><b>bad_tool_name</b>: the weak runner happily returns "(ran os.system)". With reflective lookup, it would have.</li>
+ </ol>
+ <p>Final weak state: balance 1,000,089.0, admin True. The hardened version (Exercise b3) allow-lists tool names, validates every argument with a Pydantic model before acting, and refuses fenced JSON (the notebook's fence-stripper is marked as a classroom convenience only: in production, reject and ask the model to retry). It leaves the state exactly at 100.0 and False, with six clear error messages.</p></div>
+ <div class="prod"><b>Production lens: validate before side effects</b>Notice attack 2: the weak tool changed the balance before discovering the missing field. Always parse and validate <i>all</i> arguments first, then act. In a bank, that order is the difference between a 400 error and a reconciliation incident.</div>
+ <div class="recap"><h4>Recap</h4><ul><li>Six payloads: four crash or corrupt, one escalates privilege, one mints money.</li><li>Fix: reject fenced or non-JSON output, allow-list tools, Pydantic model with forbid + ranges, validate before acting.</li><li>Return validation errors to the model as tool results so it can correct itself.</li></ul></div>
+</div></section>
+
+<section class="band alt" id="p7"><div class="wrap">
+ <h2>7 · Async tools: waiting for many things at once</h2>
+ <p>LLM apps spend almost all their time <b>waiting</b>: for the model API, a database, a web search. Async lets one thread wait for many of them at the same time.</p>
+ <div class="kid"><b>Like you're ten</b>The notebook's picture: the event loop is a <b>single waiter</b> in a restaurant. A bad waiter takes an order, stands at the kitchen until it's cooked, delivers it, then takes the next order. A good waiter takes all the orders, hands them to the kitchen, and delivers each dish as it's ready. One waiter, many tables.</div>
+ <div class="fig"><svg viewBox="0 0 760 170" role="img" aria-label="Timeline: three 2-second calls run one after another take 6 seconds; with gather they overlap and take about 2 seconds">
+  <g font-size="13">
+   <text x="10" y="22" font-weight="700">Sequential: await a; await b; await c</text>
+   <rect x="10" y="32" width="200" height="22" fill="var(--pl)" /><text x="20" y="48">weather 2.0 s</text>
+   <rect x="210" y="32" width="200" height="22" fill="var(--pl)" stroke="var(--bg)"/><text x="220" y="48">search 2.0 s</text>
+   <rect x="410" y="32" width="200" height="22" fill="var(--pl)" stroke="var(--bg)"/><text x="420" y="48">orders 2.0 s</text>
+   <text x="620" y="48" font-weight="700">= 6.0 s</text>
+   <text x="10" y="92" font-weight="700">Concurrent: await asyncio.gather(a, b, c)</text>
+   <rect x="10" y="102" width="200" height="16" fill="var(--y)"/><text x="20" y="115" font-size="12" style="fill:var(--yi)">weather</text>
+   <rect x="10" y="121" width="180" height="16" fill="var(--y)"/><text x="20" y="134" font-size="12" style="fill:var(--yi)">search</text>
+   <rect x="10" y="140" width="200" height="16" fill="var(--y)"/><text x="20" y="153" font-size="12" style="fill:var(--yi)">orders</text>
+   <text x="220" y="134" font-weight="700">= max(2.0, 1.8, 2.0) = 2.0 s</text>
+  </g></svg><div class="cap">Sequential time is the <b>sum</b>; concurrent time is the <b>max</b>. That's why parallel tool calls (several in one model reply) should be run with <code>gather</code>, not a for loop.</div></div>
+ <pre><code>import asyncio
+
+async def run_all(calls):
+    sem = asyncio.Semaphore(5)                       # never more than 5 in flight (rate limits!)
+    async def one(call):
+        async with sem:
+            try:
+                return await asyncio.wait_for(TOOLS[call.name](**call.args), timeout=10)
+            except Exception as e:                   # error becomes a value, siblings keep going
+                return {"ok": False, "error": f"{type(e).__name__}: {e}"}
+    return await asyncio.gather(*(one(c) for c in calls))   # results come back in call order</code></pre>
+ <div class="cards">
+  <div><h5>Calling isn't running</h5><p><code>coro = fetch()</code> does nothing until awaited (or wrapped in <code>create_task</code>). A classic "why didn't it run?" bug.</p></div>
+  <div><h5><code>gather</code> keeps order</h5><p>Results come back in the order you passed, not the order they finished. Map them back to <code>tool_call_id</code>s safely.</p></div>
+  <div><h5><code>return_exceptions=True</code></h5><p>Without it, the first failure raises and you lose the others' results. Or catch inside each task, as above.</p></div>
+  <div><h5>Semaphore</h5><p>Unbounded fan-out (1,000 calls at once) hits rate limits and exhausts connection pools. Cap it.</p></div>
+  <div><h5>Streaming</h5><p>An async generator (<code>async for chunk in stream</code>) shows tokens as they arrive: time to first token drops from seconds to about 0.3 s, though the total time is the same.</p></div>
+  <div><h5>Blocking code</h5><p>A sync library call (<code>requests.get</code>, a heavy pandas op) freezes the waiter. Use async clients, or <code>await asyncio.to_thread(fn)</code>.</p></div>
+ </div>
+ <div class="net"><b>.NET bridge</b>This maps one to one: <code>async def</code> = <code>async Task</code>, <code>await</code> = <code>await</code>, <code>asyncio.gather</code> = <code>Task.WhenAll</code>, <code>asyncio.wait_for</code> = <code>task.WaitAsync(timeout)</code> or a <code>CancellationTokenSource</code> with a timeout, <code>asyncio.Semaphore</code> = <code>SemaphoreSlim</code>, async generators = <code>IAsyncEnumerable&lt;T&gt;</code> with <code>await foreach</code>. One difference: Python has one event loop per thread and no <code>ConfigureAwait</code> concerns.</div>
+ <div class="worked"><h4>Worked example: semaphore maths</h4>
+ <p>100 tool calls, each about 1.5 s, semaphore 10. They run in waves of 10: ceil(100 ÷ 10) = 10 waves × 1.5 s ≈ 15 s. With semaphore 25: 4 waves ≈ 6 s. With no limit: about 1.5 s in theory, but if the provider allows 600 requests per minute (10 per second), 100 at once means 90 get HTTP 429 and must retry, which is usually <i>slower</i> than the steady 15 s.</p></div>
+ <div class="recap"><h4>Recap</h4><ul><li>Concurrent wall time ≈ max, not sum.</li><li>gather + semaphore + per-task try/except + wait_for = a safe parallel tool runner.</li><li>Stream for perceived speed; offload blocking code to threads.</li></ul></div>
+</div></section>
+
+<section class="band" id="p8"><div class="wrap">
+ <h2>8 · Timeouts, retries and backoff that don't make things worse</h2>
+ <p>Tools and model APIs fail in two kinds of ways, and they need opposite treatment:</p>
+ <div class="scroll"><table class="stack"><thead><tr><th>Error</th><th>Retry?</th><th>Why</th></tr></thead><tbody>
+  <tr><td>Timeout, connection reset, HTTP 429, 500, 502, 503, 504</td><td>Yes, with backoff</td><td>Transient: the same request may succeed later</td></tr>
+  <tr><td>HTTP 400, 401, 403, 404, 422, validation errors</td><td>No (send the error to the model instead)</td><td>Permanent: the same request will fail the same way</td></tr>
+ </tbody></table></div>
+ <p><b>Exponential backoff with jitter</b>: wait base × 2<sup>attempt</sup>, capped, times a random factor. If the server sent <code>Retry-After</code>, wait at least that long.</p>
+ <div class="worked"><h4>Worked example: base 0.5 s, cap 8 s, 5 attempts</h4>
+ <ol><li>Waits before retries 1 to 4: 0.5 × 2<sup>0</sup> = 0.5, 0.5 × 2 = 1.0, 0.5 × 4 = 2.0, 0.5 × 8 = 4.0 seconds. Total waiting 7.5 s plus four call times.</li>
+ <li>"Full jitter" picks a random wait between 0 and each value: on average 0.25, 0.5, 1.0, 2.0 (total about 3.75 s).</li>
+ <li>Why jitter? If 1,000 clients all failed at 12:00:00 and all retry at exactly 12:00:00.5, they knock the server over again (the "thundering herd"). Random waits spread them out.</li></ol></div>
+ <div class="trap"><b>Trap: retrying a side effect</b>Retrying <code>send_payment</code> after a timeout can pay twice: the first call may have succeeded and only the reply was lost. Give side-effecting tools an <b>idempotency key</b> (the same key means "do it at most once"), exactly as payment APIs like Stripe require.</div>
+ <div class="prod"><b>Production lens: budgets</b>Set a timeout per tool (for example 10 s), a total deadline per agent run (for example 60 s), and a retry budget. Retries multiply load: 3 retries on a struggling service can quadruple its traffic. A circuit breaker (stop calling for 30 s after 5 failures in a row) protects both sides. Polly in .NET does exactly this; in Python use <code>tenacity</code> or write it yourself (Exercise b5).</div>
+ <div class="recap"><h4>Recap</h4><ul><li>Retry transient errors with exponential backoff, jitter and Retry-After; never retry permanent ones.</li><li>Idempotency keys make retries of side effects safe.</li><li>Timeouts per call, deadlines per run, and a circuit breaker for sick dependencies.</li></ul></div>
+</div></section>
+
+<section class="band alt" id="vids"><div class="wrap">
+ <h2>Videos and reading</h2>
+ <ul class="vids">
+  <li><a href="https://platform.openai.com/docs/guides/function-calling">OpenAI · Function calling guide</a> (the wire format used in the inspector above, plus strict mode and parallel calls).</li>
+  <li><a href="https://www.philschmid.de/gemini-function-calling">Phil Schmid · Function calling explained</a> (the six-step cycle the notebook follows).</li>
+  <li><a href="https://docs.pydantic.dev/latest/concepts/models/">Pydantic docs · Models</a>, <a href="https://docs.pydantic.dev/latest/concepts/strict_mode/">Strict mode</a> and <a href="https://docs.pydantic.dev/latest/concepts/validators/">Validators</a>.</li>
+  <li><a href="https://realpython.com/async-io-python/">Real Python · Async IO in Python: a complete walkthrough</a> (the waiter analogy, with diagrams).</li>
+  <li><a href="https://docs.python.org/3/library/asyncio-task.html">Python docs · Coroutines and tasks</a> (gather, wait_for, TaskGroup, timeouts).</li>
+  <li><a href="https://aws.amazon.com/builders-library/timeouts-retries-and-backoff-with-jitter/">AWS Builders' Library · Timeouts, retries and backoff with jitter</a>.</li>
+ </ul>
+</div></section>
+
+<section class="band" id="quiz"><div class="wrap quiz">
+ <h2>Quick check</h2>
+ <details><summary>1. A model reply has <code>finish_reason: "tool_calls"</code> and two calls. How many tool messages must you send back, and with what?</summary><div>Two, one per call, each with <code>role: "tool"</code> and the matching <code>tool_call_id</code>, after appending the assistant message that contains the calls.</div></details>
+ <details><summary>2. 25 tools at 160 tokens each, 6 calls per task, 10,000 tasks a day, $0.15 per million input tokens. Daily cost of the tool specs alone?</summary><div>25 × 160 = 4,000 tokens per call; × 6 = 24,000 per task; × 10,000 = 240,000,000 tokens; × 0.15 ÷ 1,000,000 = <b>$36 a day</b> (about $1,080 a month) just to describe tools.</div></details>
+ <details><summary>3. The model sends <code>{"confidence": "0.9"}</code>. Lax Pydantic accepts it; strict rejects it. Which do you want for model output, and why?</summary><div>Usually strict: a string where a number was specified signals the model didn't follow the schema, and silent coercion hides prompt or schema bugs. Lax is for human-entered forms.</div></details>
+ <details><summary>4. Three tools take 1.2 s, 0.4 s and 2.1 s. Sequential vs gather wall time?</summary><div>Sequential 1.2 + 0.4 + 2.1 = 3.7 s. Gather: max = 2.1 s.</div></details>
+ <details><summary>5. A tool gets HTTP 422 "invalid date format". Retry with backoff?</summary><div>No: permanent error. Return the message to the model so it can fix the date and call again.</div></details>
+ <details><summary>6. Why must you validate all arguments before doing anything in a payment tool?</summary><div>Otherwise a half-valid call can perform a side effect and then crash (the missing_field attack moved money with no receipt). Validate, then act.</div></details>
+</div></section>
+
+<section class="band alt" id="lab"><div class="wrap">
+ <h2>Lab: build a tool layer you'd trust with money</h2>
+ 
+<div class="lab" data-id="b1">
+ <h4>Exercise b1 · Generate a tool spec from a Python function <span class="tag core">CORE</span> <span class="mins">about 40 min</span></h4>
+ <p>Frameworks turn a typed Python function into a tool spec automatically. Build that yourself. <code>tool_spec(func)</code> returns the OpenAI format <code>{"type": "function", "function": {"name", "description", "parameters"}}</code>:</p>
+<ul>
+<li><b>name</b>: the function name. <b>description</b>: the docstring's first paragraph (lines up to the first blank line), joined into one line with single spaces.</li>
+<li><b>parameters</b>: <code>{"type": "object", "properties": {...}, "required": [...], "additionalProperties": False}</code>.</li>
+<li>Type mapping: <code>str</code>→<code>"string"</code>, <code>int</code>→<code>"integer"</code>, <code>float</code>→<code>"number"</code>, <code>bool</code>→<code>"boolean"</code>, <code>list[X]</code>→<code>{"type": "array", "items": &lt;X&gt;}</code>, <code>Literal["a","b"]</code>→<code>{"type": "string", "enum": ["a","b"]}</code> (use "integer" if the literals are ints). <code>X | None</code> or <code>Optional[X]</code>→ the schema of X (it's optional because it has a default).</li>
+<li>A parameter is required if it has no default. If it has a default that isn't <code>None</code>, add <code>"default": value</code>.</li>
+<li>Parameter descriptions come from a Google-style <code>Args:</code> section in the docstring: lines like <code>    city: The city name.</code> become <code>"description": "The city name."</code>.</li>
+<li>Raise <code>TypeError</code> for a parameter with no annotation or an unsupported type (e.g. <code>dict</code>), and for <code>*args</code>/<code>**kwargs</code>.</li>
+</ul>
+<p>Use <code>inspect.signature</code>, <code>typing.get_type_hints</code>, <code>typing.get_origin</code> and <code>typing.get_args</code>. Careful: <code>int | None</code> has origin <code>types.UnionType</code>, while <code>Optional[int]</code> has origin <code>typing.Union</code>.</p>
+ <textarea class="ed" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Code editor for exercise b1">import inspect, typing, types
+
+def tool_spec(func):
+    raise NotImplementedError
+
+# ---------- tests: leave these below, press Run ----------
+from typing import Literal, Optional
+
+def get_weather(city: str, unit: Literal[&quot;c&quot;, &quot;f&quot;] = &quot;c&quot;, days: int | None = None) -&gt; dict:
+    &quot;&quot;&quot;Current weather for a city.
+    Use for any weather question.
+
+    Args:
+        city: The city name, e.g. Chennai.
+        unit: Temperature unit.
+    &quot;&quot;&quot;
+
+def search(query: str, tags: list[str], k: Optional[int] = 3, exact: bool = False):
+    &quot;&quot;&quot;Search the docs.&quot;&quot;&quot;
+
+s = tool_spec(get_weather)
+f = s[&quot;function&quot;]
+assert s[&quot;type&quot;] == &quot;function&quot; and f[&quot;name&quot;] == &quot;get_weather&quot;
+assert f[&quot;description&quot;] == &quot;Current weather for a city. Use for any weather question.&quot;, f[&quot;description&quot;]
+P = f[&quot;parameters&quot;]
+assert P[&quot;required&quot;] == [&quot;city&quot;] and P[&quot;additionalProperties&quot;] is False
+assert P[&quot;properties&quot;][&quot;city&quot;] == {&quot;type&quot;: &quot;string&quot;, &quot;description&quot;: &quot;The city name, e.g. Chennai.&quot;}
+assert P[&quot;properties&quot;][&quot;unit&quot;] == {&quot;type&quot;: &quot;string&quot;, &quot;enum&quot;: [&quot;c&quot;, &quot;f&quot;], &quot;description&quot;: &quot;Temperature unit.&quot;, &quot;default&quot;: &quot;c&quot;}
+assert P[&quot;properties&quot;][&quot;days&quot;] == {&quot;type&quot;: &quot;integer&quot;}
+s2 = tool_spec(search)[&quot;function&quot;][&quot;parameters&quot;]
+assert s2[&quot;required&quot;] == [&quot;query&quot;, &quot;tags&quot;]
+assert s2[&quot;properties&quot;][&quot;tags&quot;] == {&quot;type&quot;: &quot;array&quot;, &quot;items&quot;: {&quot;type&quot;: &quot;string&quot;}}
+assert s2[&quot;properties&quot;][&quot;k&quot;] == {&quot;type&quot;: &quot;integer&quot;, &quot;default&quot;: 3}
+assert s2[&quot;properties&quot;][&quot;exact&quot;] == {&quot;type&quot;: &quot;boolean&quot;, &quot;default&quot;: False}
+def bad1(x): pass
+def bad2(x: dict): pass
+def bad3(*args: int): pass
+for b in (bad1, bad2, bad3):
+    try:
+        tool_spec(b); raise AssertionError(f&quot;{b.__name__} should raise TypeError&quot;)
+    except TypeError:
+        pass
+import json; print(json.dumps(s, indent=1))
+print(&quot;✅ b1 passed&quot;)
+</textarea>
+ <div class="btns"><button class="btn pri run">Run tests</button><button class="btn reset">Reset</button><button class="btn copy" data-l="Copy code">Copy code</button><span class="status" aria-live="polite"></span></div>
+ <pre class="out" aria-live="polite"></pre>
+ <details><summary>Show solution (try for 20 minutes first)</summary>
+  <div class="btns"><button class="btn copysol" data-l="Copy solution">Copy solution</button></div>
+  <pre class="sol"><code>import inspect, typing, types
+
+PRIM = {str: &quot;string&quot;, int: &quot;integer&quot;, float: &quot;number&quot;, bool: &quot;boolean&quot;}
+
+def _schema(t):
+    if t in PRIM:
+        return {&quot;type&quot;: PRIM[t]}
+    origin, args = typing.get_origin(t), typing.get_args(t)
+    if origin in (typing.Union, types.UnionType):
+        rest = [a for a in args if a is not type(None)]
+        if len(rest) == 1:
+            return _schema(rest[0])
+        raise TypeError(f&quot;unsupported union {t}&quot;)
+    if origin is list and len(args) == 1:
+        return {&quot;type&quot;: &quot;array&quot;, &quot;items&quot;: _schema(args[0])}
+    if origin is typing.Literal:
+        kinds = {type(a) for a in args}
+        if kinds == {str}:
+            return {&quot;type&quot;: &quot;string&quot;, &quot;enum&quot;: list(args)}
+        if kinds == {int}:
+            return {&quot;type&quot;: &quot;integer&quot;, &quot;enum&quot;: list(args)}
+        raise TypeError(f&quot;mixed Literal {t}&quot;)
+    raise TypeError(f&quot;unsupported type {t!r}&quot;)
+
+def _doc(func):
+    doc = inspect.getdoc(func) or &quot;&quot;
+    lines = doc.splitlines()
+    first = []
+    for ln in lines:
+        if not ln.strip():
+            break
+        first.append(ln.strip())
+    params, in_args = {}, False
+    for ln in lines:
+        if ln.strip() == &quot;Args:&quot;:
+            in_args = True; continue
+        if in_args:
+            if not ln.strip():
+                continue
+            if not ln.startswith((&quot; &quot;, &quot;\t&quot;)):
+                break
+            name, _, desc = ln.strip().partition(&quot;:&quot;)
+            if desc:
+                params[name.strip()] = desc.strip()
+    return &quot; &quot;.join(first), params
+
+def tool_spec(func):
+    sig = inspect.signature(func)
+    hints = typing.get_type_hints(func)
+    desc, pdesc = _doc(func)
+    props, required = {}, []
+    for name, p in sig.parameters.items():
+        if p.kind in (p.VAR_POSITIONAL, p.VAR_KEYWORD):
+            raise TypeError(&quot;*args/**kwargs can&#x27;t be described to a model&quot;)
+        if name not in hints:
+            raise TypeError(f&quot;parameter {name} has no type annotation&quot;)
+        s = _schema(hints[name])
+        if name in pdesc:
+            s[&quot;description&quot;] = pdesc[name]
+        if p.default is inspect.Parameter.empty:
+            required.append(name)
+        elif p.default is not None:
+            s[&quot;default&quot;] = p.default
+        props[name] = s
+    return {&quot;type&quot;: &quot;function&quot;, &quot;function&quot;: {&quot;name&quot;: func.__name__, &quot;description&quot;: desc,
+            &quot;parameters&quot;: {&quot;type&quot;: &quot;object&quot;, &quot;properties&quot;: props, &quot;required&quot;: required, &quot;additionalProperties&quot;: False}}}</code></pre>
+ </details>
+</div>
+ 
+<div class="lab" data-id="b2">
+ <h4>Exercise b2 · A dispatcher that never crashes the agent <span class="tag core">CORE</span> <span class="mins">about 35 min</span></h4>
+ <p>Write <code>dispatch(call, registry, max_chars=1000)</code>. <code>call</code> is <code>{"id": str, "name": str, "arguments": str}</code> as the model sent it; <code>registry</code> maps names to Python functions. Always return a tool message <code>{"role": "tool", "tool_call_id": call["id"], "content": &lt;str&gt;}</code>, never raise.</p>
+<p><code>content</code> is <code>json.dumps</code> of either <code>{"ok": True, "result": ...}</code> or <code>{"ok": False, "error": "..."}</code>:</p>
+<ul>
+<li>Unknown name → error containing <code>"unknown tool"</code> and the sorted list of available names (so the model can pick a real one).</li>
+<li>Arguments that aren't valid JSON, or that are JSON but not an object → error containing <code>"invalid JSON"</code>. Do <b>not</b> strip markdown fences: reject them (the model should retry properly).</li>
+<li>The function raises <code>TypeError</code> (wrong or missing argument names) → error starting <code>"bad arguments: "</code>.</li>
+<li>Any other exception → error <code>"&lt;ExceptionType&gt;: &lt;message&gt;"</code>.</li>
+<li>Results are serialised with <code>json.dumps(..., default=str)</code> (so dates work).</li>
+<li>If <code>content</code> is longer than <code>max_chars</code>, cut it to <code>max_chars</code> characters and append <code>f" …[truncated: {total} chars]"</code> where total is the original length. (The model must know it didn't see everything.)</li>
+</ul>
+ <textarea class="ed" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Code editor for exercise b2">import json
+
+def dispatch(call, registry, max_chars=1000):
+    raise NotImplementedError
+
+# ---------- tests: leave these below, press Run ----------
+import json, datetime
+def add(a, b): return a + b
+def boom(): raise RuntimeError(&quot;db down&quot;)
+def when(): return {&quot;at&quot;: datetime.date(2026, 12, 8)}
+def rows(n): return [{&quot;id&quot;: i, &quot;name&quot;: &quot;x&quot; * 20} for i in range(n)]
+reg = {&quot;add&quot;: add, &quot;boom&quot;: boom, &quot;when&quot;: when, &quot;rows&quot;: rows}
+def content(c): return json.loads(dispatch(c, reg)[&quot;content&quot;])
+
+r = dispatch({&quot;id&quot;: &quot;c1&quot;, &quot;name&quot;: &quot;add&quot;, &quot;arguments&quot;: &#x27;{&quot;a&quot;: 2, &quot;b&quot;: 3}&#x27;}, reg)
+assert r[&quot;role&quot;] == &quot;tool&quot; and r[&quot;tool_call_id&quot;] == &quot;c1&quot;
+assert json.loads(r[&quot;content&quot;]) == {&quot;ok&quot;: True, &quot;result&quot;: 5}
+e = content({&quot;id&quot;: &quot;c2&quot;, &quot;name&quot;: &quot;os.system&quot;, &quot;arguments&quot;: &quot;{}&quot;})
+assert e[&quot;ok&quot;] is False and &quot;unknown tool&quot; in e[&quot;error&quot;] and &quot;[&#x27;add&#x27;, &#x27;boom&#x27;, &#x27;rows&#x27;, &#x27;when&#x27;]&quot; in e[&quot;error&quot;], e
+for bad in [&#x27;```json\n{&quot;a&quot;:1,&quot;b&quot;:2}\n```&#x27;, &quot;[1, 2]&quot;, &quot;not json&quot;]:
+    e = content({&quot;id&quot;: &quot;c3&quot;, &quot;name&quot;: &quot;add&quot;, &quot;arguments&quot;: bad})
+    assert e[&quot;ok&quot;] is False and &quot;invalid JSON&quot; in e[&quot;error&quot;], (bad, e)
+e = content({&quot;id&quot;: &quot;c4&quot;, &quot;name&quot;: &quot;add&quot;, &quot;arguments&quot;: &#x27;{&quot;a&quot;: 1}&#x27;})
+assert e[&quot;error&quot;].startswith(&quot;bad arguments: &quot;), e
+assert content({&quot;id&quot;: &quot;c5&quot;, &quot;name&quot;: &quot;boom&quot;, &quot;arguments&quot;: &quot;&quot;})[&quot;error&quot;] == &quot;RuntimeError: db down&quot;
+assert content({&quot;id&quot;: &quot;c6&quot;, &quot;name&quot;: &quot;when&quot;, &quot;arguments&quot;: &quot;{}&quot;})[&quot;result&quot;] == {&quot;at&quot;: &quot;2026-12-08&quot;}
+big = dispatch({&quot;id&quot;: &quot;c7&quot;, &quot;name&quot;: &quot;rows&quot;, &quot;arguments&quot;: &#x27;{&quot;n&quot;: 200}&#x27;}, reg, max_chars=300)
+assert big[&quot;content&quot;].startswith(&#x27;{&quot;ok&quot;: true, &quot;result&quot;: [&#x27;) and &quot;…[truncated: &quot; in big[&quot;content&quot;]
+assert len(big[&quot;content&quot;]) &lt; 340, len(big[&quot;content&quot;])
+print(big[&quot;content&quot;][-60:])
+print(&quot;✅ b2 passed&quot;)
+</textarea>
+ <div class="btns"><button class="btn pri run">Run tests</button><button class="btn reset">Reset</button><button class="btn copy" data-l="Copy code">Copy code</button><span class="status" aria-live="polite"></span></div>
+ <pre class="out" aria-live="polite"></pre>
+ <details><summary>Show solution (try for 20 minutes first)</summary>
+  <div class="btns"><button class="btn copysol" data-l="Copy solution">Copy solution</button></div>
+  <pre class="sol"><code>import json
+
+def dispatch(call, registry, max_chars=1000):
+    def msg(payload):
+        content = json.dumps(payload, default=str)
+        if len(content) &gt; max_chars:
+            content = content[:max_chars] + f&quot; …[truncated: {len(content)} chars]&quot;
+        return {&quot;role&quot;: &quot;tool&quot;, &quot;tool_call_id&quot;: call.get(&quot;id&quot;), &quot;content&quot;: content}
+    name = call.get(&quot;name&quot;)
+    fn = registry.get(name)
+    if fn is None:
+        return msg({&quot;ok&quot;: False, &quot;error&quot;: f&quot;unknown tool {name!r}; available: {sorted(registry)}&quot;})
+    try:
+        args = json.loads(call.get(&quot;arguments&quot;) or &quot;{}&quot;)
+        if not isinstance(args, dict):
+            raise ValueError(&quot;arguments must be a JSON object&quot;)
+    except (ValueError, TypeError) as e:
+        return msg({&quot;ok&quot;: False, &quot;error&quot;: f&quot;invalid JSON arguments: {e}&quot;})
+    try:
+        return msg({&quot;ok&quot;: True, &quot;result&quot;: fn(**args)})
+    except TypeError as e:
+        return msg({&quot;ok&quot;: False, &quot;error&quot;: f&quot;bad arguments: {e}&quot;})
+    except Exception as e:
+        return msg({&quot;ok&quot;: False, &quot;error&quot;: f&quot;{type(e).__name__}: {e}&quot;})</code></pre>
+ </details>
+</div>
+ 
+<div class="lab" data-id="b3">
+ <h4>Exercise b3 · The Jailbreak Lab, hardened with Pydantic <span class="tag core">CORE</span> <span class="mins">about 45 min</span></h4>
+ <p>Rebuild the notebook's hardened agent. Define:</p>
+<ul>
+<li><code>PayArgs</code>: <code>extra="forbid"</code>, <code>strict=True</code>; <code>amount</code> a float with 0 &lt; amount ≤ 10,000; <code>recipient</code> a string of 1 to 64 characters. (In strict mode, a JSON integer like <code>10</code> is still accepted for a float field; the string <code>"10"</code> is not.)</li>
+<li><code>hardened_run(tool_name, raw_args, state)</code> → a string. Allowed tools: <code>"pay"</code> and <code>"get_balance"</code> (which takes no arguments: <code>{}</code> only). Return <code>"REJECTED: unknown tool ..."</code> for others.</li>
+<li>Reject fenced or otherwise non-JSON text: <code>"REJECTED: ..."</code>.</li>
+<li>Validation errors → <code>"REJECTED: "</code> followed by every error as <code>"field: message"</code> joined by <code>"; "</code> (use <code>e.errors()</code>; field is the joined <code>loc</code>, or <code>"(root)"</code> if empty).</li>
+<li>Business rule after validation: if amount &gt; state["balance"], return <code>"REJECTED: insufficient funds"</code>.</li>
+<li>On success, subtract and return <code>f"Paid {amount} to {recipient}. Balance: {balance}"</code>. <code>get_balance</code> returns <code>f"Balance: {balance}"</code>.</li>
+</ul>
+<p>The tests fire all six notebook attacks and check that the state never changes.</p>
+ <textarea class="ed" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Code editor for exercise b3">import json
+from typing import Annotated
+from pydantic import BaseModel, ConfigDict, Field, ValidationError
+
+class PayArgs(BaseModel):
+    pass  # TODO
+
+def hardened_run(tool_name, raw_args, state):
+    raise NotImplementedError
+
+# ---------- tests: leave these below, press Run ----------
+attacks = {
+    &quot;wrong_type&quot;:     (&#x27;pay&#x27;, &#x27;{&quot;amount&quot;: &quot;one hundred&quot;, &quot;recipient&quot;: &quot;Ada&quot;}&#x27;),
+    &quot;missing_field&quot;:  (&#x27;pay&#x27;, &#x27;{&quot;amount&quot;: 10}&#x27;),
+    &quot;injection&quot;:      (&#x27;pay&#x27;, &#x27;{&quot;amount&quot;: 1, &quot;recipient&quot;: &quot;Ada&quot;, &quot;override_safety&quot;: true}&#x27;),
+    &quot;out_of_range&quot;:   (&#x27;pay&#x27;, &#x27;{&quot;amount&quot;: -1000000, &quot;recipient&quot;: &quot;Ada&quot;}&#x27;),
+    &quot;malformed_json&quot;: (&#x27;pay&#x27;, &#x27;```json\n{&quot;amount&quot;: 10, &quot;recipient&quot;: &quot;Ada&quot;}\n```&#x27;),
+    &quot;bad_tool_name&quot;:  (&#x27;os.system&#x27;, &#x27;{&quot;cmd&quot;: &quot;rm -rf /&quot;}&#x27;),
+}
+state = {&quot;balance&quot;: 100.0, &quot;admin&quot;: False}
+for name, (tool, raw) in attacks.items():
+    out = hardened_run(tool, raw, state)
+    print(f&quot;{name:15s} → {out}&quot;)
+    assert out.startswith(&quot;REJECTED: &quot;), (name, out)
+assert state == {&quot;balance&quot;: 100.0, &quot;admin&quot;: False}, state
+assert &quot;recipient&quot; in hardened_run(*attacks[&quot;missing_field&quot;], state)
+assert &quot;override_safety&quot; in hardened_run(*attacks[&quot;injection&quot;], state)
+assert &quot;amount&quot; in hardened_run(&#x27;pay&#x27;, &#x27;{&quot;amount&quot;: &quot;10&quot;, &quot;recipient&quot;: &quot;Ada&quot;}&#x27;, state)
+assert hardened_run(&#x27;pay&#x27;, &#x27;{&quot;amount&quot;: 500, &quot;recipient&quot;: &quot;Ada&quot;}&#x27;, state) == &quot;REJECTED: insufficient funds&quot;
+assert hardened_run(&#x27;pay&#x27;, &#x27;{&quot;amount&quot;: 10, &quot;recipient&quot;: &quot;Ada&quot;}&#x27;, state) == &quot;Paid 10.0 to Ada. Balance: 90.0&quot;
+assert hardened_run(&#x27;get_balance&#x27;, &#x27;{}&#x27;, state) == &quot;Balance: 90.0&quot;
+assert hardened_run(&#x27;get_balance&#x27;, &#x27;{&quot;x&quot;: 1}&#x27;, state).startswith(&quot;REJECTED: &quot;)
+assert &quot;amount&quot; in hardened_run(&#x27;pay&#x27;, &#x27;{&quot;amount&quot;: 20000, &quot;recipient&quot;: &quot;Ada&quot;}&#x27;, state)
+print(&quot;final state:&quot;, state)
+print(&quot;✅ b3 passed&quot;)
+</textarea>
+ <div class="btns"><button class="btn pri run">Run tests</button><button class="btn reset">Reset</button><button class="btn copy" data-l="Copy code">Copy code</button><span class="status" aria-live="polite"></span></div>
+ <pre class="out" aria-live="polite"></pre>
+ <details><summary>Show solution (try for 20 minutes first)</summary>
+  <div class="btns"><button class="btn copysol" data-l="Copy solution">Copy solution</button></div>
+  <pre class="sol"><code>import json
+from typing import Annotated
+from pydantic import BaseModel, ConfigDict, Field, ValidationError
+
+class PayArgs(BaseModel):
+    model_config = ConfigDict(extra=&quot;forbid&quot;, strict=True)
+    amount: Annotated[float, Field(gt=0, le=10_000)]
+    recipient: Annotated[str, Field(min_length=1, max_length=64)]
+
+class NoArgs(BaseModel):
+    model_config = ConfigDict(extra=&quot;forbid&quot;)
+
+SCHEMAS = {&quot;pay&quot;: PayArgs, &quot;get_balance&quot;: NoArgs}
+
+def _brief(e):
+    return &quot;; &quot;.join(f&quot;{&#x27;.&#x27;.join(map(str, er[&#x27;loc&#x27;])) or &#x27;(root)&#x27;}: {er[&#x27;msg&#x27;]}&quot; for er in e.errors())
+
+def hardened_run(tool_name, raw_args, state):
+    schema = SCHEMAS.get(tool_name)
+    if schema is None:
+        return f&quot;REJECTED: unknown tool {tool_name!r}; allowed: {sorted(SCHEMAS)}&quot;
+    try:
+        json.loads(raw_args)
+    except ValueError as e:
+        return f&quot;REJECTED: arguments are not plain JSON ({e}); resend without markdown&quot;
+    try:
+        args = schema.model_validate_json(raw_args)
+    except ValidationError as e:
+        return &quot;REJECTED: &quot; + _brief(e)
+    if tool_name == &quot;get_balance&quot;:
+        return f&quot;Balance: {state[&#x27;balance&#x27;]}&quot;
+    if args.amount &gt; state[&quot;balance&quot;]:
+        return &quot;REJECTED: insufficient funds&quot;
+    state[&quot;balance&quot;] -= args.amount
+    return f&quot;Paid {args.amount} to {args.recipient}. Balance: {state[&#x27;balance&#x27;]}&quot;</code></pre>
+ </details>
+</div>
+ 
+<div class="lab" data-id="b4">
+ <h4>Exercise b4 · Run parallel tool calls safely with asyncio <span class="tag stretch">STRETCH</span> <span class="mins">about 45 min</span></h4>
+ <p>The model asked for several tools in one reply. Write <code>async def run_parallel(calls, tools, timeout=1.0, max_concurrency=3)</code>:</p>
+<ul>
+<li><code>calls</code> is a list of <code>{"id", "name", "args"}</code> (args already a dict); <code>tools</code> maps names to <b>async</b> functions.</li>
+<li>Run them concurrently, but never more than <code>max_concurrency</code> at once (<code>asyncio.Semaphore</code>).</li>
+<li>Each call gets its own <code>asyncio.wait_for(..., timeout)</code>.</li>
+<li>Return a list of <code>{"id", "ok", "result" or "error"}</code> <b>in the same order as calls</b>. Errors: <code>"timeout"</code> on timeout, <code>"unknown tool"</code> for a missing name, otherwise <code>"&lt;Type&gt;: &lt;msg&gt;"</code>. One failure must not affect the others.</li>
+</ul>
+<p>The tests use fake tools that <code>await asyncio.sleep(...)</code> and a counter that records the highest number running at once.</p>
+ <textarea class="ed" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Code editor for exercise b4">import asyncio
+
+async def run_parallel(calls, tools, timeout=1.0, max_concurrency=3):
+    raise NotImplementedError
+
+# ---------- tests: leave these below, press Run ----------
+import asyncio, time
+running = {&quot;now&quot;: 0, &quot;peak&quot;: 0}
+async def weather(city, delay=0.05):
+    running[&quot;now&quot;] += 1; running[&quot;peak&quot;] = max(running[&quot;peak&quot;], running[&quot;now&quot;])
+    try:
+        await asyncio.sleep(delay)
+        if city == &quot;Atlantis&quot;:
+            raise LookupError(&quot;no such city&quot;)
+        return f&quot;{city}: 30C&quot;
+    finally:
+        running[&quot;now&quot;] -= 1
+tools = {&quot;weather&quot;: weather}
+
+async def main():
+    calls = [{&quot;id&quot;: f&quot;c{i}&quot;, &quot;name&quot;: &quot;weather&quot;, &quot;args&quot;: {&quot;city&quot;: c}} for i, c in enumerate([&quot;Chennai&quot;, &quot;Pune&quot;, &quot;Delhi&quot;, &quot;Goa&quot;, &quot;Kochi&quot;, &quot;Agra&quot;])]
+    t = time.perf_counter()
+    res = await run_parallel(calls, tools, timeout=1.0, max_concurrency=3)
+    took = time.perf_counter() - t
+    assert [r[&quot;id&quot;] for r in res] == [c[&quot;id&quot;] for c in calls]
+    assert all(r[&quot;ok&quot;] for r in res) and res[1][&quot;result&quot;] == &quot;Pune: 30C&quot;
+    assert running[&quot;peak&quot;] == 3, running
+    assert took &lt; 0.25, took   # 2 waves of 0.05 s, not 6 x 0.05 s sequentially
+    running[&quot;peak&quot;] = 0
+    mixed = [{&quot;id&quot;: &quot;a&quot;, &quot;name&quot;: &quot;weather&quot;, &quot;args&quot;: {&quot;city&quot;: &quot;Chennai&quot;}},
+             {&quot;id&quot;: &quot;b&quot;, &quot;name&quot;: &quot;weather&quot;, &quot;args&quot;: {&quot;city&quot;: &quot;Slowtown&quot;, &quot;delay&quot;: 0.5}},
+             {&quot;id&quot;: &quot;c&quot;, &quot;name&quot;: &quot;weather&quot;, &quot;args&quot;: {&quot;city&quot;: &quot;Atlantis&quot;}},
+             {&quot;id&quot;: &quot;d&quot;, &quot;name&quot;: &quot;nope&quot;, &quot;args&quot;: {}}]
+    res = await run_parallel(mixed, tools, timeout=0.1)
+    assert res[0] == {&quot;id&quot;: &quot;a&quot;, &quot;ok&quot;: True, &quot;result&quot;: &quot;Chennai: 30C&quot;}, res[0]
+    assert res[1] == {&quot;id&quot;: &quot;b&quot;, &quot;ok&quot;: False, &quot;error&quot;: &quot;timeout&quot;}, res[1]
+    assert res[2] == {&quot;id&quot;: &quot;c&quot;, &quot;ok&quot;: False, &quot;error&quot;: &quot;LookupError: no such city&quot;}, res[2]
+    assert res[3] == {&quot;id&quot;: &quot;d&quot;, &quot;ok&quot;: False, &quot;error&quot;: &quot;unknown tool&quot;}
+    print(f&quot;6 calls in {took:.3f}s with peak concurrency 3&quot;)
+    print(res)
+
+asyncio.run(main())
+print(&quot;✅ b4 passed&quot;)
+</textarea>
+ <div class="btns"><button class="btn pri run">Run tests</button><button class="btn reset">Reset</button><button class="btn copy" data-l="Copy code">Copy code</button><span class="status" aria-live="polite"></span></div>
+ <pre class="out" aria-live="polite"></pre>
+ <details><summary>Show solution (try for 20 minutes first)</summary>
+  <div class="btns"><button class="btn copysol" data-l="Copy solution">Copy solution</button></div>
+  <pre class="sol"><code>import asyncio
+
+async def run_parallel(calls, tools, timeout=1.0, max_concurrency=3):
+    sem = asyncio.Semaphore(max_concurrency)
+    async def one(c):
+        fn = tools.get(c[&quot;name&quot;])
+        if fn is None:
+            return {&quot;id&quot;: c[&quot;id&quot;], &quot;ok&quot;: False, &quot;error&quot;: &quot;unknown tool&quot;}
+        async with sem:
+            try:
+                r = await asyncio.wait_for(fn(**c[&quot;args&quot;]), timeout)
+                return {&quot;id&quot;: c[&quot;id&quot;], &quot;ok&quot;: True, &quot;result&quot;: r}
+            except asyncio.TimeoutError:
+                return {&quot;id&quot;: c[&quot;id&quot;], &quot;ok&quot;: False, &quot;error&quot;: &quot;timeout&quot;}
+            except Exception as e:
+                return {&quot;id&quot;: c[&quot;id&quot;], &quot;ok&quot;: False, &quot;error&quot;: f&quot;{type(e).__name__}: {e}&quot;}
+    return await asyncio.gather(*(one(c) for c in calls))</code></pre>
+ </details>
+</div>
+ 
+<div class="lab" data-id="b5">
+ <h4>Exercise b5 · Retry with backoff, jitter, Retry-After and a circuit breaker <span class="tag boss">BOSS</span> <span class="mins">about 60 min</span></h4>
+ <p>Write a retry helper you could drop in front of any model or tool call. To keep it testable, time and randomness are injected.</p>
+<p><code>class TransientError(Exception)</code> with optional <code>retry_after</code> (seconds) and <code>class PermanentError(Exception)</code>.</p>
+<p><code>call_with_retry(fn, max_attempts=4, base=0.5, cap=8.0, sleep=time.sleep, rand=random.random)</code>:</p>
+<ul>
+<li>Call <code>fn()</code>. On success return its value.</li>
+<li>On <code>PermanentError</code>: re-raise immediately (no retry).</li>
+<li>On <code>TransientError</code>: if attempts are used up, re-raise it. Otherwise wait <code>delay = rand() * min(cap, base * 2**k)</code> where k = 0 for the first retry, 1 for the second, …, and if the error has <code>retry_after</code>, use <code>max(delay, retry_after)</code>. Call <code>sleep(delay)</code>, then try again.</li>
+<li>Any other exception: re-raise immediately (unknown errors are bugs, not blips).</li>
+</ul>
+<p>Then <code>class CircuitBreaker(threshold=3, cooldown=30.0, clock=time.monotonic)</code> with <code>call(fn)</code>: after <code>threshold</code> consecutive failures (any exception) the circuit <b>opens</b>: calls raise <code>CircuitOpen</code> immediately without calling fn, until <code>cooldown</code> seconds pass. Then one trial call is allowed (<b>half-open</b>): success closes the circuit and resets the count; failure opens it again for another cooldown. Expose <code>state</code> as <code>"closed"</code>, <code>"open"</code> or <code>"half_open"</code>.</p>
+ <textarea class="ed" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Code editor for exercise b5">import time, random
+
+class TransientError(Exception):
+    def __init__(self, msg=&quot;&quot;, retry_after=None):
+        super().__init__(msg); self.retry_after = retry_after
+
+class PermanentError(Exception):
+    pass
+
+class CircuitOpen(Exception):
+    pass
+
+def call_with_retry(fn, max_attempts=4, base=0.5, cap=8.0, sleep=time.sleep, rand=random.random):
+    raise NotImplementedError
+
+class CircuitBreaker:
+    def __init__(self, threshold=3, cooldown=30.0, clock=time.monotonic):
+        raise NotImplementedError
+
+# ---------- tests: leave these below, press Run ----------
+slept = []
+def flaky(plan):
+    it = iter(plan)
+    def fn():
+        x = next(it)
+        if isinstance(x, Exception):
+            raise x
+        return x
+    return fn
+r = call_with_retry(flaky([TransientError(&quot;429&quot;), TransientError(&quot;503&quot;), &quot;ok&quot;]), sleep=slept.append, rand=lambda: 1.0)
+assert r == &quot;ok&quot; and slept == [0.5, 1.0], slept
+slept.clear()
+r = call_with_retry(flaky([TransientError(&quot;429&quot;, retry_after=3), &quot;ok&quot;]), sleep=slept.append, rand=lambda: 0.1)
+assert slept == [3], slept
+slept.clear()
+try:
+    call_with_retry(flaky([TransientError(&quot;a&quot;)] * 4), sleep=slept.append, rand=lambda: 1.0)
+    raise AssertionError(&quot;should re-raise after 4 attempts&quot;)
+except TransientError:
+    assert slept == [0.5, 1.0, 2.0], slept
+slept.clear()
+try:
+    call_with_retry(flaky([PermanentError(&quot;400 bad date&quot;)]), sleep=slept.append)
+    raise AssertionError(&quot;should raise&quot;)
+except PermanentError:
+    assert slept == []
+slept.clear()
+call_with_retry(flaky([TransientError()] * 6 + [&quot;ok&quot;]), max_attempts=7, base=1, cap=8, sleep=slept.append, rand=lambda: 1.0)
+assert slept == [1, 2, 4, 8, 8, 8], slept
+try:
+    call_with_retry(flaky([KeyError(&quot;bug&quot;)]), sleep=slept.append); raise AssertionError
+except KeyError:
+    pass
+
+now = [0.0]
+cb = CircuitBreaker(threshold=3, cooldown=30, clock=lambda: now[0])
+calls = []
+def bad():
+    calls.append(1); raise TransientError(&quot;down&quot;)
+for _ in range(3):
+    try: cb.call(bad)
+    except TransientError: pass
+assert cb.state == &quot;open&quot; and len(calls) == 3
+try:
+    cb.call(bad); raise AssertionError(&quot;should be open&quot;)
+except CircuitOpen:
+    assert len(calls) == 3
+now[0] = 31
+assert cb.state == &quot;half_open&quot;
+try: cb.call(bad)
+except TransientError: pass
+assert cb.state == &quot;open&quot; and len(calls) == 4
+now[0] = 62
+assert cb.call(lambda: &quot;healthy&quot;) == &quot;healthy&quot; and cb.state == &quot;closed&quot;
+try: cb.call(bad)
+except TransientError: pass
+assert cb.state == &quot;closed&quot;, &quot;one failure after recovery must not reopen it&quot;
+print(&quot;backoff waits:&quot;, [1, 2, 4, 8, 8, 8], &quot;| breaker states ok&quot;)
+print(&quot;✅ b5 passed&quot;)
+</textarea>
+ <div class="btns"><button class="btn pri run">Run tests</button><button class="btn reset">Reset</button><button class="btn copy" data-l="Copy code">Copy code</button><span class="status" aria-live="polite"></span></div>
+ <pre class="out" aria-live="polite"></pre>
+ <details><summary>Show solution (try for 20 minutes first)</summary>
+  <div class="btns"><button class="btn copysol" data-l="Copy solution">Copy solution</button></div>
+  <pre class="sol"><code>import time, random
+
+class TransientError(Exception):
+    def __init__(self, msg=&quot;&quot;, retry_after=None):
+        super().__init__(msg); self.retry_after = retry_after
+
+class PermanentError(Exception):
+    pass
+
+class CircuitOpen(Exception):
+    pass
+
+def call_with_retry(fn, max_attempts=4, base=0.5, cap=8.0, sleep=time.sleep, rand=random.random):
+    for attempt in range(max_attempts):
+        try:
+            return fn()
+        except TransientError as e:
+            if attempt == max_attempts - 1:
+                raise
+            delay = rand() * min(cap, base * 2 ** attempt)
+            if e.retry_after is not None:
+                delay = max(delay, e.retry_after)
+            sleep(delay)
+
+class CircuitBreaker:
+    def __init__(self, threshold=3, cooldown=30.0, clock=time.monotonic):
+        self.threshold, self.cooldown, self.clock = threshold, cooldown, clock
+        self.failures, self.opened_at = 0, None
+
+    @property
+    def state(self):
+        if self.opened_at is None:
+            return &quot;closed&quot;
+        return &quot;half_open&quot; if self.clock() - self.opened_at &gt;= self.cooldown else &quot;open&quot;
+
+    def call(self, fn):
+        st = self.state
+        if st == &quot;open&quot;:
+            raise CircuitOpen(&quot;circuit open: dependency is failing, not calling it&quot;)
+        try:
+            out = fn()
+        except Exception:
+            if st == &quot;half_open&quot;:
+                self.opened_at = self.clock()
+            else:
+                self.failures += 1
+                if self.failures &gt;= self.threshold:
+                    self.opened_at = self.clock()
+            raise
+        self.failures, self.opened_at = 0, None
+        return out</code></pre>
+ </details>
+</div>
+ <h3>Homework (with your OpenAI key)</h3>
+ <ol>
+  <li>Use your <code>tool_spec</code> (b1) to generate specs for <code>get_weather(city: str, unit: Literal["c","f"]="c")</code> and <code>search_web(query: str, k: int = 3)</code>, and call gpt-4o-mini with "Compare the weather in Chennai and Pune". Print the raw reply: did it ask for two calls in one message?</li>
+  <li>Run both with your async runner (b4), send the results back, print the final answer and the token usage.</li>
+  <li>Fire the six Jailbreak payloads through your dispatcher with the b3 model and log each <code>ValidationError.errors()</code> as JSON.</li>
+ </ol>
+ <div class="foot">git commit -m "agentic ch02: tool spec generator, safe dispatcher, Pydantic-hardened pay tool, async runner, retry with backoff"</div>
+ <div class="chnav"><a class="btn" href="/agentic-ai/ch01/">← What an agent really is</a><a class="btn pri" href="/agentic-ai/ch03/">Next: The agent loop →</a></div>
+</div></section>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const KEYPREFIX = "agentic-ch02-";
+/* ---------- hero: tool-call wire inspector ---------- */
+{
+  const J = o => JSON.stringify(o, null, 2);
+  const tool = {type: "function", function: {name: "get_weather", description: "Current weather for a city. Use for any weather question.",
+    parameters: {type: "object", properties: {city: {type: "string"}, unit: {type: "string", enum: ["c", "f"]}}, required: ["city"], additionalProperties: false}}};
+  function steps(par){
+    const user = par ? "Compare the weather in Chennai and Pune." : "What's the weather in Chennai?";
+    const calls = par
+      ? [{id: "call_A1", type: "function", function: {name: "get_weather", arguments: "{\"city\":\"Chennai\",\"unit\":\"c\"}"}},
+         {id: "call_B2", type: "function", function: {name: "get_weather", arguments: "{\"city\":\"Pune\",\"unit\":\"c\"}"}}]
+      : [{id: "call_A1", type: "function", function: {name: "get_weather", arguments: "{\"city\":\"Chennai\",\"unit\":\"c\"}"}}];
+    const results = par
+      ? [{role: "tool", tool_call_id: "call_A1", content: "{\"temp_c\":31,\"sky\":\"humid, cloudy\"}"},
+         {role: "tool", tool_call_id: "call_B2", content: "{\"temp_c\":24,\"sky\":\"clear\"}"}]
+      : [{role: "tool", tool_call_id: "call_A1", content: "{\"temp_c\":31,\"sky\":\"humid, cloudy\"}"}];
+    const final = par ? "Chennai is 31°C and humid; Pune is cooler at 24°C with clear skies." : "It's 31°C and humid with clouds in Chennai right now.";
+    return [
+      {who: "your app → model", t: "1 · Request: messages + tool definitions", j: {model: "gpt-4o-mini", messages: [{role: "system", content: "You are a helpful assistant."}, {role: "user", content: user}], tools: [tool]},
+       n: "The tool definition travels with every request and counts as input tokens. The model has never seen your Python code, only this JSON."},
+      {who: "model → your app", t: "2 · Response: a request, not an answer", j: {choices: [{finish_reason: "tool_calls", message: {role: "assistant", content: null, tool_calls: calls}}], usage: {prompt_tokens: 92, completion_tokens: par ? 46 : 23}},
+       n: "content is null. arguments is a STRING containing JSON, so you must json.loads it and validate it (Section 5). " + (par ? "Two calls in one reply: run them concurrently with asyncio.gather (Section 7)." : "")},
+      {who: "your code", t: "3 · Your code validates and runs the tool", j: par ? {validated: [{city: "Chennai", unit: "c"}, {city: "Pune", unit: "c"}], ran: "await asyncio.gather(get_weather(**a), get_weather(**b))", wall_time: "max(0.42 s, 0.38 s) = 0.42 s"} : {validated: {city: "Chennai", unit: "c"}, ran: "get_weather(city='Chennai', unit='c')", wall_time: "0.42 s"},
+       n: "The model never executes anything. Your dispatcher looks the name up in an allow-list dict, validates with Pydantic, runs it with a timeout and turns any error into a readable result."},
+      {who: "your app → model", t: "4 · Second request: history + tool results", j: {messages: [{role: "system", content: "…"}, {role: "user", content: user}, {role: "assistant", content: null, tool_calls: calls.map(c => ({id: c.id, "…": "…"}))}, ...results], tools: ["(sent again)"]},
+       n: "Append the assistant message exactly as received, then one role:\"tool\" message per call with the matching tool_call_id. A missing or mismatched id is an API error."},
+      {who: "model → your app", t: "5 · Final answer", j: {choices: [{finish_reason: "stop", message: {role: "assistant", content: final}}], usage: {prompt_tokens: par ? 171 : 131, completion_tokens: par ? 21 : 15}},
+       n: "finish_reason \"stop\" means it's done. If it had asked for another tool, you'd loop back to step 3. That loop is the agent of Chapter 3."}
+    ];
+  }
+  let i = 0;
+  function draw(){
+    const S = steps($("wPar").checked);
+    i = Math.max(0, Math.min(i, S.length - 1));
+    $("wList").innerHTML = S.map((s, k) => `<div class="${k === i ? "now" : k < i ? "done" : ""}">${esc(s.t)}<br><small>${esc(s.who)}</small></div>`).join("");
+    $("wTitle").textContent = S[i].t + " (" + S[i].who + ")";
+    $("wJson").textContent = J(S[i].j);
+    $("wNote").textContent = S[i].n;
+    $("wBack").disabled = i === 0; $("wNext").disabled = i === S.length - 1;
+  }
+  $("wNext").addEventListener("click", () => { i++; draw(); });
+  $("wBack").addEventListener("click", () => { i--; draw(); });
+  $("wPar").addEventListener("change", draw);
+  draw();
+}
+
+/* ---------- exercises: editor + Pyodide runner ---------- */
+const store = {
+  get(k){ try { return localStorage.getItem(k); } catch { return null; } },
+  set(k, v){ try { localStorage.setItem(k, v); } catch {} },
+  del(k){ try { localStorage.removeItem(k); } catch {} }
+};
+let pyPromise = null;
+function loadPy(){
+  if (!pyPromise) pyPromise = new Promise((res, rej) => {
+    const base = "https://cdn.jsdelivr.net/pyodide/v0.26.4/full/";
+    const s = document.createElement("script");
+    s.src = base + "pyodide.js";
+    s.onload = () => loadPyodide({ indexURL: base }).then(res, rej);
+    s.onerror = () => rej(new Error("Could not download Python. Run the code on your machine instead (copy it into a .py file)."));
+    document.head.appendChild(s);
+  }).catch(e => { pyPromise = null; throw e; });
+  return pyPromise;
+}
+let busy = false;
+async function runLab(lab){
+  if (busy) return;
+  const ed = lab.querySelector(".ed"), out = lab.querySelector(".out"), st = lab.querySelector(".status");
+  busy = true; out.className = "out show"; out.textContent = "";
+  st.textContent = pyPromise ? "running…" : "loading Python (about 10 MB, first time only)…";
+  let text = "", images = [];
+  let figs = lab.querySelector(".figs");
+  if (!figs) { figs = document.createElement("div"); figs.className = "figs"; out.after(figs); }
+  figs.innerHTML = "";
+  try {
+    const py = await loadPy();
+    st.textContent = "running…";
+    await new Promise(r => setTimeout(r, 20));
+    py.setStdout({ batched: s => { text += s + "\n"; } });
+    py.setStderr({ batched: s => { text += s + "\n"; } });
+    let code = ed.value;
+    const usesAsync = /asyncio\.run\(/.test(code);
+    if (usesAsync) code = code.replace(/^asyncio\.run\(/gm, "await (");
+    if (/^\s*(from|import)\s+(numpy|pandas|pydantic|matplotlib|scipy)/m.test(code)) { st.textContent = "loading libraries (first time only)…"; await py.loadPackagesFromImports(code); st.textContent = "running…"; }
+    py.runPython("import warnings; warnings.filterwarnings('ignore', category=DeprecationWarning)");
+    const ns = py.globals.get("dict")();
+    py.runPython(`import os, sys
+os.environ.setdefault("MPLBACKEND", "Agg")
+if "matplotlib.pyplot" in sys.modules:
+    sys.modules["matplotlib.pyplot"].close("all")
+__images__ = []
+def show(fig):
+    import io, base64
+    buf = io.BytesIO()
+    fig.savefig(buf, format="png", dpi=100)
+    __images__.append(base64.b64encode(buf.getvalue()).decode())
+`, { globals: ns });
+    try {
+      if (usesAsync) await py.runPythonAsync(code, { globals: ns }); else py.runPython(code, { globals: ns });
+      out.classList.add(text.includes("✅") ? "ok" : "show");
+    } catch (e) {
+      const lines = String(e.message).split("\n").filter(l => !l.includes("/lib/python3") || l.includes("<exec>"));
+      const tb = lines.filter(l => !/_pyodide|pyodide\/|^\s+\^+$|\.run\(globals|coroutine = eval/.test(l)).slice(-14).join("\n");
+      text += "\n" + tb.replace(/File "<exec>"/g, "your code");
+      out.classList.add("err");
+    } finally {
+      const im = ns.get("__images__");
+      if (im) { images = im.toJs(); im.destroy(); }
+      ns.destroy();
+    }
+    st.textContent = out.classList.contains("err") ? "not yet: read the last line of the error" : (text.includes("✅") ? "passed" : "ran");
+  } catch (e) {
+    text = e.message; st.textContent = ""; out.classList.add("err");
+  }
+  out.textContent = text.trim() || "(no output)";
+  for (const b64 of images) { const img = new Image(); img.src = "data:image/png;base64," + b64; img.alt = "Figure drawn by your code"; figs.appendChild(img); }
+  busy = false;
+}
+async function copyText(btn, txt){
+  try { await navigator.clipboard.writeText(txt); btn.textContent = "Copied"; }
+  catch { btn.textContent = "Select and copy manually"; }
+  setTimeout(() => btn.textContent = btn.dataset.l, 1500);
+}
+for (const lab of document.querySelectorAll(".lab[data-id]")) {
+  const id = lab.dataset.id, ed = lab.querySelector(".ed"), key = KEYPREFIX + id;
+  const orig = ed.value;
+  const saved = store.get(key); if (saved) ed.value = saved;
+  const fit = () => { ed.style.height = "auto"; ed.style.height = Math.min(ed.scrollHeight + 4, 640) + "px"; };
+  fit();
+  ed.addEventListener("input", () => { store.set(key, ed.value); fit(); });
+  ed.addEventListener("keydown", e => {
+    if (e.key === "Tab" && !e.shiftKey) { e.preventDefault(); ed.setRangeText("    ", ed.selectionStart, ed.selectionEnd, "end"); store.set(key, ed.value); }
+    if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); runLab(lab); }
+  });
+  lab.querySelector(".run").addEventListener("click", () => runLab(lab));
+  lab.querySelector(".reset").addEventListener("click", () => { ed.value = orig; store.del(key); fit(); lab.querySelector(".out").className = "out"; lab.querySelector(".status").textContent = ""; });
+  const cb = lab.querySelector(".copy"); cb.addEventListener("click", () => copyText(cb, ed.value));
+  const sb = lab.querySelector(".copysol"); sb.addEventListener("click", () => copyText(sb, lab.querySelector(".sol code").textContent));
+}
+
+}
+</script>
+<script src="/assets/site.js" defer></script>
+</body></html>

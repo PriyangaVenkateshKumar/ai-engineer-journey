@@ -1,0 +1,345 @@
+### EX b1 | core | STFT shapes: frames per second and the time–frequency trade | 25
+### PROMPT
+<p>A spectrogram slides a window of <code>win</code> samples along the audio, moving <code>hop</code> samples each time, and takes an FFT of each window.</p>
+<ol>
+<li><code>n_frames(n_samples, win, hop, center=False)</code>: without centering, 1 + (n_samples − win) // hop (0 if the audio is shorter than one window). With <code>center=True</code> (what librosa and Whisper do: pad win//2 on both sides) it's 1 + n_samples // hop.</li>
+<li><code>ms_to_samples(ms, sr)</code> as an int.</li>
+<li><code>resolution(sr, win_ms, hop_ms)</code>: return a dict with <code>freq_hz</code> (bin spacing sr ÷ win samples, rounded to 1), <code>time_ms</code> (the hop) and <code>frames_per_s</code> (sr ÷ hop samples, rounded to 1).</li>
+<li><code>stft_mag(x, win, hop)</code>: Hann-windowed magnitude spectrogram with NumPy: frames without centering, multiply each by <code>np.hanning(win)</code>, take <code>np.abs(np.fft.rfft(...))</code>. Return shape (win//2 + 1, n_frames): frequency rows, time columns.</li>
+</ol>
+### STARTER
+import numpy as np
+
+def n_frames(n_samples, win, hop, center=False):
+    return 0
+
+def ms_to_samples(ms, sr):
+    return 0
+
+def resolution(sr, win_ms, hop_ms):
+    return {}
+
+def stft_mag(x, win, hop):
+    return np.zeros((1, 1))
+### SOLUTION
+import numpy as np
+
+def n_frames(n_samples, win, hop, center=False):
+    if center:
+        return 1 + n_samples // hop
+    return 0 if n_samples < win else 1 + (n_samples - win) // hop
+
+def ms_to_samples(ms, sr):
+    return int(round(ms * sr / 1000))
+
+def resolution(sr, win_ms, hop_ms):
+    w, h = ms_to_samples(win_ms, sr), ms_to_samples(hop_ms, sr)
+    return {"freq_hz": round(sr / w, 1), "time_ms": hop_ms, "frames_per_s": round(sr / h, 1)}
+
+def stft_mag(x, win, hop):
+    n = n_frames(len(x), win, hop)
+    w = np.hanning(win)
+    cols = [np.abs(np.fft.rfft(x[i * hop:i * hop + win] * w)) for i in range(n)]
+    return np.stack(cols, axis=1)
+### TESTS
+sr = 16000
+assert ms_to_samples(25, sr) == 400 and ms_to_samples(10, sr) == 160
+r = resolution(sr, 25, 10)
+assert r == {"freq_hz": 40.0, "time_ms": 10, "frames_per_s": 100.0}, r
+assert resolution(sr, 5, 10)["freq_hz"] == 200.0, "a 5 ms window: 200 Hz bins, blurry in frequency"
+assert n_frames(16000, 400, 160) == 98 and n_frames(16000, 400, 160, center=True) == 101
+assert n_frames(30 * sr, 400, 160, center=True) == 3001, "30 s Whisper window: ~3000 columns (Whisper trims to exactly 3000)"
+assert n_frames(100, 400, 160) == 0
+t = np.arange(sr) / sr
+x = np.sin(2 * np.pi * 1000 * t)
+S = stft_mag(x, 400, 160)
+assert S.shape == (201, 98), S.shape
+assert int(np.argmax(S[:, 50])) == 25, "1000 Hz ÷ 40 Hz per bin = bin 25"
+print("25/10 ms at 16 kHz:", r, "| spectrogram shape", S.shape)
+print("✅ b1 passed")
+
+### EX b2 | core | The mel scale and a log-mel filterbank | 40
+### PROMPT
+<p>People hear 100 → 200 Hz as a big jump and 7,100 → 7,200 Hz as almost nothing. The mel scale squashes high frequencies the same way: <code>mel(f) = 2595 · log10(1 + f / 700)</code>.</p>
+<ol>
+<li><code>hz_to_mel(f)</code> and <code>mel_to_hz(m)</code> (the inverse: 700 · (10<sup>m/2595</sup> − 1)). Work on floats or NumPy arrays.</li>
+<li><code>mel_centers(n_mels, fmin, fmax)</code>: n_mels + 2 points evenly spaced in mel between hz_to_mel(fmin) and hz_to_mel(fmax), converted back to Hz. Return a NumPy array.</li>
+<li><code>filterbank(n_mels, n_fft, sr, fmin, fmax)</code>: a (n_mels, n_fft//2 + 1) matrix of triangles. For band m with edges (left, centre, right) = (c[m], c[m+1], c[m+2]) from mel_centers, the weight at FFT-bin frequency f is the rise (f − left) / (centre − left) between left and centre, the fall (right − f) / (right − centre) between centre and right, and 0 elsewhere.</li>
+<li><code>log_mel(S, fb)</code>: <code>np.log10(np.maximum(fb @ S**2, 1e-10))</code>, the "power → mel → log" step.</li>
+</ol>
+### STARTER
+import numpy as np
+
+def hz_to_mel(f):
+    return f
+
+def mel_to_hz(m):
+    return m
+
+def mel_centers(n_mels, fmin, fmax):
+    return np.linspace(fmin, fmax, n_mels + 2)
+
+def filterbank(n_mels, n_fft, sr, fmin, fmax):
+    return np.zeros((n_mels, n_fft // 2 + 1))
+
+def log_mel(S, fb):
+    return fb @ S
+### SOLUTION
+import numpy as np
+
+def hz_to_mel(f):
+    return 2595 * np.log10(1 + np.asarray(f, dtype=float) / 700)
+
+def mel_to_hz(m):
+    return 700 * (10 ** (np.asarray(m, dtype=float) / 2595) - 1)
+
+def mel_centers(n_mels, fmin, fmax):
+    return mel_to_hz(np.linspace(hz_to_mel(fmin), hz_to_mel(fmax), n_mels + 2))
+
+def filterbank(n_mels, n_fft, sr, fmin, fmax):
+    c = mel_centers(n_mels, fmin, fmax)
+    freqs = np.fft.rfftfreq(n_fft, 1 / sr)
+    fb = np.zeros((n_mels, len(freqs)))
+    for m in range(n_mels):
+        l, ce, r = c[m], c[m + 1], c[m + 2]
+        up = (freqs - l) / (ce - l)
+        down = (r - freqs) / (r - ce)
+        fb[m] = np.maximum(0, np.minimum(up, down))
+    return fb
+
+def log_mel(S, fb):
+    return np.log10(np.maximum(fb @ S ** 2, 1e-10))
+### TESTS
+assert abs(float(hz_to_mel(1000)) - 1000.0) < 0.1, "1000 Hz ≈ 1000 mel by design"
+assert abs(float(mel_to_hz(hz_to_mel(4321.0))) - 4321.0) < 1e-6
+low = float(hz_to_mel(200) - hz_to_mel(100)); high = float(hz_to_mel(7200) - hz_to_mel(7100))
+assert low > 5 * high, (low, high)
+c = mel_centers(80, 0, 8000)
+assert len(c) == 82 and abs(c[0]) < 1e-9 and abs(c[-1] - 8000) < 1e-6
+assert (c[2] - c[1]) < 30 and (c[-1] - c[-2]) > 150, "bands are narrow at the bottom, wide at the top"
+fb = filterbank(80, 400, 16000, 0, 8000)
+assert fb.shape == (80, 201) and float(fb.max()) <= 1.0 + 1e-9 and float(fb.min()) >= 0
+assert all(fb[m].sum() > 0 for m in range(10, 80)), "every band above the lowest few has bins"
+S = np.zeros((201, 3)); S[25, :] = 1.0        # all energy at 1000 Hz
+L = log_mel(S, fb)
+assert L.shape == (80, 3)
+top = int(np.argmax(L[:, 0]))
+assert abs(float(c[top + 1]) - 1000) < 60, (top, c[top + 1])
+print("80 mel bands, 0–8 kHz: first band width", round(c[2] - c[0]), "Hz, last", round(c[-1] - c[-3]), "Hz")
+print("✅ b2 passed")
+
+### EX b3 | core | Word error rate, done properly | 40
+### PROMPT
+<p>ASR is scored with <b>WER</b> = (substitutions + deletions + insertions) ÷ number of reference words, computed <b>after normalisation</b> so you measure recognition, not formatting.</p>
+<ol>
+<li><code>normalize(text)</code>: lowercase, replace every character that isn't a letter, digit, apostrophe or space with a space, collapse whitespace, strip.</li>
+<li><code>align(ref, hyp)</code>: ref and hyp are word lists. Use the edit-distance table (Levenshtein over words) and return <code>(S, D, I)</code> for a minimum-cost alignment. On ties, prefer a substitution/match, then a deletion, then an insertion when tracing back.</li>
+<li><code>wer(ref_text, hyp_text, norm=True)</code>: (S + D + I) ÷ len(ref words), rounded to 3. If <code>norm</code> is False, just split on spaces.</li>
+<li><code>corpus_wer(pairs)</code>: total errors ÷ total reference words across all pairs (normalised), rounded to 3. Not the average of per-sentence WERs: long sentences should count more.</li>
+</ol>
+### STARTER
+def normalize(text):
+    return text
+
+def align(ref, hyp):
+    return (0, 0, 0)
+
+def wer(ref_text, hyp_text, norm=True):
+    return 0.0
+
+def corpus_wer(pairs):
+    return 0.0
+### SOLUTION
+import re
+
+def normalize(text):
+    t = re.sub(r"[^a-z0-9' ]", " ", text.lower())
+    return " ".join(t.split())
+
+def align(ref, hyp):
+    n, m = len(ref), len(hyp)
+    d = [[0] * (m + 1) for _ in range(n + 1)]
+    for i in range(n + 1): d[i][0] = i
+    for j in range(m + 1): d[0][j] = j
+    for i in range(1, n + 1):
+        for j in range(1, m + 1):
+            c = 0 if ref[i - 1] == hyp[j - 1] else 1
+            d[i][j] = min(d[i - 1][j - 1] + c, d[i - 1][j] + 1, d[i][j - 1] + 1)
+    S = D = I = 0
+    i, j = n, m
+    while i > 0 or j > 0:
+        if i > 0 and j > 0 and d[i][j] == d[i - 1][j - 1] + (0 if ref[i - 1] == hyp[j - 1] else 1):
+            S += ref[i - 1] != hyp[j - 1]; i -= 1; j -= 1
+        elif i > 0 and d[i][j] == d[i - 1][j] + 1:
+            D += 1; i -= 1
+        else:
+            I += 1; j -= 1
+    return (S, D, I)
+
+def _words(t, norm):
+    return (normalize(t) if norm else t).split()
+
+def wer(ref_text, hyp_text, norm=True):
+    r, h = _words(ref_text, norm), _words(hyp_text, norm)
+    return round(sum(align(r, h)) / len(r), 3)
+
+def corpus_wer(pairs):
+    err = tot = 0
+    for r, h in pairs:
+        rw, hw = _words(r, True), _words(h, True)
+        err += sum(align(rw, hw)); tot += len(rw)
+    return round(err / tot, 3)
+### TESTS
+assert normalize("Hello, World!  It's   2 PM.") == "hello world it's 2 pm"
+assert align("the cat sat on the mat".split(), "the cat sat on the mat".split()) == (0, 0, 0)
+assert align("a b c d".split(), "a x c d e".split()) == (1, 0, 1)
+assert align("a b c d".split(), "a d".split()) == (0, 2, 0)
+ref = "please transfer five hundred dollars to my savings account today now ok"
+hyp = "please transfer fifty hundred dollars to savings account today now ok yes"
+assert align(normalize(ref).split(), normalize(hyp).split()) == (1, 1, 1)
+assert wer(ref, hyp) == round(3 / 12, 3)
+assert wer("Thank you.", "thank you") == 0.0 and wer("Thank you.", "thank you", norm=False) == 1.0, "raw WER punishes formatting"
+assert wer("hi", "oh hi there friend") == 3.0, "insertions can push WER above 100%"
+pairs = [("one two three four five six seven eight nine ten", "one two three four five six seven eight nine ten"),
+         ("hello there", "yellow chair")]
+assert corpus_wer(pairs) == round(2 / 12, 3), "corpus WER 0.167, while the average of sentence WERs would be 0.5"
+print("example WER:", wer(ref, hyp), "| corpus:", corpus_wer(pairs))
+print("✅ b3 passed")
+
+### EX b4 | stretch | Long audio: 30-second chunks with stride, then stitch | 40
+### PROMPT
+<p>Whisper only sees 30 seconds at a time. The Hugging Face pipeline uses <code>chunk_length_s=30, stride_length_s=5</code>: chunks overlap by 5 s on each side so a word on a seam is seen whole by a neighbour, then the overlap is de-duplicated.</p>
+<ol>
+<li><code>chunk_plan(duration, chunk=30.0, stride=5.0)</code>: windows <code>(start, end)</code>. Each new window starts <code>chunk − 2·stride</code> seconds after the previous one (20 s for the defaults); stop once a window reaches the end; clip the last end to <code>duration</code>. Round times to 2. A clip shorter than one chunk gives one window.</li>
+<li><code>keep_range(plan, i)</code>: the part of window i whose words we trust: drop the first <code>stride</code> seconds unless it's the first window and the last <code>stride</code> seconds unless it's the last. Return <code>(keep_start, keep_end)</code>.</li>
+<li><code>stitch(plan, chunk_words)</code>: <code>chunk_words[i]</code> is a list of <code>(word, start, end)</code> with times <b>relative to window i</b>. Convert to absolute time, keep a word only if its midpoint lies inside window i's keep range, and return the words in time order as one string.</li>
+</ol>
+### STARTER
+def chunk_plan(duration, chunk=30.0, stride=5.0):
+    return [(0.0, duration)]
+
+def keep_range(plan, i):
+    return plan[i]
+
+def stitch(plan, chunk_words):
+    return ""
+### SOLUTION
+def chunk_plan(duration, chunk=30.0, stride=5.0):
+    step = chunk - 2 * stride
+    plan, s = [], 0.0
+    while True:
+        e = min(s + chunk, duration)
+        plan.append((round(s, 2), round(e, 2)))
+        if e >= duration:
+            return plan
+        s += step
+
+def keep_range(plan, i, stride=5.0):
+    s, e = plan[i]
+    ks = s if i == 0 else s + stride
+    ke = e if i == len(plan) - 1 else e - stride
+    return (ks, ke)
+
+def stitch(plan, chunk_words):
+    out = []
+    for i, words in enumerate(chunk_words):
+        ks, ke = keep_range(plan, i)
+        off = plan[i][0]
+        for w, a, b in words:
+            mid = off + (a + b) / 2
+            if ks <= mid < ke or (i == len(plan) - 1 and mid == ke):
+                out.append((off + a, w))
+    return " ".join(w for _, w in sorted(out))
+### TESTS
+assert chunk_plan(12.0) == [(0.0, 12.0)]
+p = chunk_plan(70.0)
+assert p == [(0.0, 30.0), (20.0, 50.0), (40.0, 70.0)], p
+assert chunk_plan(300.0)[-1] == (280.0, 300.0) and len(chunk_plan(300.0)) == 15, "starts 0, 20, ... 280: 15 windows for a 5-minute podcast"
+assert keep_range(p, 0) == (0.0, 25.0) and keep_range(p, 1) == (25.0, 45.0) and keep_range(p, 2) == (45.0, 70.0)
+# a sentence spoken across the seams; each window transcribes what it hears (times relative to the window)
+truth = [("we", 22.0, 22.4), ("ship", 24.6, 25.4), ("the", 25.5, 25.7), ("refund", 29.6, 30.4), ("today", 44.8, 45.6)]
+def heard(win):
+    s, e = win
+    return [(w, a - s, b - s) for w, a, b in truth if a >= s and b <= e]
+cw = [heard(w) for w in p]
+assert [w for w, _, _ in cw[0]] == ["we", "ship", "the"], "the first window can't hear 'refund' whole: it crosses the 30 s cut"
+assert stitch(p, cw) == "we ship the refund today", stitch(p, cw)
+print(p, "->", stitch(p, cw))
+print("✅ b4 passed")
+
+### EX b5 | boss | Stop Whisper hallucinating on silence | 45
+### PROMPT
+<p>Fed silence or music, Whisper confidently writes "Thank you." or "Thanks for watching!", and can loop the same phrase. The fixes, in order of impact: run VAD first; drop segments with a high <code>no_speech_prob</code>; drop segments whose text compresses too well (repetition loops); and don't let a bad segment condition the next. Implement the gate.</p>
+<ol>
+<li><code>compression_ratio(text)</code>: len(text bytes) ÷ len(zlib-compressed bytes), rounded to 2. Loops compress extremely well. (Whisper's default threshold is 2.4.)</li>
+<li><code>speech_regions(probs, frame_s, thr, min_speech_s, min_gap_s)</code>: <code>probs</code> are per-frame VAD speech probabilities (like Silero's). Frames ≥ thr are speech. Merge speech runs separated by a gap shorter than <code>min_gap_s</code>, drop regions shorter than <code>min_speech_s</code>, return <code>[(start, end)]</code> rounded to 2.</li>
+<li><code>keep_segment(seg, regions, no_speech_thr=0.6, cr_thr=2.4, min_overlap=0.5)</code>: <code>seg</code> is a dict with <code>start, end, text, no_speech_prob</code>. Keep it only if: no_speech_prob ≤ no_speech_thr, compression_ratio(text) ≤ cr_thr, and at least <code>min_overlap</code> of its duration overlaps VAD speech regions.</li>
+<li><code>clean_transcript(segments, regions)</code>: join the kept segments' stripped texts with a space.</li>
+</ol>
+### STARTER
+import zlib
+
+def compression_ratio(text):
+    return 1.0
+
+def speech_regions(probs, frame_s, thr, min_speech_s, min_gap_s):
+    return []
+
+def keep_segment(seg, regions, no_speech_thr=0.6, cr_thr=2.4, min_overlap=0.5):
+    return True
+
+def clean_transcript(segments, regions):
+    return " ".join(s["text"].strip() for s in segments)
+### SOLUTION
+import zlib
+
+def compression_ratio(text):
+    b = text.encode("utf-8")
+    return round(len(b) / len(zlib.compress(b)), 2)
+
+def speech_regions(probs, frame_s, thr, min_speech_s, min_gap_s):
+    runs, start = [], None
+    for i, p in enumerate(list(probs) + [0.0]):
+        if p >= thr and start is None:
+            start = i
+        elif p < thr and start is not None:
+            runs.append([start * frame_s, i * frame_s]); start = None
+    merged = []
+    for r in runs:
+        if merged and r[0] - merged[-1][1] < min_gap_s:
+            merged[-1][1] = r[1]
+        else:
+            merged.append(r)
+    return [(round(a, 2), round(b, 2)) for a, b in merged if b - a >= min_speech_s]
+
+def _overlap(a, b, regions):
+    return sum(max(0.0, min(b, e) - max(a, s)) for s, e in regions)
+
+def keep_segment(seg, regions, no_speech_thr=0.6, cr_thr=2.4, min_overlap=0.5):
+    dur = seg["end"] - seg["start"]
+    if seg["no_speech_prob"] > no_speech_thr:
+        return False
+    if compression_ratio(seg["text"]) > cr_thr:
+        return False
+    return dur > 0 and _overlap(seg["start"], seg["end"], regions) / dur >= min_overlap
+
+def clean_transcript(segments, regions):
+    return " ".join(s["text"].strip() for s in segments if keep_segment(s, regions))
+### TESTS
+assert compression_ratio("Your refund for order 4417 was approved this morning.") < 1.6
+loop = "I'm sorry. " * 20
+assert compression_ratio(loop) > 2.4, compression_ratio(loop)
+probs = [0.05] * 50 + [0.9] * 120 + [0.2] * 10 + [0.8] * 80 + [0.1] * 100 + [0.95] * 5 + [0.02] * 50
+regs = speech_regions(probs, 0.02, 0.5, 0.25, 0.3)
+assert regs == [(1.0, 5.2)], regs
+segs = [
+  {"start": 0.0, "end": 0.9, "text": " Thank you.", "no_speech_prob": 0.82},
+  {"start": 1.0, "end": 3.2, "text": " Hi, I'm calling about my refund.", "no_speech_prob": 0.04},
+  {"start": 3.2, "end": 5.2, "text": " Order 4417, placed last week.", "no_speech_prob": 0.07},
+  {"start": 5.4, "end": 7.0, "text": " Thanks for watching!", "no_speech_prob": 0.31},
+  {"start": 7.0, "end": 9.0, "text": loop, "no_speech_prob": 0.2},
+]
+assert [keep_segment(s, regs) for s in segs] == [False, True, True, False, False]
+assert clean_transcript(segs, regs) == "Hi, I'm calling about my refund. Order 4417, placed last week."
+print(regs, "->", clean_transcript(segs, regs))
+print("✅ b5 passed")

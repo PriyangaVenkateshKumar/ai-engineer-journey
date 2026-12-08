@@ -1,0 +1,1730 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Python for AI · Module 6</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday learning, calm and exact; a workbook you can't finish in one sitting
+   IDEA a ball rolling downhill on a map of the loss: every formula is a picture you can drag
+   PICTURE a gradient-descent valley, draggable vectors, a matrix bending a grid, a secant turning into a tangent, a graph lighting up backwards
+   COLOUR white ground, black ink, concrete planes, safety yellow for the "you are here" accents
+   TYPE Hanken Grotesk 500/700, JetBrains Mono for code
+   LAYOUT title, hero stepper full width, sticky part links, parts as alternating bands; phone stacks everything */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#1a1a19);--ink:light-dark(#141414,#ecebe6);--mut:light-dark(#5b5b57,#a9a8a1);--pl:light-dark(#d8d8d4,#2c2c2a);--pl2:light-dark(#efefec,#232321);--y:#ffe600;--yi:#141414;--ok:light-dark(#1e7a3c,#6ad08a);--bad:light-dark(#b3261e,#ff8a80);--line:light-dark(#c9c9c4,#3a3a37);--blue:light-dark(#1d4ed8,#8ab4ff)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Hanken Grotesk",system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(28px,4vw,56px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1100px;margin:0 auto}
+.alt{background:var(--pl2)}
+h1{font-size:clamp(34px,5vw,50px);line-height:1.05;letter-spacing:-.02em;margin:.1em 0 .2em;font-weight:700;text-wrap:balance}
+h2{font-size:clamp(24px,3vw,30px);line-height:1.15;letter-spacing:-.01em;margin:0 0 .5em;font-weight:700}
+h3{font-size:19px;margin:1.4em 0 .3em}
+p{margin:.5em 0;max-width:75ch}
+.meta{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;color:var(--mut);font-size:15px}
+code,pre,.mono{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:14px}
+pre{overflow-x:auto;background:var(--pl2);border:1px solid var(--line);border-radius:6px;padding:14px;line-height:1.5;margin:10px 0}
+.alt pre{background:var(--bg)}
+:not(pre)>code{background:var(--pl);padding:1px 5px;border-radius:3px;font-size:.9em;overflow-wrap:anywhere}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(320px,100%),1fr));gap:18px 36px}
+.jb{border-left:4px solid var(--y);background:var(--pl2);padding:10px 14px;margin:12px 0;border-radius:0 6px 6px 0}
+.alt .jb{background:var(--bg)}
+.trap{border-left:4px solid var(--bad);background:var(--pl2);padding:10px 14px;margin:12px 0;border-radius:0 6px 6px 0}
+.alt .trap{background:var(--bg)}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:700}
+td code{white-space:nowrap}
+a{color:inherit;text-decoration-thickness:1px;text-underline-offset:3px}
+ol,ul{padding-left:1.3em}li{margin:.3em 0}
+details{border:1px solid var(--line);border-radius:6px;padding:10px 14px;margin:8px 0;background:var(--bg)}
+summary{cursor:pointer;font-weight:500}
+.why{color:var(--mut);font-size:15px}
+.links{display:flex;flex-wrap:wrap;gap:10px;margin:14px 0}
+.links a{display:inline-block;padding:8px 14px;border:1px solid var(--ink);border-radius:6px;text-decoration:none;font-weight:500;min-height:44px;line-height:26px}
+.tocwrap{background:var(--bg);border-bottom:1px solid var(--line)}
+.toc{display:flex;gap:8px;overflow-x:auto;padding:8px max(5vw,16px)}.toc a{flex:none;padding:6px 12px;border:1px solid var(--line);border-radius:16px;text-decoration:none;font-size:14px}
+@media(min-width:900px){.tocwrap{position:sticky;top:0;z-index:5}}
+.tag{display:inline-block;font-size:12px;font-weight:700;padding:2px 8px;border-radius:10px;margin-left:6px;vertical-align:middle}
+.core{background:#141414;color:#ffe600}.stretch{background:#ffe600;color:#141414}.boss{background:#b3261e;color:#fff}
+:root[data-theme=dark] .core,.x{outline:1px solid #555}
+.lab{border:2px solid var(--ink);border-radius:8px;padding:14px 16px;margin:18px 0;background:var(--bg)}
+.lab h4{margin:0 0 6px;font-size:17px}
+.lab .mins{color:var(--mut);font-size:14px;font-weight:400}
+.ed{width:100%;min-height:220px;font:14px/1.5 "JetBrains Mono",monospace;padding:12px;border:1px solid var(--line);border-radius:6px;background:var(--pl2);color:var(--ink);tab-size:4;resize:vertical;white-space:pre;overflow:auto}
+.btns{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
+.btn{font:500 15px "Hanken Grotesk",sans-serif;padding:8px 14px;border:1px solid var(--ink);border-radius:6px;background:var(--bg);color:var(--ink);cursor:pointer;min-height:44px}
+.btn.pri{background:var(--ink);color:var(--bg)}
+.btn:focus-visible,.ed:focus-visible,a:focus-visible{outline:3px solid var(--y);outline-offset:2px}
+.out{margin:6px 0 0;min-height:0;white-space:pre-wrap;display:none}
+.out.show{display:block}.out.ok{border-color:var(--ok)}.out.err{border-color:var(--bad)}
+.fig{position:relative;border:1px solid var(--line);border-radius:8px;background:var(--bg);margin:14px 0;overflow:hidden}
+.alt .fig{background:var(--bg)}
+.fig svg{display:block;width:100%;height:auto}
+.fig svg text{font-family:"Hanken Grotesk",system-ui,sans-serif;fill:var(--ink)}
+.fig svg .mono{font-family:"JetBrains Mono",monospace}
+.cap{padding:8px 14px;border-top:1px solid var(--line);font-size:15px;color:var(--mut)}
+.stepper{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);gap:0}
+@media(max-width:700px){.stepper{grid-template-columns:1fr}}
+.codecol{padding:14px;border-right:1px solid var(--line);font:14px/1.9 "JetBrains Mono",monospace}
+.codecol div{padding:0 8px;border-radius:4px}
+.codecol div.now{background:var(--y);color:var(--yi)}
+.codecol div.done{color:var(--mut)}
+.ruler{display:flex;flex-wrap:wrap;gap:4px;margin:10px 0}
+.cell{width:44px;text-align:center;border:1px solid var(--line);border-radius:6px;padding:4px 0;font:14px "JetBrains Mono",monospace}
+.cell b{display:block;font-size:20px;line-height:1.4}
+.cell small{display:block;color:var(--mut);font-size:12px}
+.cell.on{background:var(--y);color:var(--yi);border-color:var(--yi)}
+.cell.on small{color:var(--yi)}
+.ctl{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin:10px 0}
+label{font-weight:500;display:block;margin-bottom:4px;font-size:15px}
+input[type=text]{width:100%;font:16px "JetBrains Mono",monospace;padding:10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink)}
+input[type=range]{width:100%;accent-color:var(--ink);height:28px}
+.res{font:18px "JetBrains Mono",monospace;padding:10px 14px;background:var(--ink);color:var(--bg);border-radius:6px;overflow-wrap:anywhere}
+.pace{display:grid;gap:6px;margin:14px 0}
+.pace div{display:grid;grid-template-columns:minmax(0,13em) minmax(0,1fr) 5.5em;gap:10px;align-items:center;font-size:15px}
+.pace i{display:block;height:14px;background:var(--ink);border-radius:3px}
+.pace i.s{background:var(--y);border:1px solid var(--yi)}
+.pace span:last-child{text-align:right;white-space:nowrap;color:var(--mut)}
+@media(max-width:600px){.pace div{grid-template-columns:minmax(0,1fr) 4.5em}.pace div i{grid-column:1/-1;grid-row:2}table{font-size:13px}th,td{padding:6px 4px}}
+.cmp{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.cmp pre{margin:0}
+.cmp h5{margin:0 0 4px;font-size:14px;color:var(--mut)}
+@media(max-width:600px){.cmp{grid-template-columns:1fr}}
+.c1{color:#c2410c}.c2{color:var(--blue)}.c3{color:#15803d}.c4{color:#9333ea}
+:root[data-theme=dark] .c1{color:#fb923c}:root[data-theme=dark] .c3{color:#4ade80}:root[data-theme=dark] .c4{color:#c084fc}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .c1{color:#fb923c}:root:not([data-theme=light]) .c3{color:#4ade80}:root:not([data-theme=light]) .c4{color:#c084fc}}
+.anat{font:clamp(15px,2.6vw,22px)/1.6 "JetBrains Mono",monospace;padding:16px;overflow-x:auto;white-space:nowrap}
+.pipe{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:10px 0}
+.stage{border:1px solid var(--line);border-radius:8px;padding:10px;min-height:96px;background:var(--pl2)}
+.stage b{display:block;font-size:14px}
+.stage .slot{font:13px "JetBrains Mono",monospace;margin-top:8px;min-height:22px;padding:2px 6px;border-radius:4px;transition:background .2s}
+.stage .slot.hot{background:var(--y);color:var(--yi)}
+.memrow{display:grid;grid-template-columns:8em minmax(0,1fr) 6em;gap:10px;align-items:center;font-size:15px;margin:4px 0}
+.memrow i{display:block;height:16px;border-radius:3px;background:var(--ink);transition:width .3s}
+.memrow span:last-child{text-align:right;white-space:nowrap}
+@media(max-width:600px){.pipe{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+.foot{font-family:"JetBrains Mono",monospace;font-size:15px;background:var(--ink);color:var(--bg);padding:12px 14px;border-radius:6px;overflow-wrap:anywhere}
+.status{font-size:14px;color:var(--mut);margin-left:4px;align-self:center}
+select.sel{width:100%;font:16px "Hanken Grotesk",sans-serif;padding:10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);min-height:44px}
+.gantt{display:grid;gap:6px;margin:12px 0}
+.grow{display:grid;grid-template-columns:4.5em minmax(0,1fr);gap:8px;align-items:center;font:13px "JetBrains Mono",monospace}
+.gtrack{position:relative;height:22px;background:var(--pl2);border-radius:4px}
+.gbar{position:absolute;top:2px;bottom:2px;background:var(--ink);border-radius:3px;transition:left .4s,width .4s}
+.gbar.q{background:transparent;border:1px dashed var(--mut)}
+.nums{display:grid;grid-template-columns:repeat(auto-fit,minmax(10em,1fr));gap:10px}
+.nums div{border:1px solid var(--line);border-radius:6px;padding:8px 12px}
+.nums b{display:block;font-size:clamp(22px,3vw,30px);line-height:1.1;white-space:nowrap}
+.nums span{color:var(--mut);font-size:14px}
+
+.bcrow{display:flex;flex-wrap:wrap;gap:18px;align-items:center;margin:14px 0}
+.bgrid{display:grid;gap:3px}
+.bgrid i{width:26px;height:26px;border-radius:4px;background:var(--ink);display:block}
+.bgrid i.v{background:transparent;border:2px dashed var(--mut)}
+.bgrid i.r{background:var(--y);border:1px solid var(--yi)}
+.bop{font:700 22px "JetBrains Mono",monospace}
+.blab{font:13px "JetBrains Mono",monospace;color:var(--mut);text-align:center;margin-top:4px}
+.axisdemo{padding:14px;display:flex;flex-wrap:wrap;gap:24px;align-items:center;font:15px "JetBrains Mono",monospace}
+.axisdemo table{width:auto;border-collapse:separate;border-spacing:4px}
+.axisdemo td{border:1px solid var(--line);border-radius:4px;text-align:center;min-width:36px;padding:6px}
+.axisdemo td.hl{background:var(--y);color:var(--yi)}
+.bars{display:grid;gap:5px;margin-top:12px}
+.bar{display:grid;grid-template-columns:7em minmax(0,1fr) 4.5em;gap:8px;align-items:center;font-size:15px}
+.bar i{display:block;height:18px;background:var(--ink);border-radius:3px;transition:width .2s}
+.bar.off i{background:var(--pl)}.bar.off{color:var(--mut)}
+.bar span:last-child{text-align:right;font-family:"JetBrains Mono",monospace;font-size:13px}
+.attgrid{display:grid;grid-template-columns:5.5em repeat(6,minmax(0,1fr));gap:3px;font-size:13px;max-width:560px}
+.attgrid div{aspect-ratio:1/1;border-radius:3px;display:flex;align-items:center;justify-content:center;font:11px "JetBrains Mono",monospace}
+.attgrid .lab2{aspect-ratio:auto;justify-content:flex-start;font:13px "Hanken Grotesk",sans-serif}
+.attgrid .top{aspect-ratio:auto;font:12px "Hanken Grotesk",sans-serif;overflow:hidden}
+
+.sac{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1.3fr) minmax(0,1fr);gap:12px;margin-top:12px}
+@media(max-width:700px){.sac{grid-template-columns:1fr}}
+.sac h5{margin:0 0 6px;font-size:14px;color:var(--mut)}
+.sac .col{border:1px solid var(--line);border-radius:8px;padding:8px;min-height:120px;background:var(--bg)}
+.rowc{display:grid;grid-template-columns:3em 1fr 4.5em;gap:6px;font:13px "JetBrains Mono",monospace;padding:3px 6px;border-radius:4px;margin:2px 0;transition:opacity .3s}
+.rowc span:last-child{text-align:right}
+.k-luna{background:color-mix(in srgb,var(--y) 70%,transparent)}.k-pro{background:color-mix(in srgb,var(--blue) 25%,transparent)}.k-mini{background:color-mix(in srgb,var(--ok) 25%,transparent)}
+.grp{border:1px dashed var(--line);border-radius:6px;padding:4px;margin:6px 0}
+.dim{opacity:.25}
+.jt table{font:13px "JetBrains Mono",monospace}.jt td,.jt th{padding:4px 8px}
+.jt tr.keep td{background:color-mix(in srgb,var(--y) 55%,transparent)}
+.jt td.na{color:var(--mut)}
+
+.fig svg .pb{fill:var(--ink);opacity:.75}
+.fig svg .mb{fill:var(--y);stroke:var(--yi);stroke-width:.5}
+.fig svg .pick{stroke:var(--bad);stroke-width:2}
+.fig svg .mu,.fig svg .truth{stroke:var(--bad);stroke-width:2}
+.fig svg .grid{stroke:var(--line);stroke-width:1}
+.fig svg .ciOk{stroke:var(--ink);stroke-width:2.2}.fig svg .ciBad{stroke:var(--bad);stroke-width:3}
+.fig svg .dotOk{fill:var(--ink)}.fig svg .dotBad{fill:var(--bad)}
+.rd{font-size:15px;padding:10px 14px;border-top:1px solid var(--line)}
+.bygrid{display:grid;grid-template-columns:repeat(40,1fr);gap:2px;padding:12px 14px}
+.bygrid i{display:block;aspect-ratio:1/1;border-radius:1px}
+.tp{background:var(--y);outline:1px solid var(--yi)}.fn{background:transparent;outline:2px solid var(--yi);outline-offset:-2px}
+.fp{background:var(--bad)}.tn{background:var(--pl)}
+:root[data-theme=dark] .fn{outline-color:var(--y)}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .fn{outline-color:var(--y)}}
+.kf{display:inline-block;width:12px;height:12px;vertical-align:-1px;border-radius:2px}
+.chips{display:flex;flex-wrap:wrap;gap:4px;padding:12px 14px 0}
+.chip{font:13px "JetBrains Mono",monospace;padding:3px 7px;border-radius:12px;border:1px solid var(--line)}
+.chip.A{background:var(--pl2)}.chip.B{background:var(--y);color:var(--yi);border-color:var(--yi)}
+.figs img{display:block;max-width:100%;height:auto;margin:8px 0;border:1px solid var(--line);border-radius:6px;background:#fff}
+.anat2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0}
+@media(max-width:700px){.anat2{grid-template-columns:1fr}}
+
+.fig svg .lvl{fill:none;stroke:var(--line);stroke-width:1.2}
+.fig svg .minpt{fill:var(--ok)}
+.fig svg .gdpath{fill:none;stroke:var(--bad);stroke-width:2}
+.fig svg .ball{fill:var(--y);stroke:var(--yi);stroke-width:2}
+.fig svg .startpt{fill:var(--ink)}
+.fig svg .grid0{stroke:var(--pl);stroke-width:1}
+.fig svg .tgrid{stroke:var(--blue);stroke-width:1;opacity:.45}
+.fig svg .usq{fill:color-mix(in srgb,var(--y) 60%,transparent);stroke:var(--yi);stroke-width:1}
+.fig svg .vu{stroke:#c2410c;stroke-width:3}.fig svg .vv{stroke:var(--blue);stroke-width:3}
+.fig svg .fu{fill:#c2410c}.fig svg .fv{fill:var(--blue)}
+.fig svg .hdl{fill:transparent;stroke:var(--mut);stroke-dasharray:3 3;cursor:grab;touch-action:none}
+.fig svg .proj{stroke:var(--ink);stroke-width:6;opacity:.5}.fig svg .projl{stroke:var(--mut);stroke-dasharray:4 4}
+.fig svg .curve{fill:none;stroke:var(--ink);stroke-width:2.5}
+.fig svg .tang{stroke:var(--ok);stroke-width:2.5}.fig svg .sec{stroke:var(--bad);stroke-width:2;stroke-dasharray:6 4}
+#gdSvg,#vecSvg{cursor:crosshair;touch-action:none}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0;align-items:start}
+@media(max-width:700px){.two{grid-template-columns:1fr}}
+.two .side{padding:14px;font-size:15px;border-left:1px solid var(--line)}
+@media(max-width:700px){.two .side{border-left:0;border-top:1px solid var(--line)}}
+.mut{color:var(--mut)}.cu{color:#c2410c;font-weight:700}.cv{color:var(--blue);font-weight:700}
+.pres{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.pres .btn{min-height:40px;padding:6px 10px}
+#cgSvg .nd rect{fill:var(--pl2);stroke:var(--ink);stroke-width:1.5}
+#cgSvg .nd.now rect{fill:var(--y);stroke:var(--yi)}
+#cgSvg .nd.now text{fill:var(--yi)}
+#cgSvg .gr{fill:var(--bad);font-weight:700}
+#cgSvg .hid{opacity:.12}
+#cgSvg .gr.hid{opacity:0}
+#cgSvg .edge{stroke:var(--mut);stroke-width:1.5;fill:none}
+</style>
+</head>
+<body>
+<section class="band">
+ <div class="wrap">
+  <div class="meta"><span>Python for AI · Module 6 of 6</span><span>about 24 hours if you do everything · core path about 9 hours</span><span>14 tested exercises, runnable in this page</span></div>
+  <h1>Maths for ML: vectors, matrices, slopes and the ball that rolls downhill</h1>
+  <p>Every model you'll use in this plan, from embeddings to GPT, is built from four ideas: <b>vectors</b> (lists of numbers that mean something), <b>matrices</b> (tables of numbers that transform vectors), <b>derivatives</b> (slopes that say which way is downhill) and <b>gradient descent</b> (take a small step downhill, repeat a million times). You'll build each one by hand in Python, check it with numbers, and end by training a real neural network with nothing but NumPy. No maths background assumed: every formula comes with a picture you can drag and a worked example with every number shown.</p>
+  <div class="fig" aria-label="Gradient descent on a loss valley">
+   <div style="padding:14px 14px 0">
+    <div class="ctl" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr))">
+     <div><label for="gdOpt">Optimizer</label><select id="gdOpt" class="sel"><option value="gd">gradient descent</option><option value="mom">momentum (β = 0.9)</option><option value="adam">Adam</option></select></div>
+     <div><label for="gdLr">Learning rate: <span id="gdLrv"></span></label><input type="range" id="gdLr" min="1" max="200" value="30"></div>
+     <div><label for="gdK">Valley steepness: <span id="gdKv"></span></label><input type="range" id="gdK" min="1" max="50" value="20"></div>
+     <div><label>&nbsp;</label><button class="btn pri" id="gdPlay" style="width:100%">Roll the ball</button></div>
+    </div>
+   </div>
+   <svg id="gdSvg" viewBox="0 0 660 330" role="img" aria-label="Contour lines of a valley-shaped loss with the optimizer's path"></svg>
+   <div class="rd" id="gdRead"></div>
+   <div class="cap">A map of a loss function seen from above: each oval is a contour line (same loss all around it), the green dot is the minimum. Training a model is rolling the yellow ball to the green dot. <b>Click anywhere</b> to drop the ball there. Try: learning rate 0.03 (smooth), then 0.09 (zig-zag across the valley), then 0.11 (explodes: above 2 ÷ steepness). Then switch to momentum and Adam at a safe rate and count the steps. (Adam here uses 10× the slider value, because its steps don't grow with the slope.) You'll build all three in Parts 5 and 6.</div>
+  </div>
+  <div class="links"><a href="/python-ai/module5/">← Module 5: Charts, statistics and probability</a></div>
+  <h3>By the end you can</h3>
+  <ol>
+   <li>Explain embeddings, cosine similarity and projections with arrows, and code them by hand and with NumPy.</li>
+   <li>Read any matrix as "where the axes go", multiply matrices by hand, predict result shapes and count the flops (the cost of a forward pass).</li>
+   <li>Compute derivatives numerically and by rule, and use the chain rule to backpropagate through a neuron by hand.</li>
+   <li>Build a small autograd engine (the heart of PyTorch) in about 80 lines.</li>
+   <li>Train linear regression, logistic regression and a softmax classifier with gradient descent, and know why scaling, learning rates, momentum and Adam matter.</li>
+   <li>Train a 2-layer neural network from scratch, check its gradients numerically and draw its decision regions.</li>
+  </ol>
+  <h3>Pacing (everything)</h3>
+  <div class="pace" id="pace"></div>
+  <p class="why">Black = reading, yellow = exercises. The first Run downloads Python and NumPy into the page (about 15 MB, then cached; charts add matplotlib). On your machine: <code>py -m pip install numpy matplotlib</code>.</p>
+ </div>
+</section>
+<div class="tocwrap"><div class="toc">
+ <a href="#p1">1 Vectors</a><a href="#p2">2 Matrices</a><a href="#p3">3 Derivatives</a><a href="#p4">4 Backprop</a><a href="#p5">5 Descent</a><a href="#p6">6 Classifiers</a><a href="#cap">Capstone</a><a href="#videos">Videos</a><a href="#interview">Interview</a><a href="#quiz">Quiz</a>
+</div></div>
+
+<!-- ================= PART 1 ================= -->
+<section class="band alt" id="p1"><div class="wrap">
+ <h2>Part 1 · Vectors: what an embedding really is</h2>
+ <p>A <b>vector</b> is just a list of numbers, like a C# <code>double[] { 3, 1 }</code> (in Python, <code>[3, 1]</code> or a NumPy array). The trick is to also see it as an <b>arrow</b> from the origin: go 3 steps right and 1 step up. With 2 numbers you can draw it; an embedding from an API has 1,536 or 3,072 numbers, so you can't draw it, but every rule you learn on 2D arrows works exactly the same way in 3,072 dimensions. Each number is a coordinate along one "direction of meaning" the model learned. Texts about refunds point one way, texts about shipping point another.</p>
+ <div class="fig" aria-label="Two draggable vectors with dot product and cosine">
+  <div class="two">
+   <svg id="vecSvg" viewBox="0 0 360 300" role="img" aria-label="Two arrows u and v on a grid, draggable"></svg>
+   <div class="side">
+    <div id="vecRead" style="font:14px/1.7 'JetBrains Mono',monospace"></div>
+    <div class="pres"><button class="btn" id="vecSame">same direction</button><button class="btn" id="vecPerp">perpendicular</button><button class="btn" id="vecOpp">opposite</button></div>
+   </div>
+  </div>
+  <div class="cap">Drag the arrow tips (the dashed circles). Same direction: cosine 1 even when the lengths differ. Perpendicular: dot 0, cosine 0, "unrelated". Opposite: cosine −1. The thick grey segment is the projection of u onto v.</div>
+ </div>
+ <h3>The four operations, with numbers</h3>
+ <div class="scroll"><table>
+  <tr><th>Operation</th><th>Rule</th><th>Example with u = [3, 1], v = [1, 2]</th><th>Means</th></tr>
+  <tr><td>Add</td><td>add coordinate by coordinate</td><td>[3 + 1, 1 + 2] = [4, 3]</td><td>walk u, then walk v</td></tr>
+  <tr><td>Scale</td><td>multiply every coordinate</td><td>2u = [6, 2]</td><td>same direction, twice as long</td></tr>
+  <tr><td>Dot product</td><td>u·v = Σ uᵢvᵢ</td><td>3×1 + 1×2 = 5</td><td>"how much they point the same way" × lengths</td></tr>
+  <tr><td>Length (norm)</td><td>‖u‖ = √(u·u)</td><td>√(9 + 1) = √10 = 3.162</td><td>Pythagoras, in any number of dimensions</td></tr>
+ </table></div>
+ <p><b>Cosine similarity</b> divides the dot by both lengths, leaving only the angle: cos = u·v ÷ (‖u‖‖v‖) = 5 ÷ (3.162 × 2.236) = 5 ÷ 7.071 = <b>0.707</b>, which is cos 45°. It ranges from −1 (opposite) through 0 (perpendicular, unrelated) to 1 (same direction).</p>
+ <p><b>Production trick.</b> If you divide every embedding by its own length once (normalise to length 1), then cosine = plain dot product, because both lengths are 1. That's why vector databases ask whether your vectors are normalised, and why OpenAI's embeddings come pre-normalised: search becomes one matrix multiply, <code>scores = E @ q</code>, for a million documents at once.</p>
+ <p><b>Projection</b> is the shadow of u on the line through v: (u·v ÷ v·v)·v. With the numbers above: 5 ÷ 5 = 1, so the shadow is exactly [1, 2]. Subtracting the shadow leaves the part of u that has nothing to do with v: [3, 1] − [1, 2] = [2, −1], and indeed [2, −1]·[1, 2] = 2 − 2 = 0. You'll use this to remove an unwanted direction from embeddings (m2).</p>
+ <div class="jb"><b>Jargon buster</b> <b>Vector</b>: list of numbers / arrow. <b>Dimension</b>: how many numbers. <b>Norm</b>: length. <b>Unit vector</b>: length 1. <b>Orthogonal</b>: perpendicular, dot = 0. <b>Projection</b>: the component of one vector along another.</div>
+ 
+<div class="lab" data-id="m1">
+ <h4>Exercise m1 · Vectors by hand: dot, length, cosine, search <span class="tag core">CORE</span> <span class="mins">about 30 min</span></h4>
+ <p>An embedding is a list of numbers, a <b>vector</b>. Search over embeddings is three operations you'll now write by hand in plain Python (no NumPy): <code>dot(u, v)</code> = Σ u<sub>i</sub>·v<sub>i</sub> (raise <code>ValueError</code> if lengths differ: silently zipping vectors of different sizes is a real production bug when you swap embedding models), <code>norm(u)</code> = √(u·u), <code>cosine(u, v)</code> = u·v ÷ (‖u‖·‖v‖) (return 0.0 if either is all zeros), and <code>top_k(query, docs, k)</code> where <code>docs</code> is a dict name → vector: return the k best <code>(name, score)</code> pairs by cosine, score rounded to 4, highest first, ties broken by name.</p>
+<p>Worked example: u = [3, 4], v = [4, 3]. u·v = 12 + 12 = 24. ‖u‖ = √(9 + 16) = 5, ‖v‖ = 5. cosine = 24/25 = 0.96 (angle ≈ 16°). Double v to [8, 6]: the dot doubles to 48 but the cosine stays 0.96. Cosine ignores length and compares only direction, which is why it's the default for embeddings.</p>
+ <textarea class="ed" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Code editor for exercise m1">import math
+
+def dot(u, v):
+    raise NotImplementedError
+
+def norm(u):
+    raise NotImplementedError
+
+def cosine(u, v):
+    raise NotImplementedError
+
+def top_k(query, docs, k):
+    raise NotImplementedError
+
+# ---------- tests: leave these below, press Run ----------
+import numpy as np
+assert dot([3, 4], [4, 3]) == 24 and norm([3, 4]) == 5.0
+assert abs(cosine([3, 4], [4, 3]) - 0.96) &lt; 1e-12 and abs(cosine([3, 4], [8, 6]) - 0.96) &lt; 1e-12
+assert cosine([0, 0], [1, 2]) == 0.0
+try:
+    dot([1, 2, 3], [1, 2])
+    raise AssertionError(&quot;should raise ValueError&quot;)
+except ValueError:
+    pass
+rng = np.random.default_rng(0)
+u, v = rng.normal(size=8), rng.normal(size=8)
+assert abs(cosine(list(u), list(v)) - u @ v / (np.linalg.norm(u) * np.linalg.norm(v))) &lt; 1e-12
+docs = {&quot;refund policy&quot;: [0.9, 0.1, 0.0], &quot;shipping times&quot;: [0.1, 0.9, 0.1], &quot;returns form&quot;: [0.8, 0.2, 0.1], &quot;careers&quot;: [0.0, 0.1, 0.9]}
+assert [n for n, _ in top_k([1, 0.1, 0], docs, 2)] == [&quot;refund policy&quot;, &quot;returns form&quot;], top_k([1, 0.1, 0], docs, 2)
+print(top_k([1, 0.1, 0], docs, 3))
+print(&quot;✅ m1 passed&quot;)
+</textarea>
+ <div class="btns"><button class="btn pri run">Run tests</button><button class="btn reset">Reset</button><button class="btn copy" data-l="Copy code">Copy code</button><span class="status" aria-live="polite"></span></div>
+ <pre class="out" aria-live="polite"></pre>
+ <details><summary>Show solution (try for 20 minutes first)</summary>
+  <div class="btns"><button class="btn copysol" data-l="Copy solution">Copy solution</button></div>
+  <pre class="sol"><code>import math
+
+def dot(u, v):
+    if len(u) != len(v):
+        raise ValueError(f&quot;length mismatch: {len(u)} vs {len(v)}&quot;)
+    return sum(a * b for a, b in zip(u, v))
+
+def norm(u):
+    return math.sqrt(dot(u, u))
+
+def cosine(u, v):
+    nu, nv = norm(u), norm(v)
+    if nu == 0 or nv == 0:
+        return 0.0
+    return dot(u, v) / (nu * nv)
+
+def top_k(query, docs, k):
+    scored = [(name, round(cosine(query, vec), 4)) for name, vec in docs.items()]
+    scored.sort(key=lambda t: (-t[1], t[0]))
+    return scored[:k]
+</code></pre>
+ </details>
+</div>
+ 
+<div class="lab" data-id="m2">
+ <h4>Exercise m2 · Projections: remove a direction from embeddings <span class="tag stretch">STRETCH</span> <span class="mins">about 35 min</span></h4>
+ <p>The <b>projection</b> of u onto a direction d is the "shadow" u casts along d: proj = (u·d / d·d)·d. Subtract it and what's left is perpendicular to d. That's how you remove an unwanted signal from embeddings (a "language" direction that makes English docs cluster away from Tamil ones, or a bias direction), and it's the core step of Gram–Schmidt and PCA.</p>
+<p>Write with NumPy: <code>project(u, d)</code> → the projection vector; <code>remove_direction(E, d)</code> → a new matrix where every row of E (n × k) has its component along d removed, <b>vectorised</b>: normalise d to unit length d̂, compute all the row coefficients at once with <code>E @ d̂</code> (shape (n,)), then subtract <code>coeffs[:, None] * d̂</code> (broadcasting from Module 3). Don't modify E in place.</p>
+<p>Worked example: u = [2, 3], d = [1, 0]. u·d = 2, d·d = 1, proj = 2·[1, 0] = [2, 0]. u − proj = [0, 3], which is perpendicular to d (dot = 0). With d = [1, 1]: u·d = 5, d·d = 2, proj = 2.5·[1, 1] = [2.5, 2.5], remainder [−0.5, 0.5].</p>
+ <textarea class="ed" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Code editor for exercise m2">import numpy as np
+
+def project(u, d):
+    raise NotImplementedError
+
+def remove_direction(E, d):
+    raise NotImplementedError
+
+# ---------- tests: leave these below, press Run ----------
+import numpy as np
+assert np.allclose(project([2, 3], [1, 0]), [2, 0]) and np.allclose(project([2, 3], [1, 1]), [2.5, 2.5])
+rng = np.random.default_rng(1)
+lang = rng.normal(size=16)
+base = rng.normal(size=(50, 16))
+tamil = base[:25] + 3 * lang / np.linalg.norm(lang)
+english = base[25:]
+E = np.vstack([tamil, english])
+E0 = E.copy()
+C = remove_direction(E, lang)
+assert np.allclose(E, E0), &quot;don&#x27;t modify E in place&quot;
+assert C.shape == E.shape and np.allclose(C @ lang, 0, atol=1e-9)
+gap_before = np.linalg.norm(E[:25].mean(0) - E[25:].mean(0))
+gap_after = np.linalg.norm(C[:25].mean(0) - C[25:].mean(0))
+assert gap_after &lt; gap_before / 2, (gap_before, gap_after)
+print(f&quot;distance between language clusters: {gap_before:.2f} → {gap_after:.2f}&quot;)
+print(&quot;✅ m2 passed&quot;)
+</textarea>
+ <div class="btns"><button class="btn pri run">Run tests</button><button class="btn reset">Reset</button><button class="btn copy" data-l="Copy code">Copy code</button><span class="status" aria-live="polite"></span></div>
+ <pre class="out" aria-live="polite"></pre>
+ <details><summary>Show solution (try for 20 minutes first)</summary>
+  <div class="btns"><button class="btn copysol" data-l="Copy solution">Copy solution</button></div>
+  <pre class="sol"><code>import numpy as np
+
+def project(u, d):
+    u, d = np.asarray(u, float), np.asarray(d, float)
+    return (u @ d) / (d @ d) * d
+
+def remove_direction(E, d):
+    E = np.asarray(E, float)
+    d = np.asarray(d, float)
+    dh = d / np.linalg.norm(d)
+    return E - (E @ dh)[:, None] * dh
+</code></pre>
+ </details>
+</div>
+</div></section>
+
+<!-- ================= PART 2 ================= -->
+<section class="band" id="p2"><div class="wrap">
+ <h2>Part 2 · Matrices: machines that transform vectors</h2>
+ <p>A <b>matrix</b> is a table of numbers (rows × columns). You'll meet it in two ways, and both are true at once.</p>
+ <p><b>View 1: a stack of detectors.</b> Multiplying matrix W by vector x takes the dot product of every <i>row</i> of W with x. If each row is a "pattern" (say, the direction for "urgent" and the direction for "refund"), W·x gives one score per pattern in one go. That's a neural-network layer: y = W·x + b. A batch of 64 inputs stacked as rows of X goes through as X @ Wᵀ, all at once, which is why GPUs (built for matrix multiplication) run AI.</p>
+ <p><b>View 2: a transformation of space.</b> The columns of a 2 × 2 matrix say where the two axis arrows (1, 0) and (0, 1) land. Everything else follows along, because every point is "some of (1, 0) plus some of (0, 1)". Bend the grid yourself:</p>
+ <div class="fig" aria-label="Matrix transformation of a grid">
+  <div class="two">
+   <svg id="matSvg" viewBox="0 0 360 300" role="img" aria-label="Grid transformed by a 2 by 2 matrix, with the unit square shaded"></svg>
+   <div class="side">
+    <div class="ctl" style="grid-template-columns:1fr 1fr;margin-top:0">
+     <div><label for="ma">a = <span id="mav"></span></label><input type="range" id="ma" min="-2" max="2" step="0.05" value="1"></div>
+     <div><label for="mb">b = <span id="mbv"></span></label><input type="range" id="mb" min="-2" max="2" step="0.05" value="0"></div>
+     <div><label for="mc">c = <span id="mcv"></span></label><input type="range" id="mc" min="-2" max="2" step="0.05" value="0"></div>
+     <div><label for="md">d = <span id="mdv"></span></label><input type="range" id="md" min="-2" max="2" step="0.05" value="1"></div>
+    </div>
+    <div class="pres"><button class="btn" id="mp_id">identity</button><button class="btn" id="mp_rot">rotate 45°</button><button class="btn" id="mp_shear">shear</button><button class="btn" id="mp_scale">stretch</button><button class="btn" id="mp_flip">mirror</button><button class="btn" id="mp_squash">squash</button></div>
+    <div id="matRead" style="font-size:14px;line-height:1.7"></div>
+   </div>
+  </div>
+  <div class="cap">M = [[a, b], [c, d]]. Faint grey: the original grid. Blue: the grid after M. Orange arrow: where (1, 0) lands, which is the first column (a, c). Blue arrow: where (0, 1) lands, the second column (b, d). The yellow square's area is |det M|. "Squash" flattens everything onto a line (det = 0): two different inputs land on the same output, so the transformation can't be undone.</div>
+ </div>
+ <h3>Multiplying matrices, by hand</h3>
+ <p>Rule: (n × k) @ (k × m) = (n × m). The inner sizes must match (k), the outer ones survive. Entry [i, j] of the result = row i of the left · column j of the right. Think SQL: it's like a join on the shared dimension k followed by SUM.</p>
+<pre><code>[[1, 2],   @  [[5, 6],   =  [[1·5 + 2·7, 1·6 + 2·8],   =  [[19, 22],
+ [3, 4]]       [7, 8]]       [3·5 + 4·7, 3·6 + 4·8]]       [43, 50]]
+
+shape check in a transformer:  tokens (2000 × 4096) @ W (4096 × 4096) → (2000 × 4096)
+cost: 2 × 2000 × 4096 × 4096 ≈ 67 billion operations, for ONE matrix in ONE layer</code></pre>
+ <p><b>Order matters.</b> A @ B means "apply B first, then A" (like function composition f(g(x))). Rotate-then-stretch is a different picture from stretch-then-rotate; check it in the visual by applying presets in a different order on paper. <b>Transpose</b> (Wᵀ) flips rows and columns: (n × k) becomes (k × n). You need it constantly to make shapes line up, especially in backprop. The <b>inverse</b> M⁻¹ undoes M (only possible if det ≠ 0); in practice you almost never compute it, you call <code>np.linalg.solve</code> or <code>lstsq</code>.</p>
+ <div class="trap"><b>Shape bugs.</b> In NumPy, <code>*</code> is element-wise, <code>@</code> is matrix multiply. A (3,) vector is neither a row nor a column; <code>x[:, None]</code> makes it (3, 1). When a result has an unexpected shape like (500, 500), broadcasting multiplied a (500,) by a (500, 1). Print <code>.shape</code> after every line while you debug: it's the <code>Console.WriteLine</code> (or debugger watch window) of ML.</div>
+ <div class="jb"><b>Jargon buster</b> <b>Matrix</b>: 2-D table. <b>Linear layer</b>: y = Wx + b. <b>Determinant</b>: area (volume) scale factor. <b>Singular</b>: det = 0, no inverse. <b>Flops</b>: floating-point operations, the unit of compute cost. <b>Tensor</b>: the same idea with any number of dimensions.</div>
+ 
+<div class="lab" data-id="m3">
+ <h4>Exercise m3 · Matrix multiplication by hand, and what it costs <span class="tag core">CORE</span> <span class="mins">about 35 min</span></h4>
+ <p>Write <code>matmul(A, B)</code> for lists of lists with three loops: entry [i][j] of the result = dot(row i of A, column j of B). Check shapes first: A is n × k, B must be k × m, result is n × m. On mismatch raise <code>ValueError</code> with the message <code>"shape mismatch: (n, k) @ (k2, m)"</code> using the real numbers. Then <code>flops(n, k, m)</code> = the number of floating-point operations: each of the n·m outputs needs k multiplies and k adds, so 2·n·k·m.</p>
+<p>Worked example: [[1, 2], [3, 4]] @ [[5, 6], [7, 8]]. Top-left = row [1, 2] · column [5, 7] = 5 + 14 = 19. Top-right = [1, 2]·[6, 8] = 6 + 16 = 22. Bottom-left = [3, 4]·[5, 7] = 15 + 28 = 43. Bottom-right = [3, 4]·[6, 8] = 18 + 32 = 50. Result [[19, 22], [43, 50]].</p>
+<p>Why care about flops: one 4096 × 4096 weight matrix applied to one token is 2 × 4096 × 4096 ≈ 33.5 million operations. An LLM does hundreds of these per token. That's where GPU time, latency and your bill come from.</p>
+ <textarea class="ed" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Code editor for exercise m3">def matmul(A, B):
+    raise NotImplementedError
+
+def flops(n, k, m):
+    raise NotImplementedError
+
+# ---------- tests: leave these below, press Run ----------
+import numpy as np
+assert matmul([[1, 2], [3, 4]], [[5, 6], [7, 8]]) == [[19, 22], [43, 50]]
+rng = np.random.default_rng(2)
+A, B = rng.integers(-5, 5, (3, 4)), rng.integers(-5, 5, (4, 2))
+assert matmul(A.tolist(), B.tolist()) == (A @ B).tolist()
+try:
+    matmul([[1, 2, 3], [4, 5, 6]], [[1, 2, 3], [4, 5, 6]])
+    raise AssertionError(&quot;should raise&quot;)
+except ValueError as e:
+    assert str(e) == &quot;shape mismatch: (2, 3) @ (2, 3)&quot;, str(e)
+assert flops(1, 4096, 4096) == 33_554_432
+print(f&quot;one token through a 4096×4096 layer: {flops(1, 4096, 4096):,} flops; a 2,000-token prompt: {flops(2000, 4096, 4096):,}&quot;)
+print(&quot;✅ m3 passed&quot;)
+</textarea>
+ <div class="btns"><button class="btn pri run">Run tests</button><button class="btn reset">Reset</button><button class="btn copy" data-l="Copy code">Copy code</button><span class="status" aria-live="polite"></span></div>
+ <pre class="out" aria-live="polite"></pre>
+ <details><summary>Show solution (try for 20 minutes first)</summary>
+  <div class="btns"><button class="btn copysol" data-l="Copy solution">Copy solution</button></div>
+  <pre class="sol"><code>def matmul(A, B):
+    n, k = len(A), len(A[0])
+    k2, m = len(B), len(B[0])
+    if k != k2:
+        raise ValueError(f&quot;shape mismatch: ({n}, {k}) @ ({k2}, {m})&quot;)
+    return [[sum(A[i][t] * B[t][j] for t in range(k)) for j in range(m)] for i in range(n)]
+
+def flops(n, k, m):
+    return 2 * n * k * m
+</code></pre>
+ </details>
+</div>
+ 
+<div class="lab" data-id="m4">
+ <h4>Exercise m4 · Matrices are transformations <span class="tag core">CORE</span> <span class="mins">about 35 min</span></h4>
+ <p>A 2 × 2 matrix M moves every point p to M·p. Write with NumPy: <code>rotation(deg)</code> → [[cos θ, −sin θ], [sin θ, cos θ]] (θ in radians, use <code>np.radians</code>); <code>scale(sx, sy)</code> → [[sx, 0], [0, sy]]; <code>apply(M, pts)</code> for points as rows of an (n, 2) array (so the answer is <code>pts @ M.T</code>; work out why the transpose is needed); and <code>area_factor(M)</code> = |ad − bc| by hand (the absolute <b>determinant</b>: how much M stretches areas).</p>
+<p>Worked example: rotate (1, 0) by 90°: cos 90° = 0, sin 90° = 1, so M = [[0, −1], [1, 0]] and M·(1, 0) = (0·1 + −1·0, 1·1 + 0·0) = (0, 1). The point moved from "east" to "north". scale(2, 3) turns a 1 × 1 square into a 2 × 3 rectangle: area factor 6. A rotation never changes area: cos²θ + sin²θ = 1.</p>
+<p>A neural-network layer is exactly this, in hundreds of dimensions: y = W·x + b. Multiplying matrices composes transformations, and order matters: "rotate then scale" ≠ "scale then rotate".</p>
+ <textarea class="ed" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Code editor for exercise m4">import numpy as np
+
+def rotation(deg):
+    raise NotImplementedError
+
+def scale(sx, sy):
+    raise NotImplementedError
+
+def apply(M, pts):
+    raise NotImplementedError
+
+def area_factor(M):
+    raise NotImplementedError
+
+# ---------- tests: leave these below, press Run ----------
+import numpy as np
+assert np.allclose(apply(rotation(90), [[1, 0]]), [[0, 1]])
+sq = np.array([[0, 0], [1, 0], [1, 1], [0, 1]])
+assert np.allclose(apply(scale(2, 3), sq), [[0, 0], [2, 0], [2, 3], [0, 3]])
+assert abs(area_factor(rotation(37)) - 1) &lt; 1e-12 and area_factor(scale(2, 3)) == 6
+R, S = rotation(30), scale(2, 1)
+p = np.array([[1.0, 2.0], [-3.0, 0.5]])
+assert np.allclose(apply(S @ R, p), apply(S, apply(R, p))), &quot;S @ R means: R first, then S&quot;
+assert not np.allclose(S @ R, R @ S)
+assert abs(area_factor(S @ R) - area_factor(S) * area_factor(R)) &lt; 1e-12
+assert area_factor([[1, 2], [2, 4]]) == 0
+print(&quot;[[1, 2], [2, 4]] squashes the plane onto a line: area factor 0, no inverse.&quot;)
+print(&quot;✅ m4 passed&quot;)
+</textarea>
+ <div class="btns"><button class="btn pri run">Run tests</button><button class="btn reset">Reset</button><button class="btn copy" data-l="Copy code">Copy code</button><span class="status" aria-live="polite"></span></div>
+ <pre class="out" aria-live="polite"></pre>
+ <details><summary>Show solution (try for 20 minutes first)</summary>
+  <div class="btns"><button class="btn copysol" data-l="Copy solution">Copy solution</button></div>
+  <pre class="sol"><code>import numpy as np
+
+def rotation(deg):
+    t = np.radians(deg)
+    return np.array([[np.cos(t), -np.sin(t)], [np.sin(t), np.cos(t)]])
+
+def scale(sx, sy):
+    return np.array([[sx, 0.0], [0.0, sy]])
+
+def apply(M, pts):
+    return np.asarray(pts, float) @ np.asarray(M, float).T
+
+def area_factor(M):
+    (a, b), (c, d) = np.asarray(M, float)
+    return abs(a * d - b * c)
+</code></pre>
+ </details>
+</div>
+</div></section>
+
+<!-- ================= PART 3 ================= -->
+<section class="band alt" id="p3"><div class="wrap">
+ <h2>Part 3 · Derivatives: the slope tells you which way is downhill</h2>
+ <p>The <b>derivative</b> f′(x) answers: "if I nudge x a tiny bit, how much does f(x) move, per unit of nudge?" It's the slope of the curve at that point. You can always get it with numbers: pick a small h, compute (f(x + h) − f(x)) ÷ h. That's the slope of a straight line through two nearby points (a <b>secant</b>). As h shrinks, the secant turns into the <b>tangent</b>, the line that just touches the curve.</p>
+ <div class="fig" aria-label="Secant line approaching the tangent line">
+  <div style="padding:14px 14px 0">
+   <div class="ctl">
+    <div><label for="dX">Point x = <span id="dXv"></span></label><input type="range" id="dX" min="-2" max="2" step="0.01" value="0.5"></div>
+    <div><label for="dH">Nudge h = <span id="dHv"></span></label><input type="range" id="dH" min="-4" max="0" step="0.05" value="0"></div>
+   </div>
+  </div>
+  <svg id="dSvg" viewBox="0 0 660 280" role="img" aria-label="The curve x cubed minus 3x with a secant and tangent line"></svg>
+  <div class="rd" id="dRead"></div>
+  <div class="cap">Black: f(x) = x³ − 3x. Dashed red: the secant through x and x + h. Green: the true tangent. Shrink h and the red line snaps onto the green one. Move x to 1 or −1: the slope is 0 (flat), the bottom of a dip or the top of a hill. Training is the search for a place where all slopes are 0.</div>
+ </div>
+ <h3>The rules you'll actually use</h3>
+ <div class="scroll"><table>
+  <tr><th>f(x)</th><th>f′(x)</th><th>Check with x = 2</th></tr>
+  <tr><td>c (constant)</td><td>0</td><td>flat line, no slope</td></tr>
+  <tr><td>xⁿ</td><td>n·xⁿ⁻¹</td><td>x³ → 3·4 = 12</td></tr>
+  <tr><td>c·g(x)</td><td>c·g′(x)</td><td>5x² → 5·4 = 20</td></tr>
+  <tr><td>g(x) + h(x)</td><td>g′(x) + h′(x)</td><td>x³ − 3x → 12 − 3 = 9</td></tr>
+  <tr><td>eˣ</td><td>eˣ</td><td>7.389 (its own slope!)</td></tr>
+  <tr><td>ln x</td><td>1/x</td><td>0.5</td></tr>
+  <tr><td>σ(x) = 1/(1 + e⁻ˣ)</td><td>σ(x)(1 − σ(x))</td><td>0.881 × 0.119 = 0.105</td></tr>
+  <tr><td>ReLU(x) = max(0, x)</td><td>1 if x &gt; 0, else 0</td><td>1</td></tr>
+  <tr><td>tanh x</td><td>1 − tanh²x</td><td>1 − 0.964² = 0.071</td></tr>
+ </table></div>
+ <p><b>Many inputs.</b> A model has millions of parameters, so the loss is a function of millions of numbers. A <b>partial derivative</b> ∂L/∂w₇ nudges only w₇ and keeps the rest fixed. Stack all the partials into a vector and you have the <b>gradient</b> ∇L, the direction of steepest uphill. For f(x, y) = x² + 10y² at (1, 1): ∂f/∂x = 2x = 2, ∂f/∂y = 20y = 20, so ∇f = (2, 20): the y direction is ten times steeper. Gradient descent steps the opposite way: (−2, −20) times the learning rate.</p>
+ <div class="jb"><b>Jargon buster</b> <b>Derivative</b>: slope at a point. <b>Partial derivative</b>: slope along one input. <b>Gradient</b>: vector of all partials, points uphill. <b>Central difference</b>: (f(x + h) − f(x − h)) / 2h, the accurate numeric slope. <b>Gradient check</b>: comparing your formula's gradient to the numeric one.</div>
+ 
+<div class="lab" data-id="m5">
+ <h4>Exercise m5 · Derivatives with numbers only <span class="tag core">CORE</span> <span class="mins">about 30 min</span></h4>
+ <p>A derivative is a slope: nudge x by a tiny h and see how much f(x) moves. <code>forward_deriv(f, x, h)</code> = (f(x + h) − f(x)) / h. <code>deriv(f, x, h=1e-5)</code> uses the <b>central difference</b> (f(x + h) − f(x − h)) / 2h, which is far more accurate because the errors on both sides cancel. Then <code>grad(f, x, h=1e-5)</code> for a function of a NumPy vector: one central difference per coordinate (nudge only coordinate i, keep the rest), returning an array the same shape as x. This "numerical gradient" is slow (2 function calls per parameter) but it's the referee you'll use to check every hand-written gradient in this module.</p>
+<p>Worked example: f(x) = x³ at x = 2. True slope 3x² = 12. Forward with h = 0.001: (2.001³ − 8)/0.001 = (8.012006001 − 8)/0.001 = 12.006. Central: (8.012006001 − 7.988005999)/0.002 = 0.024000002/0.002 = 12.000001. Error 0.006 vs 0.000001.</p>
+ <textarea class="ed" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Code editor for exercise m5">import numpy as np
+
+def forward_deriv(f, x, h):
+    raise NotImplementedError
+
+def deriv(f, x, h=1e-5):
+    raise NotImplementedError
+
+def grad(f, x, h=1e-5):
+    raise NotImplementedError
+
+# ---------- tests: leave these below, press Run ----------
+import numpy as np
+cube = lambda x: x ** 3
+fe = abs(forward_deriv(cube, 2.0, 1e-3) - 12)
+ce = abs(deriv(cube, 2.0, 1e-3) - 12)
+assert 0.005 &lt; fe &lt; 0.007 and ce &lt; 2e-6, (fe, ce)
+v = np.array([1.0, -2.0, 0.5])
+assert np.allclose(grad(lambda x: np.sum(x ** 2), v), 2 * v, atol=1e-6)
+W = np.array([[1.0, 2.0], [3.0, 4.0]])
+g = grad(lambda M: np.sum(M * M * M), W)
+assert g.shape == (2, 2) and np.allclose(g, 3 * W ** 2, atol=1e-4)
+print(f&quot;forward error {fe:.2e}, central error {ce:.2e}&quot;)
+print(&quot;✅ m5 passed&quot;)
+</textarea>
+ <div class="btns"><button class="btn pri run">Run tests</button><button class="btn reset">Reset</button><button class="btn copy" data-l="Copy code">Copy code</button><span class="status" aria-live="polite"></span></div>
+ <pre class="out" aria-live="polite"></pre>
+ <details><summary>Show solution (try for 20 minutes first)</summary>
+  <div class="btns"><button class="btn copysol" data-l="Copy solution">Copy solution</button></div>
+  <pre class="sol"><code>import numpy as np
+
+def forward_deriv(f, x, h):
+    return (f(x + h) - f(x)) / h
+
+def deriv(f, x, h=1e-5):
+    return (f(x + h) - f(x - h)) / (2 * h)
+
+def grad(f, x, h=1e-5):
+    x = np.asarray(x, dtype=float)
+    g = np.zeros_like(x)
+    for i in range(x.size):
+        e = np.zeros_like(x)
+        e.flat[i] = h
+        g.flat[i] = (f(x + e) - f(x - e)) / (2 * h)
+    return g
+</code></pre>
+ </details>
+</div>
+</div></section>
+
+<!-- ================= PART 4 ================= -->
+<section class="band" id="p4"><div class="wrap">
+ <h2>Part 4 · The chain rule and backpropagation</h2>
+ <p>A model is a chain of simple steps: multiply, add, squash, compare to the answer. The <b>chain rule</b> says the slope through a chain is the product of the slopes of each link. Gears are the picture: if gear A turns gear B 3 times as fast, and B turns C 2 times as fast, then A turns C 3 × 2 = 6 times as fast. ∂L/∂w = (∂L/∂a)·(∂a/∂z)·(∂z/∂w).</p>
+ <p><b>Backpropagation</b> is the chain rule applied efficiently: run the model forward once and remember every intermediate value, then walk backwards from the loss, multiplying local slopes as you go. Each node only needs to know its own little derivative rule. Step through one neuron:</p>
+ <div class="fig" aria-label="Computational graph of one neuron with forward values and backward gradients">
+  <svg id="cgSvg" viewBox="0 0 660 230" role="img" aria-label="Graph: x, w, b feed z, then a, then L; gradients shown in red under each node">
+   <path class="edge" d="M110,40 C160,40 170,100 200,105"/><path class="edge" d="M110,115 L200,115"/><path class="edge" d="M110,190 C160,190 170,130 200,125"/>
+   <path class="edge" d="M280,115 L370,115"/><path class="edge" d="M450,115 L540,115"/>
+   <g class="nd" data-n="x"><rect x="30" y="20" width="80" height="40" rx="6"/><text x="70" y="45" text-anchor="middle" font-size="15">x = 2</text></g>
+   <g class="nd" data-n="w"><rect x="30" y="95" width="80" height="40" rx="6"/><text x="70" y="120" text-anchor="middle" font-size="15">w = 0.5</text></g>
+   <g class="nd" data-n="b"><rect x="30" y="170" width="80" height="40" rx="6"/><text x="70" y="195" text-anchor="middle" font-size="15">b = −1</text></g>
+   <g class="nd" data-n="z"><rect x="200" y="95" width="80" height="40" rx="6"/><text x="240" y="120" text-anchor="middle" font-size="15">z = 0</text></g>
+   <g class="nd" data-n="a"><rect x="370" y="95" width="80" height="40" rx="6"/><text x="410" y="120" text-anchor="middle" font-size="15">a = 0.5</text></g>
+   <g class="nd" data-n="L"><rect x="540" y="95" width="100" height="40" rx="6"/><text x="590" y="120" text-anchor="middle" font-size="15">L = 0.25</text></g>
+   <text x="240" y="88" text-anchor="middle" font-size="12" class="mut">w·x + b</text><text x="410" y="88" text-anchor="middle" font-size="12" class="mut">σ(z)</text><text x="590" y="88" text-anchor="middle" font-size="12" class="mut">(a − y)², y = 1</text>
+   <text class="gr" data-n="gx" x="70" y="76" text-anchor="middle" font-size="13">grad −0.125</text>
+   <text class="gr" data-n="gw" x="70" y="151" text-anchor="middle" font-size="13">grad −0.5</text>
+   <text class="gr" data-n="gb" x="70" y="226" text-anchor="middle" font-size="13">grad −0.25</text>
+   <text class="gr" data-n="gz" x="240" y="155" text-anchor="middle" font-size="13">grad −0.25</text>
+   <text class="gr" data-n="ga" x="410" y="155" text-anchor="middle" font-size="13">grad −1</text>
+   <text class="gr" data-n="gL" x="590" y="155" text-anchor="middle" font-size="13">grad 1</text>
+  </svg>
+  <div style="padding:0 14px 10px;display:flex;gap:8px;flex-wrap:wrap"><button class="btn" id="cgBack">← Back</button><button class="btn pri" id="cgNext">Next step →</button><button class="btn" id="cgAll">Show all</button></div>
+  <div class="rd" id="cgRead"></div>
+  <div class="cap">Black values flow forward (left to right). Red gradients flow backward (right to left), each one = the gradient to its right × the local slope. The gradient on w says: "raise w by 0.01 and the loss drops by about 0.005".</div>
+ </div>
+ <p><b>Why backwards?</b> Going backwards, one pass gives the gradient for <i>every</i> parameter at once, for the cost of about two forward passes. Computing each partial numerically (m5) would need two forward passes <i>per parameter</i>: for a 7-billion-parameter model, 14 billion forward passes per step. Backprop is the reason deep learning is possible at all.</p>
+ <p><b>The one rule that bites:</b> if a value feeds into two places, its gradient is the <i>sum</i> of the gradients from both. y = x·x: each use contributes x, total 2x, which matches d(x²)/dx = 2x. In code: <code>grad += ...</code>, never <code>grad = ...</code>. And reset gradients to zero before each new backward pass; that's what <code>optimizer.zero_grad()</code> does in PyTorch.</p>
+ <div class="jb"><b>Jargon buster</b> <b>Computational graph</b>: the chain of operations, as nodes and arrows. <b>Forward pass</b>: compute the output. <b>Backward pass</b>: compute gradients from the loss back to the inputs. <b>Autograd</b>: a library that builds the graph as you compute and does the backward pass for you. <b>Topological order</b>: an order where every node comes after its inputs.</div>
+ 
+<div class="lab" data-id="m6">
+ <h4>Exercise m6 · Backprop through one neuron with the chain rule <span class="tag core">CORE</span> <span class="mins">about 40 min</span></h4>
+ <p>One neuron: z = w·x + b, a = σ(z) = 1/(1 + e<sup>−z</sup>), loss L = (a − y)². To learn, you need ∂L/∂w and ∂L/∂b: "if I nudge w, how much does the loss move?" The <b>chain rule</b> says: multiply the local slopes along the path. ∂L/∂w = ∂L/∂a · ∂a/∂z · ∂z/∂w, with ∂L/∂a = 2(a − y), ∂a/∂z = a(1 − a) (σ's famous derivative), ∂z/∂w = x and ∂z/∂b = 1.</p>
+<p>Write <code>neuron(x, w, b, y)</code> returning a dict with <code>z, a, loss, dL_da, da_dz, dL_dz, dL_dw, dL_db</code> (floats, unrounded). The test checks your gradients against a numerical derivative (Exercise m5's idea).</p>
+<p>Worked example: x = 2, w = 0.5, b = −1, y = 1. Forward: z = 0.5·2 − 1 = 0, a = σ(0) = 0.5, loss = (0.5 − 1)² = 0.25. Backward: dL/da = 2(0.5 − 1) = −1. da/dz = 0.5 × 0.5 = 0.25. dL/dz = −1 × 0.25 = −0.25. dL/dw = −0.25 × x = −0.5. dL/db = −0.25 × 1 = −0.25. Negative gradient means "increase w to lower the loss": the neuron should fire harder, because y = 1.</p>
+ <textarea class="ed" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Code editor for exercise m6">import math
+
+def neuron(x, w, b, y):
+    raise NotImplementedError
+
+# ---------- tests: leave these below, press Run ----------
+r = neuron(2, 0.5, -1, 1)
+assert (r[&quot;z&quot;], r[&quot;a&quot;], r[&quot;loss&quot;]) == (0.0, 0.5, 0.25)
+assert (r[&quot;dL_da&quot;], r[&quot;da_dz&quot;], r[&quot;dL_dz&quot;], r[&quot;dL_dw&quot;], r[&quot;dL_db&quot;]) == (-1.0, 0.25, -0.25, -0.5, -0.25), r
+h = 1e-6
+for x, w, b, y in [(1.5, -0.3, 0.2, 0.0), (-2.0, 1.1, 0.7, 1.0), (0.3, 4.0, -2.0, 1.0)]:
+    r = neuron(x, w, b, y)
+    nw = (neuron(x, w + h, b, y)[&quot;loss&quot;] - neuron(x, w - h, b, y)[&quot;loss&quot;]) / (2 * h)
+    nb = (neuron(x, w, b + h, y)[&quot;loss&quot;] - neuron(x, w, b - h, y)[&quot;loss&quot;]) / (2 * h)
+    assert abs(nw - r[&quot;dL_dw&quot;]) &lt; 1e-7 and abs(nb - r[&quot;dL_db&quot;]) &lt; 1e-7, (nw, r[&quot;dL_dw&quot;], nb, r[&quot;dL_db&quot;])
+w, b = 0.5, -1.0
+for step in range(50):
+    r = neuron(2, w, b, 1)
+    w, b = w - 1.0 * r[&quot;dL_dw&quot;], b - 1.0 * r[&quot;dL_db&quot;]
+assert neuron(2, w, b, 1)[&quot;loss&quot;] &lt; 0.01
+print(f&quot;after 50 steps: w = {w:.3f}, b = {b:.3f}, loss = {neuron(2, w, b, 1)[&#x27;loss&#x27;]:.5f}&quot;)
+print(&quot;✅ m6 passed&quot;)
+</textarea>
+ <div class="btns"><button class="btn pri run">Run tests</button><button class="btn reset">Reset</button><button class="btn copy" data-l="Copy code">Copy code</button><span class="status" aria-live="polite"></span></div>
+ <pre class="out" aria-live="polite"></pre>
+ <details><summary>Show solution (try for 20 minutes first)</summary>
+  <div class="btns"><button class="btn copysol" data-l="Copy solution">Copy solution</button></div>
+  <pre class="sol"><code>import math
+
+def neuron(x, w, b, y):
+    z = w * x + b
+    a = 1 / (1 + math.exp(-z))
+    loss = (a - y) ** 2
+    dL_da = 2 * (a - y)
+    da_dz = a * (1 - a)
+    dL_dz = dL_da * da_dz
+    return {&quot;z&quot;: z, &quot;a&quot;: a, &quot;loss&quot;: loss, &quot;dL_da&quot;: dL_da, &quot;da_dz&quot;: da_dz, &quot;dL_dz&quot;: dL_dz,
+            &quot;dL_dw&quot;: dL_dz * x, &quot;dL_db&quot;: dL_dz}
+</code></pre>
+ </details>
+</div>
+ 
+<div class="lab" data-id="m7">
+ <h4>Exercise m7 · Build a tiny autograd engine <span class="tag boss">BOSS</span> <span class="mins">about 90 min</span></h4>
+ <p>PyTorch's magic is <code>loss.backward()</code>: it computes every gradient for you. You'll build the core of it. Each <code>Value</code> stores a number <code>data</code>, its gradient <code>grad</code> (starts at 0.0), the Values it was made from, and a small function that pushes its gradient back to them. Support <code>+</code>, <code>*</code>, <code>-</code> (unary and binary), <code>**</code> with a plain number exponent, <code>/</code> (as <code>self * other**-1</code>), <code>tanh()</code>, <code>exp()</code>, with plain numbers on either side (<code>2 * v</code>, <code>v + 1</code>, so you need <code>__radd__</code>, <code>__rmul__</code>, <code>__rsub__</code>, <code>__rtruediv__</code>). Then <code>backward()</code>: set this node's grad to 1, sort the graph topologically (children before parents, via depth-first search), and call each node's backward function in reverse order.</p>
+<p>Local rules: for out = a + b, a.grad += out.grad and b.grad += out.grad. For out = a·b, a.grad += b.data·out.grad, b.grad += a.data·out.grad. For out = aⁿ, a.grad += n·aⁿ⁻¹·out.grad. For out = tanh(a), a.grad += (1 − out²)·out.grad. For out = eᵃ, a.grad += out·out.grad. Use <b>+=</b>, not =: if a value is used twice (<code>a * a</code>), the gradients from both uses must add up. That bug is the most common one.</p>
+<p>This is the design of Andrej Karpathy's micrograd (watch his video in the videos section, after you've tried it yourself).</p>
+ <textarea class="ed" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Code editor for exercise m7">import math
+
+class Value:
+    def __init__(self, data, _children=()):
+        self.data = float(data)
+        self.grad = 0.0
+        self._prev = set(_children)
+        self._backward = lambda: None
+
+    def __repr__(self):
+        return f&quot;Value(data={self.data:.4f}, grad={self.grad:.4f})&quot;
+
+    # TODO: __add__, __radd__, __mul__, __rmul__, __neg__, __sub__, __rsub__,
+    #       __pow__, __truediv__, __rtruediv__, tanh, exp, backward
+
+# ---------- tests: leave these below, press Run ----------
+import math
+a, b = Value(2.0), Value(-3.0)
+c = a * b + a          # c = ab + a → dc/da = b + 1 = -2, dc/db = a = 2
+c.backward()
+assert c.data == -4.0 and a.grad == -2.0 and b.grad == 2.0, (a, b)
+x = Value(3.0)
+y = x * x
+y.backward()
+assert x.grad == 6.0, &quot;used twice: gradients must add (+=)&quot;
+def f(p, q, r):
+    return ((p * q + 1) ** 2 / (r - 0.5) - (p / q).exp() + 3 * q.tanh() - 2) * 0.1 + 1 / p
+vals = [1.3, -0.7, 2.2]
+P = [Value(v) for v in vals]
+out = f(*P)
+out.backward()
+h = 1e-6
+for i in range(3):
+    up = [Value(v + (h if j == i else 0)) for j, v in enumerate(vals)]
+    dn = [Value(v - (h if j == i else 0)) for j, v in enumerate(vals)]
+    num = (f(*up).data - f(*dn).data) / (2 * h)
+    assert abs(num - P[i].grad) &lt; 1e-6, (i, num, P[i].grad)
+n = Value(0.0)
+for xi, wi in [(1.0, 0.5), (-2.0, 0.25), (3.0, -0.1)]:
+    n = n + Value(xi) * Value(wi)
+act = n.tanh()
+act.backward()
+print(&quot;forward&quot;, round(out.data, 6), &quot;grads&quot;, [round(p.grad, 6) for p in P])
+print(&quot;✅ m7 passed&quot;)
+</textarea>
+ <div class="btns"><button class="btn pri run">Run tests</button><button class="btn reset">Reset</button><button class="btn copy" data-l="Copy code">Copy code</button><span class="status" aria-live="polite"></span></div>
+ <pre class="out" aria-live="polite"></pre>
+ <details><summary>Show solution (try for 20 minutes first)</summary>
+  <div class="btns"><button class="btn copysol" data-l="Copy solution">Copy solution</button></div>
+  <pre class="sol"><code>import math
+
+class Value:
+    def __init__(self, data, _children=()):
+        self.data = float(data)
+        self.grad = 0.0
+        self._prev = set(_children)
+        self._backward = lambda: None
+
+    def __repr__(self):
+        return f&quot;Value(data={self.data:.4f}, grad={self.grad:.4f})&quot;
+
+    def __add__(self, other):
+        other = other if isinstance(other, Value) else Value(other)
+        out = Value(self.data + other.data, (self, other))
+        def _backward():
+            self.grad += out.grad
+            other.grad += out.grad
+        out._backward = _backward
+        return out
+
+    def __mul__(self, other):
+        other = other if isinstance(other, Value) else Value(other)
+        out = Value(self.data * other.data, (self, other))
+        def _backward():
+            self.grad += other.data * out.grad
+            other.grad += self.data * out.grad
+        out._backward = _backward
+        return out
+
+    def __pow__(self, n):
+        assert isinstance(n, (int, float))
+        out = Value(self.data ** n, (self,))
+        def _backward():
+            self.grad += n * self.data ** (n - 1) * out.grad
+        out._backward = _backward
+        return out
+
+    def tanh(self):
+        t = math.tanh(self.data)
+        out = Value(t, (self,))
+        def _backward():
+            self.grad += (1 - t * t) * out.grad
+        out._backward = _backward
+        return out
+
+    def exp(self):
+        e = math.exp(self.data)
+        out = Value(e, (self,))
+        def _backward():
+            self.grad += e * out.grad
+        out._backward = _backward
+        return out
+
+    def __neg__(self):
+        return self * -1
+
+    def __sub__(self, other):
+        return self + (-other)
+
+    def __rsub__(self, other):
+        return other + (-self)
+
+    def __truediv__(self, other):
+        other = other if isinstance(other, Value) else Value(other)
+        return self * other ** -1
+
+    def __rtruediv__(self, other):
+        return Value(other) * self ** -1
+
+    __radd__ = __add__
+    __rmul__ = __mul__
+
+    def backward(self):
+        order, seen = [], set()
+        def visit(v):
+            if v not in seen:
+                seen.add(v)
+                for c in v._prev:
+                    visit(c)
+                order.append(v)
+        visit(self)
+        self.grad = 1.0
+        for v in reversed(order):
+            v._backward()
+</code></pre>
+ </details>
+</div>
+</div></section>
+
+<!-- ================= PART 5 ================= -->
+<section class="band alt" id="p5"><div class="wrap">
+ <h2>Part 5 · Gradient descent: learning = walking downhill</h2>
+ <p>"Training" means: find the parameters that make the loss small. The loss is a landscape over parameter space (the hero map, but in millions of dimensions). You can't see the landscape; you can only feel the slope under your feet, the gradient. So: step a little bit downhill, feel again, repeat. <code>w = w − lr × gradient</code>. That's it. Every model in this plan, including the LLMs you'll call, was trained with a fancier version of that line.</p>
+ <h3>Why the learning rate can blow up, with numbers</h3>
+ <p>Take the simplest valley, L(w) = ½·k·w² with slope k·w. One step: w<sub>new</sub> = w − lr·k·w = (1 − lr·k)·w. So every step multiplies the distance to the minimum by (1 − lr·k).</p>
+ <ul>
+  <li>k = 20, lr = 0.03: factor 1 − 0.6 = 0.4. Distance shrinks to 40% per step. Smooth.</li>
+  <li>lr = 0.09: factor 1 − 1.8 = −0.8. Sign flips every step (zig-zag), but shrinks. Bumpy but converges.</li>
+  <li>lr = 0.11: factor 1 − 2.2 = −1.2. Flips <i>and grows</i> 20% per step. After 50 steps it's 9,100× bigger. That's the "loss went to NaN" moment.</li>
+ </ul>
+ <p>Rule: lr must be below 2 ÷ k, where k is the steepest direction. But the flat directions then move at factor 1 − lr·(small k), close to 1, which is painfully slow. A valley that is steep one way and flat the other (an "ill-conditioned" problem) is the normal case: that's why features get scaled (m10) and why momentum and Adam exist (m13).</p>
+ <h3>Linear regression: the first model you'll train</h3>
+ <p>Predict y from features: ŷ = X·w + b. Loss: mean squared error. The gradient, by the chain rule: ∂/∂ŷ of (ŷ − y)² = 2(ŷ − y), and ŷ moves by X when w moves, so ∂MSE/∂w = (2/n)·Xᵀ(ŷ − y). Read it in words: "for each weight, add up (error × that feature) over all rows". If a feature is big whenever the error is positive, decrease its weight. Real-world flavours of this model: latency prediction, cost forecasting, and the final layer of almost every network.</p>
+ <div class="trap"><b>When gradient descent struggles.</b> Unscaled features (one column in thousands, one in 0–1), too high or too low lr, a bug that flips a sign (loss goes <i>up</i> steadily), forgetting to divide by n (lr effectively n times bigger). Always plot the loss curve: going down smoothly = healthy, flat = lr too small or dead gradients, saw-tooth = lr too big, NaN = exploded.</div>
+ <div class="jb"><b>Jargon buster</b> <b>Learning rate (lr)</b>: step size. <b>Epoch</b>: one pass over the training data. <b>Converge</b>: settle at the minimum. <b>Diverge</b>: blow up. <b>Ill-conditioned</b>: steep in some directions, flat in others. <b>Standardise</b>: subtract the mean, divide by std, per feature.</div>
+ 
+<div class="lab" data-id="m8">
+ <h4>Exercise m8 · Gradient descent: walk downhill, and watch it explode <span class="tag core">CORE</span> <span class="mins">about 35 min</span></h4>
+ <p>Gradient descent in one line: <code>x = x − lr * grad(x)</code>, repeated. The gradient points uphill, so minus the gradient points downhill, and the <b>learning rate</b> lr is the step size. Write <code>gd(grad_fn, x0, lr, steps)</code> returning the whole path as a NumPy array of shape (steps + 1, d), starting with x0 (copy it: don't mutate the caller's array). Then <code>path_plot(f, path)</code>: a Figure with a contour plot of f (use <code>np.meshgrid</code> over the path's range plus a margin, <code>ax.contour(X, Y, Z, levels=20)</code>) and the path drawn on top with <code>ax.plot(path[:, 0], path[:, 1], "o-")</code>, title <code>"gradient descent"</code>.</p>
+<p>Worked example on the stretched bowl f(x, y) = (x − 3)² + 10(y + 1)², gradient (2(x − 3), 20(y + 1)). From y = 3 with lr = 0.05, one step in y: y − 0.05 × 20 × (3 + 1) = 3 − 4 = −1. Bullseye in one step, because 0.05 × 20 = 1. With lr = 0.11, the y error gets multiplied by (1 − 0.11 × 20) = −1.2 each step: it flips sign and grows 20% every step. That's divergence, the "loss is NaN" you'll meet in training.</p>
+ <textarea class="ed" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Code editor for exercise m8">import numpy as np
+import matplotlib
+matplotlib.use(&quot;Agg&quot;)
+import matplotlib.pyplot as plt
+
+def gd(grad_fn, x0, lr, steps):
+    raise NotImplementedError
+
+def path_plot(f, path):
+    raise NotImplementedError
+
+# ---------- tests: leave these below, press Run ----------
+import numpy as np
+f = lambda x, y: (x - 3) ** 2 + 10 * (y + 1) ** 2
+g = lambda p: np.array([2 * (p[0] - 3), 20 * (p[1] + 1)])
+x0 = np.array([-4.0, 3.0])
+p = gd(g, x0, 0.05, 100)
+assert p.shape == (101, 2) and np.allclose(p[0], [-4, 3]) and np.allclose(x0, [-4, 3])
+assert np.allclose(p[-1], [3, -1], atol=1e-3), p[-1]
+assert p[1][1] == -1.0
+bad = gd(g, x0, 0.11, 30)
+assert abs(bad[-1][1] + 1) &gt; 100, bad[-1]
+fig = path_plot(f, gd(g, x0, 0.08, 25))
+assert fig.axes[0].get_title() == &quot;gradient descent&quot;
+if &quot;show&quot; in globals():
+    show(fig)
+print(&quot;lr 0.05 →&quot;, np.round(p[-1], 4), &quot;| lr 0.11 → y =&quot;, round(float(bad[-1][1]), 1))
+print(&quot;✅ m8 passed&quot;)
+</textarea>
+ <div class="btns"><button class="btn pri run">Run tests</button><button class="btn reset">Reset</button><button class="btn copy" data-l="Copy code">Copy code</button><span class="status" aria-live="polite"></span></div>
+ <pre class="out" aria-live="polite"></pre>
+ <details><summary>Show solution (try for 20 minutes first)</summary>
+  <div class="btns"><button class="btn copysol" data-l="Copy solution">Copy solution</button></div>
+  <pre class="sol"><code>import numpy as np
+import matplotlib
+matplotlib.use(&quot;Agg&quot;)
+import matplotlib.pyplot as plt
+
+def gd(grad_fn, x0, lr, steps):
+    x = np.array(x0, dtype=float)
+    path = [x.copy()]
+    for _ in range(steps):
+        x = x - lr * grad_fn(x)
+        path.append(x.copy())
+    return np.array(path)
+
+def path_plot(f, path):
+    lo, hi = path.min(axis=0) - 1, path.max(axis=0) + 1
+    X, Y = np.meshgrid(np.linspace(lo[0], hi[0], 120), np.linspace(lo[1], hi[1], 120))
+    Z = f(X, Y)
+    fig, ax = plt.subplots(figsize=(6, 4))
+    ax.contour(X, Y, Z, levels=20, cmap=&quot;viridis&quot;)
+    ax.plot(path[:, 0], path[:, 1], &quot;o-&quot;, color=&quot;#d62728&quot;, markersize=3)
+    ax.set_title(&quot;gradient descent&quot;)
+    fig.tight_layout()
+    return fig
+</code></pre>
+ </details>
+</div>
+ 
+<div class="lab" data-id="m9">
+ <h4>Exercise m9 · Linear regression from scratch <span class="tag core">CORE</span> <span class="mins">about 45 min</span></h4>
+ <p>Predict the latency of an LLM call from (prompt tokens, output tokens): ŷ = X·w + b. Loss = mean squared error, MSE = mean((ŷ − y)²). Its gradient (derive it with the chain rule: d/dŷ of (ŷ − y)² is 2(ŷ − y), and ŷ depends on w through X): ∂MSE/∂w = (2/n)·Xᵀ(ŷ − y), ∂MSE/∂b = (2/n)·Σ(ŷ − y). Write <code>predict(X, w, b)</code>, <code>mse(X, y, w, b)</code>, <code>grads(X, y, w, b)</code> → <code>(dw, db)</code>, all vectorised (no loops over rows), and <code>fit(X, y, lr, epochs)</code> starting from zeros, returning <code>(w, b, losses)</code> with the loss before each update.</p>
+<p>Shapes, the #1 source of bugs: X is (n, d), w is (d,), y is (n,). Xᵀ is (d, n), (ŷ − y) is (n,), so Xᵀ(ŷ − y) is (d,): one number per weight. If you ever get a (n, n) array, you've broadcast a (n,) against a (n, 1) by accident.</p>
+<p>Tiny worked example: X = [[1], [2]], y = [2, 4], start w = 0, b = 0. ŷ = [0, 0], errors = [−2, −4]. dw = (2/2)·(1·−2 + 2·−4) = −10, db = (2/2)·(−6) = −6. With lr = 0.1: w = 1, b = 0.6. The true answer is w = 2, b = 0, and repeated steps get there.</p>
+ <textarea class="ed" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Code editor for exercise m9">import numpy as np
+
+def predict(X, w, b):
+    raise NotImplementedError
+
+def mse(X, y, w, b):
+    raise NotImplementedError
+
+def grads(X, y, w, b):
+    raise NotImplementedError
+
+def fit(X, y, lr, epochs):
+    raise NotImplementedError
+
+# ---------- tests: leave these below, press Run ----------
+import numpy as np
+dw, db = grads(np.array([[1.0], [2.0]]), np.array([2.0, 4.0]), np.zeros(1), 0.0)
+assert np.allclose(dw, [-10]) and db == -6
+rng = np.random.default_rng(0)
+X = rng.normal(size=(500, 2))
+y = X @ np.array([3.0, -2.0]) + 5 + rng.normal(0, 0.1, 500)
+w, b, losses = fit(X, y, 0.1, 300)
+A = np.c_[X, np.ones(500)]
+best = np.linalg.lstsq(A, y, rcond=None)[0]
+assert np.allclose(w, best[:2], atol=1e-3) and abs(b - best[2]) &lt; 1e-3, (w, b, best)
+assert len(losses) == 300 and all(a &gt;= c - 1e-9 for a, c in zip(losses, losses[1:]))
+print(&quot;learned&quot;, np.round(w, 3), round(b, 3), &quot;| closed form&quot;, np.round(best, 3), &quot;| final loss&quot;, round(losses[-1], 5))
+print(&quot;✅ m9 passed&quot;)
+</textarea>
+ <div class="btns"><button class="btn pri run">Run tests</button><button class="btn reset">Reset</button><button class="btn copy" data-l="Copy code">Copy code</button><span class="status" aria-live="polite"></span></div>
+ <pre class="out" aria-live="polite"></pre>
+ <details><summary>Show solution (try for 20 minutes first)</summary>
+  <div class="btns"><button class="btn copysol" data-l="Copy solution">Copy solution</button></div>
+  <pre class="sol"><code>import numpy as np
+
+def predict(X, w, b):
+    return X @ w + b
+
+def mse(X, y, w, b):
+    return float(np.mean((predict(X, w, b) - y) ** 2))
+
+def grads(X, y, w, b):
+    err = predict(X, w, b) - y
+    n = len(y)
+    return 2 / n * X.T @ err, 2 / n * err.sum()
+
+def fit(X, y, lr, epochs):
+    w, b = np.zeros(X.shape[1]), 0.0
+    losses = []
+    for _ in range(epochs):
+        losses.append(mse(X, y, w, b))
+        dw, db = grads(X, y, w, b)
+        w, b = w - lr * dw, b - lr * db
+    return w, b, losses
+</code></pre>
+ </details>
+</div>
+ 
+<div class="lab" data-id="m10">
+ <h4>Exercise m10 · Why feature scaling matters <span class="tag stretch">STRETCH</span> <span class="mins">about 40 min</span></h4>
+ <p>Real features have wildly different scales: prompt tokens range 0–4,000, "uses tools" is 0 or 1. The loss surface becomes a long thin valley: a learning rate small enough not to explode along the big feature is far too small to make progress along the small one. Fix: <b>standardise</b> every column to mean 0, std 1.</p>
+<p>Write <code>standardize(X)</code> → <code>(Xs, mean, std)</code> (column-wise, NumPy's default std), and <code>unscale(w_s, b_s, mean, std)</code> → <code>(w, b)</code> converting weights learned on standardised features back to original units. Derive it: ŷ = Σ w<sub>s,j</sub>·(x<sub>j</sub> − μ<sub>j</sub>)/σ<sub>j</sub> + b<sub>s</sub> = Σ (w<sub>s,j</sub>/σ<sub>j</sub>)·x<sub>j</sub> + (b<sub>s</sub> − Σ w<sub>s,j</sub>·μ<sub>j</sub>/σ<sub>j</sub>). Copy <code>fit</code> from m9. The test trains on raw features with the largest learning rate that doesn't explode and on standardised features, for the same number of epochs, and compares.</p>
+ <textarea class="ed" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Code editor for exercise m10">import numpy as np
+
+def fit(X, y, lr, epochs):
+    raise NotImplementedError  # copy from m9
+
+def standardize(X):
+    raise NotImplementedError
+
+def unscale(w_s, b_s, mean, std):
+    raise NotImplementedError
+
+# ---------- tests: leave these below, press Run ----------
+import numpy as np
+rng = np.random.default_rng(1)
+tokens = rng.uniform(0, 4000, 400)
+tools = rng.integers(0, 2, 400).astype(float)
+X = np.c_[tokens, tools]
+y = 0.12 * tokens + 900 * tools + 300 + rng.normal(0, 20, 400)
+Xs, mu, sd = standardize(X)
+assert np.allclose(Xs.mean(0), 0) and np.allclose(Xs.std(0), 1)
+w_raw, b_raw, l_raw = fit(X, y, 1e-7, 500)
+w_s, b_s, l_s = fit(Xs, y, 0.1, 500)
+assert np.isfinite(l_raw[-1]) and l_raw[-1] &gt; 50 * l_s[-1], (l_raw[-1], l_s[-1])
+w, b = unscale(w_s, b_s, mu, sd)
+assert abs(w[0] - 0.12) &lt; 0.005 and abs(w[1] - 900) &lt; 10 and abs(b - 300) &lt; 10, (w, b)
+print(f&quot;raw features after 500 epochs: MSE {l_raw[-1]:,.0f} | standardised: MSE {l_s[-1]:,.0f}&quot;)
+print(&quot;recovered in original units:&quot;, np.round(w, 3), round(b, 1))
+print(&quot;✅ m10 passed&quot;)
+</textarea>
+ <div class="btns"><button class="btn pri run">Run tests</button><button class="btn reset">Reset</button><button class="btn copy" data-l="Copy code">Copy code</button><span class="status" aria-live="polite"></span></div>
+ <pre class="out" aria-live="polite"></pre>
+ <details><summary>Show solution (try for 20 minutes first)</summary>
+  <div class="btns"><button class="btn copysol" data-l="Copy solution">Copy solution</button></div>
+  <pre class="sol"><code>import numpy as np
+
+def fit(X, y, lr, epochs):
+    w, b = np.zeros(X.shape[1]), 0.0
+    losses = []
+    n = len(y)
+    for _ in range(epochs):
+        err = X @ w + b - y
+        losses.append(float(np.mean(err ** 2)))
+        w, b = w - lr * 2 / n * X.T @ err, b - lr * 2 / n * err.sum()
+    return w, b, losses
+
+def standardize(X):
+    mean, std = X.mean(axis=0), X.std(axis=0)
+    return (X - mean) / std, mean, std
+
+def unscale(w_s, b_s, mean, std):
+    w = w_s / std
+    return w, b_s - np.sum(w_s * mean / std)
+</code></pre>
+ </details>
+</div>
+</div></section>
+
+<!-- ================= PART 6 ================= -->
+<section class="band" id="p6"><div class="wrap">
+ <h2>Part 6 · Classifiers and the optimizers real training uses</h2>
+ <h3>From numbers to probabilities</h3>
+ <p>For yes/no answers, squash the score through the <b>sigmoid</b> σ(z) = 1/(1 + e⁻ᶻ), which maps any number to (0, 1): σ(−4) = 0.018, σ(0) = 0.5, σ(4) = 0.982. That's <b>logistic regression</b>. For many classes (or 50,000 possible next tokens), use <b>softmax</b>: exponentiate every score and divide by the total, so they're all positive and add to 1. Worked example: scores [2, 1, 0] → e² = 7.39, e¹ = 2.72, e⁰ = 1, total 11.11 → probabilities [0.665, 0.245, 0.090].</p>
+ <p>The loss for probabilities is <b>cross-entropy</b>: −log(probability you gave the right answer). Give the right answer 0.9 → loss 0.105. Give it 0.01 → loss 4.6. It's gentle on "right but unsure" and brutal on "confidently wrong". This is <i>the</i> loss an LLM is trained on, once per token, trillions of times. <b>Perplexity</b> = e<sup>loss</sup>: a loss of 2.3 means perplexity 10, "as unsure as choosing among 10 equally likely tokens". And temperature, from your API calls? It divides the logits before softmax: T &lt; 1 sharpens, T &gt; 1 flattens. You now know exactly where it plugs in.</p>
+ <p>The magical part: for softmax + cross-entropy, the gradient on the logits is just <b>probabilities − one-hot answer</b>. For [0.665, 0.245, 0.090] with correct class 0: [−0.335, 0.245, 0.090]. Raise the right score, lower the others, each in proportion to its mistake.</p>
+ <h3>Better optimizers</h3>
+ <div class="scroll"><table>
+  <tr><th>Optimizer</th><th>Update</th><th>Intuition</th></tr>
+  <tr><td>GD / SGD</td><td>w −= lr·g</td><td>step downhill. <b>Stochastic</b> = use a random mini-batch (say 64 rows) per step instead of all data: noisier but thousands of times cheaper per step</td></tr>
+  <tr><td>Momentum</td><td>v = β·v + g; w −= lr·v</td><td>a heavy ball: keeps rolling along consistent directions, zig-zags cancel out</td></tr>
+  <tr><td>Adam</td><td>m = avg of g, v = avg of g²; w −= lr·m̂/√v̂</td><td>momentum plus a personal step size per parameter; the default for training transformers</td></tr>
+  <tr><td>AdamW</td><td>Adam + w −= lr·λ·w</td><td>adds weight decay (shrink weights a bit each step) to fight overfitting; what LLMs are actually trained with</td></tr>
+ </table></div>
+ <div class="jb"><b>Jargon buster</b> <b>Logit</b>: raw score before softmax. <b>One-hot</b>: [0, 0, 1, 0] marking the right class. <b>Cross-entropy</b>: −log(prob of the right answer). <b>Perplexity</b>: e<sup>cross-entropy</sup>. <b>Mini-batch</b>: a small random subset used for one step. <b>Weight decay / L2</b>: penalty that keeps weights small.</div>
+ 
+<div class="lab" data-id="m11">
+ <h4>Exercise m11 · Logistic regression: classify, from scratch <span class="tag core">CORE</span> <span class="mins">about 45 min</span></h4>
+ <p>Classify support tickets as "urgent" (1) or not (0) from two embedding features. Model: p = σ(X·w + b), the probability of class 1. Loss: <b>binary cross-entropy</b>, BCE = −mean(y·log p + (1 − y)·log(1 − p)). It punishes confident wrong answers hard: predicting p = 0.01 for a true 1 costs −log 0.01 = 4.6, while p = 0.6 costs only 0.51. The gradient comes out beautifully simple: ∂BCE/∂w = Xᵀ(p − y)/n, ∂BCE/∂b = mean(p − y). (σ's derivative a(1 − a) cancels against the log's 1/p. Try deriving it on paper: it's a classic interview question.)</p>
+<p>Write <code>sigmoid(z)</code> that never overflows (for z ≥ 0 use 1/(1 + e<sup>−z</sup>), for z &lt; 0 use e<sup>z</sup>/(1 + e<sup>z</sup>), with <code>np.where</code> and <code>np.exp(-np.abs(z))</code>), <code>bce(p, y)</code> (clip p to [1e-12, 1 − 1e-12] first, so log(0) can't happen), <code>fit_logreg(X, y, lr, epochs)</code> → <code>(w, b, losses)</code> and <code>accuracy(X, y, w, b)</code> (predict 1 when p ≥ 0.5).</p>
+ <textarea class="ed" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Code editor for exercise m11">import numpy as np
+
+def sigmoid(z):
+    raise NotImplementedError
+
+def bce(p, y):
+    raise NotImplementedError
+
+def fit_logreg(X, y, lr, epochs):
+    raise NotImplementedError
+
+def accuracy(X, y, w, b):
+    raise NotImplementedError
+
+# ---------- tests: leave these below, press Run ----------
+import numpy as np, warnings
+with warnings.catch_warnings():
+    warnings.simplefilter(&quot;error&quot;)
+    s = sigmoid(np.array([-1000.0, 0.0, 1000.0]))
+assert np.allclose(s, [0, 0.5, 1])
+assert abs(bce(np.array([0.01]), np.array([1])) - 4.60517) &lt; 1e-4
+assert np.isfinite(bce(np.array([0.0, 1.0]), np.array([1, 0])))
+rng = np.random.default_rng(3)
+X = np.r_[rng.normal([-1, -1], 0.8, (200, 2)), rng.normal([1.5, 1], 0.8, (200, 2))]
+y = np.r_[np.zeros(200), np.ones(200)]
+w, b, losses = fit_logreg(X, y, 0.5, 300)
+acc = accuracy(X, y, w, b)
+assert acc &gt; 0.93 and losses[-1] &lt; losses[0] / 3, (acc, losses[0], losses[-1])
+h, g = 1e-6, X.T @ (sigmoid(X @ w + b) - y) / len(y)
+num = (bce(sigmoid(X @ (w + [h, 0]) + b), y) - bce(sigmoid(X @ (w - [h, 0]) + b), y)) / (2 * h)
+assert abs(num - g[0]) &lt; 1e-6, (num, g[0])
+print(f&quot;accuracy {acc:.3f}, loss {losses[0]:.3f} → {losses[-1]:.3f}, w = {np.round(w, 2)}, b = {b:.2f}&quot;)
+print(&quot;✅ m11 passed&quot;)
+</textarea>
+ <div class="btns"><button class="btn pri run">Run tests</button><button class="btn reset">Reset</button><button class="btn copy" data-l="Copy code">Copy code</button><span class="status" aria-live="polite"></span></div>
+ <pre class="out" aria-live="polite"></pre>
+ <details><summary>Show solution (try for 20 minutes first)</summary>
+  <div class="btns"><button class="btn copysol" data-l="Copy solution">Copy solution</button></div>
+  <pre class="sol"><code>import numpy as np
+
+def sigmoid(z):
+    z = np.asarray(z, dtype=float)
+    e = np.exp(-np.abs(z))
+    return np.where(z &gt;= 0, 1 / (1 + e), e / (1 + e))
+
+def bce(p, y):
+    p = np.clip(p, 1e-12, 1 - 1e-12)
+    return float(-np.mean(y * np.log(p) + (1 - y) * np.log(1 - p)))
+
+def fit_logreg(X, y, lr, epochs):
+    w, b = np.zeros(X.shape[1]), 0.0
+    losses = []
+    for _ in range(epochs):
+        p = sigmoid(X @ w + b)
+        losses.append(bce(p, y))
+        w = w - lr * X.T @ (p - y) / len(y)
+        b = b - lr * float(np.mean(p - y))
+    return w, b, losses
+
+def accuracy(X, y, w, b):
+    return float(np.mean((sigmoid(X @ w + b) &gt;= 0.5) == y))
+</code></pre>
+ </details>
+</div>
+ 
+<div class="lab" data-id="m12">
+ <h4>Exercise m12 · Softmax and cross-entropy: the LLM&#x27;s output layer <span class="tag stretch">STRETCH</span> <span class="mins">about 40 min</span></h4>
+ <p>An LLM's last layer produces one score (<b>logit</b>) per vocabulary token. Softmax turns logits into probabilities, and training minimises cross-entropy: −log(probability given to the correct next token). Write, for a batch of logits Z (n × C) and integer labels y (n,): <code>softmax(Z)</code> (row-wise, subtract each row's max first so <code>exp</code> can't overflow), <code>cross_entropy(Z, y)</code> = mean over rows of −log softmax(Z)[i, y[i]] (pick the right entries with <code>P[np.arange(n), y]</code>), and <code>ce_grad(Z, y)</code> = (P − onehot(y)) / n. That last formula is why softmax + cross-entropy are always fused: the gradient is just "predicted minus actual".</p>
+<p>Worked example: logits [2, 1, 0], correct class 0. exp = [7.389, 2.718, 1], sum 11.107, P = [0.665, 0.245, 0.090]. Loss = −ln 0.665 = 0.408. Gradient = [0.665 − 1, 0.245, 0.090] = [−0.335, 0.245, 0.090]: push the correct logit up, the others down, in proportion to how much probability they stole. Perplexity, the number LLM papers report, is just e<sup>loss</sup>: e<sup>0.408</sup> = 1.50, "as unsure as picking among 1.5 options".</p>
+ <textarea class="ed" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Code editor for exercise m12">import numpy as np
+
+def softmax(Z):
+    raise NotImplementedError
+
+def cross_entropy(Z, y):
+    raise NotImplementedError
+
+def ce_grad(Z, y):
+    raise NotImplementedError
+
+# ---------- tests: leave these below, press Run ----------
+import numpy as np
+Z = np.array([[2.0, 1.0, 0.0]])
+assert np.allclose(softmax(Z), [[0.66524, 0.24473, 0.09003]], atol=1e-5)
+assert abs(cross_entropy(Z, np.array([0])) - 0.40761) &lt; 1e-5
+assert np.allclose(ce_grad(Z, np.array([0])), [[-0.33476, 0.24473, 0.09003]], atol=1e-5)
+assert np.allclose(softmax(np.array([[1000.0, 1001.0]])), [[0.26894, 0.73106]], atol=1e-5)
+rng = np.random.default_rng(4)
+Z, y = rng.normal(size=(5, 4)), rng.integers(0, 4, 5)
+G, h = ce_grad(Z, y), 1e-6
+for i, j in [(0, 0), (2, 3), (4, 1)]:
+    Zp, Zm = Z.copy(), Z.copy()
+    Zp[i, j] += h
+    Zm[i, j] -= h
+    assert abs((cross_entropy(Zp, y) - cross_entropy(Zm, y)) / (2 * h) - G[i, j]) &lt; 1e-7
+assert np.allclose(G.sum(axis=1), 0), &quot;each row of the gradient sums to 0: why?&quot;
+print(&quot;perplexity of a uniform guess over 50,000 tokens:&quot;, round(float(np.exp(cross_entropy(np.zeros((1, 50000)), np.array([7])))), 1))
+print(&quot;✅ m12 passed&quot;)
+</textarea>
+ <div class="btns"><button class="btn pri run">Run tests</button><button class="btn reset">Reset</button><button class="btn copy" data-l="Copy code">Copy code</button><span class="status" aria-live="polite"></span></div>
+ <pre class="out" aria-live="polite"></pre>
+ <details><summary>Show solution (try for 20 minutes first)</summary>
+  <div class="btns"><button class="btn copysol" data-l="Copy solution">Copy solution</button></div>
+  <pre class="sol"><code>import numpy as np
+
+def softmax(Z):
+    Z = np.asarray(Z, dtype=float)
+    E = np.exp(Z - Z.max(axis=1, keepdims=True))
+    return E / E.sum(axis=1, keepdims=True)
+
+def cross_entropy(Z, y):
+    P = softmax(Z)
+    return float(-np.mean(np.log(P[np.arange(len(y)), y])))
+
+def ce_grad(Z, y):
+    P = softmax(Z)
+    P[np.arange(len(y)), y] -= 1
+    return P / len(y)
+</code></pre>
+ </details>
+</div>
+ 
+<div class="lab" data-id="m13">
+ <h4>Exercise m13 · Momentum and Adam vs plain gradient descent <span class="tag stretch">STRETCH</span> <span class="mins">about 45 min</span></h4>
+ <p>On a long thin valley f(x, y) = ½(x² + 100y²), plain GD must keep lr below 2/100 = 0.02 or the steep y direction explodes, so progress along the flat x direction is painfully slow. Two fixes every optimizer uses:</p>
+<ul>
+<li><b>Momentum</b>: keep a running velocity v = β·v + grad, step x −= lr·v. Like a ball rolling downhill, it builds speed along the consistent direction (x) while the back-and-forth in y cancels out.</li>
+<li><b>Adam</b>: keep running averages of the gradient m and of its square v, correct their start-up bias (m̂ = m/(1 − β₁ᵗ), v̂ = v/(1 − β₂ᵗ), t counting from 1), and step x −= lr·m̂/(√v̂ + ε). Dividing by √v̂ gives every coordinate its own step size, so steep and flat directions move at similar speeds.</li>
+</ul>
+<p>Write <code>momentum(grad_fn, x0, lr, beta, steps)</code>, <code>adam(grad_fn, x0, lr, steps, b1=0.9, b2=0.999, eps=1e-8)</code> (both return the path like m8's <code>gd</code>, which you should also copy in) and <code>steps_to(path, tol)</code>: the first index where the distance to the minimum (the origin) is below tol, or <code>None</code>. The test races them from (10, 1).</p>
+ <textarea class="ed" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Code editor for exercise m13">import numpy as np
+
+def gd(grad_fn, x0, lr, steps):
+    raise NotImplementedError  # copy from m8
+
+def momentum(grad_fn, x0, lr, beta, steps):
+    raise NotImplementedError
+
+def adam(grad_fn, x0, lr, steps, b1=0.9, b2=0.999, eps=1e-8):
+    raise NotImplementedError
+
+def steps_to(path, tol):
+    raise NotImplementedError
+
+# ---------- tests: leave these below, press Run ----------
+import numpy as np
+g = lambda p: np.array([p[0], 100 * p[1]])
+x0 = [10.0, 1.0]
+assert steps_to(gd(g, x0, 0.021, 300), 1e-3) is None, &quot;lr above 0.02 must diverge&quot;
+s_gd = steps_to(gd(g, x0, 0.019, 3000), 1e-3)
+s_mom = steps_to(momentum(g, x0, 0.01, 0.9, 3000), 1e-3)
+s_adam = steps_to(adam(g, x0, 0.5, 3000), 1e-3)
+assert s_gd is not None and s_gd &gt; 400, s_gd
+assert s_mom is not None and s_mom &lt; 200 and s_adam is not None and s_adam &lt; 200, (s_mom, s_adam)
+p1 = adam(g, x0, 0.1, 1)
+assert np.allclose(p1[1], [9.9, 0.9], atol=1e-6), &quot;Adam&#x27;s first step is lr in every coordinate (bias correction)&quot;
+print(f&quot;steps to reach the minimum: GD {s_gd}, momentum {s_mom}, Adam {s_adam}&quot;)
+print(&quot;✅ m13 passed&quot;)
+</textarea>
+ <div class="btns"><button class="btn pri run">Run tests</button><button class="btn reset">Reset</button><button class="btn copy" data-l="Copy code">Copy code</button><span class="status" aria-live="polite"></span></div>
+ <pre class="out" aria-live="polite"></pre>
+ <details><summary>Show solution (try for 20 minutes first)</summary>
+  <div class="btns"><button class="btn copysol" data-l="Copy solution">Copy solution</button></div>
+  <pre class="sol"><code>import numpy as np
+
+def gd(grad_fn, x0, lr, steps):
+    x = np.array(x0, dtype=float)
+    path = [x.copy()]
+    for _ in range(steps):
+        x = x - lr * grad_fn(x)
+        path.append(x.copy())
+    return np.array(path)
+
+def momentum(grad_fn, x0, lr, beta, steps):
+    x = np.array(x0, dtype=float)
+    v = np.zeros_like(x)
+    path = [x.copy()]
+    for _ in range(steps):
+        v = beta * v + grad_fn(x)
+        x = x - lr * v
+        path.append(x.copy())
+    return np.array(path)
+
+def adam(grad_fn, x0, lr, steps, b1=0.9, b2=0.999, eps=1e-8):
+    x = np.array(x0, dtype=float)
+    m, v = np.zeros_like(x), np.zeros_like(x)
+    path = [x.copy()]
+    for t in range(1, steps + 1):
+        g = grad_fn(x)
+        m = b1 * m + (1 - b1) * g
+        v = b2 * v + (1 - b2) * g * g
+        x = x - lr * (m / (1 - b1 ** t)) / (np.sqrt(v / (1 - b2 ** t)) + eps)
+        path.append(x.copy())
+    return np.array(path)
+
+def steps_to(path, tol):
+    hit = np.nonzero(np.linalg.norm(path, axis=1) &lt; tol)[0]
+    return int(hit[0]) if len(hit) else None
+</code></pre>
+ </details>
+</div>
+</div></section>
+
+<!-- ================= CAPSTONE ================= -->
+<section class="band alt" id="cap"><div class="wrap">
+ <h2>Capstone · A neural network from scratch</h2>
+ <p>Everything in this module comes together: matrices (layers), ReLU and softmax (activations), cross-entropy (loss), the chain rule (backward pass), numerical gradients (gradient check), gradient descent (training) and matplotlib (decision regions). A straight line can't separate three interleaved spirals; a hidden layer of 64 ReLU units bends space until it can. When your accuracy passes 95%, you have built, by hand, the same feed-forward block that sits inside every transformer layer.</p>
+ 
+<div class="lab" data-id="cap6">
+ <h4>Exercise cap6 · CAPSTONE: a neural network from scratch <span class="tag boss">BOSS</span> <span class="mins">about 150 min</span></h4>
+ <p>Train a 2-layer neural network with nothing but NumPy on a 3-class spiral (a dataset no straight line can split; a linear softmax gets about 50%). Architecture: X (n × 2) → hidden = ReLU(X·W1 + b1) (n × H) → logits = hidden·W2 + b2 (n × 3) → softmax cross-entropy, plus L2 regularisation ½·λ·(ΣW1² + ΣW2²).</p>
+<ol>
+<li><code>init(H, rng)</code> → dict <code>W1</code> (2 × H), <code>b1</code> (H,), <code>W2</code> (H × 3), <code>b2</code> (3,): weights from <code>rng.normal(size=...) * 0.1</code> (He-ish small init), biases zeros. Biases must be zero and weights must <b>not</b> be all equal, or every hidden unit learns the same thing ("symmetry").</li>
+<li><code>loss_and_grads(params, X, y, lam)</code> → <code>(loss, grads)</code> with grads a dict with the same keys. Backward pass, step by step: dZ2 = (P − onehot)/n; dW2 = hiddenᵀ·dZ2 + λ·W2; db2 = column sums of dZ2; dH = dZ2·W2ᵀ; dZ1 = dH where the hidden pre-activation was &gt; 0, else 0 (ReLU's derivative); dW1 = Xᵀ·dZ1 + λ·W1; db1 = column sums of dZ1.</li>
+<li><code>grad_check(params, X, y, lam, eps=1e-5)</code> → the max relative error between your analytic gradients and numerical ones (|a − n| / max(1e-8, |a| + |n|)) across all parameters. Below 1e-6 means your backward pass is right.</li>
+<li><code>train(X, y, H=64, lr=1.0, lam=1e-3, epochs=3000, seed=0)</code> → <code>(params, losses)</code>, full-batch gradient descent. <code>predict(params, X)</code> → class ids.</li>
+<li><code>boundary_plot(params, X, y)</code>: colour a grid by predicted class (<code>ax.contourf</code>) and scatter the points on top, title <code>"decision regions"</code>.</li>
+</ol>
+<p>This is the exact forward/backward structure inside every transformer's feed-forward block. Once this passes, PyTorch is "the same thing, with autograd and a GPU".</p>
+ <textarea class="ed" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Code editor for exercise cap6">import numpy as np
+import matplotlib
+matplotlib.use(&quot;Agg&quot;)
+import matplotlib.pyplot as plt
+
+def spiral(n_per_class=100, classes=3, seed=0):
+    rng = np.random.default_rng(seed)
+    X, y = [], []
+    for c in range(classes):
+        r = np.linspace(0.0, 1, n_per_class)
+        t = np.linspace(c * 4, (c + 1) * 4, n_per_class) + rng.normal(0, 0.2, n_per_class)
+        X.append(np.c_[r * np.sin(t), r * np.cos(t)])
+        y.append(np.full(n_per_class, c))
+    return np.vstack(X), np.concatenate(y)
+
+def init(H, rng):
+    raise NotImplementedError
+
+def loss_and_grads(params, X, y, lam):
+    raise NotImplementedError
+
+def grad_check(params, X, y, lam, eps=1e-5):
+    raise NotImplementedError
+
+def train(X, y, H=64, lr=1.0, lam=1e-3, epochs=3000, seed=0):
+    raise NotImplementedError
+
+def predict(params, X):
+    raise NotImplementedError
+
+def boundary_plot(params, X, y):
+    raise NotImplementedError
+
+# ---------- tests: leave these below, press Run ----------
+import numpy as np
+X, y = spiral()
+rng = np.random.default_rng(1)
+p = init(64, rng)
+assert p[&quot;W1&quot;].shape == (2, 64) and p[&quot;b2&quot;].shape == (3,) and not np.any(p[&quot;b1&quot;]) and p[&quot;W1&quot;].std() &gt; 0
+loss0, g = loss_and_grads(p, X, y, 1e-3)
+assert abs(loss0 - np.log(3)) &lt; 0.05, &quot;a fresh small-init net should be ~uniform: loss ≈ ln 3 = 1.0986&quot;
+assert all(g[k].shape == p[k].shape for k in p)
+small = init(5, np.random.default_rng(2))
+for k in small:
+    small[k] = small[k] + np.random.default_rng(3).normal(0, 0.5, small[k].shape)
+err = grad_check(small, X[::15], y[::15], 1e-3)
+assert err &lt; 1e-6, f&quot;gradient check failed: max relative error {err:.2e}&quot;
+params, losses = train(X, y)
+acc = float(np.mean(predict(params, X) == y))
+assert acc &gt;= 0.95 and losses[-1] &lt; 0.35 * losses[0], (acc, losses[0], losses[-1])
+fig = boundary_plot(params, X, y)
+assert fig.axes[0].get_title() == &quot;decision regions&quot;
+if &quot;show&quot; in globals():
+    show(fig)
+print(f&quot;gradient check {err:.1e} | loss {losses[0]:.3f} → {losses[-1]:.3f} | training accuracy {acc:.1%}&quot;)
+print(&quot;✅ cap6 passed&quot;)
+</textarea>
+ <div class="btns"><button class="btn pri run">Run tests</button><button class="btn reset">Reset</button><button class="btn copy" data-l="Copy code">Copy code</button><span class="status" aria-live="polite"></span></div>
+ <pre class="out" aria-live="polite"></pre>
+ <details><summary>Show solution (try for 20 minutes first)</summary>
+  <div class="btns"><button class="btn copysol" data-l="Copy solution">Copy solution</button></div>
+  <pre class="sol"><code>import numpy as np
+import matplotlib
+matplotlib.use(&quot;Agg&quot;)
+import matplotlib.pyplot as plt
+
+def spiral(n_per_class=100, classes=3, seed=0):
+    rng = np.random.default_rng(seed)
+    X, y = [], []
+    for c in range(classes):
+        r = np.linspace(0.0, 1, n_per_class)
+        t = np.linspace(c * 4, (c + 1) * 4, n_per_class) + rng.normal(0, 0.2, n_per_class)
+        X.append(np.c_[r * np.sin(t), r * np.cos(t)])
+        y.append(np.full(n_per_class, c))
+    return np.vstack(X), np.concatenate(y)
+
+def init(H, rng):
+    return {&quot;W1&quot;: rng.normal(size=(2, H)) * 0.1, &quot;b1&quot;: np.zeros(H),
+            &quot;W2&quot;: rng.normal(size=(H, 3)) * 0.1, &quot;b2&quot;: np.zeros(3)}
+
+def loss_and_grads(params, X, y, lam):
+    W1, b1, W2, b2 = params[&quot;W1&quot;], params[&quot;b1&quot;], params[&quot;W2&quot;], params[&quot;b2&quot;]
+    n = len(y)
+    Z1 = X @ W1 + b1
+    Hd = np.maximum(0, Z1)
+    Z2 = Hd @ W2 + b2
+    Z2 = Z2 - Z2.max(axis=1, keepdims=True)
+    P = np.exp(Z2)
+    P /= P.sum(axis=1, keepdims=True)
+    loss = -np.mean(np.log(P[np.arange(n), y])) + 0.5 * lam * (np.sum(W1 ** 2) + np.sum(W2 ** 2))
+    dZ2 = P.copy()
+    dZ2[np.arange(n), y] -= 1
+    dZ2 /= n
+    dW2 = Hd.T @ dZ2 + lam * W2
+    db2 = dZ2.sum(axis=0)
+    dH = dZ2 @ W2.T
+    dZ1 = dH * (Z1 &gt; 0)
+    dW1 = X.T @ dZ1 + lam * W1
+    db1 = dZ1.sum(axis=0)
+    return float(loss), {&quot;W1&quot;: dW1, &quot;b1&quot;: db1, &quot;W2&quot;: dW2, &quot;b2&quot;: db2}
+
+def grad_check(params, X, y, lam, eps=1e-5):
+    _, g = loss_and_grads(params, X, y, lam)
+    worst = 0.0
+    for k, P in params.items():
+        for idx in np.ndindex(P.shape):
+            old = P[idx]
+            P[idx] = old + eps
+            lp, _ = loss_and_grads(params, X, y, lam)
+            P[idx] = old - eps
+            lm, _ = loss_and_grads(params, X, y, lam)
+            P[idx] = old
+            num = (lp - lm) / (2 * eps)
+            a = g[k][idx]
+            worst = max(worst, abs(a - num) / max(1e-8, abs(a) + abs(num)))
+    return worst
+
+def train(X, y, H=64, lr=1.0, lam=1e-3, epochs=3000, seed=0):
+    params = init(H, np.random.default_rng(seed))
+    losses = []
+    for _ in range(epochs):
+        loss, g = loss_and_grads(params, X, y, lam)
+        losses.append(loss)
+        for k in params:
+            params[k] -= lr * g[k]
+    return params, losses
+
+def predict(params, X):
+    Hd = np.maximum(0, X @ params[&quot;W1&quot;] + params[&quot;b1&quot;])
+    return np.argmax(Hd @ params[&quot;W2&quot;] + params[&quot;b2&quot;], axis=1)
+
+def boundary_plot(params, X, y):
+    xx, yy = np.meshgrid(np.linspace(-1.1, 1.1, 200), np.linspace(-1.1, 1.1, 200))
+    Z = predict(params, np.c_[xx.ravel(), yy.ravel()]).reshape(xx.shape)
+    fig, ax = plt.subplots(figsize=(5, 5))
+    ax.contourf(xx, yy, Z, levels=[-0.5, 0.5, 1.5, 2.5], alpha=0.3, cmap=&quot;viridis&quot;)
+    ax.scatter(X[:, 0], X[:, 1], c=y, s=12, cmap=&quot;viridis&quot;, edgecolors=&quot;k&quot;, linewidths=0.3)
+    ax.set_title(&quot;decision regions&quot;)
+    fig.tight_layout()
+    return fig
+</code></pre>
+ </details>
+</div>
+ <p class="why">Next level, optional: add mini-batches, swap GD for your Adam from m13, add a second hidden layer, or rewrite it in PyTorch (about 20 lines) and confirm you get the same loss curve. That's Week 2's bridge into deep learning.</p>
+</div></section>
+
+<!-- ================= VIDEOS ================= -->
+<section class="band" id="videos"><div class="wrap">
+ <h2>Videos and visual explainers</h2>
+ <ul>
+  <li><a href="https://www.3blue1brown.com/topics/linear-algebra">3Blue1Brown · Essence of linear algebra</a>: watch chapters 1–4 (vectors, linear combinations, matrices as transformations, matrix multiplication). It's the moving-picture version of Part 2's grid visual.</li>
+  <li><a href="https://www.youtube.com/watch?v=IHZwWFHWa-w">3Blue1Brown · Gradient descent, how neural networks learn</a>: the hero visual in 3D, on a real network.</li>
+  <li><a href="https://www.3blue1brown.com/lessons/backpropagation">3Blue1Brown · Backpropagation</a> and its calculus follow-up: Part 4 animated.</li>
+  <li><a href="https://www.youtube.com/watch?v=VMj-3S1tku0">Andrej Karpathy · The spelled-out intro to neural networks and backpropagation: building micrograd</a> (2.5 h): watch it <i>after</i> m7, and compare his engine to yours. Then continue his "Zero to Hero" series: it's the best path from here to understanding GPT internals.</li>
+ </ul>
+</div></section>
+
+<!-- ================= INTERVIEW ================= -->
+<section class="band alt" id="interview"><div class="wrap">
+ <h2>Interview questions</h2>
+ <details><summary>1. Why is cosine similarity usually preferred over Euclidean distance or the raw dot product for text embeddings?</summary><p>Embedding length often tracks things like text length or frequency rather than meaning; cosine ignores length and compares direction only. If vectors are normalised to length 1, cosine, dot product and Euclidean distance all give the same ranking (‖u − v‖² = 2 − 2·cos), so you can use the cheapest: the dot product.</p></details>
+ <details><summary>2. Derive the gradient of binary cross-entropy with a sigmoid output.</summary><p>L = −[y·log p + (1 − y)·log(1 − p)], p = σ(z). dL/dp = −y/p + (1 − y)/(1 − p). dp/dz = p(1 − p). Multiply: −y(1 − p) + (1 − y)p = p − y. So dL/dz = p − y, and with z = w·x + b, dL/dw = (p − y)·x.</p></details>
+ <details><summary>3. Your training loss is NaN after 200 steps. Walk through your debugging.</summary><p>Lower the learning rate 10× and see if it goes away (divergence). Check for log(0) or exp overflow (use clipping and the max-subtraction trick in softmax). Check input scaling and look for NaN/inf in the data. Run a gradient check on a tiny batch. Add gradient clipping. Print the loss every step to find the first bad step and the batch that caused it.</p></details>
+ <details><summary>4. Why does Adam usually train transformers better than plain SGD?</summary><p>Different parameters see gradients of very different sizes (embeddings of rare tokens vs common ones, different layers). Adam's per-parameter step size (dividing by √v̂) equalises progress, and momentum smooths the noise from mini-batches. Plain SGD needs one global lr that is either too big for some parameters or too small for others.</p></details>
+ <details><summary>5. Estimate the forward-pass compute for one token through a 7B-parameter model.</summary><p>Each parameter takes part in about one multiply and one add per token: ≈ 2 × 7 × 10⁹ = 14 GFLOPs per token (plus attention, which grows with context length). Training costs about 3× that per token (forward + backward ≈ 2× forward). That's the "6 × parameters × tokens" rule of thumb for training compute.</p></details>
+</div></section>
+
+<!-- ================= QUIZ ================= -->
+<section class="band" id="quiz"><div class="wrap">
+ <h2>Final quiz: reasoning, not recall</h2>
+ <details><summary>1. A (32 × 768) batch goes through W1 (768 × 3072), ReLU, then W2 (3072 × 768). What are the output shape and the multiply-add count?</summary><p>(32 × 768) @ (768 × 3072) → (32 × 3072), then @ (3072 × 768) → (32 × 768): same shape in and out, which is why transformer blocks can be stacked. Flops: 2·32·768·3072 × 2 matrices ≈ 302 million.</p></details>
+ <details><summary>2. Valley steepness k = 400 in one direction and 1 in the other. What's the largest safe learning rate, and how many steps for the flat direction to shrink 1,000×?</summary><p>lr &lt; 2/400 = 0.005. The flat direction shrinks by (1 − 0.005·1) = 0.995 per step: 0.995ⁿ = 0.001 → n = ln 0.001 / ln 0.995 ≈ 1,378 steps. Scaling or Adam fixes this.</p></details>
+ <details><summary>3. Your gradient check reports relative error 0.4 for W1 but 1e-9 for W2 and b2. Where's the bug?</summary><p>In the backward step between the output layer and W1: most likely the ReLU mask (using the post-activation instead of the pre-activation, or forgetting it), or a missing transpose in dH = dZ2 @ W2ᵀ. Everything downstream of the output is correct.</p></details>
+ <details><summary>4. Logits [10, 0, 0] with temperature 2. What does the top token's probability become?</summary><p>Divide by T: [5, 0, 0]. e⁵ = 148.4, so p = 148.4 / (148.4 + 1 + 1) = 0.987, down from e¹⁰/(e¹⁰ + 2) = 0.99991. Higher temperature flattens the distribution; that's exactly what the API parameter does.</p></details>
+ <details><summary>5. Why must the weights NOT all start at zero in the capstone network?</summary><p>If every hidden unit starts identical, they all compute the same output, get the same gradient and stay identical forever: 64 units behave like 1. Small random weights break the symmetry. (Biases can start at zero because the random weights already differ.)</p></details>
+</div></section>
+
+<section class="band alt"><div class="wrap">
+ <h2>Course complete: what's next</h2>
+ <p>You've finished all six modules of Python for AI: <a href="/python-ai/module1/">1 Core Python</a> · <a href="/python-ai/module2/">2 Production Python</a> · <a href="/python-ai/module3/">3 NumPy</a> · <a href="/python-ai/module4/">4 Pandas</a> · <a href="/python-ai/module5/">5 Statistics</a> · 6 Maths for ML. Everything in the 26-week plan builds on these: embeddings and RAG use Part 1, fine-tuning and evals use Parts 5–6 here and Module 5, and every API wrapper uses Modules 1–2.</p>
+ <div class="foot">next → quiz me on backprop · explain simpler: matrices · review my code · /ai-day</div>
+ <p style="margin-top:18px">You started this course as a .NET developer who knew some Python basics. If you've worked through the capstones, you've now built a stats library, an autograd engine and a neural network with your own hands. That's real foundations, and very few people take the time to build them.</p>
+</div></section>
+<script>
+{
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+/* ---------- pacing bars ---------- */
+const pace = [["1 Vectors",1,1.1],["2 Matrices",1.2,1.2],["3 Derivatives",1,0.5],["4 Chain rule & backprop",1.5,2.2],["5 Gradient descent",1.2,2.2],["6 Classifiers & optimizers",1.5,2.2],["Capstone",0,2.5]];
+const maxH = Math.max(...pace.map(p => p[1] + p[2]));
+$("pace").innerHTML = pace.map(([n,a,b]) => `<div><span>${n}</span><span style="display:flex;gap:2px"><i style="width:${a/maxH*100}%"></i><i class="s" style="width:${b/maxH*100}%"></i></span><span>${(a+b).toFixed(1)} h</span></div>`).join("");
+const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const f2 = v => (Math.abs(v) < 0.005 ? 0 : v).toFixed(2);
+
+/* ---------- hero: gradient descent on a valley ---------- */
+{
+  const W = 660, Hh = 330, S = 26, cx = W / 2, cy = Hh / 2;
+  const toS = (x, y) => [cx + x * S, cy - y * S];
+  let start = [-10, 4.5], path = [], timer = null;
+  const k = () => +$("gdK").value, lr = () => +$("gdLr").value / 1000;
+  const loss = p => 0.5 * (p[0] * p[0] + k() * p[1] * p[1]);
+  function run(){
+    const K = k(), L = lr(), opt = $("gdOpt").value;
+    let x = start.slice(), v = [0, 0], m = [0, 0], s = [0, 0];
+    path = [x.slice()];
+    for (let t = 1; t <= 300; t++) {
+      const g = [x[0], K * x[1]];
+      if (opt === "gd") x = [x[0] - L * g[0], x[1] - L * g[1]];
+      else if (opt === "mom") { v = [0.9 * v[0] + g[0], 0.9 * v[1] + g[1]]; x = [x[0] - L * v[0], x[1] - L * v[1]]; }
+      else {
+        m = m.map((mi, i) => 0.9 * mi + 0.1 * g[i]); s = s.map((si, i) => 0.999 * si + 0.001 * g[i] * g[i]);
+        x = x.map((xi, i) => xi - L * 10 * (m[i] / (1 - 0.9 ** t)) / (Math.sqrt(s[i] / (1 - 0.999 ** t)) + 1e-8));
+      }
+      path.push(x.slice());
+      if (!isFinite(x[0]) || Math.abs(x[0]) > 1e3 || Math.abs(x[1]) > 1e3) break;
+      if (Math.hypot(x[0], x[1]) < 1e-3) break;
+    }
+  }
+  function draw(n){
+    const K = k();
+    let s = "";
+    for (const c of [0.5, 2, 6, 14, 26, 42, 62, 86]) s += `<ellipse class="lvl" cx="${cx}" cy="${cy}" rx="${Math.sqrt(2 * c) * S}" ry="${Math.sqrt(2 * c / K) * S}"/>`;
+    s += `<circle cx="${cx}" cy="${cy}" r="4" class="minpt"/>`;
+    const shown = path.slice(0, n);
+    const pts = shown.map(p => toS(Math.max(-14, Math.min(14, p[0])), Math.max(-7, Math.min(7, p[1]))).map(v => v.toFixed(1)).join(",")).join(" ");
+    s += `<polyline class="gdpath" points="${pts}"/>`;
+    if (shown.length) { const [a, b] = toS(...shown[shown.length - 1].map((v, i) => Math.max(i ? -7 : -14, Math.min(i ? 7 : 14, v)))); s += `<circle cx="${a}" cy="${b}" r="7" class="ball"/>`; }
+    const [sx, sy] = toS(...start); s += `<circle cx="${sx}" cy="${sy}" r="5" class="startpt"/>`;
+    $("gdSvg").innerHTML = s;
+    const last = shown[shown.length - 1] || start, Lr = lr();
+    const diverged = !isFinite(last[0]) || Math.abs(last[0]) > 14 || Math.abs(last[1]) > 7;
+    const done = Math.hypot(last[0], last[1]) < 1e-3;
+    $("gdRead").innerHTML = `step <b>${Math.max(0, shown.length - 1)}</b> · loss <b>${diverged ? "exploding" : loss(last).toFixed(4)}</b>` +
+      (diverged ? ` · diverged: lr × steepness = ${(Lr * K).toFixed(2)} &gt; 2` : done ? " · reached the minimum" : "") +
+      ($("gdOpt").value === "gd" ? ` · stable if lr &lt; 2 ÷ ${K} = ${(2 / K).toFixed(3)}` : "");
+    $("gdLrv").textContent = Lr.toFixed(3); $("gdKv").textContent = K;
+  }
+  function play(){
+    clearInterval(timer); run();
+    if (reduceMotion) { draw(path.length); return; }
+    let n = 1; draw(n);
+    timer = setInterval(() => { n++; draw(n); if (n >= path.length) clearInterval(timer); }, 45);
+  }
+  $("gdSvg").addEventListener("click", e => {
+    const r = $("gdSvg").getBoundingClientRect();
+    const x = ((e.clientX - r.left) / r.width * W - cx) / S, y = -((e.clientY - r.top) / r.height * Hh - cy) / S;
+    start = [x, y]; play();
+  });
+  for (const id of ["gdK", "gdLr"]) $(id).addEventListener("input", () => { clearInterval(timer); run(); draw(path.length); });
+  $("gdOpt").addEventListener("change", play);
+  $("gdPlay").addEventListener("click", play);
+  run(); draw(path.length);
+}
+
+/* ---------- vectors: drag two arrows ---------- */
+{
+  const W = 360, H = 300, S = 40, ox = 180, oy = 160;
+  let u = [3, 1], v = [1, 2.5], drag = null;
+  const toS = p => [ox + p[0] * S, oy - p[1] * S];
+  function draw(){
+    const d = u[0] * v[0] + u[1] * v[1], nu = Math.hypot(...u), nv = Math.hypot(...v);
+    const cos = nu && nv ? d / (nu * nv) : 0, ang = Math.acos(Math.max(-1, Math.min(1, cos))) * 180 / Math.PI;
+    const k = nv ? d / (nv * nv) : 0, pr = [k * v[0], k * v[1]];
+    let s = "";
+    for (let i = -4; i <= 4; i++) s += `<line class="grid" x1="${ox + i * S}" x2="${ox + i * S}" y1="0" y2="${H}"/><line class="grid" y1="${oy - i * S}" y2="${oy - i * S}" x1="0" x2="${W}"/>`;
+    const [px, py] = toS(pr), [ux, uy] = toS(u), [vx, vy] = toS(v);
+    s += `<line class="projl" x1="${ux}" y1="${uy}" x2="${px}" y2="${py}"/><line class="proj" x1="${ox}" y1="${oy}" x2="${px}" y2="${py}"/>`;
+    s += `<line class="vu" x1="${ox}" y1="${oy}" x2="${ux}" y2="${uy}" marker-end="url(#ahU)"/><line class="vv" x1="${ox}" y1="${oy}" x2="${vx}" y2="${vy}" marker-end="url(#ahV)"/>`;
+    s += `<circle class="hdl hu" data-h="u" cx="${ux}" cy="${uy}" r="14"/><circle class="hdl hv" data-h="v" cx="${vx}" cy="${vy}" r="14"/>`;
+    s += `<text x="${ux + 10}" y="${uy - 10}" font-size="16" font-weight="700">u</text><text x="${vx + 10}" y="${vy - 10}" font-size="16" font-weight="700">v</text>`;
+    $("vecSvg").innerHTML = `<defs><marker id="ahU" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="fu"/></marker><marker id="ahV" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="fv"/></marker></defs>` + s;
+    $("vecRead").innerHTML = `u = [${f2(u[0])}, ${f2(u[1])}] · v = [${f2(v[0])}, ${f2(v[1])}]<br>u·v = ${f2(u[0])}×${f2(v[0])} + ${f2(u[1])}×${f2(v[1])} = <b>${f2(d)}</b><br>‖u‖ = ${f2(nu)} · ‖v‖ = ${f2(nv)}<br>cosine = ${f2(d)} ÷ (${f2(nu)} × ${f2(nv)}) = <b>${cos.toFixed(3)}</b> · angle ${ang.toFixed(0)}°<br><span class="mut">thick grey = projection of u on v (its "shadow"); dashed = the part of u left over</span>`;
+  }
+  const svg = $("vecSvg");
+  function pt(e){ const r = svg.getBoundingClientRect(); return [((e.clientX - r.left) / r.width * W - ox) / S, -((e.clientY - r.top) / r.height * H - oy) / S].map(x => Math.round(Math.max(-4, Math.min(4, x)) * 4) / 4); }
+  svg.addEventListener("pointerdown", e => { const h = e.target.dataset && e.target.dataset.h; if (h) { drag = h; svg.setPointerCapture(e.pointerId); e.preventDefault(); } });
+  svg.addEventListener("pointermove", e => { if (!drag) return; const p = pt(e); if (drag === "u") u = p; else v = p; draw(); });
+  svg.addEventListener("pointerup", () => drag = null);
+  for (const [id, a, b] of [["vecSame", [3, 1], [1.5, 0.5]], ["vecPerp", [3, 1], [-1, 3]], ["vecOpp", [3, 1], [-2, -0.75]]]) $(id).addEventListener("click", () => { u = a; v = b; draw(); });
+  draw();
+}
+
+/* ---------- matrix as transformation ---------- */
+{
+  const W = 360, H = 300, S = 48, ox = 180, oy = 150;
+  const presets = { id: [1, 0, 0, 1], rot: [0.71, -0.71, 0.71, 0.71], shear: [1, 1, 0, 1], scale: [2, 0, 0, 0.5], squash: [1, 2, 0.5, 1], flip: [-1, 0, 0, 1] };
+  const ids = ["ma", "mb", "mc", "md"];
+  function draw(){
+    const [a, b, c, d] = ids.map(i => +$(i).value);
+    ids.forEach(i => $(i + "v").textContent = (+$(i).value).toFixed(2));
+    const T = (x, y) => [ox + (a * x + b * y) * S, oy - (c * x + d * y) * S];
+    let s = "";
+    for (let i = -6; i <= 6; i++) {
+      const [x1, y1] = T(i, -6), [x2, y2] = T(i, 6), [x3, y3] = T(-6, i), [x4, y4] = T(6, i);
+      s += `<line class="grid0" x1="${ox + i * S}" x2="${ox + i * S}" y1="0" y2="${H}"/><line class="grid0" y1="${oy - i * S}" y2="${oy - i * S}" x1="0" x2="${W}"/>`;
+      s += `<line class="tgrid" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"/><line class="tgrid" x1="${x3}" y1="${y3}" x2="${x4}" y2="${y4}"/>`;
+    }
+    const sq = [T(0, 0), T(1, 0), T(1, 1), T(0, 1)].map(p => p.join(",")).join(" ");
+    s += `<polygon class="usq" points="${sq}"/>`;
+    const [ix, iy] = T(1, 0), [jx, jy] = T(0, 1);
+    s += `<line class="vu" x1="${ox}" y1="${oy}" x2="${ix}" y2="${iy}" stroke-width="4"/><line class="vv" x1="${ox}" y1="${oy}" x2="${jx}" y2="${jy}" stroke-width="4"/>`;
+    $("matSvg").innerHTML = s;
+    const det = a * d - b * c;
+    $("matRead").innerHTML = `M = [[${a.toFixed(2)}, ${b.toFixed(2)}], [${c.toFixed(2)}, ${d.toFixed(2)}]]<br>first column (${a.toFixed(2)}, ${c.toFixed(2)}) = where <span class="cu">(1, 0)</span> lands · second column (${b.toFixed(2)}, ${d.toFixed(2)}) = where <span class="cv">(0, 1)</span> lands<br>det = ${a.toFixed(2)}×${d.toFixed(2)} − ${b.toFixed(2)}×${c.toFixed(2)} = <b>${det.toFixed(2)}</b>: the yellow square's area is now ${Math.abs(det).toFixed(2)}${Math.abs(det) < 0.02 ? " · the plane is squashed onto a line: information lost, no inverse" : det < 0 ? " · negative: the plane got flipped" : ""}`;
+  }
+  ids.forEach(i => $(i).addEventListener("input", draw));
+  for (const [k, vals] of Object.entries(presets)) $("mp_" + k).addEventListener("click", () => { ids.forEach((i, n) => $(i).value = vals[n]); draw(); });
+  draw();
+}
+
+/* ---------- derivative: secant becomes tangent ---------- */
+{
+  const W = 660, H = 280, f = x => x * x * x - 3 * x, df = x => 3 * x * x - 3;
+  const X = x => 30 + (x + 2.5) / 5 * 600, Y = y => 140 - y * 22;
+  function draw(){
+    const x = +$("dX").value, h = Math.pow(10, +$("dH").value);
+    $("dXv").textContent = x.toFixed(2); $("dHv").textContent = h < 0.01 ? h.toExponential(0) : h.toFixed(2);
+    let s = `<line class="grid" x1="30" x2="630" y1="${Y(0)}" y2="${Y(0)}"/><line class="grid" x1="${X(0)}" x2="${X(0)}" y1="0" y2="${H}"/>`;
+    let pts = []; for (let t = -2.5; t <= 2.5001; t += 0.05) pts.push(`${X(t).toFixed(1)},${Y(f(t)).toFixed(1)}`);
+    s += `<polyline class="curve" points="${pts.join(" ")}"/>`;
+    const sec = (f(x + h) - f(x)) / h, tan = df(x);
+    const line = (m, cls) => { const x1 = x - 1.2, x2 = x + 1.2; return `<line class="${cls}" x1="${X(x1)}" y1="${Y(f(x) + m * (x1 - x))}" x2="${X(x2)}" y2="${Y(f(x) + m * (x2 - x))}"/>`; };
+    s += line(tan, "tang") + line(sec, "sec");
+    s += `<circle cx="${X(x)}" cy="${Y(f(x))}" r="5" class="ball"/><circle cx="${X(x + h)}" cy="${Y(f(x + h))}" r="4" class="startpt"/>`;
+    $("dSvg").innerHTML = s;
+    $("dRead").innerHTML = `f(x) = x³ − 3x · at x = ${x.toFixed(2)}: secant slope (f(x+h) − f(x)) ÷ h = (${f(x + h).toFixed(4)} − ${f(x).toFixed(4)}) ÷ ${h < 0.01 ? h.toExponential(0) : h.toFixed(2)} = <b>${sec.toFixed(4)}</b> · true slope 3x² − 3 = <b>${tan.toFixed(4)}</b>${Math.abs(tan) < 0.05 ? " · slope ≈ 0: a flat spot (a minimum or maximum), exactly what training looks for" : ""}`;
+  }
+  ["dX", "dH"].forEach(i => $(i).addEventListener("input", draw));
+  draw();
+}
+
+/* ---------- computational graph: forward then backward ---------- */
+{
+  const steps = [
+    { on: ["x", "w", "b"], txt: "Inputs: x = 2, w = 0.5, b = −1, target y = 1." },
+    { on: ["z"], txt: "Forward: z = w·x + b = 0.5×2 − 1 = 0." },
+    { on: ["a"], txt: "Forward: a = σ(z) = 1 ÷ (1 + e⁰) = 0.5." },
+    { on: ["L"], txt: "Forward: L = (a − y)² = (0.5 − 1)² = 0.25. Now go backwards." },
+    { on: ["gL", "ga"], txt: "Backward: dL/dL = 1. dL/da = 2(a − y) = 2 × (−0.5) = −1." },
+    { on: ["gz"], txt: "dL/dz = dL/da × σ′(z) = −1 × a(1 − a) = −1 × 0.25 = −0.25." },
+    { on: ["gw", "gb", "gx"], txt: "dL/dw = dL/dz × x = −0.25 × 2 = −0.5. dL/db = dL/dz × 1 = −0.25. (dL/dx = dL/dz × w = −0.125, unused.)" },
+    { on: [], txt: "Update with lr = 1: w ← 0.5 − 1×(−0.5) = 1.0, b ← −1 − 1×(−0.25) = −0.75. New z = 1.25, a = 0.777, loss 0.0496: down from 0.25 in one step." }
+  ];
+  let i = 0;
+  function draw(){
+    const seen = new Set(steps.slice(0, i + 1).flatMap(s => s.on));
+    document.querySelectorAll("#cgSvg [data-n]").forEach(el => el.classList.toggle("hid", !seen.has(el.dataset.n)));
+    document.querySelectorAll("#cgSvg [data-n]").forEach(el => el.classList.toggle("now", steps[i].on.includes(el.dataset.n)));
+    $("cgRead").textContent = `Step ${i + 1} of ${steps.length}. ${steps[i].txt}`;
+  }
+  $("cgNext").addEventListener("click", () => { i = Math.min(steps.length - 1, i + 1); draw(); });
+  $("cgBack").addEventListener("click", () => { i = Math.max(0, i - 1); draw(); });
+  $("cgAll").addEventListener("click", () => { i = steps.length - 1; draw(); });
+  draw();
+}
+
+/* ---------- exercises: editor + Pyodide runner ---------- */
+const store = {
+  get(k){ try { return localStorage.getItem(k); } catch { return null; } },
+  set(k, v){ try { localStorage.setItem(k, v); } catch {} },
+  del(k){ try { localStorage.removeItem(k); } catch {} }
+};
+let pyPromise = null;
+function loadPy(){
+  if (!pyPromise) pyPromise = new Promise((res, rej) => {
+    const base = "https://cdn.jsdelivr.net/pyodide/v0.26.4/full/";
+    const s = document.createElement("script");
+    s.src = base + "pyodide.js";
+    s.onload = () => loadPyodide({ indexURL: base }).then(res, rej);
+    s.onerror = () => rej(new Error("Could not download Python. Run the code on your machine instead (copy it into a .py file)."));
+    document.head.appendChild(s);
+  }).catch(e => { pyPromise = null; throw e; });
+  return pyPromise;
+}
+let busy = false;
+async function runLab(lab){
+  if (busy) return;
+  const ed = lab.querySelector(".ed"), out = lab.querySelector(".out"), st = lab.querySelector(".status");
+  busy = true; out.className = "out show"; out.textContent = "";
+  st.textContent = pyPromise ? "running…" : "loading Python (about 10 MB, first time only)…";
+  let text = "", images = [];
+  let figs = lab.querySelector(".figs");
+  if (!figs) { figs = document.createElement("div"); figs.className = "figs"; out.after(figs); }
+  figs.innerHTML = "";
+  try {
+    const py = await loadPy();
+    st.textContent = "running…";
+    await new Promise(r => setTimeout(r, 20));
+    py.setStdout({ batched: s => { text += s + "\n"; } });
+    py.setStderr({ batched: s => { text += s + "\n"; } });
+    let code = ed.value;
+    const usesAsync = /asyncio\.run\(/.test(code);
+    if (usesAsync) code = code.replace(/^asyncio\.run\(/gm, "await (");
+    if (/^\s*(from|import)\s+(numpy|pandas|pydantic|matplotlib|scipy)/m.test(code)) { st.textContent = "loading libraries (first time only)…"; await py.loadPackagesFromImports(code); st.textContent = "running…"; }
+    py.runPython("import warnings; warnings.filterwarnings('ignore', category=DeprecationWarning)");
+    const ns = py.globals.get("dict")();
+    py.runPython(`import os, sys
+os.environ.setdefault("MPLBACKEND", "Agg")
+if "matplotlib.pyplot" in sys.modules:
+    sys.modules["matplotlib.pyplot"].close("all")
+__images__ = []
+def show(fig):
+    import io, base64
+    buf = io.BytesIO()
+    fig.savefig(buf, format="png", dpi=100)
+    __images__.append(base64.b64encode(buf.getvalue()).decode())
+`, { globals: ns });
+    try {
+      if (usesAsync) await py.runPythonAsync(code, { globals: ns }); else py.runPython(code, { globals: ns });
+      out.classList.add(text.includes("✅") ? "ok" : "show");
+    } catch (e) {
+      const lines = String(e.message).split("\n").filter(l => !l.includes("/lib/python3") || l.includes("<exec>"));
+      const tb = lines.filter(l => !/_pyodide|pyodide\/|^\s+\^+$|\.run\(globals|coroutine = eval/.test(l)).slice(-14).join("\n");
+      text += "\n" + tb.replace(/File "<exec>"/g, "your code");
+      out.classList.add("err");
+    } finally {
+      const im = ns.get("__images__");
+      if (im) { images = im.toJs(); im.destroy(); }
+      ns.destroy();
+    }
+    st.textContent = out.classList.contains("err") ? "not yet: read the last line of the error" : (text.includes("✅") ? "passed" : "ran");
+  } catch (e) {
+    text = e.message; st.textContent = ""; out.classList.add("err");
+  }
+  out.textContent = text.trim() || "(no output)";
+  for (const b64 of images) { const img = new Image(); img.src = "data:image/png;base64," + b64; img.alt = "Figure drawn by your code"; figs.appendChild(img); }
+  busy = false;
+}
+async function copyText(btn, txt){
+  try { await navigator.clipboard.writeText(txt); btn.textContent = "Copied"; }
+  catch { btn.textContent = "Select and copy manually"; }
+  setTimeout(() => btn.textContent = btn.dataset.l, 1500);
+}
+for (const lab of document.querySelectorAll(".lab[data-id]")) {
+  const id = lab.dataset.id, ed = lab.querySelector(".ed"), key = "pyai-m6-" + id;
+  const orig = ed.value;
+  const saved = store.get(key); if (saved) ed.value = saved;
+  const fit = () => { ed.style.height = "auto"; ed.style.height = Math.min(ed.scrollHeight + 4, 640) + "px"; };
+  fit();
+  ed.addEventListener("input", () => { store.set(key, ed.value); fit(); });
+  ed.addEventListener("keydown", e => {
+    if (e.key === "Tab" && !e.shiftKey) { e.preventDefault(); ed.setRangeText("    ", ed.selectionStart, ed.selectionEnd, "end"); store.set(key, ed.value); }
+    if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); runLab(lab); }
+  });
+  lab.querySelector(".run").addEventListener("click", () => runLab(lab));
+  lab.querySelector(".reset").addEventListener("click", () => { ed.value = orig; store.del(key); fit(); lab.querySelector(".out").className = "out"; lab.querySelector(".status").textContent = ""; });
+  const cb = lab.querySelector(".copy"); cb.addEventListener("click", () => copyText(cb, ed.value));
+  const sb = lab.querySelector(".copysol"); sb.addEventListener("click", () => copyText(sb, lab.querySelector(".sol code").textContent));
+}
+}
+</script>
+<script src="/assets/site.js" defer></script>
+</body></html>

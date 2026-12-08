@@ -1,0 +1,324 @@
+### EX d1 | core | Video arithmetic: bytes, frames and tokens per minute | 25
+### PROMPT
+<p>Reason about video in tokens and dollars, not gigabytes.</p>
+<ol>
+<li><code>raw_bytes(seconds, fps, w, h, channels=3, bytes_per=1)</code> = seconds × fps × w × h × channels × bytes_per.</li>
+<li><code>gb(n)</code> = n ÷ 1e9 rounded to 1.</li>
+<li><code>frames_to_send(seconds, sample_fps=1.0, cap=32)</code>: frames at <code>sample_fps</code>, at least 1, capped at <code>cap</code>: <code>min(cap, max(1, int(seconds * sample_fps)))</code>.</li>
+<li><code>request_tokens(n_frames, tokens_per_frame, transcript_words=0, prompt_tokens=200, tokens_per_word=1.3)</code>: image tokens + transcript tokens + prompt tokens, as an int (round the transcript part).</li>
+<li><code>cost(tokens, usd_per_million)</code>, rounded to 5.</li>
+</ol>
+### STARTER
+def raw_bytes(seconds, fps, w, h, channels=3, bytes_per=1):
+    return 0
+
+def gb(n):
+    return 0.0
+
+def frames_to_send(seconds, sample_fps=1.0, cap=32):
+    return 1
+
+def request_tokens(n_frames, tokens_per_frame, transcript_words=0, prompt_tokens=200, tokens_per_word=1.3):
+    return 0
+
+def cost(tokens, usd_per_million):
+    return 0.0
+### SOLUTION
+def raw_bytes(seconds, fps, w, h, channels=3, bytes_per=1):
+    return seconds * fps * w * h * channels * bytes_per
+
+def gb(n):
+    return round(n / 1e9, 1)
+
+def frames_to_send(seconds, sample_fps=1.0, cap=32):
+    return min(cap, max(1, int(seconds * sample_fps)))
+
+def request_tokens(n_frames, tokens_per_frame, transcript_words=0, prompt_tokens=200, tokens_per_word=1.3):
+    return int(n_frames * tokens_per_frame + round(transcript_words * tokens_per_word) + prompt_tokens)
+
+def cost(tokens, usd_per_million):
+    return round(tokens / 1e6 * usd_per_million, 5)
+### TESTS
+b = raw_bytes(600, 30, 1920, 1080)
+assert b == 111_974_400_000 and gb(b) == 112.0, "10 min of 1080p30 RGB ≈ 112 GB raw"
+assert gb(raw_bytes(600, 30, 1920, 1080, bytes_per=4)) == 447.9, "as float32: ~448 GB"
+assert frames_to_send(45) == 32 and frames_to_send(12) == 12 and frames_to_send(0.4) == 1
+assert frames_to_send(600, sample_fps=0.05) == 30
+low = request_tokens(32, 85)
+high = request_tokens(32, 1105)
+assert low == 2920 and high == 35560, (low, high)
+talk = request_tokens(4, 85, transcript_words=1500)
+assert talk == 4 * 85 + 1950 + 200
+assert cost(35560, 2.5) == 0.0889 and cost(2920, 2.5) == 0.0073
+print("raw:", gb(b), "GB | 32 frames low:", low, "tokens | high:", high, "| transcript + 4 frames:", talk)
+print("✅ d1 passed")
+
+### EX d2 | core | Image tokens, tile-based models (GPT-4o family, as the notebook documents) | 35
+### PROMPT
+<p>The notebook's rule for tile-based vision models at <code>detail: "high"</code>: (1) if the image doesn't fit in 2048 × 2048, scale it down to fit, keeping the aspect ratio; (2) scale so the <b>shortest side is 768 px</b>; (3) count 512 × 512 tiles; (4) tokens = 85 + 170 × tiles. At <code>detail: "low"</code> it's a flat 85 tokens.</p>
+<ol>
+<li><code>fit_2048(w, h)</code>: scale = min(1, 2048 ÷ max(w, h)); return <code>(round(w·s), round(h·s))</code>.</li>
+<li><code>short_768(w, h)</code>: scale = 768 ÷ min(w, h); return <code>(round(w·s), round(h·s))</code>.</li>
+<li><code>tiles(w, h)</code> = ceil(w ÷ 512) × ceil(h ÷ 512).</li>
+<li><code>tile_tokens(w, h, detail="high", base=85, per_tile=170)</code>: for <code>"low"</code> return base; for <code>"high"</code> apply the steps above. Raise <code>ValueError</code> for <code>"auto"</code>: you can't predict it, which is the point.</li>
+</ol>
+<p>Docs and models change. In production, read the real number from <code>response.usage</code>; this function is for planning.</p>
+### STARTER
+import math
+
+def fit_2048(w, h):
+    return (w, h)
+
+def short_768(w, h):
+    return (w, h)
+
+def tiles(w, h):
+    return 1
+
+def tile_tokens(w, h, detail="high", base=85, per_tile=170):
+    return base
+### SOLUTION
+import math
+
+def fit_2048(w, h):
+    s = min(1.0, 2048 / max(w, h))
+    return (round(w * s), round(h * s))
+
+def short_768(w, h):
+    s = 768 / min(w, h)
+    return (round(w * s), round(h * s))
+
+def tiles(w, h):
+    return math.ceil(w / 512) * math.ceil(h / 512)
+
+def tile_tokens(w, h, detail="high", base=85, per_tile=170):
+    if detail == "low":
+        return base
+    if detail != "high":
+        raise ValueError("detail=auto is not predictable; set low or high explicitly")
+    w, h = short_768(*fit_2048(w, h))
+    return base + per_tile * tiles(w, h)
+### TESTS
+assert fit_2048(3840, 2160) == (2048, 1152) and fit_2048(1024, 1024) == (1024, 1024)
+assert short_768(2048, 1152) == (1365, 768)
+assert tiles(1365, 768) == 6 and tiles(768, 768) == 4
+table = {(512, 512): 765, (1024, 1024): 765, (2048, 2048): 765, (1920, 1080): 1105, (3840, 2160): 1105,
+         (3000, 1000): 1785, (1080, 2400): 1445, (1000, 4000): 2125}
+for (w, h), want in table.items():
+    assert tile_tokens(w, h) == want, ((w, h), tile_tokens(w, h), want)
+assert tile_tokens(3840, 2160, "low") == 85
+try:
+    tile_tokens(800, 600, "auto"); raise AssertionError("auto must raise")
+except ValueError:
+    pass
+print("1080p and 4K cost the same:", tile_tokens(1920, 1080), tile_tokens(3840, 2160), "| a tall phone screenshot:", tile_tokens(1080, 2400))
+print("✅ d2 passed")
+
+### EX d3 | stretch | Image tokens, patch-based models (32 px patches with a budget) | 40
+### PROMPT
+<p>Newer models cover the image with 32 × 32 patches. Two limits apply: a <b>patch budget</b> (area) and a <b>max dimension</b> (longest side). The notebook's examples use high = 2,500 patches / 2,048 px and original = 10,000 patches / 6,000 px.</p>
+<ol>
+<li><code>patches(w, h, p=32)</code> = ceil(w ÷ p) × ceil(h ÷ p).</li>
+<li><code>scale_for(w, h, budget, max_dim, p=32)</code>: s_area = √(p² × budget ÷ (w × h)) if the image is over budget else 1; s_dim = max_dim ÷ max(w, h) if the longest side is over max_dim else 1; return min(1, s_area, s_dim).</li>
+<li><code>resize_for(w, h, budget, max_dim, p=32)</code>: w′ = floor(w·s), h′ = floor(h·s). Then, while patches(w′, h′) &gt; budget, multiply both by 0.99 and floor again (the API "adjusts slightly downward"). Return <code>(w′, h′, patches)</code>.</li>
+<li><code>limiting(w, h, budget, max_dim)</code>: <code>"none"</code>, <code>"budget"</code> or <code>"max_dim"</code>, whichever scale is smaller (none if both are 1).</li>
+</ol>
+### STARTER
+import math
+
+def patches(w, h, p=32):
+    return 0
+
+def scale_for(w, h, budget, max_dim, p=32):
+    return 1.0
+
+def resize_for(w, h, budget, max_dim, p=32):
+    return (w, h, patches(w, h, p))
+
+def limiting(w, h, budget, max_dim):
+    return "none"
+### SOLUTION
+import math
+
+def patches(w, h, p=32):
+    return math.ceil(w / p) * math.ceil(h / p)
+
+def _scales(w, h, budget, max_dim, p=32):
+    sa = math.sqrt(p * p * budget / (w * h)) if patches(w, h, p) > budget else 1.0
+    sd = max_dim / max(w, h) if max(w, h) > max_dim else 1.0
+    return sa, sd
+
+def scale_for(w, h, budget, max_dim, p=32):
+    sa, sd = _scales(w, h, budget, max_dim, p)
+    return min(1.0, sa, sd)
+
+def resize_for(w, h, budget, max_dim, p=32):
+    s = scale_for(w, h, budget, max_dim, p)
+    nw, nh = math.floor(w * s), math.floor(h * s)
+    while patches(nw, nh, p) > budget:
+        nw, nh = math.floor(nw * 0.99), math.floor(nh * 0.99)
+    return (nw, nh, patches(nw, nh, p))
+
+def limiting(w, h, budget, max_dim):
+    sa, sd = _scales(w, h, budget, max_dim)
+    if sa == 1 and sd == 1:
+        return "none"
+    return "budget" if sa <= sd else "max_dim"
+### TESTS
+H, O = (2500, 2048), (10000, 6000)
+assert patches(1024, 1024) == 1024 and patches(10000, 100) == 1252
+assert resize_for(512, 512, *H) == (512, 512, 256)
+assert resize_for(2048, 2048, *H) == (1600, 1600, 2500)
+assert resize_for(2048, 2048, *O) == (2048, 2048, 4096)
+assert resize_for(4000, 500, *H) == (2048, 256, 512)
+assert resize_for(10000, 100, *H) == (2048, 20, 64) and resize_for(10000, 100, *O) == (6000, 60, 376)
+assert resize_for(3000, 1000, *H)[2] == 1408
+assert resize_for(6000, 6000, *H) == (1600, 1600, 2500) and resize_for(6000, 6000, *O) == (3200, 3200, 10000)
+w, h, n = resize_for(1800, 2400, *H)
+assert n <= 2500 and n > 2300 and abs(w / h - 0.75) < 0.01, (w, h, n)
+w, h, n = resize_for(1800, 2400, 1536, 2048)
+assert 1400 <= n <= 1536, "a 1536-patch model shrinks the same image further"
+assert limiting(2048, 2048, *H) == "budget" and limiting(4000, 500, *H) == "max_dim" and limiting(1024, 1024, *H) == "none"
+assert limiting(3000, 1000, *H) == "max_dim"
+print("6000² → high", resize_for(6000, 6000, *H), "| original", resize_for(6000, 6000, *O))
+print("✅ d3 passed")
+
+### EX d4 | core | Pick the frames: uniform, segments, motion and shot cuts | 40
+### PROMPT
+<p>Which frames the model sees is the single most important decision. Frames are given as a NumPy array of shape (T, H, W) or (T, H, W, 3), values 0–255.</p>
+<ol>
+<li><code>uniform(T, k)</code>: k indices spread evenly: <code>np.linspace(0, T - 1, k)</code> rounded to int, returned as a list.</li>
+<li><code>segment_middles(T, k)</code> (TSN style): split [0, T) into k equal segments and take the middle index of each, <code>int((i + 0.5) * T / k)</code>.</li>
+<li><code>diffs(frames)</code>: the mean absolute difference between each frame and the next, as float32 (length T − 1). Cast to float before subtracting: uint8 subtraction wraps around.</li>
+<li><code>shot_cuts(frames, thr)</code>: indices t (the first frame of the new shot, t ≥ 1) where diffs[t − 1] &gt; thr.</li>
+<li><code>motion_topk(frames, k)</code>: a content-aware pick of k frames: always frame 0 (so the model sees the opening), plus the k − 1 frames t ≥ 1 with the largest diffs[t − 1] (ties: the earlier frame). Return them sorted ascending.</li>
+</ol>
+### STARTER
+import numpy as np
+
+def uniform(T, k):
+    return list(range(k))
+
+def segment_middles(T, k):
+    return list(range(k))
+
+def diffs(frames):
+    return np.zeros(len(frames) - 1)
+
+def shot_cuts(frames, thr):
+    return []
+
+def motion_topk(frames, k):
+    return list(range(k))
+### SOLUTION
+import numpy as np
+
+def uniform(T, k):
+    return [int(round(x)) for x in np.linspace(0, T - 1, k)]
+
+def segment_middles(T, k):
+    return [int((i + 0.5) * T / k) for i in range(k)]
+
+def diffs(frames):
+    f = frames.astype(np.float32)
+    axes = tuple(range(1, f.ndim))
+    return np.abs(f[1:] - f[:-1]).mean(axis=axes).astype(np.float32)
+
+def shot_cuts(frames, thr):
+    d = diffs(frames)
+    return [int(t + 1) for t in np.where(d > thr)[0]]
+
+def motion_topk(frames, k):
+    d = diffs(frames)
+    order = [int(i) + 1 for i in np.argsort(-d, kind="stable")]
+    picks = order[:k - 1]
+    return sorted([0] + picks)
+### TESTS
+assert uniform(300, 4) == [0, 100, 199, 299] and segment_middles(300, 4) == [37, 112, 187, 262]
+T = 60
+fr = np.zeros((T, 8, 8), dtype=np.uint8)
+fr[20:] = 200                                   # hard cut at frame 20
+fr[40:] = 60                                    # another cut at frame 40
+fr[45, 0, 0] = 255                              # a tiny flicker, not a cut
+d = diffs(fr)
+assert d.dtype == np.float32 and len(d) == T - 1 and abs(float(d[19]) - 200) < 1e-3
+assert float(d[39]) == 140.0, "uint8 would wrap 60 - 200; floats don't"
+assert shot_cuts(fr, 30) == [20, 40]
+m = motion_topk(fr, 3)
+assert m == [0, 20, 40], m
+print("uniform:", uniform(300, 8), "| cuts:", shot_cuts(fr, 30), "| motion picks:", m)
+print("✅ d4 passed")
+
+### EX d5 | boss | A minimal video RAG and how to score it | 45
+### PROMPT
+<p>Video RAG: chunk the video, describe each chunk as text (transcript or a VLM caption), embed, store with timestamps, then rank chunks for a question. Retrieval is judged with <b>Recall@K</b> and <b>MRR</b>, not accuracy. Embeddings are given to you here as NumPy vectors.</p>
+<ol>
+<li><code>build_index(chunks)</code>: chunks are dicts <code>{"start", "end", "vec"}</code>. Return <code>(M, meta)</code> where M stacks the L2-normalised vectors (one row per chunk) and meta is the list of <code>(start, end)</code>.</li>
+<li><code>search(M, meta, q, k)</code>: normalise q, score with <code>M @ q</code>, return the top-k <code>(start, end, score)</code> with score rounded to 3, best first.</li>
+<li><code>recall_at_k(ranked_ids, relevant_ids, k)</code>: 1.0 if any relevant id is in the first k, else 0.0. <code>mrr(list_of_ranked, list_of_relevant)</code>: the mean over queries of 1 ÷ (rank of the first relevant id), 0 if none, rounded to 3.</li>
+<li><code>temporal_iou(a, b)</code>: intersection over union of two time spans, rounded to 3. Used to score "did we find the right moment?" when spans don't match chunk boundaries.</li>
+</ol>
+### STARTER
+import numpy as np
+
+def build_index(chunks):
+    return np.zeros((0, 0)), []
+
+def search(M, meta, q, k):
+    return []
+
+def recall_at_k(ranked_ids, relevant_ids, k):
+    return 0.0
+
+def mrr(list_of_ranked, list_of_relevant):
+    return 0.0
+
+def temporal_iou(a, b):
+    return 0.0
+### SOLUTION
+import numpy as np
+
+def _unit(v):
+    v = np.asarray(v, dtype=float)
+    return v / np.linalg.norm(v)
+
+def build_index(chunks):
+    M = np.stack([_unit(c["vec"]) for c in chunks])
+    return M, [(c["start"], c["end"]) for c in chunks]
+
+def search(M, meta, q, k):
+    s = M @ _unit(q)
+    idx = np.argsort(-s)[:k]
+    return [(meta[i][0], meta[i][1], round(float(s[i]), 3)) for i in idx]
+
+def recall_at_k(ranked_ids, relevant_ids, k):
+    return 1.0 if set(ranked_ids[:k]) & set(relevant_ids) else 0.0
+
+def mrr(list_of_ranked, list_of_relevant):
+    tot = 0.0
+    for ranked, rel in zip(list_of_ranked, list_of_relevant):
+        for r, x in enumerate(ranked, 1):
+            if x in rel:
+                tot += 1 / r
+                break
+    return round(tot / len(list_of_ranked), 3)
+
+def temporal_iou(a, b):
+    inter = max(0.0, min(a[1], b[1]) - max(a[0], b[0]))
+    union = max(a[1], b[1]) - min(a[0], b[0])
+    return round(inter / union, 3) if union > 0 else 0.0
+### TESTS
+rng = np.random.default_rng(1)
+topics = {"unboxing": rng.standard_normal(16), "assembly": rng.standard_normal(16), "warranty": rng.standard_normal(16)}
+plan = [("unboxing", 0, 20), ("assembly", 20, 40), ("assembly", 40, 60), ("warranty", 60, 80)]
+chunks = [{"start": s, "end": e, "vec": topics[t] + 0.3 * rng.standard_normal(16)} for t, s, e in plan]
+M, meta = build_index(chunks)
+assert M.shape == (4, 16) and np.allclose(np.linalg.norm(M, axis=1), 1.0)
+hits = search(M, meta, topics["assembly"] * 3.0, 2)
+assert {(h[0], h[1]) for h in hits} == {(20, 40), (40, 60)} and hits[0][2] >= hits[1][2], hits
+assert search(M, meta, topics["warranty"], 1)[0][:2] == (60, 80)
+assert recall_at_k([3, 1, 2], [2], 2) == 0.0 and recall_at_k([3, 1, 2], [2], 3) == 1.0
+assert mrr([[3, 1, 2], [2, 3, 1], [1, 2, 3]], [[1], [2], [9]]) == round((0.5 + 1.0 + 0.0) / 3, 3)
+assert temporal_iou((20, 40), (30, 50)) == 0.333 and temporal_iou((0, 10), (20, 30)) == 0.0
+print("assembly question →", hits)
+print("✅ d5 passed")

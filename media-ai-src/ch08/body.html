@@ -1,0 +1,280 @@
+<section class="band">
+ <div class="wrap">
+  <div class="meta"><span>Beyond text · Chapter 8 of 9</span><span>core path about 3 hours · everything about 6 hours</span><span>5 tested exercises</span></div>
+  <h1>Controlling diffusion: img2img, inpainting, ControlNet and IP-Adapter</h1>
+  <p>A prompt alone is a wish. Real creative work needs control: keep <i>this</i> product pixel-identical, keep <i>this</i> room's layout, put a person in <i>this</i> pose, match <i>this</i> moodboard. This chapter covers every control technique a 2026 image team actually uses, in the order you'd reach for them, through one new case study: <b>Cedar &amp; Sage Home × Atelier</b>, a furniture brand turning one white-background catalog photo into hundreds of on-brand marketing creatives.</p>
+  <p class="src">Built from <b>Agentic AI 27 · Advanced diffusion models best practices, Parts 0–5</b> and <b>Agentic AI 28 · Live class: Advanced diffusion models</b> (same case study, live-coded): the Atelier master map, the Amazon Berkeley Objects catalog and its messy listing images, img2img strength sweeps and the white-background prior, the sketch workflow, inpainting rules, U²-Net vs BiRefNet vs RMBG-2.0 (licences), compositing the product back, object removal, outpainting for aspect-ratio packs, ControlNet (zero-convs, canny, depth with Depth-Anything V2, OpenPose, ADE20K segmentation, conditioning scale), IP-Adapter, InstantStyle, the IP-Adapter family and Multi-ControlNet recipes. Extra material added: mask maths, feathering, an outpainting planner, Sobel edges and stack budgets.</p>
+  <div class="fig" aria-label="img2img strength ladder">
+   <div style="padding:14px 14px 0"><div class="ctl">
+    <div><label for="slS">Strength: <span id="slSv"></span></label><input type="range" id="slS" min="0" max="100" step="5" value="50"></div>
+    <div><label for="slN">num_inference_steps: <span id="slNv"></span></label><input type="range" id="slN" min="10" max="50" step="1" value="30"></div>
+   </div></div>
+   <div style="display:flex;flex-wrap:wrap;gap:18px;justify-content:center;align-items:center;padding:8px 14px">
+    <figure style="margin:0;text-align:center"><canvas id="slImg" width="64" height="64" style="width:192px;height:192px;image-rendering:pixelated;border:1px solid var(--line)"></canvas><figcaption class="cap" style="padding:4px 0">the catalog shot at the jump-in point</figcaption></figure>
+    <div id="slLad" style="flex:1 1 300px;max-width:360px"></div>
+   </div>
+   <div class="kv" id="slOut"></div>
+   <div class="rd" id="slRead"></div>
+   <div class="cap">img2img encodes your photo, noises it to t ≈ strength × 1,000 with Stable Diffusion's scaled-linear schedule, then runs only the remaining int(steps × strength) denoising steps. Slide from 0.3 to 0.9 and watch where the chair disappears.</div>
+  </div>
+ </div>
+</section>
+<div class="tocwrap"><nav class="toc" aria-label="Sections"><a href="#p1">1 · The case and the data</a><a href="#p2">2 · img2img</a><a href="#p3">3 · Masks</a><a href="#p4">4 · Inpaint and composite</a><a href="#p5">5 · Outpainting</a><a href="#p6">6 · ControlNet</a><a href="#p7">7 · IP-Adapter</a><a href="#p8">8 · Multi-ControlNet</a><a href="#vids">Videos</a><a href="#quiz">Quick check</a><a href="#lab">Lab</a></nav></div>
+
+<section class="band alt" id="p1"><div class="wrap">
+ <h2>1 · The case study and the real catalog</h2>
+ <p>Cedar &amp; Sage Home is a direct-to-consumer furniture brand. Its studio shoots one clean <b>white-background catalog set</b> per product, but marketing needs hundreds of derived creatives per launch: lifestyle scenes, hero banners in five aspect ratios, shots with human models, a consistent brand look, animated teasers, all safe, on-brand and cheap. An agency charges $40–200 per finished asset and takes days. <b>Atelier</b> is the internal pipeline that turns a one-line brief into finished assets.</p>
+<pre>P0 setup+data → P1 img2img → P2 in/outpaint → P3 ControlNet → P4 IP-Adapter → P5 Multi-ControlNet   (this chapter)
+P6 TI + DreamBooth → P7 LLM director → P8 draft→final → P9 ComfyUI → P10 video → P11 production       (Chapter 9)</pre>
+ <h3>The data: Amazon Berkeley Objects (ABO)</h3>
+ <p><b>147,702</b> real Amazon product listings with <b>398,212</b> catalog images, including Amazon's furniture house brands (Rivet, Stone &amp; Beam). Licence CC BY-NC 4.0: fine for teaching and research, not for a commercial product. Two files matter: listing metadata (16 gzipped JSON-lines shards: <code>item_id</code>, <code>brand</code>, <code>item_name</code>, <code>product_type</code>, <code>main_image_id</code>, <code>other_image_id[]</code>, <code>color</code>…) and an image index (<code>images.csv.gz</code>: image_id → path).</p>
+ <ul>
+  <li><b>Don't extract 398k files to look at fifty.</b> The notebook keeps the 3.2 GB image archive as a tar and pulls only the images it needs with Python's <code>tarfile</code>.</li>
+  <li><b>Browse cheap, produce from originals.</b> The archive images are 256 px; the dataset maps every image to Amazon's public CDN, so the ~60 images actually used are fetched at 2,560 px.</li>
+  <li><b>Offline and VPN hygiene.</b> Everything is pre-fetched (curl into the Hugging Face cache) and the notebook runs with <code>HF_HUB_OFFLINE=1</code>. Behind a corporate proxy even <code>localhost</code> HTTP can break, so set <code>NO_PROXY</code> and use <code>trust_env=False</code> sessions for anything talking to 127.0.0.1 (this matters again for ComfyUI in Chapter 9).</li>
+ </ul>
+ <div class="trap"><b>Real listing images are messy</b>The hero product, the Rivet Abel chrome-legged armchair, has 12 listing images: four true product views, fabric and leg close-ups, a dimensions <i>diagram</i>, a fabric <i>swatch</i> and lifestyle shots of a <i>different teal colourway</i>. Train on all of them and "sks armchair" would mean "grey chair, sometimes teal, occasionally a ruler diagram". <b>Curating identity data is not optional</b> (Chapter 9).</div>
+ <p>The tension of the whole chapter: keep <b>this</b> product recognisable while changing everything around it. Identity vs freedom.</p>
+ <div class="recap"><h4>Recap</h4><ul><li>ABO: 147,702 listings, 398,212 images, CC BY-NC.</li><li>Pull only what you need; produce from hi-res originals.</li><li>Curate before you train.</li></ul></div>
+</div></section>
+
+<section class="band" id="p2"><div class="wrap">
+ <h2>2 · Image-to-image: the first Atelier feature</h2>
+ <p><b>Brief #1:</b> "Take the hero catalog shot and make it look like a warm lifestyle photo; don't re-shoot anything."</p>
+ <p>txt2img starts from pure noise. <b>img2img starts from your image, partially noised</b>: the pipeline encodes it to latents, jumps into the middle of the noise schedule and denoises from there. One number rules everything: <code>strength</code>, how far up the noise ladder you jump before coming back down.</p>
+ <div class="scroll"><table class="stack"><thead><tr><th>Strength</th><th>What happens</th></tr></thead><tbody>
+  <tr><td>0.2–0.4</td><td>re-lighting and re-texturing, geometry intact</td></tr>
+  <tr><td>0.5–0.7</td><td>same composition, new scene: the working range</td></tr>
+  <tr><td>0.8–1.0</td><td>the photo is barely a suggestion; at 1.0 it's txt2img</td></tr>
+ </tbody></table></div>
+ <div class="worked"><h4>Worked example: steps and speed</h4>
+ <ol>
+  <li>Steps actually executed = int(num_inference_steps × strength).</li>
+  <li>30 steps at strength 0.5: int(15.0) = <b>15</b> steps, starting at t ≈ 500. Half the work of txt2img: about <b>2× faster</b>.</li>
+  <li>30 steps at 0.75: int(22.5) = <b>22</b> steps.</li>
+ </ol></div>
+ <p>The notebook's sweep, read like an art director:</p>
+ <ul>
+  <li><b>0.30</b>: same photo, slightly warmer and softer fabric. Chrome legs intact.</li>
+  <li><b>0.50</b>: more re-texturing, chair still clearly ours, background still white.</li>
+  <li><b>0.75</b>: <b>watch the legs</b>. The chrome feet have become wooden. The product's identity is drifting, and the white sweep is <i>still</i> mostly there.</li>
+  <li><b>0.90</b>: a different chair entirely (splayed wooden legs). Identity gone.</li>
+ </ul>
+ <div class="kid"><b>Like you're ten</b>Imagine smudging a drawing with your thumb, then asking a friend to redraw it as "a cosy living room". Smudge a little and they just recolour your chair. Smudge a lot and they draw their own chair. But your page was mostly blank white paper, so even with a big smudge, the "blank page" feeling stays. That's the white prior.</div>
+ <p>Two lessons that carry the rest of the chapter:</p>
+ <ol>
+  <li><b>A white catalog background is a stubborn prior.</b> The starting latents are dominated by white, so the background resists change far longer than you'd expect. What breaks first is the <b>product's identity</b>. To swap the background while keeping the product pixel-safe, you need a <b>mask</b> (Sections 3–4). Exercise h1 measures the white share.</li>
+  <li><b>One global dial can't lock geometry.</b> That's why ControlNet (Section 6) and DreamBooth (Chapter 9) exist.</li>
+ </ol>
+ <h3>The sketch workflow</h3>
+ <p>The flip side: an art director's rough sketch is <i>not</i> mostly white, so img2img will happily build a whole scene from it. The notebook fakes an iPad sketch with an OpenCV pencil-sketch filter of a catalog image and turns it into a concept render. In Chapter 9 this becomes stage 1 of draft → refine → upscale.</p>
+ <div class="scroll"><table class="stack"><thead><tr><th>You want</th><th>Tool</th><th>Dial</th></tr></thead><tbody>
+  <tr><td>re-light or re-texture an existing shot</td><td>img2img</td><td>strength ≤ 0.4</td></tr>
+  <tr><td>new scene, keep the rough composition</td><td>img2img</td><td>strength 0.6–0.8</td></tr>
+  <tr><td>change <i>part</i> of an image, keep the rest pixel-perfect</td><td>inpainting</td><td>mask</td></tr>
+  <tr><td>keep exact geometry while changing everything else</td><td>ControlNet</td><td>control map</td></tr>
+ </tbody></table></div>
+ <p>Code tip: <code>AutoPipelineForImage2Image.from_pipe(pipe)</code> reuses the loaded SD 1.5 weights: no extra memory.</p>
+ <div class="recap"><h4>Recap</h4><ul><li>Strength = jump-in point; steps run = int(n × strength).</li><li>Identity breaks before the white background does.</li><li>Masks and control maps solve what strength can't.</li></ul></div>
+</div></section>
+
+<section class="band alt" id="p3"><div class="wrap">
+ <h2>3 · Masks: cutting the product out</h2>
+ <p><b>Brief #2:</b> "Put the hero chair in a real living room, but the chair must be pixel-identical to the catalog shot (legal signed off on that exact image)." First you need a product mask. Every e-commerce team runs background removal; three models are worth knowing:</p>
+ <div class="scroll"><table class="stack"><thead><tr><th>Model</th><th>Licence</th><th>Notes</th><th>Use it for</th></tr></thead><tbody>
+  <tr><td><b>U²-Net</b></td><td>Apache 2.0</td><td>the classic 176 MB salience model inside the popular <code>rembg</code> tool; runs in ~10 lines of onnxruntime on CPU</td><td>a fine baseline</td></tr>
+  <tr><td><b>BiRefNet</b> (2024)</td><td><b>MIT</b></td><td>state of the art you can ship: crisper edges on thin and reflective parts (chrome legs are exactly that hard case); ~0.4 s per image on an Apple GPU in fp16</td><td><b>the primary cutout</b></td></tr>
+  <tr><td><b>BRIA RMBG-2.0</b></td><td>non-commercial, gated</td><td>the BiRefNet architecture retrained on proprietary data, often a touch cleaner; you must accept BRIA's terms to download it</td><td>prototypes only, or pay BRIA</td></tr>
+ </tbody></table></div>
+ <div class="prod"><b>Rule of thumb</b>Prototype with RMBG-2.0 if you like, but reach for BiRefNet (or a paid BRIA agreement) for anything that leaves your laptop. Exercise h2 encodes this choice.</div>
+ <h3>Mask operations every pipeline needs</h3>
+ <div class="worked"><h4>Worked example: from a white catalog shot to a repaint mask (Exercise h1)</h4>
+ <ol>
+  <li><b>Threshold.</b> A pixel is "white" if all three channels are ≥ 240. Product mask = not white. On an 80 × 50 test image with a 30 × 20 chair plus thin feet, 608 of 4,000 pixels are product, so the white share is 3,392 ÷ 4,000 = <b>0.848</b>: img2img would fight that prior.</li>
+  <li><b>Grow (dilate).</b> Expand the mask by a few pixels in every direction. Its bounding box goes from (10, 28, 40, 52) to (8, 26, 42, 54) with 2 px of growth.</li>
+  <li><b>Invert.</b> The inpaint pipeline repaints <b>white</b> areas. To keep the chair, you hand it the <i>inverse</i> of the grown product mask: "repaint everything except the chair (plus a margin)". The margin lets the new scene tuck cleanly behind the chair's edge.</li>
+ </ol></div>
+ <div class="trap"><b>Trap</b>Simple thresholding fails exactly where products are hard: chrome, glass and white fabric on a white sweep. That's why the learned models above exist. Compare two masks with <b>IoU</b> (intersection ÷ union): 1.0 is identical; Exercise h2 has two masks one pixel apart scoring 0.818.</div>
+ <div class="net"><b>.NET bridge</b>A mask is a <code>bool[,]</code> and these are set operations: dilation is "any neighbour is true", inversion is <code>!</code>, IoU is <code>Intersect().Count() / Union().Count()</code> over pixel coordinates.</div>
+ <div class="recap"><h4>Recap</h4><ul><li>BiRefNet (MIT) to ship; RMBG-2.0 is non-commercial.</li><li>Grow, then invert: white = repaint.</li><li>Compare masks with IoU.</li></ul></div>
+</div></section>
+
+<section class="band" id="p4"><div class="wrap">
+ <h2>4 · Inpainting and the paste-back</h2>
+ <p>img2img repaints everything. <b>Inpainting repaints only inside a mask</b>: the model sees the untouched surroundings and fills the hole coherently. The inpainting checkpoint is a different SD 1.5 whose UNet takes <b>4 latent + 4 masked-image + 1 mask = 9 input channels</b> (Chapter 7, Job #114).</p>
+ <p>Two professional rules:</p>
+ <ol>
+  <li><b>The mask is scope, not a suggestion.</b> Every concept in your prompt may appear <i>anywhere inside</i> the mask. Keep masks tight.</li>
+  <li><b>Inpaint pipelines default to 512 × 512</b> and silently squash non-square inputs. Always pass <code>width=</code> and <code>height=</code>.</li>
+ </ol>
+ <h3>The underrated production trick: composite the real product back</h3>
+ <p>Diffusion invents the <i>scene</i>, but the <i>product</i>, the thing legal and brand care about, should literally be the original photograph. The VAE encode/decode alone shifts pixels slightly, so you paste the original product pixels back on top of the render. A <b>feathered</b> (soft-edged) mask avoids a cut-out halo.</p>
+ <div class="worked"><h4>Worked example: feathering (Exercise h2)</h4>
+ <ol>
+  <li>Start with a hard mask: 1 inside the product, 0 outside.</li>
+  <li>Blur it with a 5 × 5 box (r = 2): each pixel becomes the average of its neighbourhood. A pixel two columns outside the edge sees 1 product column out of 5: alpha = <b>0.2</b>.</li>
+  <li>Force every original product pixel back to exactly 1.0, so the product core stays exact.</li>
+  <li>Composite: result = original × alpha + generated × (1 − alpha). Inside the product: 100% original. Far outside: 100% new scene. At the edge: a smooth blend.</li>
+ </ol></div>
+ <p>The same tool runs in reverse for <b>object removal</b>: the notebook masks clutter by a fireplace in a lifestyle photo and describes what should be there instead (prompt the replacement, not the removal, as in Chapter 7).</p>
+ <div class="kid"><b>Like you're ten</b>You cut your favourite toy out of a photo, glue it on a new painted background, and then smudge just the very edge of the glue line with your finger so nobody can see where the scissors went. The toy itself is never repainted.</div>
+ <div class="recap"><h4>Recap</h4><ul><li>9 channels; tight masks; always pass width and height.</li><li>Paste the original product back with a feathered alpha.</li><li>Object removal = inpaint with a replacement prompt.</li></ul></div>
+</div></section>
+
+<section class="band alt" id="p5"><div class="wrap">
+ <h2>5 · Outpainting: aspect-ratio packs</h2>
+ <p><b>Brief #3:</b> "We need the reading-nook shot as a 16:9 web hero and a 9:16 story." There is no dedicated "outpainting model". You build a bigger canvas, paste the original in, and inpaint the empty margins: <b>outpainting is inpainting where the mask is the border</b>. The model reads the real pixels at the seam and continues them outward.</p>
+ <div class="worked"><h4>Worked example: planning a 16:9 hero from a 768 × 768 shot (Exercise h3)</h4>
+ <ol>
+  <li>Target width for 16:9 at height 768: 768 × 16 ÷ 9 = 1,365.3. Round up to a multiple of 8: <b>1,368</b>.</li>
+  <li>That's 78% more width. The rule is at most ~50% new canvas per step, so: step 1 → 768 × 1.5 = 1,152 (already a multiple of 8); step 2 → 1,368 (only 19% more).</li>
+  <li>The original sits centred at x = (1,368 − 768) ÷ 2 = 300. The mask repaints everything except the original, shrunk by a <b>24 px overlap band</b> on the left and right edges so the seam gets blended. Top and bottom touch no new canvas, so they aren't shrunk.</li>
+  <li>Repainted pixels: 768 × 1,368 − 768 × (768 − 48) = <b>497,664</b>.</li>
+ </ol></div>
+ <div class="prod"><b>Outpainting production notes</b>
+ <ul>
+  <li>Extend in <b>steps</b>, each adding ≤ about 50% new canvas; giant one-shot extensions drift.</li>
+  <li>Always leave an <b>overlap band</b> in the mask; hard seams show up as tonal steps.</li>
+  <li>Sizes must be multiples of 8 (the latent is ÷ 8). SD 1.5 gets shaky far from 512 px on the <i>short</i> side, so extend the long side.</li>
+  <li>Aspect-ratio packs (1:1 → 16:9 → 9:16 → 4:5) are the single most-requested marketing feature, and this five-line pattern is the whole implementation.</li>
+ </ul></div>
+ <div class="recap"><h4>Recap</h4><ul><li>Outpaint = bigger canvas + border mask.</li><li>≤ 50% per step, multiples of 8, overlap band.</li></ul></div>
+</div></section>
+
+<section class="band" id="p6"><div class="wrap">
+ <h2>6 · ControlNet: spatial conditioning</h2>
+ <p><b>Brief #4:</b> "Re-render the reading nook in four styles, but the chair must keep its EXACT silhouette in every one. Pixel-identical isn't needed; shape is." img2img can't promise that (0.75 drifted). <b>ControlNet</b> can.</p>
+<pre>control map ──► ControlNet (trainable copy of the UNet encoder) ──┐ zero-convs (start at 0)
+                                                                   ▼
+text prompt ──► frozen SD 1.5 UNet ───────────────────────► denoising, spatially pinned</pre>
+ <p>ControlNet is a <b>trainable copy of the UNet's encoder</b> that reads a <b>control map</b> (edges, depth, pose, segmentation) and adds its features into the frozen UNet through <b>zero-initialised convolutions</b>. At the start of training those convolutions output exactly 0, so the copy contributes nothing: it can only <i>add</i> guidance, never break the base model. Each ControlNet is about 360M parameters and plugs into the same frozen SD 1.5 in one line.</p>
+ <div class="worked"><h4>Worked example: why zero-convs are safe (Exercise h4)</h4>
+ <ol>
+  <li>UNet feature = [1, 2, 3]; ControlNet feature = [5, −5, 9].</li>
+  <li>Injected = UNet + scale × w × control. At initialisation w = 0, so the result is [1, 2, 3]: the base model is untouched.</li>
+  <li>As training moves w away from 0 (say 0.2) with scale 0.8: [1, 2, 3] + 0.16 × [5, −5, 9] = [1.8, 1.2, 4.44]. Guidance grows gradually from nothing.</li>
+ </ol></div>
+ <h3>Four conditions, four contracts</h3>
+ <div class="scroll"><table class="stack"><thead><tr><th>Control</th><th>Preserves</th><th>Ignores</th><th>Classic use</th><th>Upstream detector</th></tr></thead><tbody>
+  <tr><td><b>canny</b></td><td>exact contours</td><td>colours, materials, lighting</td><td>product silhouette lock</td><td>Canny edge detector</td></tr>
+  <tr><td><b>depth</b></td><td>3-D layout, camera</td><td>textures, object identity</td><td>room re-theme</td><td>Depth-Anything V2 (small, 25M)</td></tr>
+  <tr><td><b>openpose</b></td><td>human skeleton</td><td>everything else</td><td>model shots on demand</td><td>OpenPose</td></tr>
+  <tr><td><b>seg</b></td><td>region classes (150 ADE20K classes)</td><td>style within regions</td><td>floorplan-level control</td><td>SegFormer-B2</td></tr>
+ </tbody></table></div>
+ <ul>
+  <li><b>Depth</b>: same 3-D room, brand-new materials. Best quality-per-constraint for interiors.</li>
+  <li><b>OpenPose</b> (Brief #5, "a person standing next to the chair"): human models are the most expensive line item in product photography. The notebook's pose source is a public-domain Library of Congress studio portrait from about 1900 of a man posing next to a chair; the detector doesn't care that it's 120 years old, and re-rendering it as a modern lifestyle shot shows exactly what "pose only" means.</li>
+  <li><b>Seg</b>: an ADE20K class map, where each of 150 classes (wall, floor, window, sofa…) has a fixed colour. You control <i>what class of thing occupies which region</i> and nothing else.</li>
+ </ul>
+ <h3>How hard the control grips: conditioning scale</h3>
+ <p><code>controlnet_conditioning_scale</code> negotiates between the map and the prompt: at <b>0.4</b> edges are advice; at <b>1.2</b> they're law, and quality suffers (over-constrained models produce flat, poster-ish textures). <b>0.7–1.0</b> is the working band.</p>
+ <div class="worked"><h4>Worked example: an edge map by hand (Exercise h4)</h4>
+ <ol>
+  <li>Sobel kernels estimate brightness change left-to-right (gx) and top-to-bottom (gy) at each pixel.</li>
+  <li>Magnitude = √(gx² + gy²). Flat regions give 0; a step from 0 to 1 gives up to 4.</li>
+  <li>Threshold at 2: on a 10 × 10 bright square you get a 2-pixel ring of edges (76 pixels). Canny adds thinning and hysteresis on top, but the idea is the same: a map of contours that ignores colour.</li>
+ </ol></div>
+ <p>2026 mapping: the SD 1.5 <code>control_v11</code> family remains the reference set; for SDXL grab "union" checkpoints (one file, many conditions); FLUX.1 ships Canny and Depth as official "Tools". Fewer files, same contracts.</p>
+ <div class="net"><b>.NET bridge</b>A ControlNet with zero-convs is like adding a new middleware that starts as a pass-through (<code>await next()</code> and nothing else) and gradually learns to modify the request. The existing pipeline can't break on day one.</div>
+ <div class="recap"><h4>Recap</h4><ul><li>Outline → canny, room → depth, people → openpose, regions → seg.</li><li>Zero-convs: start at 0, only add guidance.</li><li>Scale 0.7–1.0.</li></ul></div>
+</div></section>
+
+<section class="band alt" id="p7"><div class="wrap">
+ <h2>7 · IP-Adapter: prompting with images</h2>
+ <p><b>Brief #6:</b> "Everything should FEEL like our brand book. Here's the moodboard. Stop describing 'warm Scandinavian light' in words every time." Some things words can't carry: a colour grade, a texture vocabulary, "our vibe".</p>
+<pre>text prompt ──► CLIP text ──► original cross-attention ─┐
+                                                        ├─► UNet features (added)
+style image ──► CLIP-ViT-H ──► NEW cross-attention ─────┘
+     (the adapter = only these new key/value projections, about 44 MB)</pre>
+ <p><b>IP-Adapter</b> (Image-Prompt Adapter) bolts a second, parallel cross-attention path onto the UNet. The base model stays frozen; the image becomes a <b>prompt</b>, not a starting point, so nothing spatial is copied (compare with img2img). <code>pipe.set_ip_adapter_scale(s)</code> mixes the two languages: output = text path + s × image path.</p>
+ <div class="scroll"><table class="stack"><thead><tr><th>IP-Adapter scale</th><th>Result</th></tr></thead><tbody>
+  <tr><td>1.0</td><td>the prompt barely matters: you get the moodboard's world with an armchair somewhere in it</td></tr>
+  <tr><td><b>0.4–0.7</b></td><td>"our vibe + my subject": the working range</td></tr>
+  <tr><td>below 0.4</td><td>barely there</td></tr>
+ </tbody></table></div>
+ <p>IP-Adapter composes with everything earlier because it's just an extra conditioning stream: moodboard style + img2img structure, or moodboard + ControlNet.</p>
+ <h3>InstantStyle: the vibe without the layout</h3>
+ <p>Full IP-Adapter injects the reference into <b>every</b> cross-attention layer, so you get its style <i>and</i> its composition tendencies. InstantStyle's finding: <b>specific UNet blocks carry style, others carry layout</b>. Give the style blocks a scale and the rest 0, and you take only the vibe (Exercise h5 builds that per-block dict).</p>
+ <div class="scroll"><table class="stack"><thead><tr><th>Weight (all in <code>h94/IP-Adapter</code>, ~40–100 MB)</th><th>Encoder</th><th>What it's for</th></tr></thead><tbody>
+  <tr><td><code>ip-adapter_sd15</code></td><td>ViT-H, 4 tokens</td><td>general image prompting</td></tr>
+  <tr><td><code>ip-adapter-plus_sd15</code></td><td>ViT-H, 16 patch tokens</td><td>finer texture and detail transfer</td></tr>
+  <tr><td><code>ip-adapter-plus-face_sd15</code></td><td>face crop</td><td>identity for people</td></tr>
+  <tr><td>FaceID variants</td><td>InsightFace embeddings</td><td>strongest face identity</td></tr>
+ </tbody></table></div>
+ <p>SDXL variants live in <code>sdxl_models/</code>; FLUX has its own adapters. <b>Rule of thumb: style/vibe → IP-Adapter; geometry → ControlNet; your specific product's identity → DreamBooth (Chapter 9).</b></p>
+ <div class="kid"><b>Like you're ten</b>Instead of describing your favourite colours to an artist, you hand them a photo of your bedroom and say "make it feel like this". They don't copy your bedroom; they borrow its feeling.</div>
+ <div class="recap"><h4>Recap</h4><ul><li>IP-Adapter = a second cross-attention path for an image.</li><li>Scale 0.4–0.7.</li><li>InstantStyle = style blocks only.</li></ul></div>
+</div></section>
+
+<section class="band" id="p8"><div class="wrap">
+ <h2>8 · Multi-ControlNet: fully art-directed compositions</h2>
+ <p><b>Brief #7:</b> "Use OUR room layout, put the chair EXACTLY here at this size, and match the moodboard." Three constraints, three streams:</p>
+ <ul>
+  <li>room geometry → <b>depth ControlNet</b> (from the moodboard room);</li>
+  <li>chair placement and silhouette → <b>canny ControlNet</b> (edges composited where you want the chair);</li>
+  <li>look and feel → <b>IP-Adapter</b> (moodboard as image prompt).</li>
+ </ul>
+ <p><code>controlnet=</code> accepts a <b>list</b>; each control gets its own map and its own scale. With the same prompt and seed, only the multi-controlled render is <i>art-directable</i>: rerun it and the chair stays put; hand it to a colleague and their render matches yours. <b>Control maps are the specification; the prompt is just the paint.</b></p>
+ <div class="scroll"><table class="stack"><thead><tr><th>Goal</th><th>Stack</th><th>Scales</th></tr></thead><tbody>
+  <tr><td>product placed in a designed scene</td><td>depth (scene) + canny (product)</td><td>0.5 / 0.9</td></tr>
+  <tr><td>model wearing or holding the product</td><td>openpose + canny</td><td>0.8 / 0.7</td></tr>
+  <tr><td>exact floorplan, free style</td><td>seg + IP-Adapter</td><td>0.8 / style 0.5</td></tr>
+  <tr><td>storyboard frame match</td><td>depth + pose + IP-Adapter</td><td>0.6 / 0.8 / 0.4</td></tr>
+ </tbody></table></div>
+ <div class="worked"><h4>Worked example: the budget for Brief #7 (Exercise h5)</h4>
+ <ol>
+  <li>Base render: 4.0 s. Each ControlNet adds about 35%: 2 × 0.35 = 0.70. IP-Adapter: about 10% (an illustrative figure for its small extra attention).</li>
+  <li>Total = 4.0 × (1 + 0.70 + 0.10) = <b>7.2 s</b>, and more VRAM for each ControlNet.</li>
+  <li>Scales depth 0.5 + canny 0.9 = 1.4: under the "sum ≲ 2" limit, and canny (the contract that matters most) is the tightest. Passes the check.</li>
+  <li>Depth 1.3 + canny 0.9 = 2.2: three warnings (sum &gt; 2, depth &gt; 1.2, canny not tightest). Expect flat, over-constrained images.</li>
+ </ol></div>
+ <div class="prod"><b>Practical rules</b>Every extra ControlNet adds ~35% latency and VRAM · keep the <b>sum</b> of scales ≲ 2 or quality degrades · put the tighter contract (canny) on the thing that matters most · this is how real creative tools, and every serious ComfyUI graph, art-direct a frame.</div>
+ <div class="recap"><h4>Chapter recap</h4><ul>
+  <li>img2img: strength is a jump-in point; identity breaks before white backgrounds do.</li>
+  <li>Masks: BiRefNet (MIT) to ship; grow, invert, feather, paste back.</li>
+  <li>Outpainting: border masks, ≤ 50% per step, overlap band, multiples of 8.</li>
+  <li>ControlNet: four contracts, zero-convs, scale 0.7–1.0.</li>
+  <li>IP-Adapter: image as prompt, 0.4–0.7; InstantStyle for vibe only; stack with care.</li>
+ </ul></div>
+</div></section>
+
+<section class="band alt" id="vids"><div class="wrap">
+ <h2>Videos and reading</h2>
+ <ul class="vids">
+  <li><a href="https://arxiv.org/abs/2302.05543">Adding Conditional Control to Text-to-Image Diffusion Models</a> (ControlNet, Zhang, Rao and Agrawala, 2023): read the zero-convolution section.</li>
+  <li><a href="https://arxiv.org/abs/2308.06721">IP-Adapter</a> (Ye et al., 2023) and <a href="https://huggingface.co/papers/2404.02733">InstantStyle</a> (Wang et al., 2024).</li>
+  <li><a href="https://huggingface.co/lllyasviel/ControlNet-v1-1">lllyasviel/ControlNet-v1-1</a>: the control_v11 model cards with example maps for every condition.</li>
+  <li><a href="https://github.com/ZhengPeng7/BiRefNet">BiRefNet on GitHub</a> (MIT) and <a href="https://huggingface.co/briaai/RMBG-2.0">RMBG-2.0 model card</a>: read the licence sections side by side.</li>
+  <li><a href="https://amazon-berkeley-objects.s3.amazonaws.com/index.html">Amazon Berkeley Objects</a>: the dataset page with the metadata format.</li>
+ </ul>
+</div></section>
+
+<section class="band" id="quiz"><div class="wrap quiz">
+ <h2>Quick check</h2>
+ <details><summary>1. 40 steps at strength 0.6: how many steps run?</summary><div>int(24.0) = 24, starting around t = 600.</div></details>
+ <details><summary>2. At strength 0.75 the background stayed white but the legs changed. Why?</summary><div>The white background dominates the starting latents (a stubborn prior); the product's fine identity details are what drift first.</div></details>
+ <details><summary>3. Which background remover can you ship commercially with the best edges?</summary><div>BiRefNet (MIT). RMBG-2.0 is non-commercial and gated unless you pay BRIA.</div></details>
+ <details><summary>4. Why paste the original product back after inpainting?</summary><div>The VAE round trip shifts pixels; legal approved the exact product image, so the product pixels must be the original.</div></details>
+ <details><summary>5. What two arguments must you always pass to an inpaint pipeline?</summary><div>width and height, or it silently squashes to 512 × 512.</div></details>
+ <details><summary>6. Why outpaint in steps with an overlap band?</summary><div>Big one-shot extensions drift; hard seams without overlap show tonal steps.</div></details>
+ <details><summary>7. Why can't a freshly attached ControlNet break the base model?</summary><div>Its zero-initialised convolutions output 0 at the start, so it only adds guidance as it learns.</div></details>
+ <details><summary>8. You need a person in a specific pose next to the chair. Which control?</summary><div>OpenPose (plus canny on the chair if its silhouette matters).</div></details>
+ <details><summary>9. IP-Adapter at scale 1.0 ignores your prompt. Fix?</summary><div>Drop to 0.4–0.7, or use InstantStyle to apply it only to style blocks.</div></details>
+</div></section>
+
+<section class="band alt" id="lab"><div class="wrap">
+ <h2>Lab: masks, paste-back, outpainting plans, ControlNet maths and art-direction budgets</h2>
+ {{EX:h1}}
+ {{EX:h2}}
+ {{EX:h3}}
+ {{EX:h4}}
+ {{EX:h5}}
+ <h3>Homework (free Colab GPU)</h3>
+ <ol>
+  <li>Take any white-background product photo. Run img2img at strengths 0.3, 0.5, 0.75 and 0.9 with a fixed seed, and note where identity first breaks.</li>
+  <li>Cut the product out with BiRefNet, inpaint a living room around it with your h1 repaint mask, then paste the product back with your h2 feather. Zoom into the edge before and after.</li>
+  <li>Build a 16:9 version with your h3 plan, then re-theme the result with a depth ControlNet at scales 0.4, 0.8 and 1.2.</li>
+ </ol>
+ <div class="foot">git commit -m "media ch08: product masks, feathered paste-back, outpainting planner, Sobel edges and zero-conv injection, IP-Adapter and Multi-ControlNet budgets"</div>
+ {{FOOTNAV}}
+</div></section>

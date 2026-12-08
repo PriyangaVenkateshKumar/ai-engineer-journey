@@ -1,0 +1,312 @@
+### EX e1 | core | Token count and attention cost for a video Transformer | 30
+### PROMPT
+<p>Token count is the single most important number for a video Transformer, because attention compares every token with every other one.</p>
+<ol>
+<li><code>tokens(T, h, w, P, t=1)</code>: patches per frame S = (h ÷ P) × (w ÷ P) (assume they divide exactly); with tubelets of depth t, N = (T ÷ t) × S. Return N as an int.</li>
+<li><code>joint_pairs(N)</code> = N²: query–key scores for full space-time attention.</li>
+<li><code>divided_pairs(T, S)</code>: TimeSformer's divided attention: a temporal pass (each of the S positions attends across T frames: S × T²) plus a spatial pass (each of T frames attends within its S patches: T × S²).</li>
+<li><code>attn_matrix_mb(N, bytes_per=2)</code>: memory of one N × N attention matrix for one head, in MB (÷ 1e6), rounded to 1.</li>
+<li><code>speedup(T, S)</code>: joint_pairs(T·S) ÷ divided_pairs(T, S), rounded to 1.</li>
+</ol>
+### STARTER
+def tokens(T, h, w, P, t=1):
+    return 0
+
+def joint_pairs(N):
+    return N
+
+def divided_pairs(T, S):
+    return 0
+
+def attn_matrix_mb(N, bytes_per=2):
+    return 0.0
+
+def speedup(T, S):
+    return 1.0
+### SOLUTION
+def tokens(T, h, w, P, t=1):
+    return (T // t) * (h // P) * (w // P)
+
+def joint_pairs(N):
+    return N * N
+
+def divided_pairs(T, S):
+    return S * T * T + T * S * S
+
+def attn_matrix_mb(N, bytes_per=2):
+    return round(N * N * bytes_per / 1e6, 1)
+
+def speedup(T, S):
+    return round(joint_pairs(T * S) / divided_pairs(T, S), 1)
+### TESTS
+assert tokens(1, 224, 224, 16) == 196, "one ViT image: 14 × 14 patches"
+assert tokens(16, 224, 224, 16) == 3136
+assert tokens(16, 224, 224, 16, t=2) == 1568, "VideoMAE-style 2-frame tubelets halve the tokens"
+assert joint_pairs(3136) == 9_834_496
+assert divided_pairs(16, 196) == 196 * 256 + 16 * 196 * 196 == 664_832
+assert speedup(16, 196) == 14.8
+assert attn_matrix_mb(3136) == 19.7 and attn_matrix_mb(tokens(64, 448, 448, 16)) == 5035.3, "64 frames at 448 px: 5 GB per head per layer"
+print("16 frames, 224 px, P=16:", tokens(16, 224, 224, 16), "tokens; divided attention is", speedup(16, 196), "x cheaper")
+print("✅ e1 passed")
+
+### EX e2 | core | 3-D convolution vs factorised (2+1)D | 25
+### PROMPT
+<p>A 3-D kernel k × k × k mixes space and time together. Factorising it into a 2-D spatial conv followed by a 1-D temporal conv keeps a similar receptive field for far fewer weights.</p>
+<ol>
+<li><code>footprint(k)</code>: return <code>(k**3, k**2 + k, ratio)</code> with ratio = k³ ÷ (k² + k) rounded to 2.</li>
+<li><code>params_3d(kt, kh, kw, c_in, c_out)</code> = kt × kh × kw × c_in × c_out.</li>
+<li><code>params_2p1d(kt, kh, kw, c_in, c_mid, c_out)</code> = kh × kw × c_in × c_mid + kt × c_mid × c_out.</li>
+<li><code>c_mid_matching(kt, kh, kw, c_in, c_out)</code>: the R(2+1)D paper picks the middle width so the parameter count matches the 3-D conv: floor(kt·kh·kw·c_in·c_out ÷ (kh·kw·c_in + kt·c_out)). Return that int. (Same parameters, but an extra non-linearity in the middle and an easier optimisation.)</li>
+</ol>
+### STARTER
+def footprint(k):
+    return (0, 0, 1.0)
+
+def params_3d(kt, kh, kw, c_in, c_out):
+    return 0
+
+def params_2p1d(kt, kh, kw, c_in, c_mid, c_out):
+    return 0
+
+def c_mid_matching(kt, kh, kw, c_in, c_out):
+    return c_in
+### SOLUTION
+def footprint(k):
+    return (k ** 3, k ** 2 + k, round(k ** 3 / (k ** 2 + k), 2))
+
+def params_3d(kt, kh, kw, c_in, c_out):
+    return kt * kh * kw * c_in * c_out
+
+def params_2p1d(kt, kh, kw, c_in, c_mid, c_out):
+    return kh * kw * c_in * c_mid + kt * c_mid * c_out
+
+def c_mid_matching(kt, kh, kw, c_in, c_out):
+    return (kt * kh * kw * c_in * c_out) // (kh * kw * c_in + kt * c_out)
+### TESTS
+assert footprint(3) == (27, 12, 2.25) and footprint(7) == (343, 56, 6.12)
+assert params_3d(3, 3, 3, 64, 64) == 110_592
+assert params_2p1d(3, 3, 3, 64, 64, 64) == 36_864 + 12_288 == 49_152
+m = c_mid_matching(3, 3, 3, 64, 64)
+assert m == 144, m
+assert abs(params_2p1d(3, 3, 3, 64, m, 64) - params_3d(3, 3, 3, 64, 64)) <= 64 * 12
+print("k=3 footprint", footprint(3), "| 3-D params", params_3d(3, 3, 3, 64, 64), "| (2+1)D with c_mid=64:", params_2p1d(3, 3, 3, 64, 64, 64))
+print("✅ e2 passed")
+
+### EX e3 | stretch | Why one frame can't tell direction: build the three models | 50
+### PROMPT
+<p>The notebook's honest experiment in miniature: synthetic clips of a bright square moving in one of 4 directions at one of 2 speeds (8 classes). Show that a single frame is near chance, direction-only motion features collapse the speeds, and full motion features work.</p>
+<ol>
+<li><code>make_clip(direction, speed, rng, T=8, size=32)</code>: a (T, size, size) float array of zeros with a 4 × 4 square of ones. Directions: <code>"R"</code> (+x), <code>"L"</code> (−x), <code>"D"</code> (+y), <code>"U"</code> (−y). Choose a start so the square stays inside the frame: along the moving axis <code>a = rng.integers(2, size - 6 - speed*(T-1))</code> (for L and U add <code>speed*(T-1)</code> and move backwards), along the other axis <code>b = rng.integers(2, size - 6)</code>. Call rng in that order. Use <code>rng.integers</code>.</li>
+<li><code>centroid(frame)</code>: (x, y) of the bright pixels' mean position.</li>
+<li>Three feature functions: <code>f_frame(clip, rng)</code> = centroid of one random frame; <code>f_dir(clip)</code> = the unit vector of the mean frame-to-frame centroid step, rounded to 6 decimals; <code>f_full(clip)</code> = the mean step itself (dx, dy). Each returns a NumPy array.</li>
+<li><code>nearest_centroid_fit(X, y)</code> → dict label → mean feature; <code>predict(model, X)</code> → labels of the closest class mean (Euclidean).</li>
+</ol>
+### STARTER
+import numpy as np
+
+def make_clip(direction, speed, rng, T=8, size=32):
+    return np.zeros((T, size, size))
+
+def centroid(frame):
+    return (0.0, 0.0)
+
+def f_frame(clip, rng):
+    return np.zeros(2)
+
+def f_dir(clip):
+    return np.zeros(2)
+
+def f_full(clip):
+    return np.zeros(2)
+
+def nearest_centroid_fit(X, y):
+    return {}
+
+def predict(model, X):
+    return [next(iter(model)) if model else None for _ in X]
+### SOLUTION
+import numpy as np
+
+def make_clip(direction, speed, rng, T=8, size=32):
+    clip = np.zeros((T, size, size))
+    travel = speed * (T - 1)
+    a = int(rng.integers(2, size - 6 - travel))
+    b = int(rng.integers(2, size - 6))
+    sign = 1
+    if direction in ("L", "U"):
+        a = a + travel
+        sign = -1
+    for t in range(T):
+        p = a + sign * speed * t
+        x, y = (p, b) if direction in ("R", "L") else (b, p)
+        clip[t, y:y + 4, x:x + 4] = 1.0
+    return clip
+
+def centroid(frame):
+    ys, xs = np.nonzero(frame)
+    return (float(xs.mean()), float(ys.mean()))
+
+def f_frame(clip, rng):
+    return np.array(centroid(clip[int(rng.integers(0, len(clip)))]))
+
+def _steps(clip):
+    c = np.array([centroid(f) for f in clip])
+    return (c[1:] - c[:-1]).mean(axis=0)
+
+def f_dir(clip):
+    s = _steps(clip)
+    return np.round(s / np.linalg.norm(s), 6)   # rounded: speed must leave no trace
+
+def f_full(clip):
+    return _steps(clip)
+
+def nearest_centroid_fit(X, y):
+    X = np.asarray(X)
+    return {lab: X[[i for i, v in enumerate(y) if v == lab]].mean(axis=0) for lab in sorted(set(y))}
+
+def predict(model, X):
+    labs = list(model)
+    C = np.stack([model[l] for l in labs])
+    return [labs[int(np.argmin(np.linalg.norm(C - x, axis=1)))] for x in np.asarray(X)]
+### TESTS
+rng = np.random.default_rng(42)
+c = make_clip("R", 3, rng)
+assert c.shape == (8, 32, 32) and all(c[t].sum() == 16 for t in range(8))
+x0, y0 = centroid(c[0]); x7, y7 = centroid(c[7])
+assert abs((x7 - x0) - 21) < 1e-9 and abs(y7 - y0) < 1e-9
+u = make_clip("U", 1, rng); assert abs((centroid(u[7])[1] - centroid(u[0])[1]) + 7) < 1e-9
+classes = [(d, s) for d in "RLDU" for s in (1, 3)]
+def dataset(n_per, seed):
+    r = np.random.default_rng(seed)
+    clips, labels = [], []
+    for d, s in classes:
+        for _ in range(n_per):
+            clips.append(make_clip(d, s, r)); labels.append(f"{d}{s}")
+    return clips, labels, r
+tr, ytr, r1 = dataset(12, 1)
+te, yte, r2 = dataset(8, 2)
+def acc(feat):
+    m = nearest_centroid_fit([feat(c) for c in tr], ytr)
+    p = predict(m, [feat(c) for c in te])
+    return sum(a == b for a, b in zip(p, yte)) / len(yte)
+a_frame = acc(lambda c: f_frame(c, r1))
+a_dir = acc(f_dir)
+a_full = acc(f_full)
+assert a_frame < 0.35, ("one frame should be near chance (12.5%)", a_frame)
+assert 0.4 <= a_dir <= 0.6, ("direction right, speed a coin flip", a_dir)
+assert a_full >= 0.95, a_full
+print(f"accuracy: one frame {a_frame:.2f} | direction-only {a_dir:.2f} | full motion {a_full:.2f}  (chance 0.125)")
+print("✅ e3 passed")
+
+### EX e4 | stretch | Camera shake: global motion compensation | 35
+### PROMPT
+<p>Optical flow gives a per-pixel displacement (u, v) between consecutive frames. If the camera shakes, every pixel gets the same extra motion, and "mean motion" now measures the camera, not the object. The standard fix: subtract each frame pair's <b>median</b> flow (most pixels are background) before computing statistics.</p>
+<ol>
+<li><code>compensate(flow)</code>: flow has shape (T−1, H, W, 2). Subtract, for each frame pair, the median over all pixels of u and of v separately. Return the new array.</li>
+<li><code>object_motion(flow, mask)</code>: mask (H, W) bool marks the object. Return the mean (u, v) over masked pixels and all frame pairs, as a tuple of floats rounded to 2.</li>
+<li><code>direction(uv)</code>: <code>"R"</code>, <code>"L"</code>, <code>"D"</code> or <code>"U"</code> from the larger absolute component (positive x = R, positive y = D).</li>
+</ol>
+### STARTER
+import numpy as np
+
+def compensate(flow):
+    return flow
+
+def object_motion(flow, mask):
+    return (0.0, 0.0)
+
+def direction(uv):
+    return "R"
+### SOLUTION
+import numpy as np
+
+def compensate(flow):
+    med = np.median(flow.reshape(flow.shape[0], -1, 2), axis=1)
+    return flow - med[:, None, None, :]
+
+def object_motion(flow, mask):
+    sel = flow[:, mask, :]
+    m = sel.reshape(-1, 2).mean(axis=0)
+    return (round(float(m[0]), 2), round(float(m[1]), 2))
+
+def direction(uv):
+    u, v = uv
+    if abs(u) >= abs(v):
+        return "R" if u > 0 else "L"
+    return "D" if v > 0 else "U"
+### TESTS
+rng = np.random.default_rng(3)
+T, H, W = 6, 20, 20
+mask = np.zeros((H, W), bool); mask[8:12, 8:12] = True
+flow = np.zeros((T - 1, H, W, 2))
+flow[:, mask, 0] = -1.0                                  # the object moves LEFT 1 px per frame
+shake = rng.uniform(2, 4, size=(T - 1, 2))               # the camera jerks right and down by 2-4 px
+shaken = flow + shake[:, None, None, :]
+raw = object_motion(shaken, mask)
+assert direction(raw) != "L", ("without compensation the camera wins", raw)
+fixed = object_motion(compensate(shaken), mask)
+assert fixed == (-1.0, 0.0) and direction(fixed) == "L", fixed
+assert direction((0.2, -3)) == "U" and direction((5, 1)) == "R"
+print("raw", raw, direction(raw), "→ compensated", fixed, direction(fixed))
+print("✅ e4 passed")
+
+### EX e5 | core | Don't trust one split: repeated evaluation | 30
+### PROMPT
+<p>With 96 clips, one lucky 70/30 split can make a model look great. The notebook scores each model over 10 random splits and reports mean ± std and min–max.</p>
+<ol>
+<li><code>split(n, test_frac, seed)</code>: shuffle <code>range(n)</code> with <code>np.random.default_rng(seed).permutation</code>; the first <code>round(n * test_frac)</code> are test, the rest train. Return <code>(train_idx, test_idx)</code> as lists.</li>
+<li><code>repeated_eval(X, y, fit, predict, n_splits=10, test_frac=0.3, seed=0)</code>: for i in range(n_splits) use split seed <code>seed + i</code>, fit on train, predict test, compute accuracy. Return a dict <code>{"mean", "std", "min", "max"}</code> rounded to 3 (std = population std, <code>np.std</code>).</li>
+<li><code>report(name, r)</code>: the string <code>f"{name}: {mean:.3f} ± {std:.3f} (min {min:.3f}, max {max:.3f})"</code>.</li>
+</ol>
+### STARTER
+import numpy as np
+
+def split(n, test_frac, seed):
+    return list(range(n)), []
+
+def repeated_eval(X, y, fit, predict, n_splits=10, test_frac=0.3, seed=0):
+    return {"mean": 0.0, "std": 0.0, "min": 0.0, "max": 0.0}
+
+def report(name, r):
+    return name
+### SOLUTION
+import numpy as np
+
+def split(n, test_frac, seed):
+    p = np.random.default_rng(seed).permutation(n).tolist()
+    k = round(n * test_frac)
+    return p[k:], p[:k]
+
+def repeated_eval(X, y, fit, predict, n_splits=10, test_frac=0.3, seed=0):
+    X = np.asarray(X); y = list(y)
+    accs = []
+    for i in range(n_splits):
+        tr, te = split(len(y), test_frac, seed + i)
+        m = fit(X[tr], [y[j] for j in tr])
+        p = predict(m, X[te])
+        accs.append(sum(a == y[j] for a, j in zip(p, te)) / len(te))
+    a = np.array(accs)
+    return {"mean": round(float(a.mean()), 3), "std": round(float(a.std()), 3),
+            "min": round(float(a.min()), 3), "max": round(float(a.max()), 3)}
+
+def report(name, r):
+    return f"{name}: {r['mean']:.3f} ± {r['std']:.3f} (min {r['min']:.3f}, max {r['max']:.3f})"
+### TESTS
+tr, te = split(96, 0.3, 42)
+assert len(te) == 29 and len(tr) == 67 and sorted(tr + te) == list(range(96))
+assert split(96, 0.3, 42) == (tr, te) and split(96, 0.3, 43) != (tr, te)
+rng = np.random.default_rng(0)
+X = np.concatenate([rng.normal(0, 1, (48, 2)), rng.normal(1.2, 1, (48, 2))])
+y = ["a"] * 48 + ["b"] * 48
+def fit(Xt, yt):
+    return {l: Xt[[i for i, v in enumerate(yt) if v == l]].mean(axis=0) for l in set(yt)}
+def pred(m, Xs):
+    ls = sorted(m); C = np.stack([m[l] for l in ls])
+    return [ls[int(np.argmin(np.linalg.norm(C - x, axis=1)))] for x in Xs]
+r = repeated_eval(X, y, fit, pred)
+assert 0.6 < r["mean"] < 0.95 and r["min"] <= r["mean"] <= r["max"] and r["std"] > 0, r
+assert r["max"] - r["min"] > 0.05, "different splits really do give different scores"
+s = report("nearest centroid", r)
+assert s.startswith("nearest centroid: 0.") and "±" in s and "min" in s
+print(s)
+print("✅ e5 passed")

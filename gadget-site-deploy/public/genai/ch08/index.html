@@ -1,0 +1,902 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GenAI Foundations · 8 · Evals and observability</title>
+<meta name="claude:search" content="Chapter 8 of a beginner GenAI course: why LLM evals are hard, model vs product evals, BLEU, ROUGE, BERTScore, LLM-as-a-judge, agreement with humans, eval datasets, regression gates and tracing with tools like Opik. Live metric playground and Python exercises.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* VOICE patient teacher, workbook density; simple words, deep content
+   IDEA a lab notebook: every idea is a drawing you can poke, then code you can run
+   PICTURE one live mechanism per chapter (sampler, attention grid, chunker, judge)
+   COLOUR white ground, black ink, safety-yellow "you are here" accents, same as Python for AI
+   TYPE Hanken Grotesk + JetBrains Mono
+   LAYOUT nav strip, hero with the live picture, sticky section links, alternating bands */
+
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#1a1a19);--ink:light-dark(#141414,#ecebe6);--mut:light-dark(#5b5b57,#a9a8a1);--pl:light-dark(#d8d8d4,#2c2c2a);--pl2:light-dark(#efefec,#232321);--y:#ffe600;--yi:#141414;--ok:light-dark(#1e7a3c,#6ad08a);--bad:light-dark(#b3261e,#ff8a80);--line:light-dark(#c9c9c4,#3a3a37);--blue:light-dark(#1d4ed8,#8ab4ff)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Hanken Grotesk",system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(28px,4vw,56px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1100px;margin:0 auto}
+.alt{background:var(--pl2)}
+h1{font-size:clamp(34px,5vw,50px);line-height:1.05;letter-spacing:-.02em;margin:.1em 0 .2em;font-weight:700;text-wrap:balance}
+h2{font-size:clamp(24px,3vw,30px);line-height:1.15;letter-spacing:-.01em;margin:0 0 .5em;font-weight:700}
+h3{font-size:19px;margin:1.4em 0 .3em}
+p{margin:.5em 0;max-width:75ch}
+.meta{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;color:var(--mut);font-size:15px}
+code,pre,.mono{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:14px}
+pre{overflow-x:auto;background:var(--pl2);border:1px solid var(--line);border-radius:6px;padding:14px;line-height:1.5;margin:10px 0}
+.alt pre{background:var(--bg)}
+:not(pre)>code{background:var(--pl);padding:1px 5px;border-radius:3px;font-size:.9em;overflow-wrap:anywhere}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(320px,100%),1fr));gap:18px 36px}
+.jb{border-left:4px solid var(--y);background:var(--pl2);padding:10px 14px;margin:12px 0;border-radius:0 6px 6px 0}
+.alt .jb{background:var(--bg)}
+.trap{border-left:4px solid var(--bad);background:var(--pl2);padding:10px 14px;margin:12px 0;border-radius:0 6px 6px 0}
+.alt .trap{background:var(--bg)}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:700}
+td code{white-space:nowrap}
+a{color:inherit;text-decoration-thickness:1px;text-underline-offset:3px}
+ol,ul{padding-left:1.3em}li{margin:.3em 0}
+details{border:1px solid var(--line);border-radius:6px;padding:10px 14px;margin:8px 0;background:var(--bg)}
+summary{cursor:pointer;font-weight:500}
+.why{color:var(--mut);font-size:15px}
+.links{display:flex;flex-wrap:wrap;gap:10px;margin:14px 0}
+.links a{display:inline-block;padding:8px 14px;border:1px solid var(--ink);border-radius:6px;text-decoration:none;font-weight:500;min-height:44px;line-height:26px}
+.tocwrap{background:var(--bg);border-bottom:1px solid var(--line)}
+.toc{display:flex;gap:8px;overflow-x:auto;padding:8px max(5vw,16px)}.toc a{flex:none;padding:6px 12px;border:1px solid var(--line);border-radius:16px;text-decoration:none;font-size:14px}
+@media(min-width:900px){.tocwrap{position:sticky;top:0;z-index:5}}
+.tag{display:inline-block;font-size:12px;font-weight:700;padding:2px 8px;border-radius:10px;margin-left:6px;vertical-align:middle}
+.core{background:#141414;color:#ffe600}.stretch{background:#ffe600;color:#141414}.boss{background:#b3261e;color:#fff}
+:root[data-theme=dark] .core,.x{outline:1px solid #555}
+.lab{border:2px solid var(--ink);border-radius:8px;padding:14px 16px;margin:18px 0;background:var(--bg)}
+.lab h4{margin:0 0 6px;font-size:17px}
+.lab .mins{color:var(--mut);font-size:14px;font-weight:400}
+.ed{width:100%;min-height:220px;font:14px/1.5 "JetBrains Mono",monospace;padding:12px;border:1px solid var(--line);border-radius:6px;background:var(--pl2);color:var(--ink);tab-size:4;resize:vertical;white-space:pre;overflow:auto}
+.btns{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
+.btn{font:500 15px "Hanken Grotesk",sans-serif;padding:8px 14px;border:1px solid var(--ink);border-radius:6px;background:var(--bg);color:var(--ink);cursor:pointer;min-height:44px}
+.btn.pri{background:var(--ink);color:var(--bg)}
+.btn:focus-visible,.ed:focus-visible,a:focus-visible{outline:3px solid var(--y);outline-offset:2px}
+.out{margin:6px 0 0;min-height:0;white-space:pre-wrap;display:none}
+.out.show{display:block}.out.ok{border-color:var(--ok)}.out.err{border-color:var(--bad)}
+.fig{position:relative;border:1px solid var(--line);border-radius:8px;background:var(--bg);margin:14px 0;overflow:hidden}
+.alt .fig{background:var(--bg)}
+.fig svg{display:block;width:100%;height:auto}
+.fig svg text{font-family:"Hanken Grotesk",system-ui,sans-serif;fill:var(--ink)}
+.fig svg .mono{font-family:"JetBrains Mono",monospace}
+.cap{padding:8px 14px;border-top:1px solid var(--line);font-size:15px;color:var(--mut)}
+.stepper{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);gap:0}
+@media(max-width:700px){.stepper{grid-template-columns:1fr}}
+.codecol{padding:14px;border-right:1px solid var(--line);font:14px/1.9 "JetBrains Mono",monospace}
+.codecol div{padding:0 8px;border-radius:4px}
+.codecol div.now{background:var(--y);color:var(--yi)}
+.codecol div.done{color:var(--mut)}
+.ruler{display:flex;flex-wrap:wrap;gap:4px;margin:10px 0}
+.cell{width:44px;text-align:center;border:1px solid var(--line);border-radius:6px;padding:4px 0;font:14px "JetBrains Mono",monospace}
+.cell b{display:block;font-size:20px;line-height:1.4}
+.cell small{display:block;color:var(--mut);font-size:12px}
+.cell.on{background:var(--y);color:var(--yi);border-color:var(--yi)}
+.cell.on small{color:var(--yi)}
+.ctl{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin:10px 0}
+label{font-weight:500;display:block;margin-bottom:4px;font-size:15px}
+input[type=text]{width:100%;font:16px "JetBrains Mono",monospace;padding:10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink)}
+input[type=range]{width:100%;accent-color:var(--ink);height:28px}
+.res{font:18px "JetBrains Mono",monospace;padding:10px 14px;background:var(--ink);color:var(--bg);border-radius:6px;overflow-wrap:anywhere}
+.pace{display:grid;gap:6px;margin:14px 0}
+.pace div{display:grid;grid-template-columns:minmax(0,13em) minmax(0,1fr) 5.5em;gap:10px;align-items:center;font-size:15px}
+.pace i{display:block;height:14px;background:var(--ink);border-radius:3px}
+.pace i.s{background:var(--y);border:1px solid var(--yi)}
+.pace span:last-child{text-align:right;white-space:nowrap;color:var(--mut)}
+@media(max-width:600px){.pace div{grid-template-columns:minmax(0,1fr) 4.5em}.pace div i{grid-column:1/-1;grid-row:2}table{font-size:13px}th,td{padding:6px 4px}}
+.cmp{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.cmp pre{margin:0}
+.cmp h5{margin:0 0 4px;font-size:14px;color:var(--mut)}
+@media(max-width:600px){.cmp{grid-template-columns:1fr}}
+.c1{color:#c2410c}.c2{color:var(--blue)}.c3{color:#15803d}.c4{color:#9333ea}
+:root[data-theme=dark] .c1{color:#fb923c}:root[data-theme=dark] .c3{color:#4ade80}:root[data-theme=dark] .c4{color:#c084fc}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .c1{color:#fb923c}:root:not([data-theme=light]) .c3{color:#4ade80}:root:not([data-theme=light]) .c4{color:#c084fc}}
+.anat{font:clamp(15px,2.6vw,22px)/1.6 "JetBrains Mono",monospace;padding:16px;overflow-x:auto;white-space:nowrap}
+.pipe{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:10px 0}
+.stage{border:1px solid var(--line);border-radius:8px;padding:10px;min-height:96px;background:var(--pl2)}
+.stage b{display:block;font-size:14px}
+.stage .slot{font:13px "JetBrains Mono",monospace;margin-top:8px;min-height:22px;padding:2px 6px;border-radius:4px;transition:background .2s}
+.stage .slot.hot{background:var(--y);color:var(--yi)}
+.memrow{display:grid;grid-template-columns:8em minmax(0,1fr) 6em;gap:10px;align-items:center;font-size:15px;margin:4px 0}
+.memrow i{display:block;height:16px;border-radius:3px;background:var(--ink);transition:width .3s}
+.memrow span:last-child{text-align:right;white-space:nowrap}
+@media(max-width:600px){.pipe{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+.foot{font-family:"JetBrains Mono",monospace;font-size:15px;background:var(--ink);color:var(--bg);padding:12px 14px;border-radius:6px;overflow-wrap:anywhere}
+.status{font-size:14px;color:var(--mut);margin-left:4px;align-self:center}
+select.sel{width:100%;font:16px "Hanken Grotesk",sans-serif;padding:10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);min-height:44px}
+.gantt{display:grid;gap:6px;margin:12px 0}
+.grow{display:grid;grid-template-columns:4.5em minmax(0,1fr);gap:8px;align-items:center;font:13px "JetBrains Mono",monospace}
+.gtrack{position:relative;height:22px;background:var(--pl2);border-radius:4px}
+.gbar{position:absolute;top:2px;bottom:2px;background:var(--ink);border-radius:3px;transition:left .4s,width .4s}
+.gbar.q{background:transparent;border:1px dashed var(--mut)}
+.nums{display:grid;grid-template-columns:repeat(auto-fit,minmax(10em,1fr));gap:10px}
+.nums div{border:1px solid var(--line);border-radius:6px;padding:8px 12px}
+.nums b{display:block;font-size:clamp(22px,3vw,30px);line-height:1.1;white-space:nowrap}
+.nums span{color:var(--mut);font-size:14px}
+
+.bcrow{display:flex;flex-wrap:wrap;gap:18px;align-items:center;margin:14px 0}
+.bgrid{display:grid;gap:3px}
+.bgrid i{width:26px;height:26px;border-radius:4px;background:var(--ink);display:block}
+.bgrid i.v{background:transparent;border:2px dashed var(--mut)}
+.bgrid i.r{background:var(--y);border:1px solid var(--yi)}
+.bop{font:700 22px "JetBrains Mono",monospace}
+.blab{font:13px "JetBrains Mono",monospace;color:var(--mut);text-align:center;margin-top:4px}
+.axisdemo{padding:14px;display:flex;flex-wrap:wrap;gap:24px;align-items:center;font:15px "JetBrains Mono",monospace}
+.axisdemo table{width:auto;border-collapse:separate;border-spacing:4px}
+.axisdemo td{border:1px solid var(--line);border-radius:4px;text-align:center;min-width:36px;padding:6px}
+.axisdemo td.hl{background:var(--y);color:var(--yi)}
+.bars{display:grid;gap:5px;margin-top:12px}
+.bar{display:grid;grid-template-columns:7em minmax(0,1fr) 4.5em;gap:8px;align-items:center;font-size:15px}
+.bar i{display:block;height:18px;background:var(--ink);border-radius:3px;transition:width .2s}
+.bar.off i{background:var(--pl)}.bar.off{color:var(--mut)}
+.bar span:last-child{text-align:right;font-family:"JetBrains Mono",monospace;font-size:13px}
+.attgrid{display:grid;grid-template-columns:5.5em repeat(6,minmax(0,1fr));gap:3px;font-size:13px;max-width:560px}
+.attgrid div{aspect-ratio:1/1;border-radius:3px;display:flex;align-items:center;justify-content:center;font:11px "JetBrains Mono",monospace}
+.attgrid .lab2{aspect-ratio:auto;justify-content:flex-start;font:13px "Hanken Grotesk",sans-serif}
+.attgrid .top{aspect-ratio:auto;font:12px "Hanken Grotesk",sans-serif;overflow:hidden}
+
+.sac{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1.3fr) minmax(0,1fr);gap:12px;margin-top:12px}
+@media(max-width:700px){.sac{grid-template-columns:1fr}}
+.sac h5{margin:0 0 6px;font-size:14px;color:var(--mut)}
+.sac .col{border:1px solid var(--line);border-radius:8px;padding:8px;min-height:120px;background:var(--bg)}
+.rowc{display:grid;grid-template-columns:3em 1fr 4.5em;gap:6px;font:13px "JetBrains Mono",monospace;padding:3px 6px;border-radius:4px;margin:2px 0;transition:opacity .3s}
+.rowc span:last-child{text-align:right}
+.k-luna{background:color-mix(in srgb,var(--y) 70%,transparent)}.k-pro{background:color-mix(in srgb,var(--blue) 25%,transparent)}.k-mini{background:color-mix(in srgb,var(--ok) 25%,transparent)}
+.grp{border:1px dashed var(--line);border-radius:6px;padding:4px;margin:6px 0}
+.dim{opacity:.25}
+.jt table{font:13px "JetBrains Mono",monospace}.jt td,.jt th{padding:4px 8px}
+.jt tr.keep td{background:color-mix(in srgb,var(--y) 55%,transparent)}
+.jt td.na{color:var(--mut)}
+
+.fig svg .pb{fill:var(--ink);opacity:.75}
+.fig svg .mb{fill:var(--y);stroke:var(--yi);stroke-width:.5}
+.fig svg .pick{stroke:var(--bad);stroke-width:2}
+.fig svg .mu,.fig svg .truth{stroke:var(--bad);stroke-width:2}
+.fig svg .grid{stroke:var(--line);stroke-width:1}
+.fig svg .ciOk{stroke:var(--ink);stroke-width:2.2}.fig svg .ciBad{stroke:var(--bad);stroke-width:3}
+.fig svg .dotOk{fill:var(--ink)}.fig svg .dotBad{fill:var(--bad)}
+.rd{font-size:15px;padding:10px 14px;border-top:1px solid var(--line)}
+.bygrid{display:grid;grid-template-columns:repeat(40,1fr);gap:2px;padding:12px 14px}
+.bygrid i{display:block;aspect-ratio:1/1;border-radius:1px}
+.tp{background:var(--y);outline:1px solid var(--yi)}.fn{background:transparent;outline:2px solid var(--yi);outline-offset:-2px}
+.fp{background:var(--bad)}.tn{background:var(--pl)}
+:root[data-theme=dark] .fn{outline-color:var(--y)}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .fn{outline-color:var(--y)}}
+.kf{display:inline-block;width:12px;height:12px;vertical-align:-1px;border-radius:2px}
+.chips{display:flex;flex-wrap:wrap;gap:4px;padding:12px 14px 0}
+.chip{font:13px "JetBrains Mono",monospace;padding:3px 7px;border-radius:12px;border:1px solid var(--line)}
+.chip.A{background:var(--pl2)}.chip.B{background:var(--y);color:var(--yi);border-color:var(--yi)}
+.figs img{display:block;max-width:100%;height:auto;margin:8px 0;border:1px solid var(--line);border-radius:6px;background:#fff}
+.anat2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0}
+@media(max-width:700px){.anat2{grid-template-columns:1fr}}
+
+.fig svg .lvl{fill:none;stroke:var(--line);stroke-width:1.2}
+.fig svg .minpt{fill:var(--ok)}
+.fig svg .gdpath{fill:none;stroke:var(--bad);stroke-width:2}
+.fig svg .ball{fill:var(--y);stroke:var(--yi);stroke-width:2}
+.fig svg .startpt{fill:var(--ink)}
+.fig svg .grid0{stroke:var(--pl);stroke-width:1}
+.fig svg .tgrid{stroke:var(--blue);stroke-width:1;opacity:.45}
+.fig svg .usq{fill:color-mix(in srgb,var(--y) 60%,transparent);stroke:var(--yi);stroke-width:1}
+.fig svg .vu{stroke:#c2410c;stroke-width:3}.fig svg .vv{stroke:var(--blue);stroke-width:3}
+.fig svg .fu{fill:#c2410c}.fig svg .fv{fill:var(--blue)}
+.fig svg .hdl{fill:transparent;stroke:var(--mut);stroke-dasharray:3 3;cursor:grab;touch-action:none}
+.fig svg .proj{stroke:var(--ink);stroke-width:6;opacity:.5}.fig svg .projl{stroke:var(--mut);stroke-dasharray:4 4}
+.fig svg .curve{fill:none;stroke:var(--ink);stroke-width:2.5}
+.fig svg .tang{stroke:var(--ok);stroke-width:2.5}.fig svg .sec{stroke:var(--bad);stroke-width:2;stroke-dasharray:6 4}
+#gdSvg,#vecSvg{cursor:crosshair;touch-action:none}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0;align-items:start}
+@media(max-width:700px){.two{grid-template-columns:1fr}}
+.two .side{padding:14px;font-size:15px;border-left:1px solid var(--line)}
+@media(max-width:700px){.two .side{border-left:0;border-top:1px solid var(--line)}}
+.mut{color:var(--mut)}.cu{color:#c2410c;font-weight:700}.cv{color:var(--blue);font-weight:700}
+.pres{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.pres .btn{min-height:40px;padding:6px 10px}
+#cgSvg .nd rect{fill:var(--pl2);stroke:var(--ink);stroke-width:1.5}
+#cgSvg .nd.now rect{fill:var(--y);stroke:var(--yi)}
+#cgSvg .nd.now text{fill:var(--yi)}
+#cgSvg .gr{fill:var(--bad);font-weight:700}
+#cgSvg .hid{opacity:.12}
+#cgSvg .gr.hid{opacity:0}
+#cgSvg .edge{stroke:var(--mut);stroke-width:1.5;fill:none}
+.topnav{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between;padding:10px max(5vw,16px);border-bottom:1px solid var(--line);font-size:15px}
+.topnav a{text-decoration:none}.topnav a:hover{text-decoration:underline}
+.kid{border-left:4px solid var(--blue);background:var(--pl2);padding:10px 14px;margin:12px 0;border-radius:0 6px 6px 0}
+.net{border-left:4px solid #9333ea;background:var(--pl2);padding:10px 14px;margin:12px 0;border-radius:0 6px 6px 0}
+.prod{border-left:4px solid var(--ok);background:var(--pl2);padding:10px 14px;margin:12px 0;border-radius:0 6px 6px 0}
+.alt .kid,.alt .net,.alt .prod,.alt .recap,.alt .worked{background:var(--bg)}
+.kid>b:first-child,.net>b:first-child,.prod>b:first-child,.jb>b:first-child,.trap>b:first-child{display:block;font-size:14px;margin-bottom:2px}
+.worked{border:1px solid var(--line);border-radius:8px;padding:12px 16px;margin:14px 0;background:var(--pl2)}
+.worked h4{margin:0 0 6px;font-size:16px}
+.recap{border:2px solid var(--ink);border-radius:8px;padding:10px 16px;margin:20px 0 6px;background:var(--pl2)}
+.recap h4{margin:0 0 4px;font-size:15px}
+.recap ul{margin:4px 0}
+.src{font-size:14px;color:var(--mut);margin:6px 0 14px}
+.src b{color:var(--ink)}
+.vids li{margin:.5em 0}
+.quiz details summary{font-weight:500}
+.quiz details>div{padding-top:6px}
+.pillrow{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
+.pill{font:13px "JetBrains Mono",monospace;padding:4px 9px;border-radius:14px;border:1px solid var(--line);background:var(--bg)}
+.pill.on{background:var(--y);color:var(--yi);border-color:var(--yi)}
+.tok{display:inline-block;font:14px "JetBrains Mono",monospace;padding:2px 6px;margin:2px;border-radius:4px;border:1px solid var(--line);cursor:pointer;background:var(--bg)}
+.tok.sel{outline:3px solid var(--y)}
+.chunkview{font:14px/1.9 "JetBrains Mono",monospace;padding:12px 14px;white-space:pre-wrap;overflow-wrap:anywhere}
+.chunkview span{border-radius:3px;padding:1px 0}
+.k0{background:color-mix(in srgb,#2f6fde 25%,transparent)}.k1{background:color-mix(in srgb,#ffe600 55%,transparent)}.k2{background:color-mix(in srgb,#15803d 25%,transparent)}.k3{background:color-mix(in srgb,#c2410c 25%,transparent)}
+.ov{text-decoration:underline wavy var(--bad);text-underline-offset:4px}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(260px,100%),1fr));gap:12px;margin:14px 0}
+.cards>div{border:1px solid var(--line);border-radius:8px;padding:12px 14px;background:var(--bg)}
+.cards h5{margin:0 0 4px;font-size:15px}
+.cards p{font-size:15px;margin:.3em 0}
+textarea.box{width:100%;min-height:110px;font:15px/1.5 "JetBrains Mono",monospace;padding:10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink)}
+.meter{display:grid;grid-template-columns:minmax(0,11em) minmax(0,1fr) 4.5em;gap:8px;align-items:center;font-size:15px;margin:4px 0}
+.meter i{display:block;height:16px;background:var(--ink);border-radius:3px;transition:width .2s}
+.meter i.hot{background:var(--bad)}
+.meter span:last-child{text-align:right;font-family:"JetBrains Mono",monospace;font-size:13px}
+.chnav{display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between;margin-top:18px}
+
+</style>
+</head>
+<body>
+<nav class="topnav"><a href="/genai/">GenAI Foundations · all chapters</a><span><a href="/genai/ch07/">← Ch 7</a> · Chapter 8 of 9 · <a href="/genai/ch09/">Ch 9 →</a></span></nav>
+<section class="band">
+ <div class="wrap">
+  <div class="meta"><span>GenAI Foundations · Chapter 8 of 9</span><span>core path about 3.5 hours · everything about 7 hours</span><span>5 tested exercises</span></div>
+  <h1>Evals and observability: proving an AI feature works, and keeps working</h1>
+  <p>In normal software, <code>assert add(2, 2) == 4</code> settles it. With LLMs the same input can give different outputs, many different answers can all be right, and users type things you never imagined. Evals are how you turn "it looked fine in the demo" into numbers you can put in a pull request, a release gate and a dashboard. This chapter covers the metrics (exact, n-gram, semantic, LLM-as-a-judge), how to trust a judge, how to build the dataset, and how to watch it all in production.</p>
+  <p class="src">Built from <b>GenAI notebook 08 · Designing eval pipelines for AI apps and observability</b> (LLM products, why evals are hard, model vs product evals, Opik experiments, BLEU, ROUGE, BERTScore, LLM-as-a-judge), with worked numbers, a live metric playground and exercises added.</p>
+  <div class="fig" aria-label="Metric playground">
+   <div style="padding:14px 14px 0">
+    <div class="pres" id="mpPresets"></div>
+    <div class="grid2" style="gap:12px">
+     <div><label for="mpRef">Reference (the "right" answer)</label><textarea class="box" id="mpRef"></textarea></div>
+     <div><label for="mpCand">Candidate (the model's answer)</label><textarea class="box" id="mpCand"></textarea></div>
+    </div>
+   </div>
+   <div id="mpBars" style="padding:10px 14px"></div>
+   <div class="cap">Type, or pick a preset. Watch the <b>paraphrase</b> preset: a perfectly correct answer in different words scores near zero on BLEU and low on ROUGE. Then <b>wrong but similar</b>: one changed number ("5" → "50") barely dents the n-gram scores. Word overlap measures wording, not truth. That's why the chapter ends at semantic metrics and LLM judges.</div>
+  </div>
+ </div>
+</section>
+<div class="tocwrap"><nav class="toc" aria-label="Sections"><a href="#p1">1 · Why evals are hard</a><a href="#p2">2 · Model vs product evals</a><a href="#p3">3 · Classification metrics</a><a href="#p4">4 · BLEU and ROUGE</a><a href="#p5">5 · BERTScore</a><a href="#p6">6 · LLM as a judge</a><a href="#p7">7 · Pipeline and observability</a><a href="#vids">Videos</a><a href="#quiz">Quick check</a><a href="#lab">Lab</a></nav></div>
+
+<section class="band alt" id="p1"><div class="wrap">
+ <h2>1 · Why LLM evals are hard: four challenges</h2>
+ <p>The notebook starts by defining an <b>LLM product</b>: user-facing features (support chatbot, writing assistant) or internal tools (ticket triage, contract review), built as simple prompts, RAG systems, agents, or multi-prompt chains. Each shape fails differently, but all share four challenges:</p>
+ <div class="cards">
+  <div><h5>1 · Non-deterministic</h5><p>Same input, different outputs between runs. A single passing run proves little; you measure rates over many cases.</p></div>
+  <div><h5>2 · No single correct answer</h5><p>"Summarize this email" has thousands of good answers. Exact-match tests are useless for most outputs.</p></div>
+  <div><h5>3 · Huge input space</h5><p>Users write in typos, other languages, sarcasm, 3-page pastes. The lab set never matches the wild.</p></div>
+  <div><h5>4 · Unique risks</h5><p>Hallucinations, prompt injection and jailbreaks, data leaks, bias and toxicity. Things a normal unit test never checks.</p></div>
+ </div>
+ <div class="kid"><b>Like you're ten</b>Grading a maths test is easy: 7 × 8 is 56 or it isn't. Grading an essay is hard: many essays are good in different ways. LLM evals are essay grading, done thousands of times, fairly, by a rubric.</div>
+ <div class="net"><b>.NET bridge</b>Think of evals as an xUnit suite whose asserts return a score instead of pass/fail, and whose test runner reports a pass <i>rate</i> with a threshold: "at least 92% of 300 cases must pass" is the release gate.</div>
+ <div class="recap"><h4>Recap</h4><ul><li>LLM outputs vary, have many right answers, face endless inputs, and carry new risks.</li><li>So we measure rates over datasets, not single runs.</li><li>Evals = tests for fuzzy output.</li></ul></div>
+</div></section>
+
+<section class="band" id="p2"><div class="wrap">
+ <h2>2 · Model evals vs product evals</h2>
+ <div class="scroll"><table class="stack"><thead><tr><th></th><th>Model evals</th><th>Product evals</th></tr></thead><tbody>
+  <tr><td>Question</td><td>How capable is this model in general?</td><td>Does <i>my feature</i> do <i>my job</i> well?</td></tr>
+  <tr><td>Data</td><td>Public benchmarks: MMLU (knowledge), HumanEval (code), GSM8K (maths), HellaSwag, TruthfulQA</td><td>Your inputs: real tickets, your documents, your edge cases</td></tr>
+  <tr><td>Who runs it</td><td>Model builders, leaderboards</td><td>You</td></tr>
+  <tr><td>Limits</td><td>Contamination (test data leaked into training), doesn't match your task</td><td>Costs effort to build; must be maintained</td></tr>
+  <tr><td>Use it to</td><td>Shortlist 2 or 3 models</td><td>Pick one, tune prompts, gate releases</td></tr>
+ </tbody></table></div>
+ <div class="worked"><h4>Worked example: criteria are use-case specific</h4><p>The notebook's customer-support Q&amp;A system. Useful criteria: <b>correct</b> per the policy docs, <b>grounded</b> (no claims outside the docs), <b>complete</b> (answers every part), <b>tone</b> (polite, no blame), <b>safe</b> (no other customer's data, no legal promises), <b>format</b> (under 120 words, steps as a list). A writing assistant would need completely different criteria. Write criteria first, then pick metrics for each.</p></div>
+ <h3>Two families of methods</h3>
+ <div class="scroll"><table class="stack"><thead><tr><th></th><th>Reference-based</th><th>Reference-free</th></tr></thead><tbody>
+  <tr><td>Needs</td><td>A known good answer per test case</td><td>Only the input and output (maybe context)</td></tr>
+  <tr><td>Techniques</td><td>Exact match, word overlap (BLEU, ROUGE), embedding similarity (BERTScore), LLM judge with the reference</td><td>Regex and format checks, text statistics, schema validation, LLM judge by criteria, small ML classifiers</td></tr>
+  <tr><td>Best for</td><td>Offline tests, regressions, comparing versions</td><td>Production monitoring, creative tasks, live guardrails</td></tr>
+ </tbody></table></div>
+ <div class="recap"><h4>Recap</h4><ul><li>Benchmarks shortlist models; your own evals choose and gate.</li><li>Write criteria per use case first.</li><li>Reference-based for offline testing; reference-free for production.</li></ul></div>
+</div></section>
+
+<section class="band alt" id="p3"><div class="wrap">
+ <h2>3 · When there <i>is</i> one right answer: classification metrics</h2>
+ <p>Many LLM features are secretly classifiers: route a ticket, detect sentiment, flag PII, yes/no "is this answer grounded". The notebook runs exactly this with Opik across several models and custom metrics. Use the classic metrics; they're exact.</p>
+ <div class="worked"><h4>Worked example: the "Billing" class over 100 emails</h4>
+  <p>The model labelled 40 emails Billing; 30 of those really are Billing (<b>true positives</b>), 10 aren't (<b>false positives</b>). It missed 5 real Billing emails (<b>false negatives</b>).</p>
+  <ul>
+   <li><b>Precision</b> = TP ÷ (TP + FP) = 30 ÷ 40 = <b>0.75</b>: when it says Billing, it's right 75% of the time.</li>
+   <li><b>Recall</b> = TP ÷ (TP + FN) = 30 ÷ 35 = <b>0.857</b>: it finds 86% of the Billing emails.</li>
+   <li><b>F1</b> = 2PR ÷ (P + R) = 2 × 0.75 × 0.857 ÷ 1.607 = <b>0.80</b>.</li>
+  </ul>
+  <p>Report per class and the <b>macro average</b> (mean over classes), not just accuracy: if 90% of emails are "Other", a model that always says "Other" scores 90% accuracy and is useless.</p></div>
+ <div class="recap"><h4>Recap</h4><ul><li>Precision: trust in a positive. Recall: coverage of positives. F1 balances both.</li><li>Report per class and macro-F1; accuracy hides minority-class failures.</li><li>Use exact metrics wherever the output is a label.</li></ul></div>
+</div></section>
+
+<section class="band" id="p4"><div class="wrap">
+ <h2>4 · Word-overlap metrics: BLEU and ROUGE</h2>
+ <p>Born in translation (BLEU, 2002) and summarization (ROUGE, 2004). Cheap, deterministic, need a reference. The notebook evaluates SQuAD question answering with both, logged to Opik.</p>
+ <div class="worked"><h4>Worked example: reference "the cat sat on the mat", candidate "the cat is on the mat"</h4>
+  <div class="scroll"><table><thead><tr><th>n-gram</th><th>Candidate n-grams</th><th>Also in reference (clipped)</th><th>Precision p<sub>n</sub></th></tr></thead><tbody>
+   <tr><td>1</td><td>the, cat, is, on, the, mat</td><td>the ×2, cat, on, mat</td><td>5/6 = 0.833</td></tr>
+   <tr><td>2</td><td>the cat, cat is, is on, on the, the mat</td><td>the cat, on the, the mat</td><td>3/5 = 0.6</td></tr>
+   <tr><td>3</td><td>the cat is, cat is on, is on the, on the mat</td><td>on the mat</td><td>1/4 = 0.25</td></tr>
+   <tr><td>4</td><td>the cat is on, cat is on the, is on the mat</td><td>none</td><td>0/3 = 0</td></tr>
+  </tbody></table></div>
+  <p><b>BLEU-4</b> = brevity penalty × geometric mean of p₁…p₄. One zero makes the geometric mean zero, so BLEU-4 = <b>0</b> for a nearly perfect sentence! That's why sentence-level BLEU uses <b>smoothing</b>, and why BLEU is really meant for whole test sets. BLEU-2 = √(0.833 × 0.6) = <b>0.707</b>. "Clipped" means "the" counts at most twice because the reference has it twice, so "the the the the" can't game it. The brevity penalty (e<sup>1 − r/c</sup> when the candidate is shorter than the reference) stops one-word answers from scoring perfect precision.</p>
+  <p><b>ROUGE-1</b> (unigram overlap): 5 matched words; recall 5/6, precision 5/6, F1 = <b>0.833</b>. <b>ROUGE-L</b> uses the longest common subsequence, "the cat on the mat" = 5 words, also 0.833 here; it rewards in-order matches without requiring them to be adjacent.</p></div>
+ <div class="trap"><b>Trap</b>BLEU and ROUGE reward wording, not meaning. A correct paraphrase scores low; a fluent answer with one wrong number scores high. Use them for regressions on stable tasks (translation, templated summaries), never as your only quality signal.</div>
+ <div class="recap"><h4>Recap</h4><ul><li>BLEU = clipped n-gram precision, geometric mean, brevity penalty. Precision-oriented.</li><li>ROUGE-N = n-gram overlap (recall-oriented); ROUGE-L = longest common subsequence.</li><li>Cheap and blind to meaning.</li></ul></div>
+</div></section>
+
+<section class="band alt" id="p5"><div class="wrap">
+ <h2>5 · BERTScore: overlap of <i>meaning</i>, token by token</h2>
+ <p>BERTScore embeds every token of the candidate and the reference with a contextual model (Chapter 2), builds a cosine-similarity matrix, and <b>greedily matches</b> each token to its most similar partner.</p>
+ <div class="worked"><h4>Worked example: candidate "the feline rested", reference "the cat sat"</h4>
+<pre><code>             the    cat    sat      (reference)
+the         1.00   0.20   0.10
+feline      0.10   0.90   0.30
+rested      0.10   0.30   0.70      (candidate)</code></pre>
+  <ul>
+   <li><b>BERT-precision</b>: for each candidate token, its best match (row max): 1.00, 0.90, 0.70 → mean <b>0.867</b>. "Is everything I said supported?"</li>
+   <li><b>BERT-recall</b>: for each reference token, its best match (column max): 1.00, 0.90, 0.70 → mean <b>0.867</b>. "Did I cover everything?"</li>
+   <li><b>F1</b> = <b>0.867</b>. ROUGE-1 for the same pair: only "the" matches → 0.333.</li>
+  </ul>
+  <p>Contextual embeddings mean "bank" in "river bank" and "bank account" get different vectors, so matches respect meaning in context.</p></div>
+ <div class="scroll"><table class="stack"><thead><tr><th>Strengths</th><th>Limits (from the notebook)</th></tr></thead><tbody>
+  <tr><td>Handles paraphrase and synonyms; correlates better with human judgement than n-grams; no training needed; inspectable token matches</td><td>Needs a model (slower, GPU helps); scores depend on which model; still needs a reference; doesn't check facts or logic ("5 days" vs "50 days" are very similar vectors); raw scores cluster high, so use rescaled baselines</td></tr>
+ </tbody></table></div>
+ <div class="recap"><h4>Recap</h4><ul><li>BERTScore = greedy token matching on contextual embeddings → P, R, F1.</li><li>Captures paraphrase; still blind to factual errors and needs a reference.</li><li>Combine with a judge for correctness.</li></ul></div>
+</div></section>
+
+<section class="band" id="p6"><div class="wrap">
+ <h2>6 · LLM as a judge</h2>
+ <p>Use an LLM, with a separate, focused prompt, to grade outputs. Why it works even though LLMs wrote the outputs (the notebook's "paradox"): <b>critiquing is easier than creating</b>. The judge doesn't redo the task; it answers one narrow question like "Is every claim in this answer supported by the context? yes/no".</p>
+ <div class="cards">
+  <div><h5>Pairwise</h5><p>"Which of A and B better answers the question?" For comparing models or prompt versions.</p></div>
+  <div><h5>Criteria, reference-free</h5><p>"Is this reply polite? Concise? Does it contain advice we don't allow?"</p></div>
+  <div><h5>Criteria, reference-based</h5><p>Given the source documents or a reference answer: "Is it faithful to the context? Does it match the reference's meaning?"</p></div>
+ </div>
+ <h3>Writing a judge prompt that you can trust</h3>
+<pre><code>You are grading a customer-support answer for FAITHFULNESS.
+Context: &lt;context&gt;{docs}&lt;/context&gt;
+Answer: &lt;answer&gt;{answer}&lt;/answer&gt;
+An answer is FAITHFUL if every factual claim in it is stated in or directly implied by the context.
+It is UNFAITHFUL if any claim is missing from or contradicts the context.
+First list each claim and whether the context supports it. Then give the verdict.
+Reply as JSON: {"claims": [...], "verdict": "FAITHFUL" | "UNFAITHFUL"}</code></pre>
+ <ul>
+  <li><b>One criterion per judge.</b> Separate judges for faithfulness, tone and completeness are easier to calibrate than one "rate 1 to 10".</li>
+  <li><b>Binary or 3-level labels</b> beat 1 to 10 scales: models (and humans) are inconsistent about the difference between a 6 and a 7.</li>
+  <li><b>Define every label</b> in words, and give 2 or 3 examples of hard cases.</li>
+  <li><b>Reasoning before verdict</b>, JSON output, temperature 0.</li>
+ </ul>
+ <h3>Known judge biases</h3>
+ <ul>
+  <li><b>Position bias</b>: in pairwise mode, prefers whichever answer comes first (or second). Fix: run both orders; count a win only if consistent.</li>
+  <li><b>Verbosity bias</b>: longer answers look better. Fix: tell it length isn't quality; control for length.</li>
+  <li><b>Self-preference</b>: a model rates its own family's outputs higher. Fix: use a different model family as judge.</li>
+ </ul>
+ <h3>Calibrate the judge against humans</h3>
+ <div class="worked"><h4>Worked example: Cohen's kappa</h4><p>You and the judge label the same 100 answers. Both PASS 60, both FAIL 20, judge PASS / you FAIL 10, judge FAIL / you PASS 10. Raw agreement p<sub>o</sub> = 80/100 = 0.80. But two raters who each say PASS 70% of the time would agree by chance p<sub>e</sub> = 0.7 × 0.7 + 0.3 × 0.3 = 0.58. Kappa = (p<sub>o</sub> − p<sub>e</sub>) ÷ (1 − p<sub>e</sub>) = 0.22 ÷ 0.42 = <b>0.52</b>: moderate. Read the 20 disagreements, sharpen the label definitions, repeat until kappa is about 0.7 or more. Only then let the judge gate releases.</p></div>
+ <div class="recap"><h4>Recap</h4><ul><li>Judges work because grading one narrow criterion is easier than generating.</li><li>One criterion, binary labels, definitions, reasoning first, JSON out.</li><li>Check position, verbosity and self-preference bias; calibrate with kappa against human labels.</li></ul></div>
+</div></section>
+
+<section class="band alt" id="p7"><div class="wrap">
+ <h2>7 · The eval pipeline and production observability</h2>
+ <div class="fig"><svg viewBox="0 0 760 190" role="img" aria-label="Eval loop: dataset feeds experiments in CI, which produce scores and a release gate; production traces feed sampled cases and user feedback back into the dataset">
+  <g font-size="13" text-anchor="middle">
+   <rect x="10" y="60" width="130" height="60" rx="8" fill="var(--pl2)" stroke="var(--line)"/><text x="75" y="86" font-weight="700">Golden dataset</text><text x="75" y="104" font-size="12">100 to 500 cases</text>
+   <rect x="180" y="60" width="140" height="60" rx="8" fill="var(--pl2)" stroke="var(--line)"/><text x="250" y="86" font-weight="700">Experiment</text><text x="250" y="104" font-size="12">prompt v7 × model</text>
+   <rect x="360" y="60" width="130" height="60" rx="8" fill="var(--pl2)" stroke="var(--line)"/><text x="425" y="86" font-weight="700">Scores</text><text x="425" y="104" font-size="12">metrics + judges</text>
+   <rect x="530" y="60" width="100" height="60" rx="8" fill="var(--y)" stroke="var(--yi)"/><text x="580" y="94" font-weight="700" style="fill:var(--yi)">Gate</text>
+   <rect x="660" y="60" width="90" height="60" rx="8" fill="var(--ink)"/><text x="705" y="86" style="fill:var(--bg)">Production</text><text x="705" y="104" font-size="12" style="fill:var(--bg)">traces</text>
+   <g stroke="var(--mut)" stroke-width="2" fill="none"><line x1="140" y1="90" x2="178" y2="90"/><line x1="320" y1="90" x2="358" y2="90"/><line x1="490" y1="90" x2="528" y2="90"/><line x1="630" y1="90" x2="658" y2="90"/><path d="M705 120 L705 160 L75 160 L75 122" stroke-dasharray="5 4"/></g>
+   <text x="390" y="180" font-size="12" fill="var(--mut)">failures, thumbs-down and sampled traffic become new test cases</text>
+  </g></svg></div>
+ <h3>Building the dataset</h3>
+ <ul>
+  <li><b>Start with 50 hand-written cases</b> covering the main paths, then add edge cases: empty input, very long input, other languages, attacks (Chapter 9).</li>
+  <li><b>Synthetic cases</b>: ask an LLM to write varied questions per document; review a sample by hand.</li>
+  <li><b>Production samples</b>: every bug report and thumbs-down becomes a test case. The set grows with the product.</li>
+  <li><b>Size</b>: with 100 cases, a pass rate of 90% has a 95% margin of about ±6 points (1.96 × √(0.9 × 0.1 ÷ 100) = 0.059). To detect a 3-point change you need several hundred cases.</li>
+ </ul>
+ <h3>Tracing and observability</h3>
+ <p>The notebook uses <b>Opik</b>: decorate functions with <code>@track</code> and every call becomes a <b>trace</b> (one user request) made of <b>spans</b> (retrieval, rerank, LLM call, tool call), each with inputs, outputs, tokens, latency and cost. Experiments run a dataset through your app and store scores per version. Langfuse, LangSmith, Phoenix and Evidently do the same; OpenTelemetry's GenAI conventions are making traces portable.</p>
+<pre><code>from opik import track
+@track
+def retrieve(q): ...
+@track
+def answer(q):
+    docs = retrieve(q)
+    return llm(build_prompt(q, docs))     # the trace shows both spans, nested</code></pre>
+ <div class="cards">
+  <div><h5>Offline evals (before release)</h5><p>Golden set in CI on every prompt or model change. Block the merge if the gate fails.</p></div>
+  <div><h5>Online evals (after release)</h5><p>Reference-free judges on a 1 to 5% sample of live traffic; format and safety checks on 100%. Dashboards per day and per version.</p></div>
+  <div><h5>Signals to alert on</h5><p>Faithfulness rate drop, refusal spike, latency p95, cost per request, finish_reason = length, thumbs-down rate.</p></div>
+ </div>
+ <div class="recap"><h4>Recap</h4><ul><li>Dataset → experiment → scores → gate → production → new cases: a loop.</li><li>Trace every request as nested spans with tokens, latency and cost.</li><li>Offline evals gate releases; online evals watch for drift.</li></ul></div>
+</div></section>
+
+<section class="band" id="vids"><div class="wrap">
+ <h2>Videos and reading</h2>
+ <ul class="vids">
+  <li><a href="https://www.evidentlyai.com/llm-guide/llm-as-a-judge">Evidently · LLM-as-a-judge guide</a>, the notebook's source for Part 6.</li>
+  <li><a href="https://hamel.dev/blog/posts/evals/">Hamel Husain · Your AI product needs evals</a>: the most practical essay on the topic.</li>
+  <li><a href="https://eugeneyan.com/writing/llm-evaluators/">Eugene Yan · Evaluating the effectiveness of LLM-evaluators</a>: research summary on judge biases.</li>
+  <li><a href="https://www.deeplearning.ai/short-courses/evaluating-ai-agents/">DeepLearning.AI · Evaluating AI agents</a> (free short course).</li>
+  <li><a href="https://www.comet.com/docs/opik/">Opik docs</a>: tracing, datasets, experiments.</li>
+  <li><a href="https://arxiv.org/abs/1904.09675">BERTScore paper</a>.</li>
+ </ul>
+</div></section>
+
+<section class="band alt" id="quiz"><div class="wrap quiz">
+ <h2>Quick check</h2>
+ <details><summary>1. TP 45, FP 5, FN 15. Precision, recall, F1?</summary><div>P = 45/50 = 0.9, R = 45/60 = 0.75, F1 = 2 × 0.9 × 0.75 ÷ 1.65 = <b>0.818</b>.</div></details>
+ <details><summary>2. Reference "refunds take 5 days", candidate "refunds take 50 days". ROUGE-1 F1? What does it tell you?</summary><div>3 of 4 words match both ways: F1 = <b>0.75</b> for a factually wrong answer. Overlap metrics can't catch wrong numbers.</div></details>
+ <details><summary>3. Judge and human: both pass 70, both fail 10, disagree 20 (10 each way). Kappa?</summary><div>p<sub>o</sub> = 0.8. Each rater passes 80%: p<sub>e</sub> = 0.64 + 0.04 = 0.68. κ = 0.12 ÷ 0.32 = <b>0.375</b>. Despite 80% agreement, weak.</div></details>
+ <details><summary>4. In pairwise mode, the judge picks A in both orders 60 times, B in both 25 times, flips 15 times. Win rate for A?</summary><div>Count only consistent verdicts: 60 ÷ 85 ≈ <b>70.6%</b>; report the 15% inconsistency too.</div></details>
+ <details><summary>5. How many cases to get a ±3-point margin at 90% pass rate?</summary><div>1.96 × √(0.09 ÷ n) = 0.03 → n = 0.09 × (1.96 ÷ 0.03)² ≈ <b>384</b>.</div></details>
+</div></section>
+
+<section class="band" id="lab"><div class="wrap">
+ <h2>Lab: an eval toolkit you'll reuse in every project</h2>
+ 
+<div class="lab" data-id="h1">
+ <h4>Exercise h1 · A classification report for LLM labels <span class="tag core">CORE</span> <span class="mins">about 30 min</span></h4>
+ <p>Write <code>report(y_true, y_pred)</code> returning <code>{"accuracy": float, "per_class": {label: {"precision", "recall", "f1", "support"}}, "macro_f1": float}</code>. Classes = every label appearing in y_true or y_pred. Precision with no predictions of that class = 0.0; recall with no true examples = 0.0; F1 = 0.0 when P + R = 0. Round floats to 3. Support = number of true examples.</p>
+<p>Part 3's Billing example: TP 30, FP 10, FN 5 → P 0.75, R 0.857, F1 0.8. Also check the "always say Other" trap: high accuracy, low macro-F1.</p>
+ <textarea class="ed" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Code editor for exercise h1">def report(y_true, y_pred):
+    raise NotImplementedError
+
+# ---------- tests: leave these below, press Run ----------
+y_true = [&quot;Billing&quot;] * 35 + [&quot;Other&quot;] * 65
+y_pred = [&quot;Billing&quot;] * 30 + [&quot;Other&quot;] * 5 + [&quot;Billing&quot;] * 10 + [&quot;Other&quot;] * 55
+r = report(y_true, y_pred)
+assert r[&quot;per_class&quot;][&quot;Billing&quot;] == {&quot;precision&quot;: 0.75, &quot;recall&quot;: 0.857, &quot;f1&quot;: 0.8, &quot;support&quot;: 35}, r[&quot;per_class&quot;][&quot;Billing&quot;]
+assert r[&quot;accuracy&quot;] == 0.85
+yt = [&quot;Other&quot;] * 90 + [&quot;Bug&quot;] * 10
+lazy = report(yt, [&quot;Other&quot;] * 100)
+assert lazy[&quot;accuracy&quot;] == 0.9 and lazy[&quot;per_class&quot;][&quot;Bug&quot;][&quot;f1&quot;] == 0.0 and lazy[&quot;macro_f1&quot;] &lt; 0.5, lazy
+print(&quot;✅ h1 passed&quot;)
+</textarea>
+ <div class="btns"><button class="btn pri run">Run tests</button><button class="btn reset">Reset</button><button class="btn copy" data-l="Copy code">Copy code</button><span class="status" aria-live="polite"></span></div>
+ <pre class="out" aria-live="polite"></pre>
+ <details><summary>Show solution (try for 20 minutes first)</summary>
+  <div class="btns"><button class="btn copysol" data-l="Copy solution">Copy solution</button></div>
+  <pre class="sol"><code>from collections import Counter
+
+def report(y_true, y_pred):
+    labels = sorted(set(y_true) | set(y_pred))
+    tp, fp, fn = Counter(), Counter(), Counter()
+    for t, p in zip(y_true, y_pred):
+        if t == p:
+            tp[t] += 1
+        else:
+            fp[p] += 1; fn[t] += 1
+    per = {}
+    for l in labels:
+        P = tp[l] / (tp[l] + fp[l]) if tp[l] + fp[l] else 0.0
+        R = tp[l] / (tp[l] + fn[l]) if tp[l] + fn[l] else 0.0
+        F = 2 * P * R / (P + R) if P + R else 0.0
+        per[l] = {&quot;precision&quot;: round(P, 3), &quot;recall&quot;: round(R, 3), &quot;f1&quot;: round(F, 3), &quot;support&quot;: tp[l] + fn[l]}
+    acc = sum(tp.values()) / len(y_true) if y_true else 0.0
+    macro = sum(per[l][&quot;f1&quot;] for l in labels) / len(labels) if labels else 0.0
+    return {&quot;accuracy&quot;: round(acc, 3), &quot;per_class&quot;: per, &quot;macro_f1&quot;: round(macro, 3)}</code></pre>
+ </details>
+</div>
+ 
+<div class="lab" data-id="h2">
+ <h4>Exercise h2 · BLEU and ROUGE from scratch <span class="tag core">CORE</span> <span class="mins">about 45 min</span></h4>
+ <p>Tokenize with <code>re.findall(r"[a-z0-9]+", s.lower())</code>. Write:</p>
+<ul>
+<li><code>bleu(reference, candidate, max_n=4, smooth=False)</code>: clipped n-gram precisions p₁…p_N; with <code>smooth=True</code> use (matches + 1) ÷ (total + 1) for n ≥ 2 (add-one smoothing); geometric mean; brevity penalty e<sup>1 − r/c</sup> if c &lt; r else 1. Return 0.0 if any precision is 0 (unsmoothed) or the candidate is empty.</li>
+<li><code>rouge_n(reference, candidate, n=1)</code> → F1 of clipped n-gram overlap.</li>
+<li><code>rouge_l(reference, candidate)</code> → F1 using the longest common subsequence (dynamic programming).</li>
+</ul>
+<p>Part 4: "the cat sat on the mat" vs "the cat is on the mat" → BLEU-4 0, BLEU-2 0.707, ROUGE-1 0.833, ROUGE-L 0.833.</p>
+ <textarea class="ed" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Code editor for exercise h2">import math, re
+from collections import Counter
+
+def bleu(reference, candidate, max_n=4, smooth=False):
+    raise NotImplementedError
+
+def rouge_n(reference, candidate, n=1):
+    raise NotImplementedError
+
+def rouge_l(reference, candidate):
+    raise NotImplementedError
+
+# ---------- tests: leave these below, press Run ----------
+R, C = &quot;the cat sat on the mat&quot;, &quot;the cat is on the mat&quot;
+assert bleu(R, C) == 0.0
+assert abs(bleu(R, C, max_n=2) - math.sqrt(5/6 * 3/5)) &lt; 1e-12
+assert 0 &lt; bleu(R, C, smooth=True) &lt; 1
+assert abs(rouge_n(R, C) - 5/6) &lt; 1e-12 and abs(rouge_l(R, C) - 5/6) &lt; 1e-12
+assert abs(rouge_n(&quot;refunds take 5 days&quot;, &quot;refunds take 50 days&quot;) - 0.75) &lt; 1e-12
+assert bleu(R, R) == 1.0 and rouge_l(R, R) == 1.0
+short = bleu(&quot;a b c d e f&quot;, &quot;a b c&quot;, max_n=1)
+assert abs(short - math.exp(1 - 6/3)) &lt; 1e-12, &quot;brevity penalty&quot;
+assert abs(rouge_l(&quot;a b c d&quot;, &quot;a x c y d&quot;) - 2 * (3/5) * (3/4) / (3/5 + 3/4)) &lt; 1e-12
+assert bleu(&quot;x&quot;, &quot;&quot;) == 0.0
+print(&quot;✅ h2 passed&quot;)
+</textarea>
+ <div class="btns"><button class="btn pri run">Run tests</button><button class="btn reset">Reset</button><button class="btn copy" data-l="Copy code">Copy code</button><span class="status" aria-live="polite"></span></div>
+ <pre class="out" aria-live="polite"></pre>
+ <details><summary>Show solution (try for 20 minutes first)</summary>
+  <div class="btns"><button class="btn copysol" data-l="Copy solution">Copy solution</button></div>
+  <pre class="sol"><code>import math, re
+from collections import Counter
+
+def _t(s):
+    return re.findall(r&quot;[a-z0-9]+&quot;, s.lower())
+
+def _g(t, n):
+    return Counter(tuple(t[i:i + n]) for i in range(len(t) - n + 1))
+
+def bleu(reference, candidate, max_n=4, smooth=False):
+    r, c = _t(reference), _t(candidate)
+    if not c:
+        return 0.0
+    logs = 0.0
+    for n in range(1, max_n + 1):
+        cg, rg = _g(c, n), _g(r, n)
+        tot = sum(cg.values())
+        m = sum(min(k, rg[g]) for g, k in cg.items())
+        if smooth and n &gt; 1:
+            m, tot = m + 1, tot + 1
+        if tot == 0 or m == 0:
+            return 0.0
+        logs += math.log(m / tot) / max_n
+    bp = 1.0 if len(c) &gt;= len(r) else math.exp(1 - len(r) / len(c))
+    return bp * math.exp(logs)
+
+def _f1(m, a, b):
+    if m == 0:
+        return 0.0
+    P, R = m / a, m / b
+    return 2 * P * R / (P + R)
+
+def rouge_n(reference, candidate, n=1):
+    r, c = _g(_t(reference), n), _g(_t(candidate), n)
+    m = sum(min(k, r[g]) for g, k in c.items())
+    return _f1(m, sum(c.values()), sum(r.values()))
+
+def rouge_l(reference, candidate):
+    r, c = _t(reference), _t(candidate)
+    d = [[0] * (len(c) + 1) for _ in range(len(r) + 1)]
+    for i in range(1, len(r) + 1):
+        for j in range(1, len(c) + 1):
+            d[i][j] = d[i-1][j-1] + 1 if r[i-1] == c[j-1] else max(d[i-1][j], d[i][j-1])
+    return _f1(d[-1][-1], len(c), len(r))</code></pre>
+ </details>
+</div>
+ 
+<div class="lab" data-id="h3">
+ <h4>Exercise h3 · BERTScore from token embeddings <span class="tag stretch">STRETCH</span> <span class="mins">about 35 min</span></h4>
+ <p>Given candidate token embeddings C (n_c, d) and reference token embeddings R (n_r, d), write <code>bertscore(C, R, idf_c=None, idf_r=None)</code> → <code>(P, R, F1)</code>: normalize rows, S = Ĉ·R̂ᵀ; precision = (weighted) mean over candidate tokens of the row max; recall = (weighted) mean over reference tokens of the column max; F1 harmonic mean. Optional idf weights give rare words more say (the paper's importance weighting).</p>
+<p>Also <code>bertscore_from_sim(S)</code> for a precomputed similarity matrix, to check Part 5: rows [[1, .2, .1], [.1, .9, .3], [.1, .3, .7]] → 0.867 each.</p>
+ <textarea class="ed" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Code editor for exercise h3">import numpy as np
+
+def bertscore_from_sim(S, w_c=None, w_r=None):
+    raise NotImplementedError
+
+def bertscore(C, R, idf_c=None, idf_r=None):
+    raise NotImplementedError
+
+# ---------- tests: leave these below, press Run ----------
+S = [[1, .2, .1], [.1, .9, .3], [.1, .3, .7]]
+P, R_, F = bertscore_from_sim(S)
+assert abs(P - 0.8667) &lt; 1e-3 and abs(R_ - 0.8667) &lt; 1e-3 and abs(F - 0.8667) &lt; 1e-3
+P2, R2, _ = bertscore_from_sim([[1, .2, .1], [.1, .9, .3]])
+assert abs(P2 - 0.95) &lt; 1e-12 and abs(R2 - (1 + .9 + .3) / 3) &lt; 1e-12, &quot;a short candidate has high precision, low recall&quot;
+Pw, _, _ = bertscore_from_sim(S, w_c=[0.1, 1, 1])
+assert Pw &lt; P, &quot;down-weighting &#x27;the&#x27; (a perfect match) lowers precision&quot;
+rng = np.random.default_rng(8)
+E = rng.normal(size=(5, 16))
+assert all(abs(x - 1) &lt; 1e-12 for x in bertscore(E, E))
+print(&quot;✅ h3 passed&quot;)
+</textarea>
+ <div class="btns"><button class="btn pri run">Run tests</button><button class="btn reset">Reset</button><button class="btn copy" data-l="Copy code">Copy code</button><span class="status" aria-live="polite"></span></div>
+ <pre class="out" aria-live="polite"></pre>
+ <details><summary>Show solution (try for 20 minutes first)</summary>
+  <div class="btns"><button class="btn copysol" data-l="Copy solution">Copy solution</button></div>
+  <pre class="sol"><code>import numpy as np
+
+def bertscore_from_sim(S, w_c=None, w_r=None):
+    S = np.asarray(S, float)
+    w_c = np.ones(S.shape[0]) if w_c is None else np.asarray(w_c, float)
+    w_r = np.ones(S.shape[1]) if w_r is None else np.asarray(w_r, float)
+    P = float((S.max(axis=1) * w_c).sum() / w_c.sum())
+    R = float((S.max(axis=0) * w_r).sum() / w_r.sum())
+    F = 2 * P * R / (P + R) if P + R else 0.0
+    return P, R, F
+
+def bertscore(C, R, idf_c=None, idf_r=None):
+    C = np.asarray(C, float); R = np.asarray(R, float)
+    C = C / np.linalg.norm(C, axis=1, keepdims=True)
+    R = R / np.linalg.norm(R, axis=1, keepdims=True)
+    return bertscore_from_sim(C @ R.T, idf_c, idf_r)</code></pre>
+ </details>
+</div>
+ 
+<div class="lab" data-id="h4">
+ <h4>Exercise h4 · A judge harness with a position-bias check <span class="tag stretch">STRETCH</span> <span class="mins">about 45 min</span></h4>
+ <p>Write <code>parse_verdict(text, allowed)</code>: find the <b>last</b> JSON object in the text (judges often write reasoning first) using a regex for <code>{...}</code> blocks, parse it, and return its <code>"verdict"</code> if it's in <code>allowed</code>; else <code>None</code>.</p>
+<p>Then <code>pairwise(judge, question, a, b)</code>: call <code>judge(question, first, second)</code> twice, with (a, b) and (b, a). Each call returns <code>"1"</code> or <code>"2"</code> (which position won). Map back to "A" or "B"; return the winner if both orders agree, else <code>"inconsistent"</code>.</p>
+<p>Finally <code>win_rate(results)</code> over a list of those outcomes: <code>{"A": share of consistent verdicts won by A, "B": …, "inconsistent": share of all}</code>, rounded to 3. Quick-check 4: 60 A, 25 B, 15 inconsistent → A 0.706, B 0.294, inconsistent 0.15.</p>
+ <textarea class="ed" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Code editor for exercise h4">import json, re
+
+def parse_verdict(text, allowed):
+    raise NotImplementedError
+
+def pairwise(judge, question, a, b):
+    raise NotImplementedError
+
+def win_rate(results):
+    raise NotImplementedError
+
+# ---------- tests: leave these below, press Run ----------
+txt = &#x27;Claims: refund in 5 days -&gt; supported. {&quot;note&quot;: &quot;draft&quot;} Final: {&quot;claims&quot;: 1, &quot;verdict&quot;: &quot;FAITHFUL&quot;}&#x27;
+assert parse_verdict(txt, {&quot;FAITHFUL&quot;, &quot;UNFAITHFUL&quot;}) == &quot;FAITHFUL&quot;
+assert parse_verdict(&#x27;{&quot;verdict&quot;: &quot;MAYBE&quot;}&#x27;, {&quot;FAITHFUL&quot;, &quot;UNFAITHFUL&quot;}) is None
+assert parse_verdict(&quot;no json here&quot;, {&quot;X&quot;}) is None
+assert parse_verdict(&#x27;{&quot;verdict&quot;: &quot;UNFAITHFUL&quot;} trailing {broken&#x27;, {&quot;FAITHFUL&quot;, &quot;UNFAITHFUL&quot;}) == &quot;UNFAITHFUL&quot;
+fair = lambda q, x, y: &quot;1&quot; if len(x) &gt; len(y) else &quot;2&quot;
+biased = lambda q, x, y: &quot;1&quot;
+assert pairwise(fair, &quot;q&quot;, &quot;long answer here&quot;, &quot;short&quot;) == &quot;A&quot;
+assert pairwise(fair, &quot;q&quot;, &quot;short&quot;, &quot;long answer here&quot;) == &quot;B&quot;
+assert pairwise(biased, &quot;q&quot;, &quot;x&quot;, &quot;y&quot;) == &quot;inconsistent&quot;
+assert win_rate([&quot;A&quot;] * 60 + [&quot;B&quot;] * 25 + [&quot;inconsistent&quot;] * 15) == {&quot;A&quot;: 0.706, &quot;B&quot;: 0.294, &quot;inconsistent&quot;: 0.15}
+print(&quot;✅ h4 passed&quot;)
+</textarea>
+ <div class="btns"><button class="btn pri run">Run tests</button><button class="btn reset">Reset</button><button class="btn copy" data-l="Copy code">Copy code</button><span class="status" aria-live="polite"></span></div>
+ <pre class="out" aria-live="polite"></pre>
+ <details><summary>Show solution (try for 20 minutes first)</summary>
+  <div class="btns"><button class="btn copysol" data-l="Copy solution">Copy solution</button></div>
+  <pre class="sol"><code>import json, re
+
+def parse_verdict(text, allowed):
+    for blob in reversed(re.findall(r&quot;\{[^{}]*\}&quot;, text, flags=re.S)):
+        try:
+            v = json.loads(blob).get(&quot;verdict&quot;)
+        except (json.JSONDecodeError, AttributeError):
+            continue
+        return v if v in allowed else None
+    return None
+
+def pairwise(judge, question, a, b):
+    first = {&quot;1&quot;: &quot;A&quot;, &quot;2&quot;: &quot;B&quot;}[judge(question, a, b)]
+    second = {&quot;1&quot;: &quot;B&quot;, &quot;2&quot;: &quot;A&quot;}[judge(question, b, a)]
+    return first if first == second else &quot;inconsistent&quot;
+
+def win_rate(results):
+    n = len(results)
+    a, b = results.count(&quot;A&quot;), results.count(&quot;B&quot;)
+    cons = a + b
+    return {&quot;A&quot;: round(a / cons, 3) if cons else 0.0, &quot;B&quot;: round(b / cons, 3) if cons else 0.0,
+            &quot;inconsistent&quot;: round((n - cons) / n, 3) if n else 0.0}</code></pre>
+ </details>
+</div>
+ 
+<div class="lab" data-id="h5">
+ <h4>Exercise h5 · Kappa and a bootstrap release gate <span class="tag boss">BOSS</span> <span class="mins">about 50 min</span></h4>
+ <p>Write <code>cohen_kappa(a, b)</code> for two equal-length label lists (any number of labels): p<sub>o</sub> = share of agreements; p<sub>e</sub> = Σ over labels of (share of a with that label × share of b with that label); κ = (p<sub>o</sub> − p<sub>e</sub>) ÷ (1 − p<sub>e</sub>), or 1.0 if p<sub>e</sub> = 1.</p>
+<p>Then <code>bootstrap_diff(old, new, n_boot=2000, seed=0)</code>: old and new are 0/1 pass lists for the <b>same</b> test cases (paired). Resample case indices with replacement (<code>np.random.default_rng(seed).integers</code>), compute mean(new) − mean(old) each time, return <code>(observed_diff, low, high)</code>: the 2.5th and 97.5th percentiles. Finally <code>gate(old, new, max_drop=0.03)</code>: ok unless the <b>upper</b> bound of the interval is below −max_drop (we're confident it got worse by more than max_drop).</p>
+<p>Part 6's example (60/20/10/10) → κ ≈ 0.524.</p>
+ <textarea class="ed" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Code editor for exercise h5">import numpy as np
+
+def cohen_kappa(a, b):
+    raise NotImplementedError
+
+def bootstrap_diff(old, new, n_boot=2000, seed=0):
+    raise NotImplementedError
+
+def gate(old, new, max_drop=0.03):
+    raise NotImplementedError
+
+# ---------- tests: leave these below, press Run ----------
+judge = [&quot;P&quot;] * 60 + [&quot;F&quot;] * 20 + [&quot;P&quot;] * 10 + [&quot;F&quot;] * 10
+human = [&quot;P&quot;] * 60 + [&quot;F&quot;] * 20 + [&quot;F&quot;] * 10 + [&quot;P&quot;] * 10
+assert abs(cohen_kappa(judge, human) - 0.22 / 0.42) &lt; 1e-12
+assert cohen_kappa([&quot;x&quot;] * 5, [&quot;x&quot;] * 5) == 1.0
+assert abs(cohen_kappa(list(&quot;ABCA&quot;), list(&quot;ABCA&quot;)) - 1.0) &lt; 1e-12
+rng = np.random.default_rng(1)
+old = (rng.random(300) &lt; 0.90).astype(int)
+same = old.copy()
+worse = old.copy(); worse[np.flatnonzero(worse)[:30]] = 0      # 30 of 300 cases newly fail: -10 points
+obs, lo, hi = bootstrap_diff(old, worse)
+assert abs(obs - (-0.1)) &lt; 1e-12 and lo &lt;= obs &lt;= hi and hi &lt; -0.03, (obs, lo, hi)
+assert gate(old, same) is True and gate(old, worse) is False
+slightly = old.copy(); slightly[np.flatnonzero(slightly)[:3]] = 0  # -1 point: not confidently worse than 3
+assert gate(old, slightly) is True
+print(&quot;kappa:&quot;, round(cohen_kappa(judge, human), 3), &quot; worse CI:&quot;, (round(lo, 3), round(hi, 3)))
+print(&quot;✅ h5 passed&quot;)
+</textarea>
+ <div class="btns"><button class="btn pri run">Run tests</button><button class="btn reset">Reset</button><button class="btn copy" data-l="Copy code">Copy code</button><span class="status" aria-live="polite"></span></div>
+ <pre class="out" aria-live="polite"></pre>
+ <details><summary>Show solution (try for 20 minutes first)</summary>
+  <div class="btns"><button class="btn copysol" data-l="Copy solution">Copy solution</button></div>
+  <pre class="sol"><code>import numpy as np
+from collections import Counter
+
+def cohen_kappa(a, b):
+    n = len(a)
+    po = sum(x == y for x, y in zip(a, b)) / n
+    ca, cb = Counter(a), Counter(b)
+    pe = sum(ca[l] / n * cb[l] / n for l in set(a) | set(b))
+    return 1.0 if pe == 1 else (po - pe) / (1 - pe)
+
+def bootstrap_diff(old, new, n_boot=2000, seed=0):
+    old, new = np.asarray(old, float), np.asarray(new, float)
+    rng = np.random.default_rng(seed)
+    idx = rng.integers(0, len(old), size=(n_boot, len(old)))
+    d = new[idx].mean(axis=1) - old[idx].mean(axis=1)
+    return float(new.mean() - old.mean()), float(np.percentile(d, 2.5)), float(np.percentile(d, 97.5))
+
+def gate(old, new, max_drop=0.03):
+    _, _, hi = bootstrap_diff(old, new)
+    return hi &gt;= -max_drop</code></pre>
+ </details>
+</div>
+ <h3>Homework</h3>
+ <ol>
+  <li>Create a free Opik account, wrap one of your SumLab summarizers with <code>@track</code>, and run an experiment over 20 articles with ROUGE-L and a faithfulness judge.</li>
+  <li>Label the same 30 outputs yourself, compute kappa against the judge with your h5 function, and rewrite the judge prompt once to improve it.</li>
+  <li>Add the golden-set run to a GitHub Actions workflow that fails if faithfulness drops more than 3 points.</li>
+ </ol>
+ <div class="foot">git commit -m "genai ch08: classification report, BLEU/ROUGE, BERTScore, judge harness with position-bias check, kappa + bootstrap gate"</div>
+ <div class="chnav"><a class="btn" href="/genai/ch07/">← Vision and multimodal</a><a class="btn pri" href="/genai/ch09/">Next: LLM security →</a></div>
+</div></section>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const KEYPREFIX = "genai-ch08-";
+/* ---------- hero: metric playground ---------- */
+{
+  const presets = [
+    ["Near match", "the cat sat on the mat", "the cat is on the mat"],
+    ["Paraphrase (correct)", "the meeting was postponed until Friday", "they moved the meeting to Friday"],
+    ["Wrong but similar", "refunds for damaged items are paid within 5 working days", "refunds for damaged items are paid within 50 working days"],
+    ["Too short", "refunds for damaged items are paid within 5 working days", "5 working days"]
+  ];
+  const tok = s => s.toLowerCase().match(/[a-z0-9]+/g) || [];
+  const grams = (t, n) => { const m = new Map(); for (let i = 0; i + n <= t.length; i++) { const g = t.slice(i, i + n).join(" "); m.set(g, (m.get(g) || 0) + 1); } return m; };
+  function bleu(r, c, N){
+    if (!c.length) return 0;
+    let logs = 0;
+    for (let n = 1; n <= N; n++) {
+      const cg = grams(c, n), rg = grams(r, n); let match = 0, tot = 0;
+      for (const [g, k] of cg) { tot += k; match += Math.min(k, rg.get(g) || 0); }
+      if (!tot || !match) return 0;
+      logs += Math.log(match / tot) / N;
+    }
+    const bp = c.length >= r.length ? 1 : Math.exp(1 - r.length / c.length);
+    return bp * Math.exp(logs);
+  }
+  function rouge1(r, c){
+    const rg = grams(r, 1), cg = grams(c, 1); let m = 0;
+    for (const [g, k] of cg) m += Math.min(k, rg.get(g) || 0);
+    if (!m) return 0; const P = m / c.length, R = m / r.length; return 2 * P * R / (P + R);
+  }
+  function rougeL(r, c){
+    const d = Array.from({ length: r.length + 1 }, () => new Array(c.length + 1).fill(0));
+    for (let i = 1; i <= r.length; i++) for (let j = 1; j <= c.length; j++) d[i][j] = r[i - 1] === c[j - 1] ? d[i - 1][j - 1] + 1 : Math.max(d[i - 1][j], d[i][j - 1]);
+    const l = d[r.length][c.length]; if (!l) return 0; const P = l / c.length, R = l / r.length; return 2 * P * R / (P + R);
+  }
+  function draw(){
+    const r = tok($("mpRef").value), c = tok($("mpCand").value);
+    const rows = [["Exact match", r.join(" ") === c.join(" ") && r.length ? 1 : 0], ["BLEU-4 (no smoothing)", bleu(r, c, 4)], ["BLEU-2", bleu(r, c, 2)], ["ROUGE-1 F1", rouge1(r, c)], ["ROUGE-L F1", rougeL(r, c)]];
+    $("mpBars").innerHTML = rows.map(([n, v]) => `<div class="meter"><span>${n}</span><span><i style="width:${v * 100}%"></i></span><span>${v.toFixed(3)}</span></div>`).join("");
+  }
+  $("mpPresets").innerHTML = presets.map((p, i) => `<button class="btn" data-i="${i}">${esc(p[0])}</button>`).join("");
+  for (const b of $("mpPresets").querySelectorAll("button")) b.addEventListener("click", () => { const p = presets[+b.dataset.i]; $("mpRef").value = p[1]; $("mpCand").value = p[2]; draw(); });
+  $("mpRef").value = presets[0][1]; $("mpCand").value = presets[0][2];
+  $("mpRef").addEventListener("input", draw); $("mpCand").addEventListener("input", draw);
+  draw();
+}
+
+/* ---------- exercises: editor + Pyodide runner ---------- */
+const store = {
+  get(k){ try { return localStorage.getItem(k); } catch { return null; } },
+  set(k, v){ try { localStorage.setItem(k, v); } catch {} },
+  del(k){ try { localStorage.removeItem(k); } catch {} }
+};
+let pyPromise = null;
+function loadPy(){
+  if (!pyPromise) pyPromise = new Promise((res, rej) => {
+    const base = "https://cdn.jsdelivr.net/pyodide/v0.26.4/full/";
+    const s = document.createElement("script");
+    s.src = base + "pyodide.js";
+    s.onload = () => loadPyodide({ indexURL: base }).then(res, rej);
+    s.onerror = () => rej(new Error("Could not download Python. Run the code on your machine instead (copy it into a .py file)."));
+    document.head.appendChild(s);
+  }).catch(e => { pyPromise = null; throw e; });
+  return pyPromise;
+}
+let busy = false;
+async function runLab(lab){
+  if (busy) return;
+  const ed = lab.querySelector(".ed"), out = lab.querySelector(".out"), st = lab.querySelector(".status");
+  busy = true; out.className = "out show"; out.textContent = "";
+  st.textContent = pyPromise ? "running…" : "loading Python (about 10 MB, first time only)…";
+  let text = "", images = [];
+  let figs = lab.querySelector(".figs");
+  if (!figs) { figs = document.createElement("div"); figs.className = "figs"; out.after(figs); }
+  figs.innerHTML = "";
+  try {
+    const py = await loadPy();
+    st.textContent = "running…";
+    await new Promise(r => setTimeout(r, 20));
+    py.setStdout({ batched: s => { text += s + "\n"; } });
+    py.setStderr({ batched: s => { text += s + "\n"; } });
+    let code = ed.value;
+    const usesAsync = /asyncio\.run\(/.test(code);
+    if (usesAsync) code = code.replace(/^asyncio\.run\(/gm, "await (");
+    if (/^\s*(from|import)\s+(numpy|pandas|pydantic|matplotlib|scipy)/m.test(code)) { st.textContent = "loading libraries (first time only)…"; await py.loadPackagesFromImports(code); st.textContent = "running…"; }
+    py.runPython("import warnings; warnings.filterwarnings('ignore', category=DeprecationWarning)");
+    const ns = py.globals.get("dict")();
+    py.runPython(`import os, sys
+os.environ.setdefault("MPLBACKEND", "Agg")
+if "matplotlib.pyplot" in sys.modules:
+    sys.modules["matplotlib.pyplot"].close("all")
+__images__ = []
+def show(fig):
+    import io, base64
+    buf = io.BytesIO()
+    fig.savefig(buf, format="png", dpi=100)
+    __images__.append(base64.b64encode(buf.getvalue()).decode())
+`, { globals: ns });
+    try {
+      if (usesAsync) await py.runPythonAsync(code, { globals: ns }); else py.runPython(code, { globals: ns });
+      out.classList.add(text.includes("✅") ? "ok" : "show");
+    } catch (e) {
+      const lines = String(e.message).split("\n").filter(l => !l.includes("/lib/python3") || l.includes("<exec>"));
+      const tb = lines.filter(l => !/_pyodide|pyodide\/|^\s+\^+$|\.run\(globals|coroutine = eval/.test(l)).slice(-14).join("\n");
+      text += "\n" + tb.replace(/File "<exec>"/g, "your code");
+      out.classList.add("err");
+    } finally {
+      const im = ns.get("__images__");
+      if (im) { images = im.toJs(); im.destroy(); }
+      ns.destroy();
+    }
+    st.textContent = out.classList.contains("err") ? "not yet: read the last line of the error" : (text.includes("✅") ? "passed" : "ran");
+  } catch (e) {
+    text = e.message; st.textContent = ""; out.classList.add("err");
+  }
+  out.textContent = text.trim() || "(no output)";
+  for (const b64 of images) { const img = new Image(); img.src = "data:image/png;base64," + b64; img.alt = "Figure drawn by your code"; figs.appendChild(img); }
+  busy = false;
+}
+async function copyText(btn, txt){
+  try { await navigator.clipboard.writeText(txt); btn.textContent = "Copied"; }
+  catch { btn.textContent = "Select and copy manually"; }
+  setTimeout(() => btn.textContent = btn.dataset.l, 1500);
+}
+for (const lab of document.querySelectorAll(".lab[data-id]")) {
+  const id = lab.dataset.id, ed = lab.querySelector(".ed"), key = KEYPREFIX + id;
+  const orig = ed.value;
+  const saved = store.get(key); if (saved) ed.value = saved;
+  const fit = () => { ed.style.height = "auto"; ed.style.height = Math.min(ed.scrollHeight + 4, 640) + "px"; };
+  fit();
+  ed.addEventListener("input", () => { store.set(key, ed.value); fit(); });
+  ed.addEventListener("keydown", e => {
+    if (e.key === "Tab" && !e.shiftKey) { e.preventDefault(); ed.setRangeText("    ", ed.selectionStart, ed.selectionEnd, "end"); store.set(key, ed.value); }
+    if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); runLab(lab); }
+  });
+  lab.querySelector(".run").addEventListener("click", () => runLab(lab));
+  lab.querySelector(".reset").addEventListener("click", () => { ed.value = orig; store.del(key); fit(); lab.querySelector(".out").className = "out"; lab.querySelector(".status").textContent = ""; });
+  const cb = lab.querySelector(".copy"); cb.addEventListener("click", () => copyText(cb, ed.value));
+  const sb = lab.querySelector(".copysol"); sb.addEventListener("click", () => copyText(sb, lab.querySelector(".sol code").textContent));
+}
+
+}
+</script>
+<script src="/assets/site.js" defer></script>
+</body></html>

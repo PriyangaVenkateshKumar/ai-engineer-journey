@@ -1,0 +1,913 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GenAI Foundations · 4 · Prompt engineering that works</title>
+<meta name="claude:search" content="Chapter 4 of a beginner GenAI course: anatomy of a prompt, zero-shot, few-shot, chain-of-thought, self-consistency, ReAct agents, RAG prompts and Jinja templates, with a step-through ReAct loop and Python exercises.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* VOICE patient teacher, workbook density; simple words, deep content
+   IDEA a lab notebook: every idea is a drawing you can poke, then code you can run
+   PICTURE one live mechanism per chapter (sampler, attention grid, chunker, judge)
+   COLOUR white ground, black ink, safety-yellow "you are here" accents, same as Python for AI
+   TYPE Hanken Grotesk + JetBrains Mono
+   LAYOUT nav strip, hero with the live picture, sticky section links, alternating bands */
+
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#1a1a19);--ink:light-dark(#141414,#ecebe6);--mut:light-dark(#5b5b57,#a9a8a1);--pl:light-dark(#d8d8d4,#2c2c2a);--pl2:light-dark(#efefec,#232321);--y:#ffe600;--yi:#141414;--ok:light-dark(#1e7a3c,#6ad08a);--bad:light-dark(#b3261e,#ff8a80);--line:light-dark(#c9c9c4,#3a3a37);--blue:light-dark(#1d4ed8,#8ab4ff)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Hanken Grotesk",system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(28px,4vw,56px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1100px;margin:0 auto}
+.alt{background:var(--pl2)}
+h1{font-size:clamp(34px,5vw,50px);line-height:1.05;letter-spacing:-.02em;margin:.1em 0 .2em;font-weight:700;text-wrap:balance}
+h2{font-size:clamp(24px,3vw,30px);line-height:1.15;letter-spacing:-.01em;margin:0 0 .5em;font-weight:700}
+h3{font-size:19px;margin:1.4em 0 .3em}
+p{margin:.5em 0;max-width:75ch}
+.meta{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;color:var(--mut);font-size:15px}
+code,pre,.mono{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:14px}
+pre{overflow-x:auto;background:var(--pl2);border:1px solid var(--line);border-radius:6px;padding:14px;line-height:1.5;margin:10px 0}
+.alt pre{background:var(--bg)}
+:not(pre)>code{background:var(--pl);padding:1px 5px;border-radius:3px;font-size:.9em;overflow-wrap:anywhere}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(320px,100%),1fr));gap:18px 36px}
+.jb{border-left:4px solid var(--y);background:var(--pl2);padding:10px 14px;margin:12px 0;border-radius:0 6px 6px 0}
+.alt .jb{background:var(--bg)}
+.trap{border-left:4px solid var(--bad);background:var(--pl2);padding:10px 14px;margin:12px 0;border-radius:0 6px 6px 0}
+.alt .trap{background:var(--bg)}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:700}
+td code{white-space:nowrap}
+a{color:inherit;text-decoration-thickness:1px;text-underline-offset:3px}
+ol,ul{padding-left:1.3em}li{margin:.3em 0}
+details{border:1px solid var(--line);border-radius:6px;padding:10px 14px;margin:8px 0;background:var(--bg)}
+summary{cursor:pointer;font-weight:500}
+.why{color:var(--mut);font-size:15px}
+.links{display:flex;flex-wrap:wrap;gap:10px;margin:14px 0}
+.links a{display:inline-block;padding:8px 14px;border:1px solid var(--ink);border-radius:6px;text-decoration:none;font-weight:500;min-height:44px;line-height:26px}
+.tocwrap{background:var(--bg);border-bottom:1px solid var(--line)}
+.toc{display:flex;gap:8px;overflow-x:auto;padding:8px max(5vw,16px)}.toc a{flex:none;padding:6px 12px;border:1px solid var(--line);border-radius:16px;text-decoration:none;font-size:14px}
+@media(min-width:900px){.tocwrap{position:sticky;top:0;z-index:5}}
+.tag{display:inline-block;font-size:12px;font-weight:700;padding:2px 8px;border-radius:10px;margin-left:6px;vertical-align:middle}
+.core{background:#141414;color:#ffe600}.stretch{background:#ffe600;color:#141414}.boss{background:#b3261e;color:#fff}
+:root[data-theme=dark] .core,.x{outline:1px solid #555}
+.lab{border:2px solid var(--ink);border-radius:8px;padding:14px 16px;margin:18px 0;background:var(--bg)}
+.lab h4{margin:0 0 6px;font-size:17px}
+.lab .mins{color:var(--mut);font-size:14px;font-weight:400}
+.ed{width:100%;min-height:220px;font:14px/1.5 "JetBrains Mono",monospace;padding:12px;border:1px solid var(--line);border-radius:6px;background:var(--pl2);color:var(--ink);tab-size:4;resize:vertical;white-space:pre;overflow:auto}
+.btns{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
+.btn{font:500 15px "Hanken Grotesk",sans-serif;padding:8px 14px;border:1px solid var(--ink);border-radius:6px;background:var(--bg);color:var(--ink);cursor:pointer;min-height:44px}
+.btn.pri{background:var(--ink);color:var(--bg)}
+.btn:focus-visible,.ed:focus-visible,a:focus-visible{outline:3px solid var(--y);outline-offset:2px}
+.out{margin:6px 0 0;min-height:0;white-space:pre-wrap;display:none}
+.out.show{display:block}.out.ok{border-color:var(--ok)}.out.err{border-color:var(--bad)}
+.fig{position:relative;border:1px solid var(--line);border-radius:8px;background:var(--bg);margin:14px 0;overflow:hidden}
+.alt .fig{background:var(--bg)}
+.fig svg{display:block;width:100%;height:auto}
+.fig svg text{font-family:"Hanken Grotesk",system-ui,sans-serif;fill:var(--ink)}
+.fig svg .mono{font-family:"JetBrains Mono",monospace}
+.cap{padding:8px 14px;border-top:1px solid var(--line);font-size:15px;color:var(--mut)}
+.stepper{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);gap:0}
+@media(max-width:700px){.stepper{grid-template-columns:1fr}}
+.codecol{padding:14px;border-right:1px solid var(--line);font:14px/1.9 "JetBrains Mono",monospace}
+.codecol div{padding:0 8px;border-radius:4px}
+.codecol div.now{background:var(--y);color:var(--yi)}
+.codecol div.done{color:var(--mut)}
+.ruler{display:flex;flex-wrap:wrap;gap:4px;margin:10px 0}
+.cell{width:44px;text-align:center;border:1px solid var(--line);border-radius:6px;padding:4px 0;font:14px "JetBrains Mono",monospace}
+.cell b{display:block;font-size:20px;line-height:1.4}
+.cell small{display:block;color:var(--mut);font-size:12px}
+.cell.on{background:var(--y);color:var(--yi);border-color:var(--yi)}
+.cell.on small{color:var(--yi)}
+.ctl{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin:10px 0}
+label{font-weight:500;display:block;margin-bottom:4px;font-size:15px}
+input[type=text]{width:100%;font:16px "JetBrains Mono",monospace;padding:10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink)}
+input[type=range]{width:100%;accent-color:var(--ink);height:28px}
+.res{font:18px "JetBrains Mono",monospace;padding:10px 14px;background:var(--ink);color:var(--bg);border-radius:6px;overflow-wrap:anywhere}
+.pace{display:grid;gap:6px;margin:14px 0}
+.pace div{display:grid;grid-template-columns:minmax(0,13em) minmax(0,1fr) 5.5em;gap:10px;align-items:center;font-size:15px}
+.pace i{display:block;height:14px;background:var(--ink);border-radius:3px}
+.pace i.s{background:var(--y);border:1px solid var(--yi)}
+.pace span:last-child{text-align:right;white-space:nowrap;color:var(--mut)}
+@media(max-width:600px){.pace div{grid-template-columns:minmax(0,1fr) 4.5em}.pace div i{grid-column:1/-1;grid-row:2}table{font-size:13px}th,td{padding:6px 4px}}
+.cmp{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.cmp pre{margin:0}
+.cmp h5{margin:0 0 4px;font-size:14px;color:var(--mut)}
+@media(max-width:600px){.cmp{grid-template-columns:1fr}}
+.c1{color:#c2410c}.c2{color:var(--blue)}.c3{color:#15803d}.c4{color:#9333ea}
+:root[data-theme=dark] .c1{color:#fb923c}:root[data-theme=dark] .c3{color:#4ade80}:root[data-theme=dark] .c4{color:#c084fc}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .c1{color:#fb923c}:root:not([data-theme=light]) .c3{color:#4ade80}:root:not([data-theme=light]) .c4{color:#c084fc}}
+.anat{font:clamp(15px,2.6vw,22px)/1.6 "JetBrains Mono",monospace;padding:16px;overflow-x:auto;white-space:nowrap}
+.pipe{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:10px 0}
+.stage{border:1px solid var(--line);border-radius:8px;padding:10px;min-height:96px;background:var(--pl2)}
+.stage b{display:block;font-size:14px}
+.stage .slot{font:13px "JetBrains Mono",monospace;margin-top:8px;min-height:22px;padding:2px 6px;border-radius:4px;transition:background .2s}
+.stage .slot.hot{background:var(--y);color:var(--yi)}
+.memrow{display:grid;grid-template-columns:8em minmax(0,1fr) 6em;gap:10px;align-items:center;font-size:15px;margin:4px 0}
+.memrow i{display:block;height:16px;border-radius:3px;background:var(--ink);transition:width .3s}
+.memrow span:last-child{text-align:right;white-space:nowrap}
+@media(max-width:600px){.pipe{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+.foot{font-family:"JetBrains Mono",monospace;font-size:15px;background:var(--ink);color:var(--bg);padding:12px 14px;border-radius:6px;overflow-wrap:anywhere}
+.status{font-size:14px;color:var(--mut);margin-left:4px;align-self:center}
+select.sel{width:100%;font:16px "Hanken Grotesk",sans-serif;padding:10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);min-height:44px}
+.gantt{display:grid;gap:6px;margin:12px 0}
+.grow{display:grid;grid-template-columns:4.5em minmax(0,1fr);gap:8px;align-items:center;font:13px "JetBrains Mono",monospace}
+.gtrack{position:relative;height:22px;background:var(--pl2);border-radius:4px}
+.gbar{position:absolute;top:2px;bottom:2px;background:var(--ink);border-radius:3px;transition:left .4s,width .4s}
+.gbar.q{background:transparent;border:1px dashed var(--mut)}
+.nums{display:grid;grid-template-columns:repeat(auto-fit,minmax(10em,1fr));gap:10px}
+.nums div{border:1px solid var(--line);border-radius:6px;padding:8px 12px}
+.nums b{display:block;font-size:clamp(22px,3vw,30px);line-height:1.1;white-space:nowrap}
+.nums span{color:var(--mut);font-size:14px}
+
+.bcrow{display:flex;flex-wrap:wrap;gap:18px;align-items:center;margin:14px 0}
+.bgrid{display:grid;gap:3px}
+.bgrid i{width:26px;height:26px;border-radius:4px;background:var(--ink);display:block}
+.bgrid i.v{background:transparent;border:2px dashed var(--mut)}
+.bgrid i.r{background:var(--y);border:1px solid var(--yi)}
+.bop{font:700 22px "JetBrains Mono",monospace}
+.blab{font:13px "JetBrains Mono",monospace;color:var(--mut);text-align:center;margin-top:4px}
+.axisdemo{padding:14px;display:flex;flex-wrap:wrap;gap:24px;align-items:center;font:15px "JetBrains Mono",monospace}
+.axisdemo table{width:auto;border-collapse:separate;border-spacing:4px}
+.axisdemo td{border:1px solid var(--line);border-radius:4px;text-align:center;min-width:36px;padding:6px}
+.axisdemo td.hl{background:var(--y);color:var(--yi)}
+.bars{display:grid;gap:5px;margin-top:12px}
+.bar{display:grid;grid-template-columns:7em minmax(0,1fr) 4.5em;gap:8px;align-items:center;font-size:15px}
+.bar i{display:block;height:18px;background:var(--ink);border-radius:3px;transition:width .2s}
+.bar.off i{background:var(--pl)}.bar.off{color:var(--mut)}
+.bar span:last-child{text-align:right;font-family:"JetBrains Mono",monospace;font-size:13px}
+.attgrid{display:grid;grid-template-columns:5.5em repeat(6,minmax(0,1fr));gap:3px;font-size:13px;max-width:560px}
+.attgrid div{aspect-ratio:1/1;border-radius:3px;display:flex;align-items:center;justify-content:center;font:11px "JetBrains Mono",monospace}
+.attgrid .lab2{aspect-ratio:auto;justify-content:flex-start;font:13px "Hanken Grotesk",sans-serif}
+.attgrid .top{aspect-ratio:auto;font:12px "Hanken Grotesk",sans-serif;overflow:hidden}
+
+.sac{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1.3fr) minmax(0,1fr);gap:12px;margin-top:12px}
+@media(max-width:700px){.sac{grid-template-columns:1fr}}
+.sac h5{margin:0 0 6px;font-size:14px;color:var(--mut)}
+.sac .col{border:1px solid var(--line);border-radius:8px;padding:8px;min-height:120px;background:var(--bg)}
+.rowc{display:grid;grid-template-columns:3em 1fr 4.5em;gap:6px;font:13px "JetBrains Mono",monospace;padding:3px 6px;border-radius:4px;margin:2px 0;transition:opacity .3s}
+.rowc span:last-child{text-align:right}
+.k-luna{background:color-mix(in srgb,var(--y) 70%,transparent)}.k-pro{background:color-mix(in srgb,var(--blue) 25%,transparent)}.k-mini{background:color-mix(in srgb,var(--ok) 25%,transparent)}
+.grp{border:1px dashed var(--line);border-radius:6px;padding:4px;margin:6px 0}
+.dim{opacity:.25}
+.jt table{font:13px "JetBrains Mono",monospace}.jt td,.jt th{padding:4px 8px}
+.jt tr.keep td{background:color-mix(in srgb,var(--y) 55%,transparent)}
+.jt td.na{color:var(--mut)}
+
+.fig svg .pb{fill:var(--ink);opacity:.75}
+.fig svg .mb{fill:var(--y);stroke:var(--yi);stroke-width:.5}
+.fig svg .pick{stroke:var(--bad);stroke-width:2}
+.fig svg .mu,.fig svg .truth{stroke:var(--bad);stroke-width:2}
+.fig svg .grid{stroke:var(--line);stroke-width:1}
+.fig svg .ciOk{stroke:var(--ink);stroke-width:2.2}.fig svg .ciBad{stroke:var(--bad);stroke-width:3}
+.fig svg .dotOk{fill:var(--ink)}.fig svg .dotBad{fill:var(--bad)}
+.rd{font-size:15px;padding:10px 14px;border-top:1px solid var(--line)}
+.bygrid{display:grid;grid-template-columns:repeat(40,1fr);gap:2px;padding:12px 14px}
+.bygrid i{display:block;aspect-ratio:1/1;border-radius:1px}
+.tp{background:var(--y);outline:1px solid var(--yi)}.fn{background:transparent;outline:2px solid var(--yi);outline-offset:-2px}
+.fp{background:var(--bad)}.tn{background:var(--pl)}
+:root[data-theme=dark] .fn{outline-color:var(--y)}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .fn{outline-color:var(--y)}}
+.kf{display:inline-block;width:12px;height:12px;vertical-align:-1px;border-radius:2px}
+.chips{display:flex;flex-wrap:wrap;gap:4px;padding:12px 14px 0}
+.chip{font:13px "JetBrains Mono",monospace;padding:3px 7px;border-radius:12px;border:1px solid var(--line)}
+.chip.A{background:var(--pl2)}.chip.B{background:var(--y);color:var(--yi);border-color:var(--yi)}
+.figs img{display:block;max-width:100%;height:auto;margin:8px 0;border:1px solid var(--line);border-radius:6px;background:#fff}
+.anat2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0}
+@media(max-width:700px){.anat2{grid-template-columns:1fr}}
+
+.fig svg .lvl{fill:none;stroke:var(--line);stroke-width:1.2}
+.fig svg .minpt{fill:var(--ok)}
+.fig svg .gdpath{fill:none;stroke:var(--bad);stroke-width:2}
+.fig svg .ball{fill:var(--y);stroke:var(--yi);stroke-width:2}
+.fig svg .startpt{fill:var(--ink)}
+.fig svg .grid0{stroke:var(--pl);stroke-width:1}
+.fig svg .tgrid{stroke:var(--blue);stroke-width:1;opacity:.45}
+.fig svg .usq{fill:color-mix(in srgb,var(--y) 60%,transparent);stroke:var(--yi);stroke-width:1}
+.fig svg .vu{stroke:#c2410c;stroke-width:3}.fig svg .vv{stroke:var(--blue);stroke-width:3}
+.fig svg .fu{fill:#c2410c}.fig svg .fv{fill:var(--blue)}
+.fig svg .hdl{fill:transparent;stroke:var(--mut);stroke-dasharray:3 3;cursor:grab;touch-action:none}
+.fig svg .proj{stroke:var(--ink);stroke-width:6;opacity:.5}.fig svg .projl{stroke:var(--mut);stroke-dasharray:4 4}
+.fig svg .curve{fill:none;stroke:var(--ink);stroke-width:2.5}
+.fig svg .tang{stroke:var(--ok);stroke-width:2.5}.fig svg .sec{stroke:var(--bad);stroke-width:2;stroke-dasharray:6 4}
+#gdSvg,#vecSvg{cursor:crosshair;touch-action:none}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0;align-items:start}
+@media(max-width:700px){.two{grid-template-columns:1fr}}
+.two .side{padding:14px;font-size:15px;border-left:1px solid var(--line)}
+@media(max-width:700px){.two .side{border-left:0;border-top:1px solid var(--line)}}
+.mut{color:var(--mut)}.cu{color:#c2410c;font-weight:700}.cv{color:var(--blue);font-weight:700}
+.pres{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.pres .btn{min-height:40px;padding:6px 10px}
+#cgSvg .nd rect{fill:var(--pl2);stroke:var(--ink);stroke-width:1.5}
+#cgSvg .nd.now rect{fill:var(--y);stroke:var(--yi)}
+#cgSvg .nd.now text{fill:var(--yi)}
+#cgSvg .gr{fill:var(--bad);font-weight:700}
+#cgSvg .hid{opacity:.12}
+#cgSvg .gr.hid{opacity:0}
+#cgSvg .edge{stroke:var(--mut);stroke-width:1.5;fill:none}
+.topnav{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between;padding:10px max(5vw,16px);border-bottom:1px solid var(--line);font-size:15px}
+.topnav a{text-decoration:none}.topnav a:hover{text-decoration:underline}
+.kid{border-left:4px solid var(--blue);background:var(--pl2);padding:10px 14px;margin:12px 0;border-radius:0 6px 6px 0}
+.net{border-left:4px solid #9333ea;background:var(--pl2);padding:10px 14px;margin:12px 0;border-radius:0 6px 6px 0}
+.prod{border-left:4px solid var(--ok);background:var(--pl2);padding:10px 14px;margin:12px 0;border-radius:0 6px 6px 0}
+.alt .kid,.alt .net,.alt .prod,.alt .recap,.alt .worked{background:var(--bg)}
+.kid>b:first-child,.net>b:first-child,.prod>b:first-child,.jb>b:first-child,.trap>b:first-child{display:block;font-size:14px;margin-bottom:2px}
+.worked{border:1px solid var(--line);border-radius:8px;padding:12px 16px;margin:14px 0;background:var(--pl2)}
+.worked h4{margin:0 0 6px;font-size:16px}
+.recap{border:2px solid var(--ink);border-radius:8px;padding:10px 16px;margin:20px 0 6px;background:var(--pl2)}
+.recap h4{margin:0 0 4px;font-size:15px}
+.recap ul{margin:4px 0}
+.src{font-size:14px;color:var(--mut);margin:6px 0 14px}
+.src b{color:var(--ink)}
+.vids li{margin:.5em 0}
+.quiz details summary{font-weight:500}
+.quiz details>div{padding-top:6px}
+.pillrow{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
+.pill{font:13px "JetBrains Mono",monospace;padding:4px 9px;border-radius:14px;border:1px solid var(--line);background:var(--bg)}
+.pill.on{background:var(--y);color:var(--yi);border-color:var(--yi)}
+.tok{display:inline-block;font:14px "JetBrains Mono",monospace;padding:2px 6px;margin:2px;border-radius:4px;border:1px solid var(--line);cursor:pointer;background:var(--bg)}
+.tok.sel{outline:3px solid var(--y)}
+.chunkview{font:14px/1.9 "JetBrains Mono",monospace;padding:12px 14px;white-space:pre-wrap;overflow-wrap:anywhere}
+.chunkview span{border-radius:3px;padding:1px 0}
+.k0{background:color-mix(in srgb,#2f6fde 25%,transparent)}.k1{background:color-mix(in srgb,#ffe600 55%,transparent)}.k2{background:color-mix(in srgb,#15803d 25%,transparent)}.k3{background:color-mix(in srgb,#c2410c 25%,transparent)}
+.ov{text-decoration:underline wavy var(--bad);text-underline-offset:4px}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(260px,100%),1fr));gap:12px;margin:14px 0}
+.cards>div{border:1px solid var(--line);border-radius:8px;padding:12px 14px;background:var(--bg)}
+.cards h5{margin:0 0 4px;font-size:15px}
+.cards p{font-size:15px;margin:.3em 0}
+textarea.box{width:100%;min-height:110px;font:15px/1.5 "JetBrains Mono",monospace;padding:10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink)}
+.meter{display:grid;grid-template-columns:minmax(0,11em) minmax(0,1fr) 4.5em;gap:8px;align-items:center;font-size:15px;margin:4px 0}
+.meter i{display:block;height:16px;background:var(--ink);border-radius:3px;transition:width .2s}
+.meter i.hot{background:var(--bad)}
+.meter span:last-child{text-align:right;font-family:"JetBrains Mono",monospace;font-size:13px}
+.chnav{display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between;margin-top:18px}
+
+</style>
+</head>
+<body>
+<nav class="topnav"><a href="/genai/">GenAI Foundations · all chapters</a><span><a href="/genai/ch03/">← Ch 3</a> · Chapter 4 of 9 · <a href="/genai/ch05/">Ch 5 →</a></span></nav>
+<section class="band">
+ <div class="wrap">
+  <div class="meta"><span>GenAI Foundations · Chapter 4 of 9</span><span>core path about 3.5 hours · everything about 7 hours</span><span>5 tested exercises</span></div>
+  <h1>Prompt engineering that works: from zero-shot to ReAct agents</h1>
+  <p>A model's answer depends on three things: its weights (fixed), the decoding settings (Chapter 3), and <b>your prompt</b>. The prompt is the only part you can change in seconds, so it's where most quality wins come from. This chapter turns prompting from guesswork into engineering: a clear anatomy, examples that teach, reasoning that can be checked, agents that act, and templates you can version and test.</p>
+  <p class="src">Built from <b>GenAI notebooks 01, 02, 03 (prompt engineering practice: IPL question, laptop shopping assistant, FinWellGPT advisor) and 09 · Prompt engineering introduction</b>, with worked examples, a ReAct stepper and exercises added.</p>
+  <div class="fig" aria-label="ReAct loop stepper">
+   <div class="stepper">
+    <div class="codecol" id="raLoop">
+     <div>question → prompt</div><div>loop:</div><div>&nbsp;&nbsp;Thought (model)</div><div>&nbsp;&nbsp;Action (model asks)</div><div>&nbsp;&nbsp;Observation (your code)</div><div>Finish[answer]</div>
+    </div>
+    <div style="padding:14px" id="raTrace" aria-live="polite"></div>
+   </div>
+   <div class="btns" style="padding:0 14px"><button class="btn" id="raBack">Back</button><button class="btn pri" id="raNext">Next step</button><button class="btn" id="raAll">Show all</button></div>
+   <div class="cap">The ReAct paper's own example (HotpotQA). The model alternates a <b>Thought</b> (plan in words), an <b>Action</b> (a tool request your code runs) and an <b>Observation</b> (the tool's result pasted back). Watch step 2: the search fails, and the next thought adapts. That recovery is what plain chain-of-thought can't do, because it never sees the real world.</div>
+  </div>
+ </div>
+</section>
+<div class="tocwrap"><nav class="toc" aria-label="Sections"><a href="#p1">1 · Anatomy</a><a href="#p2">2 · Few-shot</a><a href="#p3">3 · Chain of thought</a><a href="#p4">4 · ReAct</a><a href="#p5">5 · RAG prompts and templates</a><a href="#p6">6 · Prompts as code</a><a href="#vids">Videos</a><a href="#quiz">Quick check</a><a href="#lab">Lab</a></nav></div>
+
+<section class="band alt" id="p1"><div class="wrap">
+ <h2>1 · The anatomy of a prompt</h2>
+ <p>The notebook writes the model as <b>P(Y | X, Θ)</b>: the probability of output Y given input X and weights Θ. You can't touch Θ. Prompt engineering is choosing X so the most likely Y is the one you want.</p>
+ <div class="kid"><b>Like you're ten</b>Asking an LLM is like giving instructions to a very fast new classmate who has never met you. "Do the thing" gets a guess. "Write 3 bullet points, under 15 words each, about why the sky is blue, for a 10-year-old" gets exactly what you need.</div>
+ <div class="cards">
+  <div><h5>1 · Task</h5><p>The verb and the goal. "Classify", "Extract", "Summarize for a CFO".</p></div>
+  <div><h5>2 · Context</h5><p>What to work with: the document, the user's data, the rules. Put it between clear delimiters like <code>"""</code> or <code>&lt;doc&gt;</code> tags.</p></div>
+  <div><h5>3 · Output spec</h5><p>Format, length, schema, what to do when unsure ("reply UNKNOWN").</p></div>
+  <div><h5>+ Role and constraints</h5><p>"You are a support agent for a bank. Never give investment advice." Usually in the system message.</p></div>
+ </div>
+ <div class="cmp">
+  <div><h5>Vague</h5><pre><code>Tell me about this laptop.
+Dell XPS 15, i7-13700H, RTX 4050,
+32GB RAM, 1.86 kg, 512GB SSD</code></pre></div>
+  <div><h5>Engineered</h5><pre><code>Task: rate the laptop for a buyer profile.
+Laptop: """Dell XPS 15, i7-13700H, RTX 4050,
+32GB RAM, 1.86 kg, 512GB SSD"""
+Rate each of GPU, Display, Portability,
+Multitasking, Processing as low/medium/high.
+Output: JSON with exactly those 5 keys.</code></pre></div>
+ </div>
+ <p>That second prompt is the notebook's <b>laptop shopping assistant</b> (notebook 02): it turns free-text product descriptions into a fixed set of ratings that ordinary code can then filter and rank. LLM for the fuzzy reading, code for the sorting.</p>
+ <div class="worked"><h4>Worked example: why "who won IPL 2020?" is a trap</h4>
+  <p>The first notebook asks exactly this with no context. The answer (Mumbai Indians) happens to be in the training data. Ask about last week's match and the model will often still answer confidently, but wrongly: it has no data past its training cut-off and no way to know that. Fix: put the facts in the context (RAG, Part 5) or give it a search tool (ReAct, Part 4), and tell it to say "I don't know" when the context doesn't contain the answer.</p></div>
+ <div class="recap"><h4>Recap</h4><ul><li>You control X in P(Y | X, Θ): task, context, output spec, role and constraints.</li><li>Delimit inputs; specify format and the "unsure" behaviour.</li><li>Let the LLM read fuzzy text; let code do sorting, maths and rules.</li></ul></div>
+</div></section>
+
+<section class="band" id="p2"><div class="wrap">
+ <h2>2 · Zero-shot and few-shot: teaching by example</h2>
+ <p><b>Zero-shot</b> = instructions only. <b>Few-shot</b> = instructions plus a handful of solved examples in the prompt. The model learns the pattern on the fly, called <b>in-context learning</b>: no training, no weight change, just a better X.</p>
+ <div class="worked"><h4>Worked example: the notebook's review classifier</h4>
+<pre><code>Classify the sentiment as POSITIVE, NEGATIVE, or NEUTRAL.
+Review: "Absolutely love this product! Best purchase ever."  Sentiment: POSITIVE
+Review: "Terrible experience. Broke after one day."          Sentiment: NEGATIVE
+Review: "It works as expected. Nothing special."             Sentiment: NEUTRAL
+Review: "The battery life is incredible but the camera quality disappointed me."
+Sentiment:</code></pre>
+  <p>Zero-shot, a model might answer "Mixed" or write a paragraph. The examples teach three things at once: the <b>label set</b> (only those three words), the <b>format</b> (one word after "Sentiment:"), and the <b>boundary</b> (what counts as neutral). Here the honest answer is debatable (NEUTRAL or NEGATIVE), which is why you'd add a mixed example if mixed reviews are common.</p></div>
+ <h3>Five rules for choosing examples</h3>
+ <ol>
+  <li><b>Cover every label</b>, roughly balanced. If 4 of 5 examples are POSITIVE, the model leans POSITIVE (majority-label bias).</li>
+  <li><b>Put the most similar examples closest to the question</b>, usually last (recency bias). Better: pick examples by similarity to each new input (dynamic few-shot; Exercise d1).</li>
+  <li><b>Include the hard cases</b>: sarcasm, mixed feelings, the edge of your rules.</li>
+  <li><b>Keep the format identical</b> across examples and the final slot.</li>
+  <li><b>Watch the token cost</b>: 5 examples × 60 tokens = 300 extra tokens on every call. At a million calls that's 300 million tokens; if a short instruction gets the same accuracy on your eval, drop the examples.</li>
+ </ol>
+ <div class="net"><b>.NET bridge</b>Few-shot examples are like the test cases you'd hand a new teammate along with the spec: "here are three inputs and the exact outputs we expect".</div>
+ <div class="recap"><h4>Recap</h4><ul><li>Few-shot = in-context learning: examples set labels, format and boundaries.</li><li>Balance labels, put similar examples last, include hard cases.</li><li>Examples cost tokens on every call; prove they help with an eval.</li></ul></div>
+</div></section>
+
+<section class="band alt" id="p3"><div class="wrap">
+ <h2>3 · Chain of thought: make the model show its working</h2>
+ <p>A model spends the same small amount of computation per token. A hard problem answered in one token gets one token's worth of thinking. Asking it to <b>write out intermediate steps</b> gives it more tokens, and each step's text becomes context for the next. That's chain-of-thought (CoT).</p>
+ <div class="worked"><h4>Worked example: the notebook's apple problem</h4>
+  <p>"Apples cost $2 each. Buy 5 or more and get 20% off the total. How much do 7 apples cost?"</p>
+  <ul>
+   <li><b>Direct answer</b> risk: "$14" (forgot the discount) or "$11.20" (applied it wrongly).</li>
+   <li><b>CoT</b>: Step 1: 7 × $2 = $14. Step 2: 7 ≥ 5, so the discount applies. Step 3: 20% of $14 = $2.80. Step 4: $14 − $2.80 = <b>$11.20</b>.</li>
+  </ul>
+  <p>Each step is easy, and the final answer is checkable step by step. In production you'd also parse the final line and verify the arithmetic in code.</p></div>
+ <h3>Three flavours (from notebook 09)</h3>
+ <div class="cards">
+  <div><h5>Zero-shot CoT</h5><p>Add "Let's think step by step." Cheapest; surprisingly effective on older models.</p></div>
+  <div><h5>Few-shot CoT</h5><p>Examples that include the reasoning, not just the answer. Teaches the style of reasoning for your domain.</p></div>
+  <div><h5>Structured CoT</h5><p>Fixed headings: "Step 1 – facts, Step 2 – rule, Step 3 – decision. Final: …". Easiest to parse and audit. Best for regulated domains.</p></div>
+ </div>
+ <h3>When CoT helps, and when it hurts</h3>
+ <div class="scroll"><table class="stack"><thead><tr><th>Helps</th><th>Hurts or wastes money</th></tr></thead><tbody>
+  <tr><td>Maths, multi-step logic, rule checking, planning, debugging code</td><td>Simple lookups, classification with obvious labels, extraction: you pay for 200 tokens of reasoning to get one word</td></tr>
+  <tr><td>Grading a student's solution step by step (the notebook's direct vs implicit vs explicit comparison)</td><td>Reasoning models: they already think internally; telling them "think step by step" adds little</td></tr>
+ </tbody></table></div>
+ <h3>Self-consistency: ask several times, take the majority</h3>
+ <div class="worked"><h4>Worked example</h4><p>Sample 5 CoT answers at temperature 0.7: $11.20, $11.20, $14.00, $11.20, $12.00. Majority = <b>$11.20</b> (3 of 5). If each sample is right 70% of the time independently, the chance that at least 3 of 5 are right is 0.837 (sum of C(5,k)·0.7<sup>k</sup>·0.3<sup>5−k</sup> for k = 3, 4, 5 = 0.309 + 0.360 + 0.168). Accuracy goes from 70% to about 84%, for 5× the cost. Exercise d2 builds the vote.</p></div>
+ <div class="recap"><h4>Recap</h4><ul><li>CoT = more tokens of thinking, each step visible and checkable.</li><li>Use it for multi-step problems; skip it for simple tasks and reasoning models.</li><li>Self-consistency trades cost for accuracy via majority vote.</li></ul></div>
+</div></section>
+
+<section class="band" id="p4"><div class="wrap">
+ <h2>4 · ReAct: reasoning plus acting</h2>
+ <p>CoT reasons only with what's in its head, so it can reason its way to a wrong fact. <b>ReAct</b> (Yao et al., 2022) interleaves reasoning with <b>actions</b> that fetch real information. The picture at the top of this page steps through the paper's example.</p>
+ <div class="scroll"><table class="stack"><thead><tr><th>Step</th><th>Who writes it</th><th>Example</th></tr></thead><tbody>
+  <tr><td>Thought</td><td>Model</td><td>"I need the exchange rate first."</td></tr>
+  <tr><td>Action</td><td>Model (a request)</td><td><code>Search[GBP to INR rate]</code></td></tr>
+  <tr><td>Observation</td><td>Your code (the result)</td><td>"1 GBP = 112.5 INR"</td></tr>
+  <tr><td>… repeat …</td><td></td><td></td></tr>
+  <tr><td>Finish</td><td>Model</td><td><code>Finish[28,125 INR]</code></td></tr>
+ </tbody></table></div>
+ <h3>The orchestrator (what notebook 09 builds)</h3>
+<pre><code>PROMPT = """Answer the question. You can use these tools:
+  Search[query]   - web search, returns a snippet
+  Calculate[expr] - evaluates arithmetic
+Use this format exactly:
+Thought: ...
+Action: Tool[input]
+(you will then see "Observation: ...")
+When you know the answer: Action: Finish[answer]
+"""
+history = PROMPT + f"Question: {q}\n"
+for step in range(6):
+    out = llm(history, stop=["Observation:"])      # stop so the model can't invent observations
+    tool, arg = parse_action(out)                    # regex on "Action: Name[arg]"
+    if tool == "Finish": return arg
+    obs = TOOLS[tool](arg) if tool in TOOLS else f"Unknown tool {tool}"
+    history += out + f"\nObservation: {obs}\n"</code></pre>
+ <div class="trap"><b>Trap</b>Without <code>stop=["Observation:"]</code> the model happily writes its own fake Observation and continues, hallucinating the tool result. This one line is the difference between an agent and a storyteller.</div>
+ <p>Today, native <b>function calling</b> (Chapter 3) replaces the text parsing: the model returns structured tool calls, and you never regex its output. The loop and the ideas (thought, action, observation, step cap) stay identical; LangGraph and the OpenAI Agents SDK wrap exactly this.</p>
+ <div class="scroll"><table class="stack"><thead><tr><th>Use ReAct when</th><th>It's overkill when</th></tr></thead><tbody>
+  <tr><td>The answer needs fresh or private data, several lookups, or calculations</td><td>Everything needed is already in the prompt (just use CoT or a direct answer)</td></tr>
+  <tr><td>The path isn't known in advance (search, then decide what to search next)</td><td>The steps are always the same (write a fixed pipeline in code instead: cheaper, testable)</td></tr>
+ </tbody></table></div>
+ <div class="recap"><h4>Recap</h4><ul><li>ReAct = Thought → Action → Observation, repeated, then Finish.</li><li>Your code runs the action; stop sequences prevent fake observations.</li><li>Prefer fixed pipelines when the steps are known; agents when they aren't.</li></ul></div>
+</div></section>
+
+<section class="band alt" id="p5"><div class="wrap">
+ <h2>5 · Prompting for RAG, and templates</h2>
+ <p>A RAG prompt has three parts (notebook 09): <b>instructions</b> on how to use the context, the <b>retrieved context</b>, and the <b>question</b>. Five best practices:</p>
+ <ol>
+  <li><b>Enforce grounding</b>: "Answer only from the sources."</li>
+  <li><b>Require citations</b>: number the sources and ask for [1], [2] after each claim, so answers can be checked.</li>
+  <li><b>Handle missing context</b>: "If the sources don't contain the answer, say: I don't know based on the provided documents."</li>
+  <li><b>Respect context limits</b>: fewer, better chunks beat many mediocre ones.</li>
+  <li><b>Structure context clearly</b>: one delimited block per source, with its title.</li>
+ </ol>
+ <div class="cmp">
+  <div><h5>Bad</h5><pre><code>Here is some info: {all_docs}
+{question}</code></pre></div>
+  <div><h5>Good</h5><pre><code>You answer questions about our refund policy.
+Use ONLY the sources below. Cite them like [1].
+If they don't contain the answer, reply exactly:
+"I don't know based on the provided documents."
+
+&lt;source id="1" title="Refunds v3"&gt;...&lt;/source&gt;
+&lt;source id="2" title="Shipping FAQ"&gt;...&lt;/source&gt;
+
+Question: {question}</code></pre></div>
+ </div>
+ <h3>Templates with Jinja2</h3>
+<pre><code>from jinja2 import Template
+RAG = Template("""Use ONLY these sources. Cite like [1].
+{% for d in docs %}&lt;source id="{{ loop.index }}" title="{{ d.title }}"&gt;
+{{ d.text }}
+&lt;/source&gt;
+{% endfor %}Question: {{ question }}""")
+prompt = RAG.render(docs=top_chunks, question=q)</code></pre>
+ <p>Why templates: the prompt becomes a file you can review in a PR, version, and test, instead of f-strings scattered across code. It's the same reason you use Razor views instead of string concatenation for HTML.</p>
+ <div class="recap"><h4>Recap</h4><ul><li>RAG prompt = instructions + delimited numbered sources + question.</li><li>Ground, cite, and define the "I don't know" reply.</li><li>Keep prompts in templates, under version control.</li></ul></div>
+</div></section>
+
+<section class="band" id="p6"><div class="wrap">
+ <h2>6 · Prompts are code: the FinWellGPT case study</h2>
+ <p>Notebook 03 builds <b>FinWellGPT</b>, a financial health advisor for young Indian earners. It fetches live crypto prices, inflation (CPI 6.2%) and currency rates, collects the user's income and spending, builds a prompt, and asks for structured advice. It's a good template for any "data + LLM advice" product, and a good place to see what production adds:</p>
+ <div class="cards">
+  <div><h5>Fallbacks for data</h5><p>The notebook already falls back to static FX values when the API fails. Also say so in the prompt ("rates may be stale as of …") so the model doesn't present old numbers as live.</p></div>
+  <div><h5>Compute, then explain</h5><p>Savings rate = (income − spend) ÷ income is arithmetic. Compute it in Python and pass the number in; ask the LLM only to explain and prioritise.</p></div>
+  <div><h5>Structured output</h5><p>Ask for JSON (<code>{"risk_level", "top_3_actions", "warnings"}</code>), validate with Pydantic, retry once on failure.</p></div>
+  <div><h5>Guardrails</h5><p>Financial advice is regulated: add a system rule and a disclaimer, refuse specific stock tips, never log raw salaries with names.</p></div>
+  <div><h5>Version and evaluate</h5><p>Every prompt change runs against 30 saved user profiles with expected properties before release (Exercise d5).</p></div>
+ </div>
+ <div class="prod"><b>Production lens</b>Store prompts as versioned files, log the prompt version with every call, and run an eval set in CI. A "small wording tweak" can drop accuracy 10 points on one class while improving another, and you only see it if you measure per class.</div>
+ <div class="recap"><h4>Recap</h4><ul><li>Real prompts combine live data, computed facts and clear output contracts.</li><li>Validate outputs; retry on schema failure.</li><li>Version prompts and gate changes with an eval.</li></ul></div>
+</div></section>
+
+<section class="band alt" id="vids"><div class="wrap">
+ <h2>Videos and reading</h2>
+ <ul class="vids">
+  <li><a href="https://www.deeplearning.ai/short-courses/chatgpt-prompt-engineering-for-developers/">Andrew Ng and Isa Fulford · ChatGPT Prompt Engineering for Developers</a> (free short course, about 1.5 h). The teaching style you asked for; do the notebooks.</li>
+  <li><a href="https://www.promptingguide.ai/">Prompt Engineering Guide</a>: every technique in this chapter with examples (CoT, self-consistency, ReAct).</li>
+  <li><a href="https://arxiv.org/abs/2210.03629">ReAct paper</a> (Yao et al.), the notebook's link. Read the figures on page 2.</li>
+  <li><a href="https://arxiv.org/abs/2201.11903">Chain-of-thought paper</a> (Wei et al.) and <a href="https://arxiv.org/abs/2203.11171">self-consistency</a> (Wang et al.).</li>
+  <li><a href="https://platform.openai.com/docs/guides/prompt-engineering">OpenAI prompt engineering guide</a> and <a href="https://docs.anthropic.com/en/docs/build-with-claude/prompt-engineering/overview">Anthropic's</a>.</li>
+ </ul>
+</div></section>
+
+<section class="band" id="quiz"><div class="wrap quiz">
+ <h2>Quick check</h2>
+ <details><summary>1. Your classifier with 6 examples (5 POSITIVE, 1 NEGATIVE) over-predicts POSITIVE. Two fixes?</summary><div>Balance the labels in the examples, and choose examples dynamically by similarity to the input. Then re-measure per class.</div></details>
+ <details><summary>2. Each sample is right 60% of the time. Is majority-of-3 better? By how much?</summary><div>P(at least 2 of 3) = 3·0.6²·0.4 + 0.6³ = 0.432 + 0.216 = <b>0.648</b>, up from 0.60, for 3× cost.</div></details>
+ <details><summary>3. Your ReAct agent sometimes "observes" things no tool returned. What's missing?</summary><div>A stop sequence on "Observation:" (or use native function calling), so the model must hand control back before an observation appears.</div></details>
+ <details><summary>4. Should you add "think step by step" to a sentiment classifier called 2 million times a day?</summary><div>Usually no: it adds maybe 100+ output tokens per call (200 million extra tokens a day) for little gain on a simple task. Measure first.</div></details>
+ <details><summary>5. The RAG answer cites [3] but you only sent 2 sources. What does that tell you and what do you do?</summary><div>A hallucinated citation. Validate citations against the source ids in code (Exercise d4) and retry or flag the answer.</div></details>
+</div></section>
+
+<section class="band alt" id="lab"><div class="wrap">
+ <h2>Lab: the prompt engineer's toolkit</h2>
+ 
+<div class="lab" data-id="d1">
+ <h4>Exercise d1 · Dynamic few-shot: pick the most similar examples <span class="tag core">CORE</span> <span class="mins">about 35 min</span></h4>
+ <p>Write <code>jaccard(a, b)</code>: the word-overlap similarity of two strings (lower-case, split on non-letters, |A∩B| ÷ |A∪B|, 0.0 if both empty). Then <code>build_few_shot(instruction, examples, query, k)</code> where <code>examples</code> is a list of <code>(text, label)</code>:</p>
+<ul>
+<li>Pick the k examples most similar to the query (ties: keep original order).</li>
+<li>Order them from <b>least to most similar</b>, so the closest sits right before the question (recency).</li>
+<li>Return a prompt: the instruction line, then each example as <code>Review: "{text}"\nSentiment: {label}</code>, then <code>Review: "{query}"\nSentiment:</code>, all joined by blank lines (<code>"\n\n"</code>).</li>
+</ul>
+ <textarea class="ed" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Code editor for exercise d1">import re
+
+def jaccard(a, b):
+    raise NotImplementedError
+
+def build_few_shot(instruction, examples, query, k):
+    raise NotImplementedError
+
+# ---------- tests: leave these below, press Run ----------
+assert jaccard(&quot;The battery is great&quot;, &quot;great battery life&quot;) == 2 / 5
+assert jaccard(&quot;&quot;, &quot;&quot;) == 0.0 and jaccard(&quot;a&quot;, &quot;&quot;) == 0.0
+ex = [
+    (&quot;Absolutely love this product&quot;, &quot;POSITIVE&quot;),
+    (&quot;Battery died after one day, terrible&quot;, &quot;NEGATIVE&quot;),
+    (&quot;It works as expected&quot;, &quot;NEUTRAL&quot;),
+    (&quot;Great battery life and fast&quot;, &quot;POSITIVE&quot;),
+]
+p = build_few_shot(&quot;Classify as POSITIVE, NEGATIVE or NEUTRAL.&quot;, ex, &quot;The battery life is great&quot;, 2)
+blocks = p.split(&quot;\n\n&quot;)
+assert blocks[0] == &quot;Classify as POSITIVE, NEGATIVE or NEUTRAL.&quot;
+assert blocks[-1] == &#x27;Review: &quot;The battery life is great&quot;\nSentiment:&#x27;
+assert blocks[2] == &#x27;Review: &quot;Great battery life and fast&quot;\nSentiment: POSITIVE&#x27;, blocks
+assert blocks[1].startswith(&#x27;Review: &quot;Battery died&#x27;) and len(blocks) == 4
+print(p)
+print(&quot;✅ d1 passed&quot;)
+</textarea>
+ <div class="btns"><button class="btn pri run">Run tests</button><button class="btn reset">Reset</button><button class="btn copy" data-l="Copy code">Copy code</button><span class="status" aria-live="polite"></span></div>
+ <pre class="out" aria-live="polite"></pre>
+ <details><summary>Show solution (try for 20 minutes first)</summary>
+  <div class="btns"><button class="btn copysol" data-l="Copy solution">Copy solution</button></div>
+  <pre class="sol"><code>import re
+
+def _words(s):
+    return set(w for w in re.split(r&quot;[^a-z]+&quot;, s.lower()) if w)
+
+def jaccard(a, b):
+    A, B = _words(a), _words(b)
+    if not A and not B:
+        return 0.0
+    return len(A &amp; B) / len(A | B)
+
+def build_few_shot(instruction, examples, query, k):
+    scored = [(jaccard(t, query), i, t, l) for i, (t, l) in enumerate(examples)]
+    top = sorted(scored, key=lambda s: (-s[0], s[1]))[:k]
+    top.sort(key=lambda s: (s[0], -s[1]))
+    parts = [instruction] + [f&#x27;Review: &quot;{t}&quot;\nSentiment: {l}&#x27; for _, _, t, l in top] + [f&#x27;Review: &quot;{query}&quot;\nSentiment:&#x27;]
+    return &quot;\n\n&quot;.join(parts)</code></pre>
+ </details>
+</div>
+ 
+<div class="lab" data-id="d2">
+ <h4>Exercise d2 · Parse messy labels and vote (self-consistency) <span class="tag core">CORE</span> <span class="mins">about 35 min</span></h4>
+ <p>Models don't always reply with exactly one word. Write <code>parse_label(text, labels, synonyms=None)</code>: find which label the reply means. Look at the <b>last</b> line that mentions a label or synonym (models often reason first and answer last), match whole words case-insensitively, map synonyms (e.g. <code>{"mixed": "NEUTRAL"}</code>) to labels. If that line mentions two different labels, or nothing matches, return <code>None</code> (the caller retries).</p>
+<p>Then <code>majority_vote(replies, labels, synonyms=None)</code>: parse each reply, ignore <code>None</code>s, return <code>(label, share)</code> where share = votes ÷ parsed replies, ties broken by the label that reached the top count first in reply order. Return <code>(None, 0.0)</code> if nothing parsed.</p>
+ <textarea class="ed" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Code editor for exercise d2">import re
+
+def parse_label(text, labels, synonyms=None):
+    raise NotImplementedError
+
+def majority_vote(replies, labels, synonyms=None):
+    raise NotImplementedError
+
+# ---------- tests: leave these below, press Run ----------
+L = [&quot;POSITIVE&quot;, &quot;NEGATIVE&quot;, &quot;NEUTRAL&quot;]
+assert parse_label(&quot;positive&quot;, L) == &quot;POSITIVE&quot;
+assert parse_label(&quot;The camera is bad but battery good.\nFinal answer: Negative.&quot;, L) == &quot;NEGATIVE&quot;
+assert parse_label(&quot;It&#x27;s mixed overall&quot;, L, {&quot;mixed&quot;: &quot;NEUTRAL&quot;}) == &quot;NEUTRAL&quot;
+assert parse_label(&quot;Could be POSITIVE or NEGATIVE&quot;, L) is None
+assert parse_label(&quot;I cannot decide&quot;, L) is None
+assert parse_label(&quot;nonnegative vibes&quot;, L) is None, &quot;whole words only&quot;
+r = [&quot;Answer: $11.20&quot;, &quot;x&quot;]
+votes = [&quot;POSITIVE&quot;, &quot;Final: negative&quot;, &quot;positive!&quot;, &quot;hmm&quot;, &quot;NEGATIVE&quot;, &quot;Positive&quot;]
+assert majority_vote(votes, L) == (&quot;POSITIVE&quot;, 3 / 5), majority_vote(votes, L)
+assert majority_vote([&quot;NEGATIVE&quot;, &quot;POSITIVE&quot;], L) == (&quot;NEGATIVE&quot;, 0.5)
+assert majority_vote([&quot;??&quot;], L) == (None, 0.0)
+print(&quot;✅ d2 passed&quot;)
+</textarea>
+ <div class="btns"><button class="btn pri run">Run tests</button><button class="btn reset">Reset</button><button class="btn copy" data-l="Copy code">Copy code</button><span class="status" aria-live="polite"></span></div>
+ <pre class="out" aria-live="polite"></pre>
+ <details><summary>Show solution (try for 20 minutes first)</summary>
+  <div class="btns"><button class="btn copysol" data-l="Copy solution">Copy solution</button></div>
+  <pre class="sol"><code>import re
+from collections import Counter
+
+def parse_label(text, labels, synonyms=None):
+    vocab = {l.lower(): l for l in labels}
+    for k, v in (synonyms or {}).items():
+        vocab[k.lower()] = v
+    for line in reversed(text.strip().splitlines()):
+        found = {vocab[w] for w in re.findall(r&quot;[a-z]+&quot;, line.lower()) if w in vocab}
+        if len(found) == 1:
+            return found.pop()
+        if len(found) &gt; 1:
+            return None
+    return None
+
+def majority_vote(replies, labels, synonyms=None):
+    parsed = [p for p in (parse_label(r, labels, synonyms) for r in replies) if p is not None]
+    if not parsed:
+        return (None, 0.0)
+    c = Counter(parsed)
+    top = max(c.values())
+    seen = Counter()
+    for p in parsed:
+        seen[p] += 1
+        if seen[p] == top:
+            return (p, top / len(parsed))</code></pre>
+ </details>
+</div>
+ 
+<div class="lab" data-id="d3">
+ <h4>Exercise d3 · A ReAct loop with a text parser <span class="tag stretch">STRETCH</span> <span class="mins">about 45 min</span></h4>
+ <p>Build the notebook-09 orchestrator. <code>parse_action(text)</code> finds the <b>last</b> line matching <code>Action: Name[argument]</code> and returns <code>(name, argument)</code>, or raises <code>ValueError</code> if there isn't one. Then <code>react(llm, tools, question, max_steps=6)</code>:</p>
+<ul>
+<li><code>history = f"Question: {question}\n"</code>. Each step: <code>out = llm(history)</code> (the fake model returns its Thought + Action text).</li>
+<li>If the action is <code>Finish</code>, return <code>{"answer": arg, "steps": n, "history": history}</code> where n counts tool calls.</li>
+<li>Otherwise run <code>tools[name](arg)</code> (unknown tool → observation <code>"Unknown tool {name}"</code>), then <code>history += out.rstrip() + f"\nObservation: {obs}\n"</code>.</li>
+<li>If the model's output already contains <code>"Observation:"</code>, <b>cut it off</b> at that point before parsing (that's what the stop sequence does for you on a real API).</li>
+<li>After <code>max_steps</code> tool calls, raise <code>RuntimeError</code>.</li>
+</ul>
+ <textarea class="ed" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Code editor for exercise d3">import re
+
+def parse_action(text):
+    raise NotImplementedError
+
+def react(llm, tools, question, max_steps=6):
+    raise NotImplementedError
+
+# ---------- tests: leave these below, press Run ----------
+WIKI = {&quot;Apple Remote&quot;: &quot;originally designed to control the Front Row media center program&quot;,
+        &quot;Front Row (software)&quot;: &quot;controlled by an Apple Remote or the keyboard function keys&quot;}
+def search(q):
+    return WIKI.get(q, f&quot;Could not find [{q}]. Similar: [&#x27;Front Row (software)&#x27;]&quot;)
+script = [
+    &quot;Thought: search Apple Remote\nAction: Search[Apple Remote]\nObservation: I made this up&quot;,
+    &quot;Thought: now Front Row\nAction: Search[Front Row]&quot;,
+    &quot;Thought: try the software page\nAction: Search[Front Row (software)]&quot;,
+    &quot;Thought: done\nAction: Finish[keyboard function keys]&quot;,
+]
+seen = []
+def fake(history):
+    seen.append(history)
+    return script[len(seen) - 1]
+r = react(fake, {&quot;Search&quot;: search}, &quot;What else controls Front Row?&quot;)
+assert r[&quot;answer&quot;] == &quot;keyboard function keys&quot; and r[&quot;steps&quot;] == 3, r
+assert &quot;I made this up&quot; not in r[&quot;history&quot;], &quot;fake observation must be cut&quot;
+assert &quot;Observation: Could not find [Front Row]&quot; in r[&quot;history&quot;]
+assert parse_action(&quot;Thought: x\nAction: Calculate[2*3]&quot;) == (&quot;Calculate&quot;, &quot;2*3&quot;)
+try:
+    parse_action(&quot;no action here&quot;); raise AssertionError(&quot;should raise&quot;)
+except ValueError:
+    pass
+try:
+    react(lambda h: &quot;Action: Search[again]&quot;, {&quot;Search&quot;: search}, &quot;q&quot;, max_steps=2); raise AssertionError(&quot;cap&quot;)
+except RuntimeError:
+    pass
+print(&quot;✅ d3 passed&quot;)
+</textarea>
+ <div class="btns"><button class="btn pri run">Run tests</button><button class="btn reset">Reset</button><button class="btn copy" data-l="Copy code">Copy code</button><span class="status" aria-live="polite"></span></div>
+ <pre class="out" aria-live="polite"></pre>
+ <details><summary>Show solution (try for 20 minutes first)</summary>
+  <div class="btns"><button class="btn copysol" data-l="Copy solution">Copy solution</button></div>
+  <pre class="sol"><code>import re
+
+ACTION = re.compile(r&quot;^\s*Action:\s*(\w+)\[(.*)\]\s*$&quot;)
+
+def parse_action(text):
+    for line in reversed(text.splitlines()):
+        m = ACTION.match(line)
+        if m:
+            return m.group(1), m.group(2)
+    raise ValueError(&quot;no Action line&quot;)
+
+def react(llm, tools, question, max_steps=6):
+    history = f&quot;Question: {question}\n&quot;
+    calls = 0
+    while True:
+        out = llm(history)
+        out = out.split(&quot;Observation:&quot;)[0]
+        name, arg = parse_action(out)
+        if name == &quot;Finish&quot;:
+            return {&quot;answer&quot;: arg, &quot;steps&quot;: calls, &quot;history&quot;: history}
+        if calls &gt;= max_steps:
+            raise RuntimeError(&quot;too many steps&quot;)
+        obs = tools[name](arg) if name in tools else f&quot;Unknown tool {name}&quot;
+        calls += 1
+        history += out.rstrip() + f&quot;\nObservation: {obs}\n&quot;</code></pre>
+ </details>
+</div>
+ 
+<div class="lab" data-id="d4">
+ <h4>Exercise d4 · A grounded RAG prompt with citation checking <span class="tag stretch">STRETCH</span> <span class="mins">about 40 min</span></h4>
+ <p>Write <code>rag_prompt(question, docs, max_words=200)</code>: <code>docs</code> is a list of <code>{"title", "text"}</code>, best first. Include docs in order while the total words of their texts stay ≤ <code>max_words</code> (skip a doc that would overflow, keep trying smaller later ones). Number included docs from 1 as <code>&lt;source id="N" title="T"&gt;\ntext\n&lt;/source&gt;</code>. The prompt must contain the exact sentence <code>If the sources do not contain the answer, reply exactly: I don't know based on the provided documents.</code> and end with <code>Question: {question}</code>. Return <code>(prompt, n_sources)</code>.</p>
+<p>Then <code>check_citations(answer, n_sources)</code>: return <code>{"ok": bool, "cited": sorted list of ints, "invalid": sorted list}</code>. Citations look like <code>[2]</code> or <code>[1, 3]</code>. ok is True if there's at least one citation and none are invalid, <b>or</b> the answer is exactly the "I don't know …" sentence.</p>
+ <textarea class="ed" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Code editor for exercise d4">import re
+
+IDK = &quot;I don&#x27;t know based on the provided documents.&quot;
+
+def rag_prompt(question, docs, max_words=200):
+    raise NotImplementedError
+
+def check_citations(answer, n_sources):
+    raise NotImplementedError
+
+# ---------- tests: leave these below, press Run ----------
+docs = [{&quot;title&quot;: &quot;Refunds v3&quot;, &quot;text&quot;: &quot;Refunds are paid within 5 working days. &quot; * 10},
+        {&quot;title&quot;: &quot;Huge manual&quot;, &quot;text&quot;: &quot;word &quot; * 500},
+        {&quot;title&quot;: &quot;Shipping FAQ&quot;, &quot;text&quot;: &quot;Orders ship in 2 days.&quot;}]
+p, n = rag_prompt(&quot;How fast are refunds?&quot;, docs, max_words=100)
+assert n == 2 and &#x27;&lt;source id=&quot;2&quot; title=&quot;Shipping FAQ&quot;&gt;&#x27; in p and &quot;Huge manual&quot; not in p
+assert &quot;If the sources do not contain the answer, reply exactly: I don&#x27;t know based on the provided documents.&quot; in p
+assert p.endswith(&quot;Question: How fast are refunds?&quot;)
+assert check_citations(&quot;Refunds take 5 days [1].&quot;, 2) == {&quot;ok&quot;: True, &quot;cited&quot;: [1], &quot;invalid&quot;: []}
+assert check_citations(&quot;Yes [1, 3] and [2]&quot;, 2) == {&quot;ok&quot;: False, &quot;cited&quot;: [1, 2, 3], &quot;invalid&quot;: [3]}
+assert check_citations(&quot;Refunds take 5 days.&quot;, 2)[&quot;ok&quot;] is False
+assert check_citations(&quot;I don&#x27;t know based on the provided documents.&quot;, 2)[&quot;ok&quot;] is True
+print(p[:300])
+print(&quot;✅ d4 passed&quot;)
+</textarea>
+ <div class="btns"><button class="btn pri run">Run tests</button><button class="btn reset">Reset</button><button class="btn copy" data-l="Copy code">Copy code</button><span class="status" aria-live="polite"></span></div>
+ <pre class="out" aria-live="polite"></pre>
+ <details><summary>Show solution (try for 20 minutes first)</summary>
+  <div class="btns"><button class="btn copysol" data-l="Copy solution">Copy solution</button></div>
+  <pre class="sol"><code>import re
+
+IDK = &quot;I don&#x27;t know based on the provided documents.&quot;
+
+def rag_prompt(question, docs, max_words=200):
+    used, blocks = 0, []
+    for d in docs:
+        w = len(d[&quot;text&quot;].split())
+        if used + w &gt; max_words:
+            continue
+        used += w
+        blocks.append(f&#x27;&lt;source id=&quot;{len(blocks) + 1}&quot; title=&quot;{d[&quot;title&quot;]}&quot;&gt;\n{d[&quot;text&quot;]}\n&lt;/source&gt;&#x27;)
+    head = (&quot;Answer using ONLY the sources below and cite them like [1].\n&quot;
+            f&quot;If the sources do not contain the answer, reply exactly: {IDK}\n&quot;)
+    return head + &quot;\n&quot;.join(blocks) + f&quot;\nQuestion: {question}&quot;, len(blocks)
+
+def check_citations(answer, n_sources):
+    if answer.strip() == IDK:
+        return {&quot;ok&quot;: True, &quot;cited&quot;: [], &quot;invalid&quot;: []}
+    nums = set()
+    for grp in re.findall(r&quot;\[([\d,\s]+)\]&quot;, answer):
+        nums |= {int(x) for x in grp.split(&quot;,&quot;) if x.strip()}
+    invalid = sorted(n for n in nums if not 1 &lt;= n &lt;= n_sources)
+    return {&quot;ok&quot;: bool(nums) and not invalid, &quot;cited&quot;: sorted(nums), &quot;invalid&quot;: invalid}</code></pre>
+ </details>
+</div>
+ 
+<div class="lab" data-id="d5">
+ <h4>Exercise d5 · A prompt regression gate <span class="tag boss">BOSS</span> <span class="mins">about 45 min</span></h4>
+ <p>Before shipping a prompt change you compare it with the current one on a labelled set. Write <code>evaluate(prompt_fn, model, dataset)</code>: for each <code>(text, label)</code> call <code>model(prompt_fn(text))</code>, compare the stripped, upper-cased reply with the label. Return <code>{"accuracy": float, "per_class": {label: accuracy for that label}}</code> (rounded to 3).</p>
+<p>Then <code>gate(old, new, max_class_drop=0.05)</code> taking two such results: return <code>(ok, reasons)</code>. Not ok if overall accuracy drops at all, or if <b>any</b> class drops by more than <code>max_class_drop</code> (reasons list the classes, e.g. <code>"NEUTRAL dropped 0.333"</code>). This is how you catch a "better" prompt that quietly breaks one class.</p>
+ <textarea class="ed" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Code editor for exercise d5">def evaluate(prompt_fn, model, dataset):
+    raise NotImplementedError
+
+def gate(old, new, max_class_drop=0.05):
+    raise NotImplementedError
+
+# ---------- tests: leave these below, press Run ----------
+data = [(&quot;love it&quot;, &quot;POSITIVE&quot;), (&quot;great&quot;, &quot;POSITIVE&quot;), (&quot;awful&quot;, &quot;NEGATIVE&quot;), (&quot;broke&quot;, &quot;NEGATIVE&quot;),
+        (&quot;it is ok&quot;, &quot;NEUTRAL&quot;), (&quot;fine I guess&quot;, &quot;NEUTRAL&quot;), (&quot;as expected&quot;, &quot;NEUTRAL&quot;)]
+def model(prompt):
+    t = prompt.split(&quot;TEXT:&quot;)[-1]
+    if any(w in t for w in (&quot;love&quot;, &quot;great&quot;)): return &quot; positive&quot;
+    if any(w in t for w in (&quot;awful&quot;, &quot;broke&quot;)): return &quot;NEGATIVE\n&quot;
+    if &quot;STRICT&quot; in prompt: return &quot;NEGATIVE&quot;
+    return &quot;neutral&quot;
+old = evaluate(lambda t: f&quot;Classify. TEXT:{t}&quot;, model, data)
+new = evaluate(lambda t: f&quot;Classify. STRICT mode. TEXT:{t}&quot;, model, data)
+assert old == {&quot;accuracy&quot;: 1.0, &quot;per_class&quot;: {&quot;POSITIVE&quot;: 1.0, &quot;NEGATIVE&quot;: 1.0, &quot;NEUTRAL&quot;: 1.0}}, old
+assert new[&quot;per_class&quot;][&quot;NEUTRAL&quot;] == 0.0 and new[&quot;accuracy&quot;] == round(4 / 7, 3)
+ok, why = gate(old, new)
+assert not ok and any(r.startswith(&quot;NEUTRAL dropped 1.000&quot;) for r in why), why
+assert gate(old, old) == (True, [])
+a = {&quot;accuracy&quot;: 0.9, &quot;per_class&quot;: {&quot;A&quot;: 0.9, &quot;B&quot;: 0.9}}
+b = {&quot;accuracy&quot;: 0.92, &quot;per_class&quot;: {&quot;A&quot;: 1.0, &quot;B&quot;: 0.86}}
+assert gate(a, b) == (True, []), &quot;4-point drop is within 5&quot;
+assert gate(a, b, max_class_drop=0.03)[0] is False
+print(&quot;✅ d5 passed&quot;)
+</textarea>
+ <div class="btns"><button class="btn pri run">Run tests</button><button class="btn reset">Reset</button><button class="btn copy" data-l="Copy code">Copy code</button><span class="status" aria-live="polite"></span></div>
+ <pre class="out" aria-live="polite"></pre>
+ <details><summary>Show solution (try for 20 minutes first)</summary>
+  <div class="btns"><button class="btn copysol" data-l="Copy solution">Copy solution</button></div>
+  <pre class="sol"><code>from collections import defaultdict
+
+def evaluate(prompt_fn, model, dataset):
+    hit, tot = defaultdict(int), defaultdict(int)
+    for text, label in dataset:
+        ok = model(prompt_fn(text)).strip().upper() == label
+        tot[label] += 1; hit[label] += ok
+    acc = sum(hit.values()) / max(1, sum(tot.values()))
+    return {&quot;accuracy&quot;: round(acc, 3), &quot;per_class&quot;: {l: round(hit[l] / tot[l], 3) for l in tot}}
+
+def gate(old, new, max_class_drop=0.05):
+    reasons = []
+    if new[&quot;accuracy&quot;] &lt; old[&quot;accuracy&quot;]:
+        reasons.append(f&quot;overall dropped {old[&#x27;accuracy&#x27;] - new[&#x27;accuracy&#x27;]:.3f}&quot;)
+    for l, a in old[&quot;per_class&quot;].items():
+        d = a - new[&quot;per_class&quot;].get(l, 0.0)
+        if d &gt; max_class_drop + 1e-12:
+            reasons.append(f&quot;{l} dropped {d:.3f}&quot;)
+    return (not reasons, reasons)</code></pre>
+ </details>
+</div>
+ <h3>Homework</h3>
+ <ol>
+  <li>Rebuild the laptop assistant with your key: 10 laptop descriptions → JSON ratings with structured outputs. Compare zero-shot vs 3-shot on 10 hand-labelled rows.</li>
+  <li>Run the apple problem 10 times at temperature 1 with and without "think step by step". Count correct answers.</li>
+  <li>Write the FinWellGPT prompt as a Jinja2 template file, with a version number in its first line.</li>
+ </ol>
+ <div class="foot">git commit -m "genai ch04: dynamic few-shot, self-consistency, ReAct parser, cited RAG prompt, prompt regression gate"</div>
+ <div class="chnav"><a class="btn" href="/genai/ch03/">← Talking to LLMs</a><a class="btn pri" href="/genai/ch05/">Next: Embeddings →</a></div>
+</div></section>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const KEYPREFIX = "genai-ch04-";
+/* ---------- hero: ReAct stepper ---------- */
+{
+  const Q = "Aside from the Apple Remote, what other device can control the program Apple Remote was originally designed to interact with?";
+  const steps = [
+    [2, "Thought 1", "I need to search Apple Remote and find the program it was originally designed to interact with."],
+    [3, "Action 1", "Search[Apple Remote]"],
+    [4, "Observation 1", "The Apple Remote is a remote control … originally designed to control the Front Row media center program …"],
+    [2, "Thought 2", "Apple Remote was designed to control Front Row. I need to search Front Row next and find what other device can control it."],
+    [3, "Action 2", "Search[Front Row]"],
+    [4, "Observation 2", "Could not find [Front Row]. Similar: ['Front Row Seat to Earth', 'Front Row Motorsports', 'Front Row (software)', …]"],
+    [2, "Thought 3", "Front Row is not found. I need to search Front Row (software)."],
+    [3, "Action 3", "Search[Front Row (software)]"],
+    [4, "Observation 3", "Front Row is a discontinued media center software … controlled by an Apple Remote or the keyboard function keys."],
+    [2, "Thought 4", "Front Row (software) is controlled by an Apple Remote or the keyboard function keys. So the answer is keyboard function keys."],
+    [5, "Finish", "keyboard function keys"]
+  ];
+  let i = 0;
+  function draw(){
+    const lines = $("raLoop").children;
+    for (let k = 0; k < lines.length; k++) lines[k].className = k === steps[i][0] ? "now" : "";
+    $("raTrace").innerHTML = `<p style="margin-top:0"><b>Question:</b> ${esc(Q)}</p>` + steps.slice(0, i + 1).map(([, h, t], k) =>
+      `<p style="margin:.4em 0${k === i ? ";background:var(--y);color:var(--yi);padding:4px 8px;border-radius:4px" : ""}"><b>${h}:</b> <span${h.startsWith("Action") || h === "Finish" ? ' class="mono"' : ""}>${esc(t)}</span></p>`).join("") +
+      `<p class="mut" style="font-size:14px">step ${i + 1} of ${steps.length} · ${steps[i][1].startsWith("Observation") ? "written by YOUR code (the tool result), not the model" : steps[i][1].startsWith("Action") ? "the model asks; your code decides whether to run it" : "written by the model"}</p>`;
+  }
+  $("raNext").addEventListener("click", () => { i = Math.min(steps.length - 1, i + 1); draw(); });
+  $("raBack").addEventListener("click", () => { i = Math.max(0, i - 1); draw(); });
+  $("raAll").addEventListener("click", () => { i = steps.length - 1; draw(); });
+  draw();
+}
+
+/* ---------- exercises: editor + Pyodide runner ---------- */
+const store = {
+  get(k){ try { return localStorage.getItem(k); } catch { return null; } },
+  set(k, v){ try { localStorage.setItem(k, v); } catch {} },
+  del(k){ try { localStorage.removeItem(k); } catch {} }
+};
+let pyPromise = null;
+function loadPy(){
+  if (!pyPromise) pyPromise = new Promise((res, rej) => {
+    const base = "https://cdn.jsdelivr.net/pyodide/v0.26.4/full/";
+    const s = document.createElement("script");
+    s.src = base + "pyodide.js";
+    s.onload = () => loadPyodide({ indexURL: base }).then(res, rej);
+    s.onerror = () => rej(new Error("Could not download Python. Run the code on your machine instead (copy it into a .py file)."));
+    document.head.appendChild(s);
+  }).catch(e => { pyPromise = null; throw e; });
+  return pyPromise;
+}
+let busy = false;
+async function runLab(lab){
+  if (busy) return;
+  const ed = lab.querySelector(".ed"), out = lab.querySelector(".out"), st = lab.querySelector(".status");
+  busy = true; out.className = "out show"; out.textContent = "";
+  st.textContent = pyPromise ? "running…" : "loading Python (about 10 MB, first time only)…";
+  let text = "", images = [];
+  let figs = lab.querySelector(".figs");
+  if (!figs) { figs = document.createElement("div"); figs.className = "figs"; out.after(figs); }
+  figs.innerHTML = "";
+  try {
+    const py = await loadPy();
+    st.textContent = "running…";
+    await new Promise(r => setTimeout(r, 20));
+    py.setStdout({ batched: s => { text += s + "\n"; } });
+    py.setStderr({ batched: s => { text += s + "\n"; } });
+    let code = ed.value;
+    const usesAsync = /asyncio\.run\(/.test(code);
+    if (usesAsync) code = code.replace(/^asyncio\.run\(/gm, "await (");
+    if (/^\s*(from|import)\s+(numpy|pandas|pydantic|matplotlib|scipy)/m.test(code)) { st.textContent = "loading libraries (first time only)…"; await py.loadPackagesFromImports(code); st.textContent = "running…"; }
+    py.runPython("import warnings; warnings.filterwarnings('ignore', category=DeprecationWarning)");
+    const ns = py.globals.get("dict")();
+    py.runPython(`import os, sys
+os.environ.setdefault("MPLBACKEND", "Agg")
+if "matplotlib.pyplot" in sys.modules:
+    sys.modules["matplotlib.pyplot"].close("all")
+__images__ = []
+def show(fig):
+    import io, base64
+    buf = io.BytesIO()
+    fig.savefig(buf, format="png", dpi=100)
+    __images__.append(base64.b64encode(buf.getvalue()).decode())
+`, { globals: ns });
+    try {
+      if (usesAsync) await py.runPythonAsync(code, { globals: ns }); else py.runPython(code, { globals: ns });
+      out.classList.add(text.includes("✅") ? "ok" : "show");
+    } catch (e) {
+      const lines = String(e.message).split("\n").filter(l => !l.includes("/lib/python3") || l.includes("<exec>"));
+      const tb = lines.filter(l => !/_pyodide|pyodide\/|^\s+\^+$|\.run\(globals|coroutine = eval/.test(l)).slice(-14).join("\n");
+      text += "\n" + tb.replace(/File "<exec>"/g, "your code");
+      out.classList.add("err");
+    } finally {
+      const im = ns.get("__images__");
+      if (im) { images = im.toJs(); im.destroy(); }
+      ns.destroy();
+    }
+    st.textContent = out.classList.contains("err") ? "not yet: read the last line of the error" : (text.includes("✅") ? "passed" : "ran");
+  } catch (e) {
+    text = e.message; st.textContent = ""; out.classList.add("err");
+  }
+  out.textContent = text.trim() || "(no output)";
+  for (const b64 of images) { const img = new Image(); img.src = "data:image/png;base64," + b64; img.alt = "Figure drawn by your code"; figs.appendChild(img); }
+  busy = false;
+}
+async function copyText(btn, txt){
+  try { await navigator.clipboard.writeText(txt); btn.textContent = "Copied"; }
+  catch { btn.textContent = "Select and copy manually"; }
+  setTimeout(() => btn.textContent = btn.dataset.l, 1500);
+}
+for (const lab of document.querySelectorAll(".lab[data-id]")) {
+  const id = lab.dataset.id, ed = lab.querySelector(".ed"), key = KEYPREFIX + id;
+  const orig = ed.value;
+  const saved = store.get(key); if (saved) ed.value = saved;
+  const fit = () => { ed.style.height = "auto"; ed.style.height = Math.min(ed.scrollHeight + 4, 640) + "px"; };
+  fit();
+  ed.addEventListener("input", () => { store.set(key, ed.value); fit(); });
+  ed.addEventListener("keydown", e => {
+    if (e.key === "Tab" && !e.shiftKey) { e.preventDefault(); ed.setRangeText("    ", ed.selectionStart, ed.selectionEnd, "end"); store.set(key, ed.value); }
+    if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); runLab(lab); }
+  });
+  lab.querySelector(".run").addEventListener("click", () => runLab(lab));
+  lab.querySelector(".reset").addEventListener("click", () => { ed.value = orig; store.del(key); fit(); lab.querySelector(".out").className = "out"; lab.querySelector(".status").textContent = ""; });
+  const cb = lab.querySelector(".copy"); cb.addEventListener("click", () => copyText(cb, ed.value));
+  const sb = lab.querySelector(".copysol"); sb.addEventListener("click", () => copyText(sb, lab.querySelector(".sol code").textContent));
+}
+
+}
+</script>
+<script src="/assets/site.js" defer></script>
+</body></html>

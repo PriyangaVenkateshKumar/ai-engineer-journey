@@ -1,0 +1,323 @@
+### EX i1 | core | Personalisation: curate the data, pick the method | 30
+### PROMPT
+<p>Two Atelier briefs can't be steered, only learned: "our catalog's look" (a style) and "THE Rivet hero chair" (an object the model has never seen). Before training anything, curate and decide.</p>
+<ol>
+<li><code>curate(images, color)</code>: images is a list of dicts with <code>id</code>, <code>kind</code> (<code>"product"</code>, <code>"closeup"</code>, <code>"diagram"</code>, <code>"swatch"</code>, <code>"lifestyle"</code>) and <code>color</code>. Keep only full product views in the hero colour; return their ids in the original order.</li>
+<li><code>method(need)</code>: <code>"almost-known look"</code> → <code>"textual-inversion"</code>, <code>"catalog style"</code> → <code>"style-lora"</code>, <code>"our object"</code> → <code>"dreambooth-lora"</code>, <code>"new domain"</code> → <code>"full-finetune"</code>.</li>
+<li><code>prior_images(n_subject)</code>: prior-preservation class images: 50 per subject image, clamped to 100–200.</li>
+<li><code>lora_params(projections, r)</code>: projections is a list of (in_features, out_features); a LoRA adds r × (in + out) per projection. Return the total.</li>
+<li><code>artifact_mb(params, bytes_per=4)</code>: rounded to 1 (10⁶ bytes).</li>
+</ol>
+### STARTER
+def curate(images, color):
+    return [im["id"] for im in images]
+
+def method(need):
+    return "full-finetune"
+
+def prior_images(n_subject):
+    return 0
+
+def lora_params(projections, r):
+    return 0
+
+def artifact_mb(params, bytes_per=4):
+    return 0.0
+### SOLUTION
+def curate(images, color):
+    return [im["id"] for im in images if im["kind"] == "product" and im["color"] == color]
+
+def method(need):
+    return {"almost-known look": "textual-inversion", "catalog style": "style-lora",
+            "our object": "dreambooth-lora", "new domain": "full-finetune"}[need]
+
+def prior_images(n_subject):
+    return max(100, min(200, 50 * n_subject))
+
+def lora_params(projections, r):
+    return sum(r * (i + o) for i, o in projections)
+
+def artifact_mb(params, bytes_per=4):
+    return round(params * bytes_per / 1e6, 1)
+### TESTS
+abel = [{"id": 0, "kind": "product", "color": "gray"}, {"id": 1, "kind": "closeup", "color": "gray"},
+        {"id": 2, "kind": "closeup", "color": "gray"}, {"id": 3, "kind": "product", "color": "gray"},
+        {"id": 4, "kind": "product", "color": "gray"}, {"id": 5, "kind": "closeup", "color": "gray"},
+        {"id": 6, "kind": "lifestyle", "color": "teal"}, {"id": 7, "kind": "diagram", "color": "gray"},
+        {"id": 8, "kind": "swatch", "color": "gray"}, {"id": 9, "kind": "product", "color": "gray"},
+        {"id": 10, "kind": "closeup", "color": "gray"}, {"id": 11, "kind": "lifestyle", "color": "teal"}]
+assert curate(abel, "gray") == [0, 3, 4, 9], "the notebook's four true product views"
+assert [method(n) for n in ("almost-known look", "catalog style", "our object", "new domain")] == \
+       ["textual-inversion", "style-lora", "dreambooth-lora", "full-finetune"]
+assert prior_images(4) == 200 and prior_images(1) == 100 and prior_images(3) == 150
+assert lora_params([(320, 320)] * 4, 8) == 4 * 8 * 640 == 20480
+assert lora_params([(768, 320), (320, 320)], 4) == 4 * 1088 + 4 * 640
+assert artifact_mb(1_600_000) == 6.4, "1.6M fp32 params ≈ the notebook's ~6 MB LoRA"
+print("curated training set:", curate(abel, "gray"), "| 1.6M params →", artifact_mb(1_600_000), "MB")
+print("✅ i1 passed")
+
+### EX i2 | stretch | The LLM creative director: plan, loop, calibrate | 45
+### PROMPT
+<p>Atelier's three LLM roles are a planner (brief → structured plan), an optimizer (terse idea → strong prompt) and a critic (looks at pixels, scores, proposes a fix). The LLM calls are injected; you build the deterministic parts around them.</p>
+<ol>
+<li><code>validate_plan(p)</code>: return a list of errors (empty = valid) for a dict mirroring the notebook's <code>CreativePlan</code>: <code>technique</code> must be one of <code>txt2img</code>, <code>img2img_catalog</code>, <code>controlnet_depth_room</code> (else <code>"technique"</code>); <code>prompt</code> must have 1–59 words (else <code>"prompt"</code>); <code>strength</code> must be within 0.2–0.95 (else <code>"strength"</code>); <code>rationale</code> must be non-empty (else <code>"rationale"</code>).</li>
+<li><code>director(prompt, render, critic, max_rounds=3)</code>: render(prompt) → image; critic(image) → dict with <code>scores</code> (a list of three ints) and <code>revised_prompt</code>. Loop: render, critique, keep the best (highest score sum). Stop when a round's sum is not higher than the best so far, or after max_rounds renders. Otherwise continue with the revised prompt. Return <code>(best_prompt, best_sum, renders)</code>.</li>
+<li><code>calibrate(judge, human)</code>: two equal-length lists of 1–10 scores; return <code>(mae, within_1)</code>: mean absolute error rounded to 2 and the share of items within 1 point, rounded to 2. Don't gate money on a judge you haven't calibrated.</li>
+</ol>
+### STARTER
+def validate_plan(p):
+    return []
+
+def director(prompt, render, critic, max_rounds=3):
+    return prompt, 0, 0
+
+def calibrate(judge, human):
+    return 0.0, 1.0
+### SOLUTION
+def validate_plan(p):
+    errs = []
+    if p.get("technique") not in {"txt2img", "img2img_catalog", "controlnet_depth_room"}:
+        errs.append("technique")
+    if not 1 <= len(str(p.get("prompt", "")).split()) <= 59:
+        errs.append("prompt")
+    s = p.get("strength", 0.75)
+    if not (isinstance(s, (int, float)) and 0.2 <= s <= 0.95):
+        errs.append("strength")
+    if not p.get("rationale"):
+        errs.append("rationale")
+    return errs
+
+def director(prompt, render, critic, max_rounds=3):
+    best_prompt, best_sum, renders = None, None, 0
+    while renders < max_rounds:
+        c = critic(render(prompt))
+        renders += 1
+        total = sum(c["scores"])
+        if best_sum is not None and total <= best_sum:
+            break
+        best_prompt, best_sum = prompt, total
+        prompt = c["revised_prompt"]
+    return best_prompt, best_sum, renders
+
+def calibrate(judge, human):
+    d = [abs(a - b) for a, b in zip(judge, human)]
+    return round(sum(d) / len(d), 2), round(sum(x <= 1 for x in d) / len(d), 2)
+### TESTS
+ok = {"technique": "img2img_catalog", "prompt": "walnut armchair by a sunlit window", "strength": 0.6, "rationale": "keeps the product"}
+assert validate_plan(ok) == []
+assert validate_plan({**ok, "technique": "dalle", "strength": 0.99, "rationale": ""}) == ["technique", "strength", "rationale"]
+assert validate_plan({**ok, "prompt": "word " * 60}) == ["prompt"]
+script = {"p0": ([5, 6, 6], "p1"), "p1": ([7, 7, 8], "p2"), "p2": ([7, 8, 8], "p3"), "p3": ([6, 6, 6], "p4")}
+calls = []
+render = lambda p: (calls.append(p), p)[1]
+critic = lambda img: {"scores": script[img][0], "revised_prompt": script[img][1]}
+assert director("p0", render, critic, max_rounds=3) == ("p2", 23, 3), "capped at 3 renders"
+calls.clear()
+assert director("p0", render, critic, max_rounds=5) == ("p2", 23, 4), "stops when the score stops improving"
+assert calls == ["p0", "p1", "p2", "p3"]
+assert calibrate([8, 7, 9, 4, 6], [6, 7, 8, 5, 9]) == (1.4, 0.6)
+print("director picked", director("p0", render, critic), "| judge calibration", calibrate([8, 7, 9, 4, 6], [6, 7, 8, 5, 9]))
+print("✅ i2 passed")
+
+### EX i3 | core | Draft → refine → upscale, and ComfyUI over HTTP | 35
+### PROMPT
+<p>Studios never render finals first. And when artists design workflows in ComfyUI, engineering freezes the graph JSON as a template and patches fields per job.</p>
+<ol>
+<li><code>pyramid_cost(n_drafts, t_draft, t_refine, t_upscale, usd_per_hr, util=0.7)</code>: GPU seconds = n_drafts × t_draft + t_refine + t_upscale; dollars = seconds ÷ 3600 × price ÷ util, rounded to 4. Return <code>(seconds, dollars)</code>.</li>
+<li><code>finals_first_cost(n, t_final, usd_per_hr, util=0.7)</code>: the anti-pattern, every exploration render at final quality. Rounded to 4.</li>
+<li><code>patch(workflow, node_id, field, value)</code>: return a <b>deep copy</b> of the ComfyUI API-format graph (a dict of node id → <code>{"class_type", "inputs"}</code>) with <code>inputs[field]</code> set. Raise <code>KeyError</code> for an unknown node. The template must not change.</li>
+<li><code>queue_body(workflow, client_id)</code>: the body for <code>POST /prompt</code>: <code>{"prompt": workflow, "client_id": client_id}</code>.</li>
+<li><code>view_url(base, filename, subfolder="", kind="output")</code>: <code>base + "/view?" + urlencode({"filename", "subfolder", "type"})</code>.</li>
+</ol>
+### STARTER
+def pyramid_cost(n_drafts, t_draft, t_refine, t_upscale, usd_per_hr, util=0.7):
+    return 0.0, 0.0
+
+def finals_first_cost(n, t_final, usd_per_hr, util=0.7):
+    return 0.0
+
+def patch(workflow, node_id, field, value):
+    workflow[node_id]["inputs"][field] = value
+    return workflow
+
+def queue_body(workflow, client_id):
+    return {}
+
+def view_url(base, filename, subfolder="", kind="output"):
+    return base
+### SOLUTION
+import copy
+from urllib.parse import urlencode
+
+def pyramid_cost(n_drafts, t_draft, t_refine, t_upscale, usd_per_hr, util=0.7):
+    secs = n_drafts * t_draft + t_refine + t_upscale
+    return secs, round(secs / 3600 * usd_per_hr / util, 4)
+
+def finals_first_cost(n, t_final, usd_per_hr, util=0.7):
+    return round(n * t_final / 3600 * usd_per_hr / util, 4)
+
+def patch(workflow, node_id, field, value):
+    if node_id not in workflow:
+        raise KeyError(node_id)
+    wf = copy.deepcopy(workflow)
+    wf[node_id]["inputs"][field] = value
+    return wf
+
+def queue_body(workflow, client_id):
+    return {"prompt": workflow, "client_id": client_id}
+
+def view_url(base, filename, subfolder="", kind="output"):
+    return base + "/view?" + urlencode({"filename": filename, "subfolder": subfolder, "type": kind})
+### TESTS
+s, d = pyramid_cost(4, 4, 60, 80, 0.70)
+assert s == 156 and d == 0.0433, (s, d)
+assert finals_first_cost(4, 140, 0.70) == 0.1556
+wf = {"3": {"class_type": "KSampler", "inputs": {"seed": 1, "steps": 25}},
+      "6": {"class_type": "CLIPTextEncode", "inputs": {"text": "a chair"}}}
+w2 = patch(wf, "6", "text", "walnut armchair, autumn window light")
+assert w2["6"]["inputs"]["text"].startswith("walnut") and wf["6"]["inputs"]["text"] == "a chair", "template untouched"
+assert patch(w2, "3", "seed", 115)["3"]["inputs"] == {"seed": 115, "steps": 25}
+try:
+    patch(wf, "99", "x", 1); raise AssertionError("unknown node must raise")
+except KeyError:
+    pass
+assert queue_body(w2, "atelier-1") == {"prompt": w2, "client_id": "atelier-1"}
+assert view_url("http://127.0.0.1:8188", "atelier_00001_.png") == "http://127.0.0.1:8188/view?filename=atelier_00001_.png&subfolder=&type=output"
+print("pyramid:", pyramid_cost(4, 4, 60, 80, 0.70), "vs finals-first", finals_first_cost(4, 140, 0.70))
+print("✅ i3 passed")
+
+### EX i4 | core | Video: flicker, motion windows and frame budgets | 35
+### PROMPT
+<p>Video is images plus temporal coherence. Measure why frame-by-frame generation fails, and plan the overlapping context windows FreeNoise uses to stretch a 16-frame motion module.</p>
+<ol>
+<li><code>flicker(frames)</code>: frames is a T × H × W array; mean absolute difference between consecutive frames, rounded to 4. High = the sequence "reboils".</li>
+<li><code>frames_for(seconds, fps=8)</code>: frames needed, as an int (round up).</li>
+<li><code>windows(n, size=16, stride=4)</code>: list of (start, end) windows, end exclusive, starting at 0 and moving by stride, every window exactly <code>size</code> long, the last one ending exactly at n (shift it back if needed, no duplicates). If n ≤ size, one window (0, n).</li>
+<li><code>coverage(n, wins)</code>: a list with, for each frame, how many windows include it. Every frame must be covered at least once.</li>
+<li><code>render_seconds(n, per_window_s, size=16, stride=4)</code>: number of windows × per_window_s, rounded to 1.</li>
+</ol>
+### STARTER
+import numpy as np
+
+def flicker(frames):
+    return 0.0
+
+def frames_for(seconds, fps=8):
+    return 0
+
+def windows(n, size=16, stride=4):
+    return [(0, n)]
+
+def coverage(n, wins):
+    return [1] * n
+
+def render_seconds(n, per_window_s, size=16, stride=4):
+    return 0.0
+### SOLUTION
+import math
+import numpy as np
+
+def flicker(frames):
+    return round(float(np.mean(np.abs(np.diff(frames.astype(float), axis=0)))), 4)
+
+def frames_for(seconds, fps=8):
+    return math.ceil(seconds * fps)
+
+def windows(n, size=16, stride=4):
+    if n <= size:
+        return [(0, n)]
+    out, s = [], 0
+    while s + size < n:
+        out.append((s, s + size))
+        s += stride
+    if not out or out[-1][1] != n:
+        out.append((n - size, n))
+    return out
+
+def coverage(n, wins):
+    c = [0] * n
+    for a, b in wins:
+        for i in range(a, b):
+            c[i] += 1
+    return c
+
+def render_seconds(n, per_window_s, size=16, stride=4):
+    return round(len(windows(n, size, stride)) * per_window_s, 1)
+### TESTS
+rng = np.random.default_rng(0)
+base = rng.uniform(0, 1, (8, 8))
+steady = np.stack([base + 0.01 * k for k in range(16)])
+reboil = rng.uniform(0, 1, (16, 8, 8))
+assert flicker(steady) == 0.01 and flicker(reboil) > 0.25, flicker(reboil)
+assert frames_for(2) == 16 and frames_for(2.1) == 17
+w = windows(32)
+assert w == [(0, 16), (4, 20), (8, 24), (12, 28), (16, 32)], w
+assert windows(16) == [(0, 16)] and windows(10) == [(0, 10)]
+assert windows(30) == [(0, 16), (4, 20), (8, 24), (12, 28), (14, 30)]
+c = coverage(32, w)
+assert min(c) >= 1 and c[0] == 1 and c[16] == 4, c
+assert render_seconds(32, 25.0) == 125.0
+print("32 frames →", len(w), "overlapping 16-frame windows; reboil flicker", flicker(reboil), "vs steady", flicker(steady))
+print("✅ i4 passed")
+
+### EX i5 | boss | Shipping it: queue with backpressure, safety gate and the break-even | 45
+### PROMPT
+<p>Production means a queue of briefs, a safety bar and a CFO. Build the three decisions as pure functions.</p>
+<ol>
+<li><code>serve(jobs, maxsize)</code>: jobs is a list of <code>(priority, brief)</code> in arrival order, all arriving before the single GPU worker starts. Lower priority number = more urgent. A bounded queue accepts jobs while it holds fewer than maxsize; extra arrivals get an honest 429. Return <code>(served, rejected)</code>: served is the list of arrival indices in service order (priority, then arrival); rejected the arrival indices that got 429.</li>
+<li><code>gate(brief, banned)</code>: the cheap pre-GPU layers. Lower-case the brief; return <code>("blocked", term)</code> for the first banned term (in the order given) that appears in it, else <code>("ok", None)</code>.</li>
+<li><code>gpus_needed(images_per_day, sec_per_image, util=0.7)</code>: ceil(images × sec ÷ (86,400 × util)), at least 1.</li>
+<li><code>monthly(images_per_day, api_usd, sec_per_image, gpu_usd_hr, util=0.7)</code>: return <code>{"api": …, "dedicated": …, "winner": …}</code>. API = images × 30 × api_usd. Dedicated = GPUs × 24 × 30 × gpu_usd_hr. Round both to 2. Winner is the cheaper (<code>"api"</code> on a tie).</li>
+</ol>
+### STARTER
+def serve(jobs, maxsize):
+    return list(range(len(jobs))), []
+
+def gate(brief, banned):
+    return "ok", None
+
+def gpus_needed(images_per_day, sec_per_image, util=0.7):
+    return 1
+
+def monthly(images_per_day, api_usd, sec_per_image, gpu_usd_hr, util=0.7):
+    return {"api": 0.0, "dedicated": 0.0, "winner": "api"}
+### SOLUTION
+import heapq, math
+
+def serve(jobs, maxsize):
+    q, rejected = [], []
+    for i, (prio, _) in enumerate(jobs):
+        if len(q) < maxsize:
+            heapq.heappush(q, (prio, i))
+        else:
+            rejected.append(i)
+    served = [heapq.heappop(q)[1] for _ in range(len(q))]
+    return served, rejected
+
+def gate(brief, banned):
+    b = brief.lower()
+    for term in banned:
+        if term.lower() in b:
+            return "blocked", term
+    return "ok", None
+
+def gpus_needed(images_per_day, sec_per_image, util=0.7):
+    return max(1, math.ceil(images_per_day * sec_per_image / (86400 * util)))
+
+def monthly(images_per_day, api_usd, sec_per_image, gpu_usd_hr, util=0.7):
+    api = round(images_per_day * 30 * api_usd, 2)
+    ded = round(gpus_needed(images_per_day, sec_per_image, util) * 24 * 30 * gpu_usd_hr, 2)
+    return {"api": api, "dedicated": ded, "winner": "api" if api <= ded else "dedicated"}
+### TESTS
+jobs = [(2, "nightly: oak bookshelf"), (2, "nightly: linen sofa"), (0, "RUSH: walnut armchair"),
+        (2, "nightly: ceramic lamp"), (0, "RUSH: armchair + fireplace"), (1, "campaign: greenhouse")]
+assert serve(jobs, 16) == ([2, 4, 5, 0, 1, 3], []), "rush jobs overtake earlier batch jobs"
+assert serve(jobs, 4) == ([2, 0, 1, 3], [4, 5]), "bounded queue: honest 429s"
+assert gate("Armchair next to a Famous Actor", ["famous actor", "competitor"]) == ("blocked", "famous actor")
+assert gate("walnut armchair", ["famous actor"]) == ("ok", None)
+assert gpus_needed(1000, 4.0) == 1 and gpus_needed(30000, 4.0) == 2
+m = monthly(1000, 0.01, 4.0, 0.70)
+assert m == {"api": 300.0, "dedicated": 504.0, "winner": "api"}, m
+assert monthly(5000, 0.01, 4.0, 0.70)["winner"] == "dedicated"
+print("1k/day:", monthly(1000, 0.01, 4.0, 0.70), "| 5k/day:", monthly(5000, 0.01, 4.0, 0.70))
+print("✅ i5 passed")

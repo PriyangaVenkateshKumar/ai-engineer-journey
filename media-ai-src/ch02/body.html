@@ -1,0 +1,239 @@
+<section class="band">
+ <div class="wrap">
+  <div class="meta"><span>Beyond text · Chapter 2 of 9</span><span>core path about 4 hours · everything about 7 hours</span><span>5 tested exercises</span></div>
+  <h1>Spectrograms, Whisper and word error rate</h1>
+  <p>Speech models almost never read the raw waveform: 16,000 numbers per second is too many and too low-level. They read a picture of <b>which frequencies are present, over time</b>. This chapter builds that picture (the log-mel spectrogram) step by step, then opens Whisper, the workhorse speech recogniser, and covers what senior engineers know about it: the knobs that matter, the famous hallucinations and how to stop them, how to score it with WER, how to handle audio longer than 30 seconds, who spoke when, translation, and searching audio with text.</p>
+  <p class="src">Built from <b>Agentic AI 09 · Audio for GenAI engineers</b> (§3 the spectrogram, §4 Whisper: knobs, gotchas, VAD, WER, diarization, local vs API, §5 long audio, chunking and timestamps) and <b>Advanced Agents 13 · Speech modality primer</b> (§3 mel spectrograms, window vs hop, Hann vs rectangular, §4 Whisper and WER, §5 chunking, §6 translation with a multilingual checkpoint and FLEURS, §8 CLAP audio–text retrieval). Extra material added: every shape and number derived, a WER aligner you build, the stitching logic behind stride, and a hallucination gate.</p>
+  <div class="fig" aria-label="Spectrogram explorer">
+   <div style="padding:14px 14px 0"><div class="ctl">
+    <div><label for="spW">Window length: <span id="spWv"></span></label><input type="range" id="spW" min="4" max="64" step="2" value="26"></div>
+    <div><label for="spH">Hop: <span id="spHv"></span></label><input type="range" id="spH" min="5" max="20" step="1" value="10"></div>
+    <div><label><input type="checkbox" id="spM"> mel frequency axis</label></div>
+   </div></div>
+   <div style="padding:6px 14px"><canvas id="spC" width="640" height="200" style="width:100%;max-width:640px;display:block;margin:auto;border:1px solid var(--line);border-radius:6px" role="img" aria-label="spectrogram"></canvas></div>
+   <div class="kv" id="spOut"></div>
+   <div class="rd" id="spRead"></div>
+   <div class="cap">One second of synthetic audio at 8 kHz: a voice whose pitch rises from 140 to 240 Hz (stacked harmonic lines), a click at 0.5 s (a vertical line) and a 3 kHz beep at 0.7–0.8 s. Time runs left to right, frequency 0–4 kHz bottom to top, darker = more energy. Drag the window from 4 ms to 64 ms and watch the trade-off.</div>
+  </div>
+ </div>
+</section>
+<div class="tocwrap"><nav class="toc" aria-label="Sections"><a href="#p1">1 · The STFT</a><a href="#p2">2 · Mel and log</a><a href="#p3">3 · Inside Whisper</a><a href="#p4">4 · The knobs</a><a href="#p5">5 · Hallucinations and VAD</a><a href="#p6">6 · WER</a><a href="#p7">7 · Long audio</a><a href="#p8">8 · Who, which language, what sound</a><a href="#vids">Videos</a><a href="#quiz">Quick check</a><a href="#lab">Lab</a></nav></div>
+
+<section class="band alt" id="p1"><div class="wrap">
+ <h2>1 · The spectrogram: an FFT on a sliding window</h2>
+ <p>Chapter 1's FFT told you which frequencies are in a <i>whole</i> clip. Speech changes every few milliseconds, so we ask the question again and again on short pieces:</p>
+ <ol>
+  <li>Cut a short <b>window</b> (25 ms) from the start of the audio.</li>
+  <li>Taper its edges with a <b>Hann window</b> (a smooth hill shape), then FFT it. The magnitudes become one <b>column</b>.</li>
+  <li>Slide along by the <b>hop</b> (10 ms) and repeat. Stack the columns left to right.</li>
+ </ol>
+ <p>That image is the <b>Short-Time Fourier Transform</b> (STFT), better known as the spectrogram.</p>
+ <div class="worked"><h4>Worked example: the shape of one second of speech</h4>
+ <ol>
+  <li>At 16 kHz, 25 ms = 0.025 × 16,000 = <b>400 samples</b>; 10 ms = <b>160 samples</b>.</li>
+  <li>Frequency rows: an rfft of 400 samples has 400 ÷ 2 + 1 = <b>201 bins</b>, spaced 16,000 ÷ 400 = <b>40 Hz</b> apart, covering 0 to 8,000 Hz.</li>
+  <li>Columns: without padding, 1 + (16,000 − 400) ÷ 160 = 1 + 97.5 → <b>98 frames</b>. Libraries pad half a window on each side (<code>center=True</code>), giving 1 + 16,000 ÷ 160 = <b>101</b>.</li>
+  <li>So one second becomes a 201 × 101 image. A 1 kHz tone lights up row 1,000 ÷ 40 = <b>25</b>. You check all of this in Exercise b1.</li>
+ </ol></div>
+ <h3>Window length: the trade-off you can't escape</h3>
+ <p>A <b>short</b> window pins down <i>when</i> something happened but blurs <i>which</i> frequency it was (5 ms → 200 Hz bins). A <b>long</b> window does the reverse (64 ms → 15.6 Hz bins, but a click smears over 64 ms). Frequency step × time span is bounded: you can't sharpen both. 25 ms is the speech compromise: long enough to see pitch harmonics, short enough to catch fast consonants. Try it in the hero picture.</p>
+ <h3>Why the Hann taper</h3>
+ <p>Chopping a window with hard edges is like a sudden jump to zero, and jumps contain every frequency: energy <b>leaks</b> into neighbouring bins as broad skirts. Tapering the edges smoothly concentrates each tone into a sharp peak, so formants stay separable. Every speech STFT is Hann-windowed first.</p>
+ <div class="kid"><b>Like you're ten</b>Imagine reading a song's sheet music through a cardboard slit you slide along. A narrow slit shows exactly where each note starts but you can barely read which note it is. A wide slit shows the notes clearly but you can't tell exactly when each began.</div>
+ <div class="recap"><h4>Recap</h4><ul><li>Spectrogram = Hann-windowed FFTs of overlapping frames, stacked as columns.</li><li>25 ms / 10 ms at 16 kHz: 40 Hz bins, 100 columns per second.</li><li>Shorter window = sharper time, blurrier frequency.</li></ul></div>
+</div></section>
+
+<section class="band" id="p2"><div class="wrap">
+ <h2>2 · From spectrogram to log-mel: what Whisper actually eats</h2>
+ <p>Two refinements turn the raw spectrogram into the <b>log-mel spectrogram</b> every speech model reads.</p>
+ <h3>Step 1: the mel scale</h3>
+ <p>Humans don't hear frequency linearly. 100 → 200 Hz sounds like a huge jump (an octave); 7,100 → 7,200 Hz sounds like nothing. The <b>mel scale</b> is a frequency ruler matched to hearing: <code>mel(f) = 2595 × log10(1 + f / 700)</code>.</p>
+ <div class="worked"><h4>Worked example: how much each jump "counts"</h4>
+ <ul>
+  <li>mel(100) = 2595 × log10(1.1429) = 2595 × 0.0580 = <b>150.5</b>; mel(200) = 2595 × log10(1.2857) = <b>283.2</b>. Jump: <b>133 mel</b>.</li>
+  <li>mel(7100) = 2595 × log10(11.143) = <b>2,717.0</b>; mel(7200) = 2595 × log10(11.286) = <b>2,731.3</b>. Jump: <b>14 mel</b>.</li>
+  <li>Same 100 Hz step, nearly 10× less "perceptual distance" up high. And mel(1000) ≈ 1000 by design.</li>
+ </ul></div>
+ <p>A <b>mel filterbank</b> is 80 triangles spaced evenly on the mel scale. Each triangle adds up the FFT bins under it. Down low the triangles are narrow (a few bins each); up high they're wide (dozens of bins). 201 linear bins become <b>80 mel bands</b>: one matrix multiply, a fixed sparse (80 × 201) matrix. You build it in Exercise b2.</p>
+ <h3>Step 2: the log</h3>
+ <p>Loudness spans a huge range; a whisper next to a shout differs by a factor of thousands in power. Taking the log (decibels) compresses that so quiet details survive next to loud ones, which is also closer to how we hear.</p>
+ <div class="worked"><h4>Worked example: Whisper's input, exactly</h4>
+ <p>The canonical config: <b>25 ms window, 10 ms hop, 80 mel bands, 0–8 kHz, at 16 kHz</b> → exactly 100 columns per second. Whisper pads or trims every input to 30 seconds, so its encoder always sees an <b>(80, 3000)</b> image. (Whisper large-v3 uses 128 mel bands; the idea is identical.)</p></div>
+ <div class="scroll"><table class="stack"><thead><tr><th>Representation</th><th>Shape</th><th>Used by</th></tr></thead><tbody>
+  <tr><td>Waveform</td><td><code>(samples,)</code> float32 in [−1, 1]</td><td>Everything; the raw input</td></tr>
+  <tr><td>Power spectrogram</td><td><code>(1 + n_fft/2, frames)</code></td><td>Intermediate</td></tr>
+  <tr><td>Log-mel</td><td><code>(80, ~100 × seconds)</code></td><td>Whisper and most speech encoders</td></tr>
+  <tr><td>Token ids</td><td><code>(seq_len,)</code></td><td>Whisper's decoder → text</td></tr>
+  <tr><td>CLAP embedding</td><td><code>(512,)</code>, unit length</td><td>Audio search, zero-shot tagging (section 8)</td></tr>
+ </tbody></table></div>
+ <div class="net"><b>.NET bridge</b>The pipeline waveform → frames → FFT → mel matrix → log is a LINQ chain: <code>samples.Chunk(400, step: 160).Select(Hann).Select(Fft).Select(melMatrix.Multiply).Select(Log)</code>. Every stage is a pure function, which is why feature extractors are easy to unit-test (Exercises b1 and b2 are those tests).</div>
+ <div class="recap"><h4>Recap</h4><ul><li>Mel squashes high frequencies like human hearing; 80 triangular bands.</li><li>Log keeps quiet detail visible.</li><li>Whisper eats an (80, 3000) log-mel image per 30 seconds.</li></ul></div>
+</div></section>
+
+<section class="band alt" id="p3"><div class="wrap">
+ <h2>3 · Inside Whisper: an encoder–decoder steered by tokens</h2>
+ <p>Whisper (OpenAI, Radford et al., 2022) is a Transformer <b>encoder–decoder</b> trained on about 680,000 hours of audio paired with transcripts from the web.</p>
+ <div class="flow"><span>log-mel (80 × 3000)</span><i>→</i><span>2 small convolutions (halve time to 1500)</span><i>→</i><span>Transformer encoder: reads the whole 30 s at once</span><i>→</i><span class="hot">decoder: writes text one token at a time, attending to the audio</span></div>
+ <ul>
+  <li>The <b>encoder</b> turns the spectrogram into 1,500 vectors, one per 20 ms.</li>
+  <li>The <b>decoder</b> is a language model: at each step it reads the tokens so far (causal self-attention) and looks back at the audio (cross-attention), predicts the next token, appends it, repeats. Exactly the autoregressive loop from GenAI Foundations Chapter 2.</li>
+ </ul>
+ <h3>The task is a prompt, not a different model</h3>
+ <p>The decoder starts with special tokens that set the job:</p>
+ <pre class="sol"><code>&lt;|startoftranscript|&gt; &lt;|en|&gt; &lt;|transcribe|&gt; &lt;|notimestamps|&gt;   → English text
+&lt;|startoftranscript|&gt; &lt;|it|&gt; &lt;|translate|&gt;                     → Italian audio, English text</code></pre>
+ <p>Same weights, different prefix. Language detection is just the model predicting the language token itself when you don't supply it.</p>
+ <div class="kid"><b>Like you're ten</b>Whisper is a listener and a writer sitting together. The listener hears the whole 30 seconds first and makes notes. The writer writes one word at a time, peeking at the notes. The first words on the page ("English, please write it down") tell the writer what kind of job this is.</div>
+ <div class="prod"><b>Real cases</b>Whisper's open weights made good transcription nearly free: podcasts, YouTube subtitles, meeting tools and call-centre analytics adopted it within months of release in September 2022. Faster community runtimes followed: <code>faster-whisper</code> (CTranslate2) and <code>whisper.cpp</code> (runs on a phone or a Raspberry Pi). <code>large-v3-turbo</code> (2024) cut the decoder from 32 layers to 4, which the notebook rates at near-large accuracy and about 6–8× faster.</div>
+ <div class="recap"><h4>Recap</h4><ul><li>Encoder reads the whole spectrogram; decoder writes tokens attending to it.</li><li>Special-token prefix picks language and task.</li><li>Trained on 680k hours of weakly labelled web audio.</li></ul></div>
+</div></section>
+
+<section class="band" id="p4"><div class="wrap">
+ <h2>4 · The knobs you'll actually twist</h2>
+ <div class="scroll"><table class="stack"><thead><tr><th>Knob</th><th>What it does</th><th>Production guidance</th></tr></thead><tbody>
+  <tr><td>Model size</td><td><code>tiny</code> → <code>large-v3-turbo</code></td><td>Start at <code>large-v3-turbo</code>. Use <code>*.en</code> models only for English-only products.</td></tr>
+  <tr><td><code>language</code></td><td>Skip auto-detect</td><td><b>Always set it if you know it.</b> Auto-detect fails often on short or noisy clips.</td></tr>
+  <tr><td><code>task</code></td><td><code>transcribe</code> / <code>translate</code></td><td><code>translate</code> = any language → <b>English</b> text, only.</td></tr>
+  <tr><td><code>return_timestamps</code></td><td>Per-segment times</td><td>Needed for subtitles, diarization alignment and long audio.</td></tr>
+  <tr><td><code>temperature</code></td><td>Sampling randomness</td><td>Keep 0. Whisper falls back to 0.2, 0.4 … only when a decode looks degenerate.</td></tr>
+  <tr><td><code>condition_on_previous_text</code></td><td>Feeds the last segment's text as context</td><td>Helps fluency but <b>spreads hallucinations</b> from one segment to the next. Turn off if you see runaway repeats.</td></tr>
+  <tr><td><code>no_speech_threshold</code> / <code>compression_ratio_threshold</code></td><td>Drop silent or degenerate segments</td><td>The main levers against hallucination (next section). Defaults 0.6 and 2.4.</td></tr>
+ </tbody></table></div>
+ <div class="worked"><h4>Worked example: why temperature fallback exists</h4>
+ <ol>
+  <li>Decode at temperature 0 (always take the most likely token).</li>
+  <li>Check the result: if its compression ratio is above 2.4 (it repeats itself) or its average log-probability is very low, it's probably garbage.</li>
+  <li>Retry at temperature 0.2, then 0.4, up to 1.0. A little randomness often knocks the decoder out of a loop.</li>
+  <li>Cost: each fallback is a full re-decode of that segment, so bad audio is slower audio.</li>
+ </ol></div>
+ <div class="prod"><b>Local vs API</b>Running Whisper yourself: no per-minute cost, full control, your audio never leaves the box, but you own the GPU, the scaling and the updates. Managed ASR APIs (OpenAI, Deepgram, AssemblyAI and others): one REST call, diarization and formatting built in, but per-minute pricing and the audio leaves your network. Decide by latency, cost, volume and privacy, not by habit. OpenAI's transcription endpoint caps uploads at 25 MB per request, so long files must be chunked (Chapter 4 meets this again).</div>
+ <div class="recap"><h4>Recap</h4><ul><li>Set the language; keep temperature 0 with fallback.</li><li>Turn off conditioning on previous text when loops appear.</li><li>Local = control and privacy; API = convenience and features.</li></ul></div>
+</div></section>
+
+<section class="band alt" id="p5"><div class="wrap">
+ <h2>5 · The famous failure: hallucinating on silence</h2>
+ <p>Whisper is excellent, with two infamous failure modes. Knowing them separates a junior audio engineer from a senior one.</p>
+ <ol>
+  <li><b>Hallucination on silence or non-speech.</b> Fed silence, music or noise, Whisper confidently writes training-data clichés: <i>"Thank you."</i>, <i>"Thanks for watching!"</i>, <i>"♪"</i>, subtitle credits. It learned those from YouTube-style captions, where silent stretches were often labelled that way.</li>
+  <li><b>Repetition loops.</b> On long silences or unusual audio the decoder can get stuck repeating a phrase.</li>
+ </ol>
+ <div class="prod"><b>Real case</b>A 2024 study, "Careless Whisper" (Koenecke et al., FAccT 2024), transcribed thousands of real speech clips and found that roughly 1% of transcriptions contained invented sentences that were never spoken, some of them harmful, and that they appeared more often for speakers with long pauses, such as people with aphasia. The same year, reporting on hospital transcription tools built on Whisper raised the same concern. In medicine, law or banking, an invented sentence in a record is a serious incident.</div>
+ <h3>The fixes, in order of impact</h3>
+ <ol>
+  <li><b>Run VAD first</b> and only transcribe segments that contain speech. This single step removes most hallucinations. <b>Silero VAD</b> is the production default: tiny, MIT-licensed, runs on CPU, returns a speech probability for every short frame.</li>
+  <li>Keep <code>temperature=0</code> with the built-in fallback.</li>
+  <li>Use <code>no_speech_threshold</code> and <code>compression_ratio_threshold</code> to drop degenerate segments.</li>
+  <li>Set <code>condition_on_previous_text=False</code> so one bad segment can't poison the next.</li>
+ </ol>
+ <div class="worked"><h4>Worked example: the gate in Exercise b5</h4>
+ <ol>
+  <li>VAD says speech is at 1.0–5.2 s (a 0.2 s dip at 3.4 s is merged because the gap is under 0.3 s; a 0.1 s blip at 7.2 s is dropped because it's shorter than 0.25 s).</li>
+  <li>Segment "Thank you." at 0.0–0.9 s: no_speech_prob 0.82 &gt; 0.6 → drop.</li>
+  <li>"Thanks for watching!" at 5.4–7.0 s: no_speech_prob only 0.31, but it overlaps VAD speech by 0% → drop.</li>
+  <li>"I'm sorry." × 20: compresses 20× smaller than it is long, ratio far above 2.4 → drop.</li>
+  <li>What's left is what the caller actually said.</li>
+ </ol></div>
+ <div class="trap"><b>Trap</b>Energy-based VAD (Chapter 1's RMS rule) isn't good enough for real audio: air conditioning, keyboards and hold music are loud. Use a learned VAD.</div>
+ <div class="recap"><h4>Recap</h4><ul><li>Whisper invents filler on silence and can loop.</li><li>VAD first; then no-speech and compression thresholds; no conditioning on bad text.</li><li>Treat hallucination as a safety issue in regulated domains.</li></ul></div>
+</div></section>
+
+<section class="band" id="p6"><div class="wrap">
+ <h2>6 · Evaluate it properly: word error rate</h2>
+ <p>ASR isn't scored like text generation (no BLEU, no LLM judge). It's scored with <b>WER</b>:</p>
+ <p style="text-align:center"><b>WER = (S + D + I) ÷ N</b></p>
+ <p>S = words substituted, D = words deleted, I = words inserted, N = words in the reference. The counts come from the cheapest alignment between reference and hypothesis: the same edit-distance table you may know from spell checkers, over words instead of letters.</p>
+ <div class="worked"><h4>Worked example: a 12-word banking sentence</h4>
+ <p>Reference: <i>please transfer <b>five</b> hundred dollars to <b>my</b> savings account today now ok</i> (12 words)<br>Hypothesis: <i>please transfer <b>fifty</b> hundred dollars to savings account today now ok <b>yes</b></i></p>
+ <ol>
+  <li>five → fifty: 1 substitution. "my" missing: 1 deletion. "yes" added: 1 insertion.</li>
+  <li>WER = (1 + 1 + 1) ÷ 12 = <b>0.25</b>.</li>
+  <li>Notice the substitution is the dangerous one: five hundred vs fifty hundred. WER treats every word the same, so also track errors on the words that matter (amounts, names, account numbers).</li>
+ </ol></div>
+ <div class="worked"><h4>Worked example: why normalise first</h4>
+ <ul>
+  <li>Reference "Thank you." vs hypothesis "thank you". Raw split: "Thank" ≠ "thank", "you." ≠ "you" → 2 substitutions → WER 1.0 (100%).</li>
+  <li>After lowercasing and removing punctuation: identical → WER 0.</li>
+  <li>Report <b>normalised</b> WER, and use the same normaliser for every model you compare. Hugging Face's evaluate/jiwer and Whisper's English text normaliser exist for this.</li>
+ </ul></div>
+ <div class="worked"><h4>Worked example: WER above 100%</h4>
+ <p>Reference "hi" (1 word); hypothesis "oh hi there friend": 3 insertions ÷ 1 = <b>3.0</b>. Insertions are unbounded, which is how hallucinations show up in WER.</p></div>
+ <div class="prod"><b>Production lens</b>Compute corpus WER (total errors ÷ total reference words), not the average of sentence WERs, or a 2-word sentence counts as much as a 50-word one. Break WER down by accent, gender, age and audio channel (phone vs headset); a model can average 8% and hit 25% for one group. Chapter 12 of the Agentic AI course (eval sets, confidence intervals) applies directly.</div>
+ <div class="recap"><h4>Recap</h4><ul><li>WER = (S + D + I) ÷ N from a minimum edit alignment.</li><li>Normalise case and punctuation first; report corpus WER.</li><li>Watch the words that carry meaning, and slice by user group.</li></ul></div>
+</div></section>
+
+<section class="band alt" id="p7"><div class="wrap">
+ <h2>7 · Long audio: chunking with stride, and timestamps</h2>
+ <p>Whisper only ever sees 30 seconds (it was trained that way). Longer audio must be split, and naive splitting cuts words in half at the seams. The Hugging Face pipeline handles it:</p>
+ <ul>
+  <li><code>chunk_length_s=30</code>: 30-second windows, Whisper's native size.</li>
+  <li><code>stride_length_s=5</code>: neighbouring windows overlap by 5 s on each side, so a word on a seam is seen whole by one of them. The overlaps are then de-duplicated.</li>
+  <li><code>return_timestamps=True</code>: per-segment start and end times.</li>
+ </ul>
+ <div class="worked"><h4>Worked example: a 70-second voicemail</h4>
+ <ol>
+  <li>Step between window starts = 30 − 2 × 5 = 20 s. Windows: 0–30, 20–50, 40–70.</li>
+  <li>Trusted ("keep") ranges: window 1 keeps 0–25 (drops its last 5 s), window 2 keeps 25–45 (drops 5 s at each edge), window 3 keeps 45–70.</li>
+  <li>The word "refund" is spoken at 29.6–30.4 s. Window 1 hears only half of it (it ends at 30.0). Window 2 hears it whole, and its midpoint 30.0 is inside window 2's keep range, so window 2's version wins.</li>
+  <li>A 5-minute podcast: windows start at 0, 20, … 280: <b>15 windows</b>, about 1.5× the audio you'd transcribe without overlap. That's the price of not cutting words.</li>
+ </ol></div>
+ <div class="trap"><b>Trap</b>Timestamps come back <i>relative to each chunk</i>. Forget to add the chunk's start offset and every subtitle after the first 30 seconds is wrong. When you chunk files yourself (for the 25 MB API limit, split on silence), keep the offsets.</div>
+ <div class="recap"><h4>Recap</h4><ul><li>30 s windows with 5 s stride on each side; step = 20 s.</li><li>Trust the middle of each window; seams are covered by the neighbour.</li><li>Add each chunk's offset to its timestamps.</li></ul></div>
+</div></section>
+
+<section class="band" id="p8"><div class="wrap">
+ <h2>8 · Who spoke, which language, and what sound</h2>
+ <h3>Diarization: who spoke when?</h3>
+ <p>Whisper transcribes <i>what</i> was said, not <i>who</i> said it. For meetings and calls, add a diarization model; <b>pyannote.audio</b> is the open standard. It returns speaker turns like <code>SPEAKER_00 0.0–4.2 s, SPEAKER_01 4.2–9.8 s</code>. You then give each Whisper segment the speaker whose turn overlaps it most (the same overlap arithmetic as Exercise b5).</p>
+ <h3>Translation</h3>
+ <p>English-only checkpoints such as <code>base.en</code> can't translate. Use a <b>multilingual</b> checkpoint with <code>task="translate"</code>: speech in any of Whisper's languages becomes English text. The notebook pulls an Italian clip from Google's <b>FLEURS</b> dataset and caches it to disk on first success, so the live demo is deterministic and works offline afterwards: a good habit for any demo that depends on a download.</p>
+ <h3>CLAP: searching audio with text</h3>
+ <p>Whisper turns speech into words. <b>CLAP</b> (Contrastive Language–Audio Pretraining, the audio cousin of CLIP) maps <i>any</i> sound and any text into the <b>same</b> vector space. A dog barking and the text "a dog barking" point in nearly the same direction (cosine similarity near 1).</p>
+ <div class="worked"><h4>Worked example: zero-shot sound tagging</h4>
+ <ol>
+  <li>Embed a 5-second clip with CLAP: a 512-number unit vector a.</li>
+  <li>Embed the candidate labels "a dog barking", "rain", "a siren", "glass breaking": four unit vectors.</li>
+  <li>Cosine = dot product for unit vectors. Scores 0.31, 0.08, 0.12, 0.05 → "a dog barking", without training a classifier. In code: <code>pipeline("zero-shot-audio-classification", model="laion/clap-htsat-unfused")</code>.</li>
+  <li>Store clip vectors in FAISS and you have text-to-audio search. Measure it with Recall@k on a labelled set such as ESC-50.</li>
+ </ol></div>
+ <div class="prod"><b>Production lens</b>A typical call-analytics pipeline: VAD → Whisper with timestamps → pyannote diarization → merge by overlap → PII redaction (Agentic AI Chapter 11) → summarise with an LLM. Every arrow is a place where time offsets or sample rates can go wrong, so log both at each stage.</div>
+ <div class="recap"><h4>Recap</h4><ul><li>Diarization (pyannote) adds speakers; merge by time overlap.</li><li>Translate = multilingual checkpoint + task translate → English.</li><li>CLAP = shared audio–text space for search and zero-shot tags.</li></ul></div>
+</div></section>
+
+<section class="band alt" id="vids"><div class="wrap">
+ <h2>Videos and reading</h2>
+ <ul class="vids">
+  <li><a href="https://openai.com/index/whisper/">OpenAI · Introducing Whisper</a> and the paper <a href="https://arxiv.org/abs/2212.04356">Robust Speech Recognition via Large-Scale Weak Supervision</a> (Radford et al., 2022).</li>
+  <li><a href="https://huggingface.co/learn/audio-course/chapter3/introduction">Hugging Face Audio course · Unit 3, Transformer architectures for audio</a> and Unit 5 on ASR (free).</li>
+  <li><a href="https://github.com/snakers4/silero-vad">Silero VAD</a> and <a href="https://github.com/pyannote/pyannote-audio">pyannote.audio</a> on GitHub.</li>
+  <li><a href="https://arxiv.org/abs/2402.08021">Careless Whisper: Speech-to-Text Hallucination Harms</a> (Koenecke et al., 2024).</li>
+  <li><a href="https://huggingface.co/laion/clap-htsat-unfused">LAION CLAP model card</a> for audio–text retrieval.</li>
+ </ul>
+</div></section>
+
+<section class="band" id="quiz"><div class="wrap quiz">
+ <h2>Quick check</h2>
+ <details><summary>1. You shorten the window from 25 ms to 5 ms. What's the trade?</summary><div>Better time resolution, worse frequency resolution (bins go from 40 Hz to 200 Hz at 16 kHz).</div></details>
+ <details><summary>2. How many log-mel columns does Whisper see for 30 seconds?</summary><div>3,000: 100 per second with a 10 ms hop.</div></details>
+ <details><summary>3. What's the most effective way to stop "Thank you for watching" appearing in silent parts?</summary><div>Run a VAD gate and only transcribe segments with speech.</div></details>
+ <details><summary>4. 20 reference words; 1 substitution, 2 deletions, 1 insertion. WER?</summary><div>(1 + 2 + 1) ÷ 20 = 0.20.</div></details>
+ <details><summary>5. Why add stride_length_s=5 when you already chunk at 30 s?</summary><div>So words on a seam appear whole in a neighbouring chunk; the overlap is de-duplicated.</div></details>
+ <details><summary>6. Transcribe vs translate: what changes inside Whisper?</summary><div>Only the task token in the decoder's prefix. Same weights.</div></details>
+ <details><summary>7. Your transcript has the right words but no names for who said them. What do you add?</summary><div>A diarization model such as pyannote, then assign each segment to the speaker turn it overlaps most.</div></details>
+</div></section>
+
+<section class="band alt" id="lab"><div class="wrap">
+ <h2>Lab: STFT shapes, a mel filterbank, WER, chunk stitching and a hallucination gate</h2>
+ {{EX:b1}}
+ {{EX:b2}}
+ {{EX:b3}}
+ {{EX:b4}}
+ {{EX:b5}}
+ <h3>Homework (free Colab is enough)</h3>
+ <ol>
+  <li>Transcribe a 2-minute clip of yourself with <code>openai/whisper-base.en</code> and <code>openai/whisper-large-v3-turbo</code> via the Hugging Face pipeline. Write a reference by hand and compare normalised WER and wall time.</li>
+  <li>Prepend 5 seconds of silence and transcribe again with and without Silero VAD. Did a "Thank you." appear?</li>
+  <li>Compare your Exercise b2 filterbank against <code>librosa.filters.mel(sr=16000, n_fft=400, n_mels=80, htk=True)</code> (librosa's default normalisation differs; that's a fun bug to find).</li>
+ </ol>
+ <div class="foot">git commit -m "media ch02: STFT shapes, mel filterbank and log-mel, WER aligner with normalisation, 30 s chunk plan and stitching, VAD + compression-ratio hallucination gate"</div>
+ {{FOOTNAV}}
+</div></section>

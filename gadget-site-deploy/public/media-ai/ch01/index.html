@@ -1,0 +1,983 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Beyond text · 1 · Audio is numbers: sampling, frequencies and bits</title>
+<meta name="claude:search" content="Chapter 1 of a beginner course on audio, video and image generation for AI engineers: digital audio as arrays, sample rate, Nyquist and aliasing, FFT, fundamental frequency and formants, RMS and zero crossing rate, bit depth and quantization noise, stereo to mono, int16 to float and resampling. Aliasing explorer and NumPy exercises.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* VOICE patient teacher, workbook density; simple words, deep content
+   IDEA a lab notebook: every idea is a drawing you can poke, then code you can run
+   PICTURE one live mechanism per chapter (agent loop stepper, router, memory scorer, supervisor)
+   COLOUR white ground, black ink, safety-yellow "you are here" accents, same as Python for AI
+   TYPE Hanken Grotesk + JetBrains Mono
+   LAYOUT nav strip, hero with the live picture, sticky section links, alternating bands */
+
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#1a1a19);--ink:light-dark(#141414,#ecebe6);--mut:light-dark(#5b5b57,#a9a8a1);--pl:light-dark(#d8d8d4,#2c2c2a);--pl2:light-dark(#efefec,#232321);--y:#ffe600;--yi:#141414;--ok:light-dark(#1e7a3c,#6ad08a);--bad:light-dark(#b3261e,#ff8a80);--line:light-dark(#c9c9c4,#3a3a37);--blue:light-dark(#1d4ed8,#8ab4ff)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Hanken Grotesk",system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(28px,4vw,56px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1100px;margin:0 auto}
+.alt{background:var(--pl2)}
+h1{font-size:clamp(34px,5vw,50px);line-height:1.05;letter-spacing:-.02em;margin:.1em 0 .2em;font-weight:700;text-wrap:balance}
+h2{font-size:clamp(24px,3vw,30px);line-height:1.15;letter-spacing:-.01em;margin:0 0 .5em;font-weight:700}
+h3{font-size:19px;margin:1.4em 0 .3em}
+p{margin:.5em 0;max-width:75ch}
+.meta{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;color:var(--mut);font-size:15px}
+code,pre,.mono{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:14px}
+pre{overflow-x:auto;background:var(--pl2);border:1px solid var(--line);border-radius:6px;padding:14px;line-height:1.5;margin:10px 0}
+.alt pre{background:var(--bg)}
+:not(pre)>code{background:var(--pl);padding:1px 5px;border-radius:3px;font-size:.9em;overflow-wrap:anywhere}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(320px,100%),1fr));gap:18px 36px}
+.jb{border-left:4px solid var(--y);background:var(--pl2);padding:10px 14px;margin:12px 0;border-radius:0 6px 6px 0}
+.alt .jb{background:var(--bg)}
+.trap{border-left:4px solid var(--bad);background:var(--pl2);padding:10px 14px;margin:12px 0;border-radius:0 6px 6px 0}
+.alt .trap{background:var(--bg)}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:700}
+td code{white-space:nowrap}
+a{color:inherit;text-decoration-thickness:1px;text-underline-offset:3px}
+ol,ul{padding-left:1.3em}li{margin:.3em 0}
+details{border:1px solid var(--line);border-radius:6px;padding:10px 14px;margin:8px 0;background:var(--bg)}
+summary{cursor:pointer;font-weight:500}
+.why{color:var(--mut);font-size:15px}
+.links{display:flex;flex-wrap:wrap;gap:10px;margin:14px 0}
+.links a{display:inline-block;padding:8px 14px;border:1px solid var(--ink);border-radius:6px;text-decoration:none;font-weight:500;min-height:44px;line-height:26px}
+.tocwrap{background:var(--bg);border-bottom:1px solid var(--line)}
+.toc{display:flex;gap:8px;overflow-x:auto;padding:8px max(5vw,16px)}.toc a{flex:none;padding:6px 12px;border:1px solid var(--line);border-radius:16px;text-decoration:none;font-size:14px}
+@media(min-width:900px){.tocwrap{position:sticky;top:0;z-index:5}}
+.tag{display:inline-block;font-size:12px;font-weight:700;padding:2px 8px;border-radius:10px;margin-left:6px;vertical-align:middle}
+.core{background:#141414;color:#ffe600}.stretch{background:#ffe600;color:#141414}.boss{background:#b3261e;color:#fff}
+:root[data-theme=dark] .core,.x{outline:1px solid #555}
+.lab{border:2px solid var(--ink);border-radius:8px;padding:14px 16px;margin:18px 0;background:var(--bg)}
+.lab h4{margin:0 0 6px;font-size:17px}
+.lab .mins{color:var(--mut);font-size:14px;font-weight:400}
+.ed{width:100%;min-height:220px;font:14px/1.5 "JetBrains Mono",monospace;padding:12px;border:1px solid var(--line);border-radius:6px;background:var(--pl2);color:var(--ink);tab-size:4;resize:vertical;white-space:pre;overflow:auto}
+.btns{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
+.btn{font:500 15px "Hanken Grotesk",sans-serif;padding:8px 14px;border:1px solid var(--ink);border-radius:6px;background:var(--bg);color:var(--ink);cursor:pointer;min-height:44px}
+.btn.pri{background:var(--ink);color:var(--bg)}
+.btn:focus-visible,.ed:focus-visible,a:focus-visible{outline:3px solid var(--y);outline-offset:2px}
+.out{margin:6px 0 0;min-height:0;white-space:pre-wrap;display:none}
+.out.show{display:block}.out.ok{border-color:var(--ok)}.out.err{border-color:var(--bad)}
+.fig{position:relative;border:1px solid var(--line);border-radius:8px;background:var(--bg);margin:14px 0;overflow:hidden}
+.alt .fig{background:var(--bg)}
+.fig svg{display:block;width:100%;height:auto}
+.fig svg text{font-family:"Hanken Grotesk",system-ui,sans-serif;fill:var(--ink)}
+.fig svg .mono{font-family:"JetBrains Mono",monospace}
+.cap{padding:8px 14px;border-top:1px solid var(--line);font-size:15px;color:var(--mut)}
+.stepper{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);gap:0}
+@media(max-width:700px){.stepper{grid-template-columns:1fr}}
+.codecol{padding:14px;border-right:1px solid var(--line);font:14px/1.9 "JetBrains Mono",monospace}
+.codecol div{padding:0 8px;border-radius:4px}
+.codecol div.now{background:var(--y);color:var(--yi)}
+.codecol div.done{color:var(--mut)}
+.ruler{display:flex;flex-wrap:wrap;gap:4px;margin:10px 0}
+.cell{width:44px;text-align:center;border:1px solid var(--line);border-radius:6px;padding:4px 0;font:14px "JetBrains Mono",monospace}
+.cell b{display:block;font-size:20px;line-height:1.4}
+.cell small{display:block;color:var(--mut);font-size:12px}
+.cell.on{background:var(--y);color:var(--yi);border-color:var(--yi)}
+.cell.on small{color:var(--yi)}
+.ctl{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin:10px 0}
+label{font-weight:500;display:block;margin-bottom:4px;font-size:15px}
+input[type=text]{width:100%;font:16px "JetBrains Mono",monospace;padding:10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink)}
+input[type=range]{width:100%;accent-color:var(--ink);height:28px}
+.res{font:18px "JetBrains Mono",monospace;padding:10px 14px;background:var(--ink);color:var(--bg);border-radius:6px;overflow-wrap:anywhere}
+.pace{display:grid;gap:6px;margin:14px 0}
+.pace div{display:grid;grid-template-columns:minmax(0,13em) minmax(0,1fr) 5.5em;gap:10px;align-items:center;font-size:15px}
+.pace i{display:block;height:14px;background:var(--ink);border-radius:3px}
+.pace i.s{background:var(--y);border:1px solid var(--yi)}
+.pace span:last-child{text-align:right;white-space:nowrap;color:var(--mut)}
+@media(max-width:600px){.pace div{grid-template-columns:minmax(0,1fr) 4.5em}.pace div i{grid-column:1/-1;grid-row:2}table{font-size:13px}th,td{padding:6px 4px}}
+.cmp{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.cmp pre{margin:0}
+.cmp h5{margin:0 0 4px;font-size:14px;color:var(--mut)}
+@media(max-width:600px){.cmp{grid-template-columns:1fr}}
+.c1{color:#c2410c}.c2{color:var(--blue)}.c3{color:#15803d}.c4{color:#9333ea}
+:root[data-theme=dark] .c1{color:#fb923c}:root[data-theme=dark] .c3{color:#4ade80}:root[data-theme=dark] .c4{color:#c084fc}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .c1{color:#fb923c}:root:not([data-theme=light]) .c3{color:#4ade80}:root:not([data-theme=light]) .c4{color:#c084fc}}
+.anat{font:clamp(15px,2.6vw,22px)/1.6 "JetBrains Mono",monospace;padding:16px;overflow-x:auto;white-space:nowrap}
+.pipe{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:10px 0}
+.stage{border:1px solid var(--line);border-radius:8px;padding:10px;min-height:96px;background:var(--pl2)}
+.stage b{display:block;font-size:14px}
+.stage .slot{font:13px "JetBrains Mono",monospace;margin-top:8px;min-height:22px;padding:2px 6px;border-radius:4px;transition:background .2s}
+.stage .slot.hot{background:var(--y);color:var(--yi)}
+.memrow{display:grid;grid-template-columns:8em minmax(0,1fr) 6em;gap:10px;align-items:center;font-size:15px;margin:4px 0}
+.memrow i{display:block;height:16px;border-radius:3px;background:var(--ink);transition:width .3s}
+.memrow span:last-child{text-align:right;white-space:nowrap}
+@media(max-width:600px){.pipe{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+.foot{font-family:"JetBrains Mono",monospace;font-size:15px;background:var(--ink);color:var(--bg);padding:12px 14px;border-radius:6px;overflow-wrap:anywhere}
+.status{font-size:14px;color:var(--mut);margin-left:4px;align-self:center}
+select.sel{width:100%;font:16px "Hanken Grotesk",sans-serif;padding:10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);min-height:44px}
+.gantt{display:grid;gap:6px;margin:12px 0}
+.grow{display:grid;grid-template-columns:4.5em minmax(0,1fr);gap:8px;align-items:center;font:13px "JetBrains Mono",monospace}
+.gtrack{position:relative;height:22px;background:var(--pl2);border-radius:4px}
+.gbar{position:absolute;top:2px;bottom:2px;background:var(--ink);border-radius:3px;transition:left .4s,width .4s}
+.gbar.q{background:transparent;border:1px dashed var(--mut)}
+.nums{display:grid;grid-template-columns:repeat(auto-fit,minmax(10em,1fr));gap:10px}
+.nums div{border:1px solid var(--line);border-radius:6px;padding:8px 12px}
+.nums b{display:block;font-size:clamp(22px,3vw,30px);line-height:1.1;white-space:nowrap}
+.nums span{color:var(--mut);font-size:14px}
+
+.bcrow{display:flex;flex-wrap:wrap;gap:18px;align-items:center;margin:14px 0}
+.bgrid{display:grid;gap:3px}
+.bgrid i{width:26px;height:26px;border-radius:4px;background:var(--ink);display:block}
+.bgrid i.v{background:transparent;border:2px dashed var(--mut)}
+.bgrid i.r{background:var(--y);border:1px solid var(--yi)}
+.bop{font:700 22px "JetBrains Mono",monospace}
+.blab{font:13px "JetBrains Mono",monospace;color:var(--mut);text-align:center;margin-top:4px}
+.axisdemo{padding:14px;display:flex;flex-wrap:wrap;gap:24px;align-items:center;font:15px "JetBrains Mono",monospace}
+.axisdemo table{width:auto;border-collapse:separate;border-spacing:4px}
+.axisdemo td{border:1px solid var(--line);border-radius:4px;text-align:center;min-width:36px;padding:6px}
+.axisdemo td.hl{background:var(--y);color:var(--yi)}
+.bars{display:grid;gap:5px;margin-top:12px}
+.bar{display:grid;grid-template-columns:7em minmax(0,1fr) 4.5em;gap:8px;align-items:center;font-size:15px}
+.bar i{display:block;height:18px;background:var(--ink);border-radius:3px;transition:width .2s}
+.bar.off i{background:var(--pl)}.bar.off{color:var(--mut)}
+.bar span:last-child{text-align:right;font-family:"JetBrains Mono",monospace;font-size:13px}
+.attgrid{display:grid;grid-template-columns:5.5em repeat(6,minmax(0,1fr));gap:3px;font-size:13px;max-width:560px}
+.attgrid div{aspect-ratio:1/1;border-radius:3px;display:flex;align-items:center;justify-content:center;font:11px "JetBrains Mono",monospace}
+.attgrid .lab2{aspect-ratio:auto;justify-content:flex-start;font:13px "Hanken Grotesk",sans-serif}
+.attgrid .top{aspect-ratio:auto;font:12px "Hanken Grotesk",sans-serif;overflow:hidden}
+
+.sac{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1.3fr) minmax(0,1fr);gap:12px;margin-top:12px}
+@media(max-width:700px){.sac{grid-template-columns:1fr}}
+.sac h5{margin:0 0 6px;font-size:14px;color:var(--mut)}
+.sac .col{border:1px solid var(--line);border-radius:8px;padding:8px;min-height:120px;background:var(--bg)}
+.rowc{display:grid;grid-template-columns:3em 1fr 4.5em;gap:6px;font:13px "JetBrains Mono",monospace;padding:3px 6px;border-radius:4px;margin:2px 0;transition:opacity .3s}
+.rowc span:last-child{text-align:right}
+.k-luna{background:color-mix(in srgb,var(--y) 70%,transparent)}.k-pro{background:color-mix(in srgb,var(--blue) 25%,transparent)}.k-mini{background:color-mix(in srgb,var(--ok) 25%,transparent)}
+.grp{border:1px dashed var(--line);border-radius:6px;padding:4px;margin:6px 0}
+.dim{opacity:.25}
+.jt table{font:13px "JetBrains Mono",monospace}.jt td,.jt th{padding:4px 8px}
+.jt tr.keep td{background:color-mix(in srgb,var(--y) 55%,transparent)}
+.jt td.na{color:var(--mut)}
+
+.fig svg .pb{fill:var(--ink);opacity:.75}
+.fig svg .mb{fill:var(--y);stroke:var(--yi);stroke-width:.5}
+.fig svg .pick{stroke:var(--bad);stroke-width:2}
+.fig svg .mu,.fig svg .truth{stroke:var(--bad);stroke-width:2}
+.fig svg .grid{stroke:var(--line);stroke-width:1}
+.fig svg .ciOk{stroke:var(--ink);stroke-width:2.2}.fig svg .ciBad{stroke:var(--bad);stroke-width:3}
+.fig svg .dotOk{fill:var(--ink)}.fig svg .dotBad{fill:var(--bad)}
+.rd{font-size:15px;padding:10px 14px;border-top:1px solid var(--line)}
+.bygrid{display:grid;grid-template-columns:repeat(40,1fr);gap:2px;padding:12px 14px}
+.bygrid i{display:block;aspect-ratio:1/1;border-radius:1px}
+.tp{background:var(--y);outline:1px solid var(--yi)}.fn{background:transparent;outline:2px solid var(--yi);outline-offset:-2px}
+.fp{background:var(--bad)}.tn{background:var(--pl)}
+:root[data-theme=dark] .fn{outline-color:var(--y)}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .fn{outline-color:var(--y)}}
+.kf{display:inline-block;width:12px;height:12px;vertical-align:-1px;border-radius:2px}
+.chips{display:flex;flex-wrap:wrap;gap:4px;padding:12px 14px 0}
+.chip{font:13px "JetBrains Mono",monospace;padding:3px 7px;border-radius:12px;border:1px solid var(--line)}
+.chip.A{background:var(--pl2)}.chip.B{background:var(--y);color:var(--yi);border-color:var(--yi)}
+.figs img{display:block;max-width:100%;height:auto;margin:8px 0;border:1px solid var(--line);border-radius:6px;background:#fff}
+.anat2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0}
+@media(max-width:700px){.anat2{grid-template-columns:1fr}}
+
+.fig svg .lvl{fill:none;stroke:var(--line);stroke-width:1.2}
+.fig svg .minpt{fill:var(--ok)}
+.fig svg .gdpath{fill:none;stroke:var(--bad);stroke-width:2}
+.fig svg .ball{fill:var(--y);stroke:var(--yi);stroke-width:2}
+.fig svg .startpt{fill:var(--ink)}
+.fig svg .grid0{stroke:var(--pl);stroke-width:1}
+.fig svg .tgrid{stroke:var(--blue);stroke-width:1;opacity:.45}
+.fig svg .usq{fill:color-mix(in srgb,var(--y) 60%,transparent);stroke:var(--yi);stroke-width:1}
+.fig svg .vu{stroke:#c2410c;stroke-width:3}.fig svg .vv{stroke:var(--blue);stroke-width:3}
+.fig svg .fu{fill:#c2410c}.fig svg .fv{fill:var(--blue)}
+.fig svg .hdl{fill:transparent;stroke:var(--mut);stroke-dasharray:3 3;cursor:grab;touch-action:none}
+.fig svg .proj{stroke:var(--ink);stroke-width:6;opacity:.5}.fig svg .projl{stroke:var(--mut);stroke-dasharray:4 4}
+.fig svg .curve{fill:none;stroke:var(--ink);stroke-width:2.5}
+.fig svg .tang{stroke:var(--ok);stroke-width:2.5}.fig svg .sec{stroke:var(--bad);stroke-width:2;stroke-dasharray:6 4}
+#gdSvg,#vecSvg{cursor:crosshair;touch-action:none}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0;align-items:start}
+@media(max-width:700px){.two{grid-template-columns:1fr}}
+.two .side{padding:14px;font-size:15px;border-left:1px solid var(--line)}
+@media(max-width:700px){.two .side{border-left:0;border-top:1px solid var(--line)}}
+.mut{color:var(--mut)}.cu{color:#c2410c;font-weight:700}.cv{color:var(--blue);font-weight:700}
+.pres{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.pres .btn{min-height:40px;padding:6px 10px}
+#cgSvg .nd rect{fill:var(--pl2);stroke:var(--ink);stroke-width:1.5}
+#cgSvg .nd.now rect{fill:var(--y);stroke:var(--yi)}
+#cgSvg .nd.now text{fill:var(--yi)}
+#cgSvg .gr{fill:var(--bad);font-weight:700}
+#cgSvg .hid{opacity:.12}
+#cgSvg .gr.hid{opacity:0}
+#cgSvg .edge{stroke:var(--mut);stroke-width:1.5;fill:none}
+.topnav{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between;padding:10px max(5vw,16px);border-bottom:1px solid var(--line);font-size:15px}
+.topnav a{text-decoration:none}.topnav a:hover{text-decoration:underline}
+.kid{border-left:4px solid var(--blue);background:var(--pl2);padding:10px 14px;margin:12px 0;border-radius:0 6px 6px 0}
+.net{border-left:4px solid #9333ea;background:var(--pl2);padding:10px 14px;margin:12px 0;border-radius:0 6px 6px 0}
+.prod{border-left:4px solid var(--ok);background:var(--pl2);padding:10px 14px;margin:12px 0;border-radius:0 6px 6px 0}
+.alt .kid,.alt .net,.alt .prod,.alt .recap,.alt .worked{background:var(--bg)}
+.kid>b:first-child,.net>b:first-child,.prod>b:first-child,.jb>b:first-child,.trap>b:first-child{display:block;font-size:14px;margin-bottom:2px}
+.worked{border:1px solid var(--line);border-radius:8px;padding:12px 16px;margin:14px 0;background:var(--pl2)}
+.worked h4{margin:0 0 6px;font-size:16px}
+.recap{border:2px solid var(--ink);border-radius:8px;padding:10px 16px;margin:20px 0 6px;background:var(--pl2)}
+.recap h4{margin:0 0 4px;font-size:15px}
+.recap ul{margin:4px 0}
+.src{font-size:14px;color:var(--mut);margin:6px 0 14px}
+.src b{color:var(--ink)}
+.vids li{margin:.5em 0}
+.quiz details summary{font-weight:500}
+.quiz details>div{padding-top:6px}
+.pillrow{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
+.pill{font:13px "JetBrains Mono",monospace;padding:4px 9px;border-radius:14px;border:1px solid var(--line);background:var(--bg)}
+.pill.on{background:var(--y);color:var(--yi);border-color:var(--yi)}
+.tok{display:inline-block;font:14px "JetBrains Mono",monospace;padding:2px 6px;margin:2px;border-radius:4px;border:1px solid var(--line);cursor:pointer;background:var(--bg)}
+.tok.sel{outline:3px solid var(--y)}
+.chunkview{font:14px/1.9 "JetBrains Mono",monospace;padding:12px 14px;white-space:pre-wrap;overflow-wrap:anywhere}
+.chunkview span{border-radius:3px;padding:1px 0}
+.k0{background:color-mix(in srgb,#2f6fde 25%,transparent)}.k1{background:color-mix(in srgb,#ffe600 55%,transparent)}.k2{background:color-mix(in srgb,#15803d 25%,transparent)}.k3{background:color-mix(in srgb,#c2410c 25%,transparent)}
+.ov{text-decoration:underline wavy var(--bad);text-underline-offset:4px}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(260px,100%),1fr));gap:12px;margin:14px 0}
+.cards>div{border:1px solid var(--line);border-radius:8px;padding:12px 14px;background:var(--bg)}
+.cards h5{margin:0 0 4px;font-size:15px}
+.cards p{font-size:15px;margin:.3em 0}
+textarea.box{width:100%;min-height:110px;font:15px/1.5 "JetBrains Mono",monospace;padding:10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink)}
+.meter{display:grid;grid-template-columns:minmax(0,11em) minmax(0,1fr) 4.5em;gap:8px;align-items:center;font-size:15px;margin:4px 0}
+.meter i{display:block;height:16px;background:var(--ink);border-radius:3px;transition:width .2s}
+.meter i.hot{background:var(--bad)}
+.meter span:last-child{text-align:right;font-family:"JetBrains Mono",monospace;font-size:13px}
+.chnav{display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between;margin-top:18px}
+.trace{font:14px/1.6 "JetBrains Mono",monospace;padding:12px 14px;max-height:360px;overflow:auto}
+.trace div{padding:3px 8px;border-radius:4px;margin:2px 0;border-left:4px solid var(--line);white-space:pre-wrap;overflow-wrap:anywhere}
+.trace .t-th{border-left-color:var(--blue)}.trace .t-act{border-left-color:#9333ea}.trace .t-obs{border-left-color:var(--ok)}.trace .t-ans{border-left-color:var(--ink);font-weight:700}.trace .t-err{border-left-color:var(--bad);color:var(--bad)}.trace .t-sys{border-left-color:var(--y)}
+.trace div.now{background:var(--y);color:var(--yi)}
+.kv{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;padding:10px 14px}
+.kv div{border:1px solid var(--line);border-radius:6px;padding:8px 10px;background:var(--pl2)}
+.kv b{display:block;font:700 20px "JetBrains Mono",monospace}
+.kv small{color:var(--mut);font-size:13px}
+.kv .bad b{color:var(--bad)}.kv .good b{color:var(--ok)}
+.flow{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:12px 14px}
+.flow span{font:13px "JetBrains Mono",monospace;padding:6px 10px;border:1px solid var(--line);border-radius:6px;background:var(--pl2)}
+.flow span.hot{background:var(--y);color:var(--yi);border-color:var(--yi)}
+.flow span.dead{opacity:.45;text-decoration:line-through}
+.flow i{font-style:normal;color:var(--mut)}
+.btnrow{display:flex;flex-wrap:wrap;gap:8px;padding:10px 14px}
+
+</style>
+</head>
+<body>
+<nav class="topnav"><a href="/media-ai/">Beyond text: audio, video and image generation · all chapters</a><span>Chapter 1 of 9 · <a href="/media-ai/ch02/">Ch 2 →</a></span></nav>
+<section class="band">
+ <div class="wrap">
+  <div class="meta"><span>Beyond text · Chapter 1 of 9</span><span>core path about 3 hours · everything about 5 hours</span><span>5 tested exercises</span></div>
+  <h1>Audio is numbers: sampling, frequencies and bits</h1>
+  <p>A model never hears sound. It reads a <b>tensor</b>: a long list of numbers. Almost every audio bug in production is a bug in how that list was made: the wrong sample rate, the wrong shape, the wrong range of values. This chapter builds just enough signal intuition to debug those bugs, with no calculus and no Fourier derivations. You will use the FFT as a tool, the way you use a hash function without proving it.</p>
+  <p class="src">Built from <b>Agentic AI 09 · Audio for GenAI engineers, from samples to a talking agent</b> (§1 audio is an array of numbers, §1A sound as a sum of frequencies, §1B sampling and the Nyquist limit, §1C a man's voice vs a woman's: pitch, formants, RMS and ZCR, §1D bit depth, §2 loading audio without footguns) and <b>Advanced Agents 13 · Speech modality primer</b> (§1 digital foundations, §2 anatomy of a speech signal). Extra material added: worked numbers for every rule, the fold-back formula, an FFT resampler you build yourself, and real systems (phone lines, CDs, Whisper).</p>
+  <div class="fig" aria-label="Sampling and aliasing explorer">
+   <div style="padding:14px 14px 0"><div class="ctl">
+    <div><label for="smF">Tone frequency: <span id="smFv"></span></label><input type="range" id="smF" min="100" max="7900" step="50" value="1000"></div>
+    <div><label for="smS">Sample rate</label><select id="smS" class="sel"><option value="2000">2 kHz</option><option value="4000">4 kHz</option><option value="8000" selected>8 kHz (phone)</option><option value="16000">16 kHz (speech AI)</option></select></div>
+    <div><label for="smB">Bit depth</label><select id="smB" class="sel"><option value="16" selected>16 (CD, WAV)</option><option value="8">8</option><option value="4">4</option><option value="3">3</option><option value="2">2</option></select></div>
+   </div></div>
+   <div id="smSvg" style="padding:6px 14px"></div>
+   <div class="kv" id="smOut"></div>
+   <div class="rd" id="smRead"></div>
+   <div class="cap">Four milliseconds of a pure tone. Blue = the real air-pressure wave. Black dots = the samples the microphone keeps. Red = the slower wave the same dots also fit (only when the tone is too fast for the sample rate). Slide the tone to 5,000 Hz at 8 kHz: you hear 3,000 Hz. Then drop the bit depth to 3.</div>
+  </div>
+ </div>
+</section>
+<div class="tocwrap"><nav class="toc" aria-label="Sections"><a href="#p1">1 · An array of numbers</a><a href="#p2">2 · A sum of frequencies</a><a href="#p3">3 · Nyquist and aliasing</a><a href="#p4">4 · Voices: pitch and formants</a><a href="#p5">5 · RMS and ZCR</a><a href="#p6">6 · Bit depth</a><a href="#p7">7 · Loading without footguns</a><a href="#vids">Videos</a><a href="#quiz">Quick check</a><a href="#lab">Lab</a></nav></div>
+
+<section class="band alt" id="p1"><div class="wrap">
+ <h2>1 · Audio is an array of numbers</h2>
+ <p>Sound is air pressure wobbling over time. A microphone turns that pressure into a voltage, and a converter <b>measures the voltage many times per second</b>. Each measurement is one number. Line them up and you have a 1-D array. That is all digital audio is.</p>
+ <div class="kid"><b>Like you're ten</b>Imagine a friend bouncing on a trampoline and you take a photo every half second, writing down how high they are in each photo: 0.2 m, 1.1 m, 1.8 m, 1.0 m... That list is "sampled bouncing". Take photos more often and the list follows the bounce more faithfully. Audio is the same, except you take 16,000 photos per second of the air.</div>
+ <p>Only two settings decide what the array means:</p>
+ <div class="scroll"><table class="stack"><thead><tr><th>Knob</th><th>Controls</th><th>Typical values</th><th>Who cares</th></tr></thead><tbody>
+  <tr><td><b>Sample rate</b> (sr, in Hz)</td><td>How often you measured: the time axis</td><td>8 kHz phone · <b>16 kHz speech AI</b> · 24 kHz TTS · 44.1 or 48 kHz music</td><td>Everyone. The number one bug.</td></tr>
+  <tr><td><b>Amplitude type</b> (dtype)</td><td>How each value is stored</td><td><code>float32</code> in [−1, 1] for models · <code>int16</code> in files</td><td>Loaders and normalisation</td></tr>
+ </tbody></table></div>
+ <div class="worked"><h4>Worked example: reading an array</h4>
+ <ol>
+  <li>A loader hands you a mono array of shape <code>(48000,)</code>. How long is it? You can't say yet. The length alone means nothing.</li>
+  <li>You're told it's 3 seconds. Sample rate = samples ÷ seconds = 48,000 ÷ 3 = <b>16,000 Hz</b>.</li>
+  <li>If someone tells the model it's 48 kHz instead, the model thinks the clip is 1 second long and every frequency is 3× higher. It doesn't crash. It returns garbage or text at the wrong speed.</li>
+ </ol></div>
+ <div class="trap"><b>Trap</b>A wrong sample rate never raises an error. Whisper wants 16 kHz, most TTS models emit 24 kHz, and audio-embedding models like CLAP want 48 kHz. Hand a model the wrong rate and it quietly fails. Burn this in now.</div>
+ <div class="jb"><b>Jargon buster</b><b>Hz</b> (hertz): "times per second". <b>Sample</b>: one measurement. <b>Sample rate</b>: samples per second. <b>Mono / stereo</b>: one channel or two. <b>dtype</b>: the number type, like int16 or float32.</div>
+ <div class="net"><b>.NET bridge</b>An audio buffer is a <code>float[]</code> plus a <code>WaveFormat</code> (sample rate, bits per sample, channels), exactly like NAudio's <code>WaveFormat</code> class. Lose the format and the bytes are meaningless, the same way a <code>byte[]</code> without its encoding isn't text.</div>
+ <div class="recap"><h4>Recap</h4><ul><li>Audio = a 1-D array of pressure measurements.</li><li>Sample rate and dtype decide what it means; the array never carries them.</li><li>A wrong sample rate fails silently.</li></ul></div>
+</div></section>
+
+<section class="band" id="p2"><div class="wrap">
+ <h2>2 · A sound is a sum of frequencies</h2>
+ <p>The single idea that makes everything later obvious: <b>any sound is many simple sine waves added together</b>, each with its own frequency and loudness. A flute note, a vowel, a chord, an orchestra: all one big sum of pure tones.</p>
+ <p>A <b>pure tone</b> is one frequency: <code>sin(2π·f·t)</code>. f is how many times per second it wobbles; you hear it as <b>pitch</b>. A440 (the orchestra tuning note) wobbles 440 times per second.</p>
+ <div class="worked"><h4>Worked example: building a sound from a recipe</h4>
+ <p>Recipe: 220 Hz at loudness 1.0, 440 Hz at 0.5, 3,000 Hz at 0.25. At t = 0.001 s:</p>
+ <ul>
+  <li>sin(2π × 220 × 0.001) = sin(1.382) = 0.982, times 1.0 = 0.982</li>
+  <li>sin(2π × 440 × 0.001) = sin(2.765) = 0.368, times 0.5 = 0.184</li>
+  <li>sin(2π × 3000 × 0.001) = sin(18.85) ≈ −0.000, times 0.25 ≈ 0.000</li>
+  <li>Sum: about 1.166. Do that 16,000 times per second and you have the sound.</li>
+ </ul></div>
+ <h3>The FFT reads the recipe back</h3>
+ <p>Going the other way, "given this messy wave, which tones were added?", is the job of the <b>Fast Fourier Transform</b>. You give it N samples and it gives back N/2 + 1 "bins". Bin k measures how much of the frequency <code>k × sr ÷ N</code> is in the signal.</p>
+ <div class="worked"><h4>Worked example: which bin is which frequency?</h4>
+ <ol>
+  <li>1 second at 16 kHz: N = 16,000. Bin spacing = sr ÷ N = 16,000 ÷ 16,000 = <b>1 Hz</b>. Bin 220 is 220 Hz.</li>
+  <li>25 ms at 16 kHz (one speech frame, Chapter 2): N = 400. Spacing = 16,000 ÷ 400 = <b>40 Hz</b>. 220 Hz falls between bin 5 (200 Hz) and bin 6 (240 Hz): short windows see frequencies blurrily.</li>
+  <li>The amplitude of a sine shows up as 2 × |X[k]| ÷ N. A sine of loudness 0.5 gives |X| = 0.5 × 16,000 ÷ 2 = 4,000 at its bin. You check this in Exercise a2.</li>
+ </ol></div>
+ <div class="kid"><b>Like you're ten</b>A smoothie has banana, strawberry and milk mixed so you can't see them. The FFT is a magic machine that pours the smoothie back into three glasses and tells you how much of each went in.</div>
+ <div class="prod"><b>Real use</b>Shazam's original algorithm (Avery Wang, 2003) took FFTs of short windows, kept only the strongest peaks, and hashed pairs of peaks with their time gap. A few seconds of a song in a noisy bar is enough to match it, because loud peaks survive noise. Same idea as Exercise a2's <code>top_freqs</code>.</div>
+ <div class="recap"><h4>Recap</h4><ul><li>Every sound = a sum of sines with different frequencies and loudness.</li><li>FFT bin k = k × sr ÷ N Hz; more samples = finer frequency detail.</li><li>Use the FFT as a tool, like a hash function.</li></ul></div>
+</div></section>
+
+<section class="band alt" id="p3"><div class="wrap">
+ <h2>3 · Sampling and the Nyquist limit</h2>
+ <p>How fast must you sample? One rule governs everything: <b>at least two samples per cycle of the highest frequency you want to keep</b>. So a sample rate sr can only capture frequencies up to <b>sr ÷ 2</b>, the <b>Nyquist limit</b>.</p>
+ <div class="scroll"><table class="stack"><thead><tr><th>Sample rate</th><th>Nyquist limit</th><th>Where you meet it</th></tr></thead><tbody>
+  <tr><td>8 kHz</td><td>4 kHz</td><td>Classic phone lines (G.711). Why phone voices sound muffled and "s" and "f" blur together.</td></tr>
+  <tr><td>16 kHz</td><td>8 kHz</td><td>Whisper and most speech models. Speech intelligibility lives below 8 kHz.</td></tr>
+  <tr><td>24 kHz</td><td>12 kHz</td><td>Most TTS output: more sparkle than 16 kHz.</td></tr>
+  <tr><td>44.1 kHz</td><td>22.05 kHz</td><td>CDs. Human hearing tops out near 20 kHz, so 44.1 leaves a little room for the filter.</td></tr>
+ </tbody></table></div>
+ <h3>Aliasing: the tone that was never played</h3>
+ <p>With fewer than two samples per cycle, the dots also fit a <b>slower</b> wave. The fast tone is recorded as a slow one. That false tone is <b>aliasing</b>, and once it's in the samples, nothing can remove it.</p>
+ <div class="worked"><h4>Worked example: a 5 kHz tone sampled at 8 kHz</h4>
+ <ol>
+  <li>Nyquist = 8,000 ÷ 2 = 4,000 Hz. 5,000 is above it: trouble.</li>
+  <li>Fold: 5,000 mod 8,000 = 5,000. That's above 4,000, so the heard frequency is 8,000 − 5,000 = <b>3,000 Hz</b>.</li>
+  <li>Another: 9,000 Hz at 8 kHz. 9,000 mod 8,000 = 1,000, which is below 4,000, so you hear <b>1,000 Hz</b>.</li>
+  <li>Picture the hero chart: set 5,000 Hz at 8 kHz. Each black dot sits exactly on the red 3 kHz wave too.</li>
+ </ol></div>
+ <div class="kid"><b>Like you're ten</b>In films, car wheels sometimes seem to spin slowly backwards. The camera takes 24 pictures a second, and the wheel turns almost a full spoke between pictures, so each picture looks like it moved a little backwards. That's aliasing with your eyes.</div>
+ <div class="prod"><b>Production lens</b>That's why every proper resampler applies a <b>low-pass filter</b> (an anti-alias filter) before throwing samples away. <code>librosa.resample</code>, <code>torchaudio.functional.resample</code> and ffmpeg all do. <code>wav[::3]</code> doesn't, and produces a metallic buzz. You build a filtering resampler in Exercise a5.</div>
+ <div class="recap"><h4>Recap</h4><ul><li>Max frequency kept = sr ÷ 2.</li><li>Above it, f folds to |sr − (f mod sr)| or f mod sr.</li><li>Filter before downsampling; never slice.</li></ul></div>
+</div></section>
+
+<section class="band" id="p4"><div class="wrap">
+ <h2>4 · A man's voice vs a woman's: pitch and formants</h2>
+ <p>Speech is "sum of frequencies" applied to a human. The <b>source–filter model</b> splits it into two parts:</p>
+ <ul>
+  <li><b>Source = pitch.</b> The vocal folds open and close at the <b>fundamental frequency, F0</b>. Typical men ≈ 90–150 Hz, women ≈ 170–250 Hz. F0 and its multiples (harmonics: 2×F0, 3×F0, …) are the frequencies present.</li>
+  <li><b>Filter = vowel.</b> The shape of the mouth and throat boosts certain bands called <b>formants</b>. They decide <i>which vowel</i> you hear, roughly the same whoever speaks.</li>
+ </ul>
+ <div class="worked"><h4>Worked example: the same "ah" from two speakers</h4>
+ <ol>
+  <li>A man at F0 = 120 Hz: harmonics at 120, 240, 360, 480 … Hz.</li>
+  <li>A woman at F0 = 210 Hz: harmonics at 210, 420, 630, 840 … Hz. Her voice literally repeats almost twice as often.</li>
+  <li>Both say "ah", so the mouth boosts roughly the same regions (first formant near 700–800 Hz, second near 1,100–1,300 Hz). The harmonics that land in those regions get louder.</li>
+  <li>Raise only F0 and leave the mouth alone: pitch goes up, the vowel stays "ah". Change the mouth and keep F0: same pitch, different vowel.</li>
+ </ol></div>
+ <h3>Voiced vs unvoiced</h3>
+ <p><b>Voiced</b> sounds (vowels, m, n, l) are periodic: they have an F0 and clear harmonics. <b>Unvoiced</b> sounds (s, f, sh, t) are turbulent air: noise spread across many frequencies, no pitch. In the source–filter view, the source switches from pulses to noise while the same vocal tract shapes it.</p>
+ <p>The notebook low-pass filters both voices: keep everything below about 1 kHz and they turn into muffled "telephone voices", still recognisable, because pitch and the first formant survive. You do this with an FFT in Exercise a2.</p>
+ <div class="prod"><b>Production lens</b>Pitch is where voice cloning, speaker identification and emotion detection get their signal, and why a speech model trained mostly on deep voices can perform worse on high voices and children. Check your eval set covers the F0 range of your real users (Chapter 2's WER broken down by group).</div>
+ <div class="recap"><h4>Recap</h4><ul><li>F0 (source) = pitch; formants (filter) = vowel.</li><li>Men ≈ 90–150 Hz, women ≈ 170–250 Hz.</li><li>Voiced = periodic; unvoiced = noise.</li></ul></div>
+</div></section>
+
+<section class="band alt" id="p5"><div class="wrap">
+ <h2>5 · Two cheap features: RMS and zero-crossing rate</h2>
+ <p>Cut the audio into short <b>frames</b> (25 ms, moved along 10 ms at a time) and compute two numbers per frame.</p>
+ <h3>RMS: how loud is this piece?</h3>
+ <p>Root Mean Square: square every sample, take the mean, take the square root. High RMS = loud; low RMS = silence or background.</p>
+ <div class="worked"><h4>Worked example: RMS of four samples</h4>
+ <p>Frame [0.3, −0.4, 0.5, −0.2]. Squares: 0.09, 0.16, 0.25, 0.04. Mean = 0.54 ÷ 4 = 0.135. √0.135 = <b>0.367</b>. A silent frame like [0.001, −0.002, 0.001, 0.000] gives about 0.0012.</p></div>
+ <h3>ZCR: how often does the wave cross zero?</h3>
+ <p>Count adjacent pairs whose signs differ, divide by the number of pairs. Smooth periodic sounds cross rarely; hiss crosses constantly.</p>
+ <div class="worked"><h4>Worked example: ZCR for a vowel vs an "s"</h4>
+ <ol>
+  <li>A 150 Hz vowel crosses zero twice per cycle: 300 crossings per second. At 16 kHz that's 300 ÷ 16,000 ≈ <b>0.02</b> of sample pairs.</li>
+  <li>White noise flips sign about half the time: ZCR ≈ <b>0.5</b>.</li>
+  <li>Rule of thumb: loud + low ZCR = voiced; loud + high ZCR = unvoiced; quiet = silence. You build this labeller in Exercise a4.</li>
+ </ol></div>
+ <div class="trap"><b>Trap</b>RMS + ZCR is a teaching heuristic. Real voice activity detection uses learned models such as Silero VAD (Chapter 2), because a fan, a keyboard or music can be loud and smooth too. Don't ship this one.</div>
+ <div class="recap"><h4>Recap</h4><ul><li>RMS = loudness per frame; ZCR = noisiness per frame.</li><li>25 ms frames with a 10 ms hop are the speech default.</li><li>Use learned VAD in production.</li></ul></div>
+</div></section>
+
+<section class="band" id="p6"><div class="wrap">
+ <h2>6 · The other axis: bit depth and quantization</h2>
+ <p>Sample rate is resolution along <b>time</b>. <b>Bit depth</b> is resolution along <b>amplitude</b>: how precisely each measurement is stored. With B bits there are only 2<sup>B</sup> allowed levels, so every sample is rounded to the nearest one. The rounding error sounds like hiss: <b>quantization noise</b>.</p>
+ <div class="worked"><h4>Worked example: the 6 dB per bit rule</h4>
+ <ol>
+  <li>Signal-to-noise ratio in decibels: SNR = 10 × log10(signal power ÷ noise power).</li>
+  <li>Each extra bit doubles the number of levels, which halves the rounding step. Noise power goes with the step squared, so it drops by 4×.</li>
+  <li>10 × log10(4) = <b>6.02 dB</b> better per bit. For a full-scale sine the formula is SNR ≈ 6.02 × B + 1.76 dB.</li>
+  <li>16-bit (CD): 6.02 × 16 + 1.76 ≈ <b>98 dB</b>. Effectively silent noise.</li>
+  <li>16 → 12 bits: lose 4 × 6 ≈ <b>24 dB</b>. Sample rate is untouched.</li>
+ </ol></div>
+ <div class="worked"><h4>Worked example: file size</h4>
+ <p>One minute of mono 16 kHz, 16-bit: 16,000 samples × 2 bytes × 60 = 1,920,000 bytes ≈ <b>1.9 MB</b>. The same as float32: 3.8 MB. That's why files ship as int16 and models get float32: half the bytes on disk, same quality for speech.</p></div>
+ <div class="kid"><b>Like you're ten</b>Draw a wave with dots. Sample rate decides how many dots you place left to right. Bit depth decides how many heights each dot may sit at, like a staircase. A staircase with 4 steps makes a bumpy wave; with 65,536 steps you can't see the bumps.</div>
+ <div class="net"><b>.NET bridge</b>Quantization here is the same idea as storing a <code>decimal</code> price in an <code>int</code> of cents: fewer allowed values, small rounding error, much less storage. Chapter 14 of the Agentic AI course did it to model weights (INT8, INT4); here it's done to sound.</div>
+ <div class="recap"><h4>Recap</h4><ul><li>B bits = 2<sup>B</sup> levels; rounding = quantization noise.</li><li>About 6 dB SNR per bit; 16-bit ≈ 98 dB.</li><li>Files are int16; models want float32 in [−1, 1].</li></ul></div>
+</div></section>
+
+<section class="band alt" id="p7"><div class="wrap">
+ <h2>7 · Loading audio without shooting yourself in the foot</h2>
+ <p>This section saves days of debugging. Five things go wrong in production, roughly in this order of frequency:</p>
+ <div class="scroll"><table class="stack"><thead><tr><th>#</th><th>Bug</th><th>What happens</th><th>Fix</th></tr></thead><tbody>
+  <tr><td>1</td><td><b>Sample-rate mismatch</b></td><td>You load a 44.1 kHz podcast and pass <code>sampling_rate=16000</code>, or resample but tell the model the old rate. Silently misread.</td><td>Resample to the model's rate <b>and</b> pass that same rate everywhere.</td></tr>
+  <tr><td>2</td><td>Stereo vs mono</td><td>Files are <code>(samples, 2)</code>; models want <code>(samples,)</code>.</td><td><b>Average</b> the channels. Don't drop one: some recordings put a speaker only on the right.</td></tr>
+  <tr><td>3</td><td>int16 vs float</td><td>WAV stores −32,768 … 32,767; models expect −1 … 1. Raw <code>np.frombuffer</code> keeps the big numbers.</td><td><code>librosa.load</code> or <code>soundfile.read(dtype="float32")</code>, or divide by 32,768.</td></tr>
+  <tr><td>4</td><td>Format and codec</td><td>.mp3, .m4a, .webm need a decoder. New <code>datasets</code> versions decode via torchcodec/ffmpeg, which breaks on many machines.</td><td>Load with <code>Audio(decode=False)</code> and decode the bytes yourself with soundfile.</td></tr>
+  <tr><td>5</td><td>Clipping</td><td>Values outside [−1, 1] are chopped flat: harsh distortion.</td><td>Normalise toward about −1 dBFS when concatenating clips.</td></tr>
+ </tbody></table></div>
+ <div class="worked"><h4>Worked example: why <code>wav[::3]</code> is wrong for 48 → 16 kHz</h4>
+ <ol>
+  <li>The 48 kHz file may contain energy up to 24 kHz (cymbals, a 12 kHz whine from a monitor).</li>
+  <li>New Nyquist at 16 kHz is 8 kHz. A 12 kHz whine folds to 16,000 − 12,000 = <b>4 kHz</b>, right in the speech band.</li>
+  <li>A proper resampler removes everything above 8 kHz <i>first</i>, then decimates. The whine disappears instead of moving. Exercise a5 measures both.</li>
+ </ol></div>
+ <div class="prod"><b>Production lens</b>Put a single <code>prepare_audio()</code> at the edge of your service that returns <code>(tensor, rate)</code> together, and assert the rate at every model call. The notebook's troubleshooting table sums it up: "Transcript empty or wrong speed → sample-rate mismatch → resample to 16 kHz <b>and</b> pass <code>sampling_rate=16000</code>."</div>
+ <div class="recap"><h4>Recap</h4><ul><li>Mono, float32 in [−1, 1], at the model's rate, before any model.</li><li>Resample with a filter, never by slicing.</li><li>Decode compressed formats with soundfile or ffmpeg, and carry the rate with the array.</li></ul></div>
+</div></section>
+
+<section class="band" id="vids"><div class="wrap">
+ <h2>Videos and reading</h2>
+ <ul class="vids">
+  <li><a href="https://www.youtube.com/watch?v=spUNpyF58BY">3Blue1Brown · But what is the Fourier Transform? A visual introduction</a> (linked in the notebook): the best 20 minutes on "sum of frequencies".</li>
+  <li><a href="https://www.youtube.com/watch?v=r6sGWTCMz2k">3Blue1Brown · But what is a Fourier series?</a> (also linked in the notebook).</li>
+  <li><a href="https://pudding.cool/2018/02/waveforms/">Josh Comeau · Let's learn about waveforms</a>: interactive, plays the sounds while you drag.</li>
+  <li><a href="https://librosa.org/doc/latest/tutorial.html">librosa tutorial</a>: loading, resampling and features in Python.</li>
+  <li><a href="https://huggingface.co/learn/audio-course/chapter1/audio_data">Hugging Face Audio course · Unit 1, working with audio data</a> (free).</li>
+ </ul>
+</div></section>
+
+<section class="band alt" id="quiz"><div class="wrap quiz">
+ <h2>Quick check</h2>
+ <details><summary>1. To capture a 12 kHz sound, what's the minimum sample rate?</summary><div>24 kHz: two samples per cycle, 12,000 × 2.</div></details>
+ <details><summary>2. A mono array has shape (48000,) and the clip is 3 seconds. Sample rate?</summary><div>48,000 ÷ 3 = 16,000 Hz.</div></details>
+ <details><summary>3. A 5 kHz tone is sampled at 8 kHz with no filter. What do you hear?</summary><div>3 kHz: 5,000 mod 8,000 = 5,000 is above 4,000, so 8,000 − 5,000.</div></details>
+ <details><summary>4. You raise F0 and keep the vocal tract the same. What changes?</summary><div>The pitch goes up; the vowel stays the same.</div></details>
+ <details><summary>5. 16-bit to 12-bit: how much SNR is lost?</summary><div>About 4 × 6 = 24 dB.</div></details>
+ <details><summary>6. Which of these is NOT a silent corruption: wrong declared rate, stereo into a mono model, float32 in [−1, 1], slicing x[::2]?</summary><div>float32 in [−1, 1] is exactly what models expect. The other three corrupt the input silently.</div></details>
+ <details><summary>7. Why average stereo channels instead of keeping the left one?</summary><div>Content may be only on one side (an interviewer panned right), and averaging keeps both at equal weight.</div></details>
+</div></section>
+
+<section class="band" id="lab"><div class="wrap">
+ <h2>Lab: units, the FFT, bit depth, frame features and a model-ready loader</h2>
+ 
+<div class="lab" data-id="a1">
+ <h4>Exercise a1 · The units that decide what an audio array means <span class="tag core">CORE</span> <span class="mins">about 25 min</span></h4>
+ <p>An audio array is meaningless until you know its sample rate. Write the arithmetic every audio engineer does in their head.</p>
+<ol>
+<li><code>duration_s(n_samples, sr)</code> = n_samples ÷ sr, rounded to 3.</li>
+<li><code>infer_sr(n_samples, seconds)</code>: the sample rate as an int.</li>
+<li><code>nyquist(sr)</code> = sr ÷ 2 (a float).</li>
+<li><code>alias_freq(f, sr)</code>: the frequency you actually hear when a pure tone of <code>f</code> Hz is sampled at <code>sr</code> with <b>no</b> anti-alias filter. Fold it into the range 0 … sr/2: take <code>f mod sr</code>; if that is above sr/2, the answer is <code>sr − (f mod sr)</code>. Return a float.</li>
+<li><code>min_sr(f_max)</code>: the smallest sample rate that keeps <code>f_max</code> (two samples per cycle), as an int.</li>
+</ol>
+ <textarea class="ed" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Code editor for exercise a1">def duration_s(n_samples, sr):
+    return 0.0
+
+def infer_sr(n_samples, seconds):
+    return 0
+
+def nyquist(sr):
+    return sr
+
+def alias_freq(f, sr):
+    return float(f)
+
+def min_sr(f_max):
+    return f_max
+
+# ---------- tests: leave these below, press Run ----------
+assert duration_s(48000, 16000) == 3.0 and duration_s(22050, 44100) == 0.5
+assert infer_sr(48000, 3) == 16000, &quot;48,000 samples over 3 s is 16 kHz&quot;
+assert nyquist(16000) == 8000.0 and nyquist(44100) == 22050.0
+assert alias_freq(5000, 8000) == 3000.0, &quot;5 kHz at 8 kHz folds to 3 kHz&quot;
+assert alias_freq(3000, 8000) == 3000.0, &quot;below Nyquist nothing changes&quot;
+assert alias_freq(9000, 8000) == 1000.0 and alias_freq(15000, 16000) == 1000.0
+assert alias_freq(12000, 44100) == 12000.0
+assert min_sr(12000) == 24000 and min_sr(8000) == 16000
+print(&quot;5 kHz sampled at 8 kHz sounds like&quot;, alias_freq(5000, 8000), &quot;Hz&quot;)
+print(&quot;✅ a1 passed&quot;)
+</textarea>
+ <div class="btns"><button class="btn pri run">Run tests</button><button class="btn reset">Reset</button><button class="btn copy" data-l="Copy code">Copy code</button><span class="status" aria-live="polite"></span></div>
+ <pre class="out" aria-live="polite"></pre>
+ <details><summary>Show solution (try for 20 minutes first)</summary>
+  <div class="btns"><button class="btn copysol" data-l="Copy solution">Copy solution</button></div>
+  <pre class="sol"><code>def duration_s(n_samples, sr):
+    return round(n_samples / sr, 3)
+
+def infer_sr(n_samples, seconds):
+    return int(round(n_samples / seconds))
+
+def nyquist(sr):
+    return sr / 2
+
+def alias_freq(f, sr):
+    r = f % sr
+    return float(sr - r if r &gt; sr / 2 else r)
+
+def min_sr(f_max):
+    return int(2 * f_max)</code></pre>
+ </details>
+</div>
+ 
+<div class="lab" data-id="a2">
+ <h4>Exercise a2 · The FFT as a recipe reader, and a low-pass filter <span class="tag core">CORE</span> <span class="mins">about 35 min</span></h4>
+ <p>Any sound is a sum of sine waves. <code>np.fft.rfft</code> reads the recipe back. Bin <i>k</i> of an rfft of N samples sits at frequency <code>k × sr / N</code> (use <code>np.fft.rfftfreq(N, 1/sr)</code>).</p>
+<ol>
+<li><code>tone(freqs, amps, sr, seconds)</code>: return the sum of <code>a · sin(2π f t)</code> for each pair, with <code>t = np.arange(int(sr*seconds)) / sr</code>.</li>
+<li><code>top_freqs(x, sr, k)</code>: the k frequencies with the largest rfft magnitude, sorted ascending, as a list of Python floats rounded to 1.</li>
+<li><code>amplitude_at(x, sr, f)</code>: the amplitude of the sine at frequency f: <code>2 × |X[bin]| / N</code> at the bin nearest f, rounded to 2.</li>
+<li><code>low_pass(x, sr, cutoff)</code>: zero every rfft bin above <code>cutoff</code> Hz and return <code>np.fft.irfft(X, n=len(x))</code>. This is the "telephone voice" from the notebook.</li>
+</ol>
+ <textarea class="ed" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Code editor for exercise a2">import numpy as np
+
+def tone(freqs, amps, sr, seconds):
+    return np.zeros(int(sr * seconds))
+
+def top_freqs(x, sr, k):
+    return []
+
+def amplitude_at(x, sr, f):
+    return 0.0
+
+def low_pass(x, sr, cutoff):
+    return x
+
+# ---------- tests: leave these below, press Run ----------
+sr = 16000
+x = tone([220, 440, 3000], [1.0, 0.5, 0.25], sr, 1.0)
+assert x.shape == (16000,)
+assert top_freqs(x, sr, 3) == [220.0, 440.0, 3000.0], top_freqs(x, sr, 3)
+assert amplitude_at(x, sr, 220) == 1.0 and amplitude_at(x, sr, 440) == 0.5 and amplitude_at(x, sr, 3000) == 0.25
+y = low_pass(x, sr, 1000)
+assert amplitude_at(y, sr, 3000) == 0.0 and amplitude_at(y, sr, 440) == 0.5, &quot;the 3 kHz part is gone, the voice part stays&quot;
+assert top_freqs(y, sr, 2) == [220.0, 440.0]
+# a man (F0 120 Hz) and a woman (F0 210 Hz) &quot;say&quot; a vowel: harmonics at multiples of F0
+man = tone([120, 240, 360], [1, .6, .4], sr, 0.5)
+woman = tone([210, 420, 630], [1, .6, .4], sr, 0.5)
+assert top_freqs(man, sr, 1) == [120.0] and top_freqs(woman, sr, 1) == [210.0]
+print(&quot;recipe:&quot;, top_freqs(x, sr, 3), &quot;| after 1 kHz low-pass:&quot;, top_freqs(y, sr, 2))
+print(&quot;✅ a2 passed&quot;)
+</textarea>
+ <div class="btns"><button class="btn pri run">Run tests</button><button class="btn reset">Reset</button><button class="btn copy" data-l="Copy code">Copy code</button><span class="status" aria-live="polite"></span></div>
+ <pre class="out" aria-live="polite"></pre>
+ <details><summary>Show solution (try for 20 minutes first)</summary>
+  <div class="btns"><button class="btn copysol" data-l="Copy solution">Copy solution</button></div>
+  <pre class="sol"><code>import numpy as np
+
+def tone(freqs, amps, sr, seconds):
+    t = np.arange(int(sr * seconds)) / sr
+    out = np.zeros_like(t)
+    for f, a in zip(freqs, amps):
+        out += a * np.sin(2 * np.pi * f * t)
+    return out
+
+def top_freqs(x, sr, k):
+    X = np.abs(np.fft.rfft(x))
+    fr = np.fft.rfftfreq(len(x), 1 / sr)
+    idx = np.argsort(X)[-k:]
+    return sorted(round(float(fr[i]), 1) for i in idx)
+
+def amplitude_at(x, sr, f):
+    X = np.fft.rfft(x)
+    fr = np.fft.rfftfreq(len(x), 1 / sr)
+    i = int(np.argmin(np.abs(fr - f)))
+    return round(float(2 * np.abs(X[i]) / len(x)), 2)
+
+def low_pass(x, sr, cutoff):
+    X = np.fft.rfft(x)
+    fr = np.fft.rfftfreq(len(x), 1 / sr)
+    X[fr &gt; cutoff] = 0
+    return np.fft.irfft(X, n=len(x))</code></pre>
+ </details>
+</div>
+ 
+<div class="lab" data-id="a3">
+ <h4>Exercise a3 · Bit depth: quantize, measure SNR, find the 6 dB rule <span class="tag core">CORE</span> <span class="mins">about 30 min</span></h4>
+ <p>Bit depth is resolution on the amplitude axis. With B bits a signal in [−1, 1] can only take a fixed set of levels; the rounding error is quantization noise.</p>
+<ol>
+<li><code>quantize(x, bits)</code>: scale = 2<sup>bits−1</sup> − 1. Return <code>np.round(np.clip(x, -1, 1) * scale) / scale</code>.</li>
+<li><code>snr_db(clean, noisy)</code>: 10·log10(Σclean² ÷ Σ(clean − noisy)²), rounded to 1. Return <code>float("inf")</code> if the error is exactly zero.</li>
+<li><code>db_per_bit(x, bits_list)</code>: quantize x at each bit depth, compute the SNRs, and return the average increase in SNR per extra bit between consecutive entries, rounded to 1. On a loud signal it should land near 6.</li>
+<li><code>to_int16(x)</code> and <code>from_int16(a)</code>: convert float [−1, 1] to int16 (multiply by 32767, round, clip, cast) and back (divide by 32768.0). This is how WAV files store audio.</li>
+</ol>
+ <textarea class="ed" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Code editor for exercise a3">import numpy as np
+
+def quantize(x, bits):
+    return x
+
+def snr_db(clean, noisy):
+    return 0.0
+
+def db_per_bit(x, bits_list):
+    return 0.0
+
+def to_int16(x):
+    return x
+
+def from_int16(a):
+    return a
+
+# ---------- tests: leave these below, press Run ----------
+t = np.arange(16000) / 16000
+x = 0.9 * np.sin(2 * np.pi * 441 * t) + 0.05 * np.sin(2 * np.pi * 1234 * t)
+q4 = quantize(x, 4)
+assert len(np.unique(q4)) &lt;= 15, &quot;4 bits = at most 15 symmetric levels here&quot;
+assert snr_db(x, x) == float(&quot;inf&quot;)
+s8, s12 = snr_db(x, quantize(x, 8)), snr_db(x, quantize(x, 12))
+assert 20 &lt; s12 - s8 &lt; 28, (s8, s12)
+d = db_per_bit(x, [4, 6, 8, 10, 12, 14])
+assert 5.5 &lt;= d &lt;= 6.5, d
+a = to_int16(np.array([0.0, 0.5, -1.0, 1.0, 1.5]))
+assert a.dtype == np.int16 and a.tolist() == [0, 16384, -32767, 32767, 32767], a.tolist()
+b = from_int16(np.array([0, 16384, -32768], dtype=np.int16))
+assert b.dtype == np.float32 and b.tolist() == [0.0, 0.5, -1.0]
+print(f&quot;8-bit SNR {s8} dB, 12-bit {s12} dB, about {d} dB per bit&quot;)
+print(&quot;✅ a3 passed&quot;)
+</textarea>
+ <div class="btns"><button class="btn pri run">Run tests</button><button class="btn reset">Reset</button><button class="btn copy" data-l="Copy code">Copy code</button><span class="status" aria-live="polite"></span></div>
+ <pre class="out" aria-live="polite"></pre>
+ <details><summary>Show solution (try for 20 minutes first)</summary>
+  <div class="btns"><button class="btn copysol" data-l="Copy solution">Copy solution</button></div>
+  <pre class="sol"><code>import numpy as np
+
+def quantize(x, bits):
+    s = 2 ** (bits - 1) - 1
+    return np.round(np.clip(x, -1, 1) * s) / s
+
+def snr_db(clean, noisy):
+    err = np.sum((clean - noisy) ** 2)
+    if err == 0:
+        return float(&quot;inf&quot;)
+    return round(float(10 * np.log10(np.sum(clean ** 2) / err)), 1)
+
+def db_per_bit(x, bits_list):
+    s = [snr_db(x, quantize(x, b)) for b in bits_list]
+    steps = [(s[i + 1] - s[i]) / (bits_list[i + 1] - bits_list[i]) for i in range(len(s) - 1)]
+    return round(sum(steps) / len(steps), 1)
+
+def to_int16(x):
+    return np.clip(np.round(np.asarray(x) * 32767), -32768, 32767).astype(np.int16)
+
+def from_int16(a):
+    return np.asarray(a).astype(np.float32) / 32768.0</code></pre>
+ </details>
+</div>
+ 
+<div class="lab" data-id="a4">
+ <h4>Exercise a4 · RMS and zero-crossing rate: voiced, unvoiced or silence <span class="tag stretch">STRETCH</span> <span class="mins">about 35 min</span></h4>
+ <p>Two cheap per-frame features from the notebook: <b>RMS</b> (how loud) and <b>ZCR</b> (how often the wave changes sign). Vowels are loud and smooth (low ZCR); "s", "f", "sh" are noisy (high ZCR); silence is quiet. This is a teaching heuristic, not a production VAD, but it builds the intuition.</p>
+<ol>
+<li><code>frames(x, frame_len, hop)</code>: a 2-D array, one row per frame, frames start at 0, hop, 2·hop, … while a full frame fits.</li>
+<li><code>rms(fr)</code>: √(mean of squares) per row. <code>zcr(fr)</code>: per row, the fraction of adjacent sample pairs whose signs differ (<code>np.signbit</code> changes), over <code>frame_len − 1</code>.</li>
+<li><code>label(x, sr, rms_thr, zcr_thr)</code>: 25 ms frames with a 10 ms hop. Each frame is <code>"silence"</code> if RMS &lt; rms_thr, else <code>"unvoiced"</code> if ZCR &gt; zcr_thr, else <code>"voiced"</code>. Return the list of labels.</li>
+<li><code>segments(labels, hop_s)</code>: merge runs of equal labels into <code>(label, start_s, end_s)</code> with times rounded to 2 (end = index after the run × hop_s).</li>
+</ol>
+ <textarea class="ed" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Code editor for exercise a4">import numpy as np
+
+def frames(x, frame_len, hop):
+    return np.array([x])
+
+def rms(fr):
+    return np.zeros(len(fr))
+
+def zcr(fr):
+    return np.zeros(len(fr))
+
+def label(x, sr, rms_thr, zcr_thr):
+    return []
+
+def segments(labels, hop_s):
+    return []
+
+# ---------- tests: leave these below, press Run ----------
+sr = 16000
+rng = np.random.default_rng(0)
+t = np.arange(int(0.3 * sr)) / sr
+vowel = 0.5 * np.sin(2 * np.pi * 150 * t) + 0.25 * np.sin(2 * np.pi * 300 * t)
+hiss = 0.2 * rng.standard_normal(int(0.2 * sr))
+quiet = 0.001 * rng.standard_normal(int(0.2 * sr))
+x = np.concatenate([quiet, vowel, hiss, quiet])
+f = frames(np.arange(10.0), 4, 2)
+assert f.shape == (4, 4) and f[1].tolist() == [2, 3, 4, 5]
+assert np.allclose(rms(np.array([[3.0, -3.0, 3.0, -3.0]])), [3.0])
+assert np.allclose(zcr(np.array([[1.0, -1.0, 1.0, -1.0], [1.0, 2.0, 3.0, 4.0]])), [1.0, 0.0])
+lab = label(x, sr, 0.02, 0.25)
+seg = segments(lab, 0.01)
+kinds = [s[0] for s in seg if s[2] - s[1] &gt;= 0.05]
+assert kinds == [&quot;silence&quot;, &quot;voiced&quot;, &quot;unvoiced&quot;, &quot;silence&quot;], seg
+v = next(s for s in seg if s[0] == &quot;voiced&quot;)
+assert abs(v[1] - 0.2) &lt;= 0.03 and abs(v[2] - 0.5) &lt;= 0.03, v
+print(seg)
+print(&quot;✅ a4 passed&quot;)
+</textarea>
+ <div class="btns"><button class="btn pri run">Run tests</button><button class="btn reset">Reset</button><button class="btn copy" data-l="Copy code">Copy code</button><span class="status" aria-live="polite"></span></div>
+ <pre class="out" aria-live="polite"></pre>
+ <details><summary>Show solution (try for 20 minutes first)</summary>
+  <div class="btns"><button class="btn copysol" data-l="Copy solution">Copy solution</button></div>
+  <pre class="sol"><code>import numpy as np
+
+def frames(x, frame_len, hop):
+    n = 1 + (len(x) - frame_len) // hop if len(x) &gt;= frame_len else 0
+    return np.stack([x[i * hop:i * hop + frame_len] for i in range(n)]) if n else np.zeros((0, frame_len))
+
+def rms(fr):
+    return np.sqrt(np.mean(fr ** 2, axis=1))
+
+def zcr(fr):
+    s = np.signbit(fr)
+    return np.sum(s[:, 1:] != s[:, :-1], axis=1) / (fr.shape[1] - 1)
+
+def label(x, sr, rms_thr, zcr_thr):
+    fr = frames(x, int(0.025 * sr), int(0.010 * sr))
+    r, z = rms(fr), zcr(fr)
+    return [&quot;silence&quot; if a &lt; rms_thr else (&quot;unvoiced&quot; if b &gt; zcr_thr else &quot;voiced&quot;) for a, b in zip(r, z)]
+
+def segments(labels, hop_s):
+    out, i = [], 0
+    while i &lt; len(labels):
+        j = i
+        while j &lt; len(labels) and labels[j] == labels[i]:
+            j += 1
+        out.append((labels[i], round(i * hop_s, 2), round(j * hop_s, 2)))
+        i = j
+    return out</code></pre>
+ </details>
+</div>
+ 
+<div class="lab" data-id="a5">
+ <h4>Exercise a5 · Make a model-ready tensor from a messy file <span class="tag boss">BOSS</span> <span class="mins">about 45 min</span></h4>
+ <p>The notebook's five loading bugs, fixed in one function. You get raw WAV-style data and must hand a speech model what it expects: mono, float32 in [−1, 1], at the model's sample rate.</p>
+<ol>
+<li><code>to_mono(a)</code>: if <code>a</code> has shape (samples, channels), <b>average</b> the channels; a 1-D array is returned unchanged. (Dropping a channel loses whatever was only on the other side.)</li>
+<li><code>to_float(a)</code>: int16 → divide by 32768.0; float input is returned as float32 unchanged.</li>
+<li><code>resample(x, sr_in, sr_out)</code>: FFT resampling with a built-in anti-alias filter. Let n_out = round(len(x) × sr_out / sr_in). Take <code>X = np.fft.rfft(x)</code>; build a new spectrum of length n_out // 2 + 1 filled with zeros, copy the first min(len(X), new length) bins, then <code>y = np.fft.irfft(Y, n=n_out) × n_out / len(x)</code>. Bins above the new Nyquist are simply dropped, which is exactly the low-pass that <code>x[::k]</code> forgets.</li>
+<li><code>prepare(a, sr_in, sr_model)</code>: to_mono → to_float → resample if rates differ → if the peak is above 1.0, scale so the peak is 0.99 (avoid clipping). Return <code>(y.astype(np.float32), sr_model)</code>. Return the rate too, so the caller can't pass the wrong one.</li>
+</ol>
+ <textarea class="ed" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Code editor for exercise a5">import numpy as np
+
+def to_mono(a):
+    return a
+
+def to_float(a):
+    return a
+
+def resample(x, sr_in, sr_out):
+    return x
+
+def prepare(a, sr_in, sr_model):
+    return a, sr_in
+
+# ---------- tests: leave these below, press Run ----------
+sr = 48000
+t = np.arange(sr) / sr
+left = 0.5 * np.sin(2 * np.pi * 440 * t)
+right = 0.5 * np.sin(2 * np.pi * 440 * t + np.pi)       # opposite phase: drop a channel and you&#x27;d keep half
+st = np.stack([left, 0.2 * np.sin(2 * np.pi * 300 * t)], axis=1)
+assert to_mono(st).shape == (sr,) and np.allclose(to_mono(st), (st[:, 0] + st[:, 1]) / 2)
+i16 = (st * 32767).astype(np.int16)
+assert to_float(i16).dtype == np.float32 and abs(float(to_float(i16).max()) - 0.5) &lt; 0.01
+y = resample(left, sr, 16000)
+assert y.shape == (16000,)
+X = np.abs(np.fft.rfft(y)); fr = np.fft.rfftfreq(16000, 1 / 16000)
+assert abs(fr[np.argmax(X)] - 440) &lt; 1 and abs(float(np.max(np.abs(y))) - 0.5) &lt; 0.01, &quot;same tone, same loudness&quot;
+high = np.sin(2 * np.pi * 440 * t) + 0.5 * np.sin(2 * np.pi * 12000 * t)   # 12 kHz is above 16 kHz&#x27;s Nyquist
+naive = high[::3]
+good = resample(high, sr, 16000)
+def peak_near(sig, f):
+    S = np.abs(np.fft.rfft(sig)); F = np.fft.rfftfreq(len(sig), 1 / 16000)
+    return float(S[np.argmin(np.abs(F - f))] * 2 / len(sig))
+assert peak_near(naive, 4000) &gt; 0.4, &quot;x[::3] folds 12 kHz down to a fake 4 kHz tone&quot;
+assert peak_near(good, 4000) &lt; 0.01, &quot;the FFT resampler drops it instead&quot;
+loud = np.stack([1.8 * np.sin(2 * np.pi * 200 * t), 1.8 * np.sin(2 * np.pi * 200 * t)], axis=1)
+out, r = prepare(loud, sr, 16000)
+assert r == 16000 and out.dtype == np.float32 and out.shape == (16000,) and abs(float(np.max(np.abs(out))) - 0.99) &lt; 1e-3
+out2, _ = prepare(i16, sr, 16000)
+assert out2.shape == (16000,) and float(np.max(np.abs(out2))) &lt;= 1.0
+print(&quot;naive [::3] fake 4 kHz amplitude:&quot;, round(peak_near(naive, 4000), 2), &quot;| resampled:&quot;, round(peak_near(good, 4000), 4))
+print(&quot;✅ a5 passed&quot;)
+</textarea>
+ <div class="btns"><button class="btn pri run">Run tests</button><button class="btn reset">Reset</button><button class="btn copy" data-l="Copy code">Copy code</button><span class="status" aria-live="polite"></span></div>
+ <pre class="out" aria-live="polite"></pre>
+ <details><summary>Show solution (try for 20 minutes first)</summary>
+  <div class="btns"><button class="btn copysol" data-l="Copy solution">Copy solution</button></div>
+  <pre class="sol"><code>import numpy as np
+
+def to_mono(a):
+    a = np.asarray(a)
+    return a.mean(axis=1) if a.ndim == 2 else a
+
+def to_float(a):
+    a = np.asarray(a)
+    if a.dtype == np.int16:
+        return a.astype(np.float32) / 32768.0
+    return a.astype(np.float32)
+
+def resample(x, sr_in, sr_out):
+    n_out = int(round(len(x) * sr_out / sr_in))
+    X = np.fft.rfft(x)
+    Y = np.zeros(n_out // 2 + 1, dtype=complex)
+    m = min(len(X), len(Y))
+    Y[:m] = X[:m]
+    return np.fft.irfft(Y, n=n_out) * n_out / len(x)
+
+def prepare(a, sr_in, sr_model):
+    y = to_mono(to_float(a))
+    if sr_in != sr_model:
+        y = resample(y, sr_in, sr_model)
+    peak = float(np.max(np.abs(y))) if len(y) else 0.0
+    if peak &gt; 1.0:
+        y = y * (0.99 / peak)
+    return y.astype(np.float32), sr_model</code></pre>
+ </details>
+</div>
+ <h3>Homework (laptop, no GPU)</h3>
+ <ol>
+  <li><code>pip install librosa soundfile</code>. Record yourself saying one sentence on your phone, load it with <code>librosa.load(path, sr=None)</code>, and print its shape, rate, dtype and min/max. Then load it again with <code>sr=16000</code> and compare.</li>
+  <li>Find your own F0 with <code>librosa.pyin</code> and compare with the 90–250 Hz ranges above.</li>
+  <li>Make the <code>wav[::3]</code> aliasing audible: add a 12 kHz tone to your recording at 48 kHz, decimate both ways, and listen.</li>
+ </ol>
+ <div class="foot">git commit -m "media ch01: sample-rate units and alias folding, FFT recipe and low-pass, bit depth SNR, RMS/ZCR labeller, model-ready audio loader"</div>
+ <div class="chnav"><span></span><a class="btn pri" href="/media-ai/ch02/">Next: Spectrograms, Whisper and WER →</a></div>
+</div></section>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const KEYPREFIX = "media-ch01-";
+/* ---------- hero: sampling, aliasing and bit depth ---------- */
+{
+  function alias(f, sr){ const r = f % sr; return r > sr / 2 ? sr - r : r; }
+  function draw(){
+    const f = +$("smF").value, sr = +$("smS").value, bits = +$("smB").value;
+    $("smFv").textContent = f.toLocaleString() + " Hz";
+    const W = 640, H = 220, pad = 20, span = 0.004;            // show 4 ms
+    const X = t => pad + t / span * (W - 2 * pad), Y = v => H / 2 - v * (H / 2 - 16);
+    const lev = 2 ** (bits - 1) - 1, q = v => Math.round(v * lev) / lev;
+    const fa = alias(f, sr), n = Math.floor(span * sr);
+    let s = `<svg viewBox="0 0 ${W} ${H}" style="width:100%;max-width:${W}px;display:block;margin:auto" role="img" aria-label="true wave, samples and the wave you would hear">`;
+    s += `<line x1="${pad}" x2="${W - pad}" y1="${Y(0)}" y2="${Y(0)}" stroke="var(--line)"/>`;
+    if (bits <= 4) for (let k = -lev; k <= lev; k++) s += `<line x1="${pad}" x2="${W - pad}" y1="${Y(k / lev)}" y2="${Y(k / lev)}" stroke="var(--line)" stroke-dasharray="2 4"/>`;
+    let p = "";
+    for (let i = 0; i <= 800; i++) { const t = i / 800 * span; p += (i ? "L" : "M") + X(t).toFixed(1) + " " + Y(Math.sin(2 * Math.PI * f * t)).toFixed(1); }
+    s += `<path d="${p}" fill="none" stroke="var(--blue)" stroke-width="1.4" opacity=".7"/>`;
+    if (fa !== f) {
+      // the slower wave that passes through the same samples
+      const sign = (f % sr) > sr / 2 ? -1 : 1;
+      let a = "";
+      for (let i = 0; i <= 800; i++) { const t = i / 800 * span; a += (i ? "L" : "M") + X(t).toFixed(1) + " " + Y(sign * Math.sin(2 * Math.PI * fa * t)).toFixed(1); }
+      s += `<path d="${a}" fill="none" stroke="var(--bad)" stroke-width="2.4"/>`;
+    }
+    for (let i = 0; i <= n; i++) { const t = i / sr, v = q(Math.sin(2 * Math.PI * f * t)); s += `<circle cx="${X(t)}" cy="${Y(v)}" r="4" fill="var(--ink)"/>`; }
+    s += "</svg>";
+    $("smSvg").innerHTML = s;
+    const spc = sr / f, snr = 6.02 * bits + 1.76, mb = sr * bits / 8 * 60 / 1e6;
+    $("smOut").innerHTML =
+      `<div><b>${(sr / 2).toLocaleString()} Hz</b><small>Nyquist limit = ${sr.toLocaleString()} ÷ 2</small></div>` +
+      `<div class="${spc < 2 ? "bad" : "good"}"><b>${spc.toFixed(2)}</b><small>samples per cycle (need at least 2)</small></div>` +
+      `<div class="${fa !== f ? "bad" : ""}"><b>${Math.round(fa).toLocaleString()} Hz</b><small>what you hear${fa !== f ? ": a false tone" : ""}</small></div>` +
+      `<div><b>${snr.toFixed(0)} dB</b><small>best SNR at ${bits} bits ≈ 6.02 × ${bits} + 1.76</small></div>` +
+      `<div><b>${mb.toFixed(2)} MB</b><small>one minute of mono at ${sr / 1000} kHz, ${bits}-bit</small></div>`;
+    $("smRead").innerHTML = fa !== f
+      ? `<b>Aliasing.</b> ${f.toLocaleString()} Hz is above the ${(sr / 2).toLocaleString()} Hz limit, so the black dots also fit the slower red wave. Fold: ${f.toLocaleString()} mod ${sr.toLocaleString()} = ${(f % sr).toLocaleString()}` + ((f % sr) > sr / 2 ? `, above half the rate, so ${sr.toLocaleString()} − ${(f % sr).toLocaleString()} = ${fa.toLocaleString()} Hz.` : ` Hz.`) + " After sampling, nothing can tell the two apart. That's why resamplers filter first."
+      : `<b>Safe.</b> ${spc.toFixed(1)} samples per cycle is enough to rebuild this tone. ` + (bits <= 4 ? `But at ${bits} bits each dot must snap to one of ${2 * lev + 1} levels (dashed lines): that rounding is the hiss of quantization noise.` : `Lower the bit depth to watch the dots snap to coarse levels.`);
+  }
+  ["smF", "smS", "smB"].forEach(k => $(k).addEventListener("input", draw));
+  draw();
+}
+
+/* ---------- exercises: editor + Pyodide runner ---------- */
+const store = {
+  get(k){ try { return localStorage.getItem(k); } catch { return null; } },
+  set(k, v){ try { localStorage.setItem(k, v); } catch {} },
+  del(k){ try { localStorage.removeItem(k); } catch {} }
+};
+let pyPromise = null;
+function loadPy(){
+  if (!pyPromise) pyPromise = new Promise((res, rej) => {
+    const base = "https://cdn.jsdelivr.net/pyodide/v0.26.4/full/";
+    const s = document.createElement("script");
+    s.src = base + "pyodide.js";
+    s.onload = () => loadPyodide({ indexURL: base }).then(res, rej);
+    s.onerror = () => rej(new Error("Could not download Python. Run the code on your machine instead (copy it into a .py file)."));
+    document.head.appendChild(s);
+  }).catch(e => { pyPromise = null; throw e; });
+  return pyPromise;
+}
+let busy = false;
+async function runLab(lab){
+  if (busy) return;
+  const ed = lab.querySelector(".ed"), out = lab.querySelector(".out"), st = lab.querySelector(".status");
+  busy = true; out.className = "out show"; out.textContent = "";
+  st.textContent = pyPromise ? "running…" : "loading Python (about 10 MB, first time only)…";
+  let text = "", images = [];
+  let figs = lab.querySelector(".figs");
+  if (!figs) { figs = document.createElement("div"); figs.className = "figs"; out.after(figs); }
+  figs.innerHTML = "";
+  try {
+    const py = await loadPy();
+    st.textContent = "running…";
+    await new Promise(r => setTimeout(r, 20));
+    py.setStdout({ batched: s => { text += s + "\n"; } });
+    py.setStderr({ batched: s => { text += s + "\n"; } });
+    let code = ed.value;
+    const usesAsync = /asyncio\.run\(/.test(code);
+    if (usesAsync) code = code.replace(/^asyncio\.run\(/gm, "await (");
+    if (/^\s*(from|import)\s+(numpy|pandas|pydantic|matplotlib|scipy)/m.test(code)) { st.textContent = "loading libraries (first time only)…"; await py.loadPackagesFromImports(code); st.textContent = "running…"; }
+    py.runPython("import warnings; warnings.filterwarnings('ignore', category=DeprecationWarning)");
+    const ns = py.globals.get("dict")();
+    py.runPython(`import os, sys
+os.environ.setdefault("MPLBACKEND", "Agg")
+if "matplotlib.pyplot" in sys.modules:
+    sys.modules["matplotlib.pyplot"].close("all")
+__images__ = []
+def show(fig):
+    import io, base64
+    buf = io.BytesIO()
+    fig.savefig(buf, format="png", dpi=100)
+    __images__.append(base64.b64encode(buf.getvalue()).decode())
+`, { globals: ns });
+    try {
+      if (usesAsync) await py.runPythonAsync(code, { globals: ns }); else py.runPython(code, { globals: ns });
+      out.classList.add(text.includes("✅") ? "ok" : "show");
+    } catch (e) {
+      const lines = String(e.message).split("\n").filter(l => !l.includes("/lib/python3") || l.includes("<exec>"));
+      const tb = lines.filter(l => !/_pyodide|pyodide\/|^\s+\^+$|\.run\(globals|coroutine = eval/.test(l)).slice(-14).join("\n");
+      text += "\n" + tb.replace(/File "<exec>"/g, "your code");
+      out.classList.add("err");
+    } finally {
+      const im = ns.get("__images__");
+      if (im) { images = im.toJs(); im.destroy(); }
+      ns.destroy();
+    }
+    st.textContent = out.classList.contains("err") ? "not yet: read the last line of the error" : (text.includes("✅") ? "passed" : "ran");
+  } catch (e) {
+    text = e.message; st.textContent = ""; out.classList.add("err");
+  }
+  out.textContent = text.trim() || "(no output)";
+  for (const b64 of images) { const img = new Image(); img.src = "data:image/png;base64," + b64; img.alt = "Figure drawn by your code"; figs.appendChild(img); }
+  busy = false;
+}
+async function copyText(btn, txt){
+  try { await navigator.clipboard.writeText(txt); btn.textContent = "Copied"; }
+  catch { btn.textContent = "Select and copy manually"; }
+  setTimeout(() => btn.textContent = btn.dataset.l, 1500);
+}
+for (const lab of document.querySelectorAll(".lab[data-id]")) {
+  const id = lab.dataset.id, ed = lab.querySelector(".ed"), key = KEYPREFIX + id;
+  const orig = ed.value;
+  const saved = store.get(key); if (saved) ed.value = saved;
+  const fit = () => { ed.style.height = "auto"; ed.style.height = Math.min(ed.scrollHeight + 4, 640) + "px"; };
+  fit();
+  ed.addEventListener("input", () => { store.set(key, ed.value); fit(); });
+  ed.addEventListener("keydown", e => {
+    if (e.key === "Tab" && !e.shiftKey) { e.preventDefault(); ed.setRangeText("    ", ed.selectionStart, ed.selectionEnd, "end"); store.set(key, ed.value); }
+    if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); runLab(lab); }
+  });
+  lab.querySelector(".run").addEventListener("click", () => runLab(lab));
+  lab.querySelector(".reset").addEventListener("click", () => { ed.value = orig; store.del(key); fit(); lab.querySelector(".out").className = "out"; lab.querySelector(".status").textContent = ""; });
+  const cb = lab.querySelector(".copy"); cb.addEventListener("click", () => copyText(cb, ed.value));
+  const sb = lab.querySelector(".copysol"); sb.addEventListener("click", () => copyText(sb, lab.querySelector(".sol code").textContent));
+}
+
+}
+</script>
+<script src="/assets/site.js" defer></script>
+</body></html>

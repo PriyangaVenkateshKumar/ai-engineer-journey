@@ -1,0 +1,359 @@
+<section class="band">
+ <div class="wrap">
+  <div class="meta"><span>Beyond text · Chapter 9 of 9</span><span>core path about 3 hours · everything about 6 hours</span><span>5 tested exercises</span></div>
+  <h1>Personalize, direct and ship: DreamBooth, creative agents, video and GPUs</h1>
+  <p>Chapter 8 steered a frozen model. This last chapter goes further in four directions. It <b>teaches the model your own product</b> (textual inversion and DreamBooth-LoRA). It puts an <b>LLM in charge</b> as planner, prompt writer and critic. It <b>moves</b> images (AnimateDiff, FreeNoise and the 2026 video models). And it <b>ships</b> the whole system: GPUs, speed, queues, four safety layers and the cost maths that decides whether to rent an API or run your own stack. The case study is still Cedar &amp; Sage's Atelier, finished end to end.</p>
+  <p class="src">Built from <b>Agentic AI 27 · Advanced diffusion, Parts 6–12</b>, <b>Agentic AI 28 · Live class</b> (training section) and <b>Agentic AI 30 · The remaining half</b> (the DreamBooth run with TARGET → BEFORE → TRAIN → AFTER, the fp32 training stack, the planner/executor, the production route, ComfyUI, video and safety checkers): the three training dials, textual inversion for <code>&lt;cedar-look&gt;</code>, DreamBooth with <code>sks</code> and prior preservation, the decision framework, the LLM creative director (CreativePlan, prompt optimizer, vision critic loop), the draft → refine → upscale pyramid, ComfyUI's HTTP API, AnimateDiff-Lightning and FreeNoise, the coherence toolbox, the 2026 video landscape, GPU hosting, the speed stack, priority queues, NSFW safety layers, cost optimisation and the full Atelier architecture. Extra material added: a data curation function, judge calibration, window planning, a backpressure simulator and a break-even calculator.</p>
+  <div class="fig" aria-label="Break-even calculator">
+   <div style="padding:14px 14px 0"><div class="ctl">
+    <div><label for="beN">Images per day: <span id="beNv"></span></label><input type="range" id="beN" min="100" max="20000" step="100" value="1000"></div>
+    <div><label for="beA">API $ per image</label><select id="beA" class="sel"><option value="0.003">0.003 (FLUX-schnell class)</option><option value="0.01" selected>0.01 (SDXL class, upper)</option><option value="0.03">0.03 (FLUX-dev class)</option></select></div>
+    <div><label for="beS">GPU seconds per image: <span id="beSv"></span></label><input type="range" id="beS" min="0.5" max="20" step="0.5" value="4"></div>
+    <div><label for="beG">GPU $ per hour</label><select id="beG" class="sel"><option value="0.45">0.45 (L4, low)</option><option value="0.7" selected>0.70 (L4)</option><option value="1.0">1.00 (A10G)</option><option value="1.9">1.90 (L40S, high)</option><option value="3.5">3.50 (H100, mid)</option></select></div>
+    <div><label for="beU">Utilisation: <span id="beUv"></span></label><input type="range" id="beU" min="20" max="95" step="5" value="70"></div>
+   </div></div>
+   <div id="beSvg" style="padding:6px 14px"></div>
+   <div class="kv" id="beOut"></div>
+   <div class="rd" id="beRead"></div>
+   <div class="cap">Monthly cost of three hosting shapes as volume grows. API = images × price. Dedicated = whole GPUs × 24 h × 30 days, whatever you use. Serverless = GPU-seconds you actually use ÷ utilisation, plus a rough cold-start tax. Prices are the notebook's July 2026 ranges; plug in your own.</div>
+  </div>
+ </div>
+</section>
+<div class="tocwrap"><nav class="toc" aria-label="Sections"><a href="#p1">1 · Three training dials</a><a href="#p2">2 · DreamBooth-LoRA</a><a href="#p3">3 · LLM creative director</a><a href="#p4">4 · Draft → final</a><a href="#p5">5 · ComfyUI</a><a href="#p6">6 · Video</a><a href="#p7">7 · GPUs and speed</a><a href="#p8">8 · Queues and safety</a><a href="#p9">9 · Cost and the architecture</a><a href="#vids">Videos</a><a href="#quiz">Quick check</a><a href="#lab">Lab</a></nav></div>
+
+<section class="band alt" id="p1"><div class="wrap">
+ <h2>1 · Teaching the model your products: three dials</h2>
+ <p>Two Atelier requirements can't be steered. "Render things in our catalog's look" is a <b>style</b> SD almost knows. "Render THE Rivet hero chair" is an <b>object</b> SD has never seen. Chapter 8 showed the failure: at img2img strength 0.9, "our chair" became "a chair". Both need <i>learning</i>, and there are exactly three dials, lightest to heaviest:</p>
+<pre> what gets trained?            size        needs            typical wall-clock
+ ─────────────────────────────────────────────────────────────────────────────
+ TEXTUAL INVERSION             ~3 KB       3–20 images      minutes
+   one new token embedding; the model itself is FROZEN
+ LoRA / DreamBooth-LoRA        2–200 MB    5–30 images      minutes–hours
+   low-rank deltas on attention weights; base weights frozen
+ FULL FINE-TUNE / DreamBooth   2–7 GB      100s–1000s       hours–days
+   every weight moves: maximum capacity, maximum risk (forgetting)</pre>
+ <h3>Textual inversion: a new word for the brand look</h3>
+ <p>TI (Gal et al. 2022) adds one row to the text encoder's embedding table, a new pseudo-word <code>&lt;cedar-look&gt;</code>, and optimises <b>only that 768-number vector</b> so images from prompts containing it match the training set. The notebook trains it on 16 Rivet chairs (one consistent catalog aesthetic: white sweep, soft studio light, mid-century forms). After just 250 steps the renders pull toward the studio look; a production run uses 1–3k steps. The artefact stays about <b>3 KB</b>: you ship a <i>word</i>, not a model. If a look can be described at all in SD's vocabulary, TI can name it. Its ceiling: it can only <i>combine</i> concepts SD already has.</p>
+ <h3>Data curation comes first</h3>
+ <div class="worked"><h4>Worked example: the hero chair's 12 listing images (Exercise i1)</h4>
+ <ol>
+  <li>The Rivet Abel listing has images 0–11: four true product views (0, 3, 4, 9), fabric and leg close-ups, a dimensions diagram (7), a fabric swatch (8) and two lifestyle shots in a <b>teal</b> colourway (6, 11).</li>
+  <li>Keep only full product views in the hero colour (grey): <b>[0, 3, 4, 9]</b>.</li>
+  <li>Four images is a real DreamBooth training set, not a toy one: the paper's headline is that 3–10 photos are enough.</li>
+  <li>Train on all twelve and "sks armchair" means "grey chair, sometimes teal, occasionally a ruler diagram".</li>
+ </ol></div>
+ <div class="recap"><h4>Recap</h4><ul><li>TI: 3 KB, a new word, can't add new objects.</li><li>LoRA: MBs, best for style; DreamBooth-LoRA for objects.</li><li>Curate the training images before anything else.</li></ul></div>
+</div></section>
+
+<section class="band" id="p2"><div class="wrap">
+ <h2>2 · DreamBooth-LoRA: the model learns <i>the</i> chair</h2>
+ <p><b>DreamBooth</b> (Ruiz et al. 2022) fine-tunes the UNet itself on a handful of subject photos, bound to a rare token (<code>sks</code>), so the model gains a concept it never had. Two ideas made it work:</p>
+ <ul>
+  <li><b>A rare identifier.</b> <code>sks</code> is a single token in CLIP's vocabulary that carries almost no meaning: one slot to write into, nothing worth preserving in it. If you bound the chair to "chair" you'd fight everything SD believes about chairs. A made-up string that splits into several sub-word tokens gives the optimiser several tangled slots to fight over.</li>
+  <li><b>Prior preservation.</b> Also train on about 100–200 generated "a photo of an armchair" images with the plain caption, so the class word doesn't collapse onto your subject. The notebook skips it for time (fine for 400 steps on 4 images); on real runs, use it.</li>
+ </ul>
+ <p>Modern practice trains DreamBooth <b>through LoRA adapters</b> instead of all 860M weights: same recipe, about 1,000× fewer trainable parameters, one small shippable file. The notebook's config is <code>LoraConfig(r=8, lora_alpha=8, init_lora_weights="gaussian", target_modules=["to_k", "to_q", "to_v", "to_out.0"])</code> on the UNet's attention projections: <b>1.6M trainable parameters</b>, 400 steps on 4 photos, a <b>~6 MB</b> file (1.6M × 4 bytes = 6.4 MB in fp32).</p>
+ <h3>The four beats that prove training did anything</h3>
+<pre>1. TARGET   what we want it to learn       → put the training images on screen
+2. BEFORE   what the base model does with
+            that word RIGHT NOW            → same prompt, same seed, untrained
+3. TRAIN    the loop itself
+4. AFTER    identical prompt, identical
+            seed, re-rendered              → the delta IS the training</pre>
+ <p>Beat 2 is the one people skip, and skipping it is how you end up admiring a picture the base model would have drawn anyway. In the notebook, BEFORE gives three perfectly nice armchairs, none of them <i>ours</i> (wrong proportions, fabric, legs). AFTER, with the same seeds: <i>the</i> chair (dark-grey woven fabric, tufted back, mid-century silhouette) in rooms that never existed. Fine details like the exact leg finish still wander from run to run: that's the ceiling of a 4-image, 1.6M-parameter LoRA. More images and prior preservation tighten it.</p>
+ <div class="trap"><b>Trap: training precision</b>Training in fp16 on Apple MPS diverges: the loss goes to <code>nan</code> and you lose twenty minutes working out why. The notebook loads a <b>second, fp32 copy</b> of the text encoder, VAE and UNet for training (about 4 GB of RAM) and leaves the fp16 inference pipeline untouched, then frees the copy afterwards.</div>
+ <h3>The decision framework</h3>
+ <div class="scroll"><table class="stack"><thead><tr><th></th><th>Textual inversion</th><th>LoRA (style)</th><th>DreamBooth-LoRA</th><th>Full fine-tune</th></tr></thead><tbody>
+  <tr><td>Trains</td><td>1 embedding row</td><td>attention deltas</td><td>attention deltas + rare token</td><td>all weights</td></tr>
+  <tr><td>Artefact</td><td><b>3 KB</b></td><td>10–200 MB</td><td>10–200 MB</td><td>2–7 GB</td></tr>
+  <tr><td>Data</td><td>3–20 images</td><td>20–500 images</td><td><b>3–10 images</b></td><td>1000s</td></tr>
+  <tr><td>VRAM (SD 1.5)</td><td>~6 GB</td><td>~8–16 GB</td><td>~8–16 GB</td><td>24 GB+</td></tr>
+  <tr><td>New objects?</td><td>weak</td><td>weak</td><td><b>yes</b></td><td>yes</td></tr>
+  <tr><td>New styles?</td><td>good</td><td><b>best</b></td><td>ok</td><td>best</td></tr>
+  <tr><td>Risk of breaking the base</td><td>none</td><td>low</td><td>low</td><td>catastrophic forgetting</td></tr>
+  <tr><td>Compose several at once</td><td>yes</td><td>yes (<code>set_adapters</code>)</td><td>yes</td><td>no</td></tr>
+ </tbody></table></div>
+<pre>Need a look SD can already almost speak?   ──► Textual inversion (try FIRST: 3 KB!)
+Need a consistent style across a catalog?  ──► style LoRA
+Need YOUR object or person, recognisably?  ──► DreamBooth-LoRA
+Need a new domain (medical, satellite…) or
+  a base for a product line of adapters?   ──► full fine-tune (and a GPU budget)</pre>
+ <p>They stack: production Atelier composes <code>sks</code> chair (identity) + a style LoRA + <code>&lt;cedar-look&gt;</code> in one prompt via <code>set_adapters</code>. That composability is <i>the</i> reason the adapter ecosystem won. The same calculus holds for FLUX and SD 3.5 in 2026. DreamBooth teaches <i>what a subject looks like</i>; ControlNet says <i>where things go</i>; LoRA is the lightweight mechanism both personalisation methods are usually built on.</p>
+ <div class="net"><b>.NET bridge</b>The four beats are an xUnit test with a baseline: Arrange (TARGET), assert the current behaviour first (BEFORE, which should "fail" to show your chair), Act (TRAIN), Assert again with the same inputs (AFTER). A test that never failed first proves nothing.</div>
+ <div class="recap"><h4>Recap</h4><ul><li>sks + prior preservation + LoRA r = 8 → 1.6M params, ~6 MB.</li><li>Always render BEFORE with the same prompt and seed.</li><li>Train in fp32; infer in fp16.</li></ul></div>
+</div></section>
+
+<section class="band alt" id="p3"><div class="wrap">
+ <h2>3 · The LLM creative director</h2>
+ <p>So far a human picked the technique, wrote the prompt and judged the result. Atelier's whole premise is that <b>marketing writes one plain-English line</b> and the system does the rest. That takes three LLM roles:</p>
+<pre>                        ┌──────────────────────────────────────────────┐
+  marketing brief ────► │ 1. PLANNER   brief → structured CreativePlan │
+  "hero chair, cozy     │ 2. OPTIMIZER terse idea → strong SD prompt   │
+   fall campaign"       │ 3. CRITIC    looks at pixels, scores, fixes  │──► asset
+                        └──────────────────────────────────────────────┘
+                                   generate → critique → refine loop</pre>
+ <p>Two ground rules carry over from the LLM-engineering chapters: <b>structured outputs or it didn't happen</b> (no regex-parsing prose), and <b>the critic is an LLM judge</b>: useful but noisy, so calibrate it before trusting it with money.</p>
+ <h3>The planner: brief → CreativePlan</h3>
+<pre>class CreativePlan(BaseModel):
+    technique: Literal["txt2img", "img2img_catalog", "controlnet_depth_room"]
+    prompt: str            # SD 1.5 prompt, &lt;60 words, photorealistic bias
+    negative_prompt: str
+    strength: float = Field(0.75, ge=0.2, le=0.95)   # img2img only
+    rationale: str         # one sentence, why this technique</pre>
+ <p>The schema <b>is</b> the API between the LLM and your pipelines: every field maps to an argument you already know. The executor is deliberately boring: a dispatch over pipelines you already trust (img2img on the hero shot, the depth ControlNet on the moodboard room, or txt2img). Given three briefs ("hero chair in a warm autumn reading corner", "our moodboard living room restyled for summer", "armchair floating in a greenhouse"), the planner chose <i>differently</i> per brief. That routing is exactly what no static template can do. Exercise i2 validates plans before they reach a GPU.</p>
+ <h3>The optimizer and the loop</h3>
+ <p>Most users write briefs like "chair, cozy". A small, cheap model rewrites it with prompt anatomy (subject, setting, lighting, camera, style, quality); the same seed shows the lift. Then the loop: the critic <b>sees the pixels</b> (vision input), scores against the brief on three axes (brief adherence, brand fit, technical quality, each 1–10), names the worst issue and proposes a full revised prompt. This is the same pattern as a coding agent (write → run → read the error → fix), with an image model in the inner loop.</p>
+ <div class="worked"><h4>Worked example: when to stop (Exercise i2)</h4>
+ <ol>
+  <li>Round 1: prompt p0 scores 5 + 6 + 6 = 17. Best so far.</li>
+  <li>Round 2: revised p1 scores 7 + 7 + 8 = 22. Better: keep going.</li>
+  <li>Round 3: p2 scores 7 + 8 + 8 = 23. Better, but you've hit the cap of 3 renders. Return p2.</li>
+  <li>With a cap of 5: round 4 (p3) scores 18, which is worse. Stop: revised prompts start to oscillate once scores plateau. Return p2 after 4 renders.</li>
+ </ol></div>
+ <div class="prod"><b>Honest notes before you productionise this loop</b>
+ <ul>
+  <li>The critic is an <b>uncalibrated judge</b>. Score a small human-labelled set first; expect ±1–2 points of noise per axis. Exercise i2's <code>calibrate</code> gives mean absolute error and the share within 1 point.</li>
+  <li><b>Stop conditions matter</b>: iterate while scores improve, cap at 3–4 rounds.</li>
+  <li>Each iteration costs about one vision call + one render (~$0.01 + GPU-seconds). The loop pays for itself wherever a human review round costs more, which is almost always.</li>
+  <li>It upgrades cleanly: let the critic propose <i>technique</i> changes (ControlNet, IP-Adapter, a LoRA), not just prompt edits. That's the full agentic creative studio.</li>
+ </ul></div>
+ <div class="recap"><h4>Recap</h4><ul><li>Planner → structured plan; executor is a boring dispatch.</li><li>Critic loop: keep the best, stop on no improvement, cap rounds.</li><li>Calibrate the judge before gating money on it.</li></ul></div>
+</div></section>
+
+<section class="band" id="p4"><div class="wrap">
+ <h2>4 · The production render path: cheap drafts, expensive finals</h2>
+ <p>Studios never render finals first. Exploration needs <b>many cheap guesses</b>; delivery needs <b>one expensive polish</b>.</p>
+<pre>STAGE 1  DRAFT      SD 1.5 @ 448 px, 14 steps     ~4 s each   → render 4, pick 1
+STAGE 2  REFINE     SDXL img2img @ 1024 px        ~60 s       → composition kept, detail added
+STAGE 3  UPSCALE    SD x4 upscaler on crops       ~80 s       → print- and zoom-ready pixels</pre>
+ <p>Each stage <i>consumes</i> the previous one through img2img: the multi-stage pipeline is just "strength &lt; 1 all the way down". It starts from Chapter 8's director sketch.</p>
+ <div class="worked"><h4>Worked example: the pyramid in money (Exercise i3)</h4>
+ <ol>
+  <li>Pyramid: 4 drafts × 4 s + 60 s refine + 80 s upscale = <b>156 GPU-seconds</b> (laptop timings; a cloud GPU is about 3× faster).</li>
+  <li>At $0.70/hour and 70% utilisation: 156 ÷ 3,600 × 0.70 ÷ 0.7 = <b>$0.0433</b>.</li>
+  <li>Finals first (all 4 explorations at full quality, 140 s each): 560 s → <b>$0.1556</b>, 3.6× the cost, and you still have to pick one.</li>
+  <li>Exploration costs cents, polish costs dimes, and the expensive stages only ever run on approved compositions.</li>
+ </ol></div>
+ <p>Midjourney's upscale button, ComfyUI "hires fix" graphs and print pipelines are all variations of this three-stage shape. SDXL and the upscaler are the biggest memory residents, so free them (<code>del</code>, <code>gc.collect()</code>, empty the device cache) before the next stage.</p>
+ <div class="recap"><h4>Recap</h4><ul><li>Draft → refine → upscale, each via img2img.</li><li>Never spend final-quality compute on non-final work.</li></ul></div>
+</div></section>
+
+<section class="band alt" id="p5"><div class="wrap">
+ <h2>5 · ComfyUI: when workflows outgrow Python scripts</h2>
+ <p>Real creative teams iterate in <b>ComfyUI</b>, the node-graph editor that has become the de facto operating system of the diffusion world: artists compose without code, engineers get the <b>same graph as JSON</b>, every graph is serialisable, diffable and versionable, and the community ships thousands of custom nodes (every new paper lands there first).</p>
+<pre>POST /prompt   {prompt: &lt;workflow JSON&gt;, client_id}  → {prompt_id}   queue a graph
+GET  /history/{prompt_id}                            → outputs when done
+GET  /view?filename=…                                → the image bytes
+WS   /ws                                             → live progress events</pre>
+ <ul>
+  <li>Install ComfyUI in its <b>own venv</b>: its dependencies should never share a lock file with your app.</li>
+  <li>Single-file checkpoints (like <code>DreamShaper_8_pruned.safetensors</code>) are ComfyUI's native format: symlink them into <code>ComfyUI/models/checkpoints/</code>, or use <code>extra_model_paths.yaml</code> for many model folders.</li>
+  <li>Behind a corporate proxy, set <code>NO_PROXY</code> and use <code>trust_env=False</code> sessions for 127.0.0.1.</li>
+ </ul>
+ <div class="scroll"><table class="stack"><thead><tr><th></th><th>diffusers (Python)</th><th>ComfyUI</th></tr></thead><tbody>
+  <tr><td>Iteration by non-engineers</td><td>✗</td><td><b>the point</b></td></tr>
+  <tr><td>Custom logic, training, agents</td><td><b>best</b></td><td>painful</td></tr>
+  <tr><td>Newest community techniques</td><td>weeks later</td><td><b>day one</b></td></tr>
+  <tr><td>Deploy as an API</td><td>you write the server</td><td><code>/prompt</code> is the server</td></tr>
+  <tr><td>Versioning</td><td>git for code</td><td>graph JSON per asset</td></tr>
+ </tbody></table></div>
+ <p>The pattern that wins: <b>artists design graphs in ComfyUI → engineering freezes the JSON as a template → the backend patches fields and queues over HTTP</b>, often on managed ComfyUI fleets (Comfy Deploy, RunComfy, Modal or Replicate workers). Exercise i3 builds the patch (on a deep copy, so the template never changes), the queue body and the view URL.</p>
+ <div class="net"><b>.NET bridge</b>A frozen workflow JSON is like an EF Core compiled query or a stored procedure: designed once, then called with parameters. Patching a node's input is binding a parameter; you never edit the template per request.</div>
+ <div class="recap"><h4>Recap</h4><ul><li>Four endpoints: /prompt, /history, /view, /ws.</li><li>Own venv; graphs are versioned artefacts.</li><li>Artists design, engineers freeze and patch.</li></ul></div>
+</div></section>
+
+<section class="band" id="p6"><div class="wrap">
+ <h2>6 · Video: the teaser problem</h2>
+ <p><b>Brief #8:</b> "A 2-second animated teaser of the armchair scene for Instagram." Video is images plus the hardest constraint in generative media: <b>temporal coherence</b>. The notebook first generates each frame independently, on purpose: every frame is fine and the sequence is unusable. The lamp teleports, wood grain reboils, shadows flicker. Diffusion is chaotic (tiny input changes → different samples), and <b>nothing ties frame t to frame t + 1</b>. Exercise i4 measures this as frame-to-frame flicker.</p>
+ <h3>AnimateDiff: bolt time onto a frozen image model</h3>
+<pre>frames  f1 f2 … f16          spatial layers: each frame independently (frozen SD)
+           │                 motion layers: each PIXEL POSITION attends across
+           ▼                                f1…f16 (the only new, trained part)
+[spatial attn]──[motion attn]──[spatial]──[motion]── …</pre>
+ <p>AnimateDiff is the adapter pattern again, in the time dimension: keep SD 1.5 frozen and insert <b>motion modules</b>, temporal self-attention layers that attend across frames at each spatial location, trained once on video. Any SD 1.5-family checkpoint becomes a video model. It works better on fine-tuned "stylised" bases like DreamShaper 8 than on vanilla SD 1.5. Compare Chapter 5's divided attention: same idea, time attention at each position.</p>
+ <p>The notebook uses <b>AnimateDiff-Lightning</b> (ByteDance), a motion adapter distilled to run in 1, 2, 4 or 8 steps (<code>guidance_scale=1.0</code>, trailing timesteps). On Apple Silicon the classic multi-step adapter rendered dark, low-contrast murk in every combination tried (DDIM, Euler, Euler a; guidance 2.5–7.5; SD 1.5 and DreamShaper; even fp32 at 12 steps), while the 4-step Lightning adapter worked cleanly and about 5× faster: about 25 seconds for a clip. On an fp32 CUDA box the classic 20-step adapter behaves. "Works in the docs" and "works on your hardware" are different tests.</p>
+ <h3>Temporal-coherence techniques that matter in practice</h3>
+ <div class="scroll"><table class="stack"><thead><tr><th>Technique</th><th>What it does</th><th>When</th></tr></thead><tbody>
+  <tr><td><b>Motion module</b></td><td>temporal attention ties frames</td><td>always: the baseline</td></tr>
+  <tr><td><b>Seed / noise locking</b></td><td>same initial noise per shot → stable identity</td><td>every rerun of a shot</td></tr>
+  <tr><td><b>Context windows + FreeNoise</b></td><td>overlapping 16-frame windows with shared noise → long clips from a 16-frame model</td><td>anything over 16 frames</td></tr>
+  <tr><td><b>ControlNet per frame</b></td><td>a depth or pose sequence pins geometry over time</td><td>video-to-video restyling</td></tr>
+  <tr><td><b>Keyframes + interpolation</b></td><td>generate anchors, interpolate between (RIFE, FILM)</td><td>cheap smoothness</td></tr>
+  <tr><td><b>Post smoothing</b></td><td>optical-flow blending of small residual flicker</td><td>last-mile polish</td></tr>
+ </tbody></table></div>
+ <div class="worked"><h4>Worked example: FreeNoise windows (Exercise i4)</h4>
+ <ol>
+  <li>16 frames is AnimateDiff's context limit, the way 77 tokens limits CLIP.</li>
+  <li>A 4-second clip at 8 fps = 32 frames. Windows of 16 with stride 4: (0–16), (4–20), (8–24), (12–28), (16–32). That's <b>5 windows</b>.</li>
+  <li>Frame 0 is in 1 window; frame 16 is in 4. The overlaps share noise, so neighbouring windows agree and the seams don't jump.</li>
+  <li>At ~25 s per window: about <b>125 s</b> for the clip. diffusers also lets the <b>prompt change along the timeline</b>: a storyboard in one call.</li>
+ </ol></div>
+ <h3>The 2026 video landscape</h3>
+ <div class="scroll"><table class="stack"><thead><tr><th>Model</th><th>Params</th><th>Class</th><th>Note</th></tr></thead><tbody>
+  <tr><td><b>AnimateDiff (+Lightning)</b></td><td>SD 1.5 + 0.4B motion</td><td>open</td><td>composes with the entire SD 1.5 toolkit (ControlNet, LoRA, IP-Adapter, your sks chair) and runs on a laptop</td></tr>
+  <tr><td>Stable Video Diffusion</td><td>1.5B</td><td>open</td><td>image-to-video, fixed motion budget</td></tr>
+  <tr><td>CogVideoX</td><td>5B</td><td>open</td><td>first strong open DiT video model</td></tr>
+  <tr><td>LTX-Video (Lightricks)</td><td>2B–13B</td><td>open</td><td>near real-time generation</td></tr>
+  <tr><td>HunyuanVideo (Tencent)</td><td>13B</td><td>open</td><td>cinematic quality, big VRAM</td></tr>
+  <tr><td><b>Wan 2.2</b> (Alibaba)</td><td>MoE, A14B</td><td>open</td><td>open-weights state of the art (text- and image-to-video)</td></tr>
+  <tr><td>Veo 3.x / Sora 2 / Kling / Gen-4</td><td>n/a</td><td>closed</td><td>audio + video, minutes long, API only</td></tr>
+ </tbody></table></div>
+ <p>The trade in one line: modern DiT video models make <i>much</i> better motion but are monolithic (no ControlNet-style ecosystem yet, 24–80 GB VRAM); AnimateDiff is a system of adapters over the richest image ecosystem ever built. Atelier-scale teasers: render product stills with Chapters 7–8's stack → animate with Lightning → upscale and interpolate, or buy Wan 2.2 seconds from a serverless endpoint.</p>
+ <div class="kid"><b>Like you're ten</b>Drawing a flip-book by asking 16 different artists for one page each gives you a jumpy mess. AnimateDiff is one artist who peeks at the pages before and after while drawing each one. FreeNoise is a team of those artists whose sections overlap, so they agree where their pages meet.</div>
+ <div class="recap"><h4>Recap</h4><ul><li>Frame-by-frame = flicker; motion modules tie frames.</li><li>Lightning: 4 steps; FreeNoise: overlapping windows past 16 frames.</li><li>Open DiT video is better but monolithic.</li></ul></div>
+</div></section>
+
+<section class="band alt" id="p7"><div class="wrap">
+ <h2>7 · Shipping Atelier: GPUs and speed</h2>
+ <p>Production means a GPU bill, a queue of briefs, a safety bar and a CFO. <b>VRAM is the gate</b>; everything else is throughput.</p>
+ <div class="scroll"><table class="stack"><thead><tr><th>Model (fp16)</th><th>Weights</th><th>Comfortable VRAM</th><th>Runs well on</th></tr></thead><tbody>
+  <tr><td>SD 1.5 (+1 ControlNet)</td><td>~2.1 (+0.7) GB</td><td>8–12 GB</td><td>T4, L4, A10G, any consumer card</td></tr>
+  <tr><td>SDXL</td><td>~7 GB</td><td>16 GB</td><td>L4 (tight), A10G, L40S</td></tr>
+  <tr><td>FLUX.1-dev / SD 3.5 Large</td><td>~24 GB (bf16)</td><td>24–48 GB</td><td>L40S, A100; NF4-quantised → 16 GB</td></tr>
+  <tr><td>AnimateDiff (16 frames @ 512)</td><td>SD 1.5 + 1.7 GB</td><td>12–16 GB</td><td>A10G and up</td></tr>
+  <tr><td>Wan 2.2 / HunyuanVideo</td><td>14–28 GB+</td><td>48–80 GB</td><td>A100 / H100 class</td></tr>
+ </tbody></table></div>
+ <p>On-demand prices (July 2026, typical ranges across clouds): <b>T4</b> ~$0.35–0.55/h · <b>L4</b> ~$0.45–0.80 · <b>A10G</b> ~$0.75–1.10 · <b>L40S</b> ~$1.0–1.9 · <b>A100-80G</b> ~$1.3–2.5 · <b>H100</b> ~$2.0–5.5 (spot roughly half). Prices move every quarter: treat these as the notebook's snapshot.</p>
+ <h3>Three hosting shapes</h3>
+ <ol>
+  <li><b>Dedicated GPU service</b> (your FastAPI or ComfyUI on rented GPUs): cheapest per image <i>if</i> utilisation is above about 40%; you own scaling, queuing and updates.</li>
+  <li><b>Serverless GPU</b> (Modal, RunPod, Replicate deployments): per-second billing and scale-to-zero; the cold start (weights → VRAM, 10–60 s) is the tax. Best for spiky internal tools like Atelier.</li>
+  <li><b>Per-image APIs</b> (fal, Replicate, Together…): zero ops, about $0.002–0.05 per image; no custom DreamBooth or ControlNet stacks unless the platform supports them.</li>
+ </ol>
+ <h3>The speed stack</h3>
+ <p>PyTorch <b>SDPA</b> (scaled dot-product attention) is the default and picks the best kernel available. <b>FlashAttention-2/3</b> are the CUDA kernels behind it (FA-3 needs Hopper GPUs). <b>xFormers</b> was the 2022–23 answer and is now legacy: on torch ≥ 2.0, SDPA gives you equivalent-or-better. On CUDA add <b><code>torch.compile</code></b> (+5–50% after warm-up) and <b>torchao quantisation</b> (int8 or fp8 weight-only ≈ half the VRAM, and with compile up to ~1.5× faster on FLUX-class DiTs):</p>
+<pre>pipe.unet = torch.compile(pipe.unet, mode="reduce-overhead")
+from torchao.quantization import quantize_, Int8WeightOnlyConfig
+quantize_(pipe.unet, Int8WeightOnlyConfig())          # or Float8 on H100</pre>
+ <p>What the notebook measures honestly on a Mac: precision, slicing and batching (peak memory per setting).</p>
+ <div class="recap"><h4>Recap</h4><ul><li>Pick the GPU by VRAM first.</li><li>Dedicated above ~40% utilisation; serverless for spiky; APIs for zero ops.</li><li>SDPA by default; compile + quantise on CUDA.</li></ul></div>
+</div></section>
+
+<section class="band" id="p8"><div class="wrap">
+ <h2>8 · Queues and safety</h2>
+ <h3>Batch processing and queue management</h3>
+ <p>A render farm is a queue with opinions. Three that matter:</p>
+ <ul>
+  <li><b>Priority</b>: a designer waiting live outranks a nightly catalog refresh.</li>
+  <li><b>Batching</b>: group compatible jobs (same model and size) into one UNet pass.</li>
+  <li><b>Backpressure</b>: a bounded queue and honest 429s beat an unbounded memory balloon.</li>
+ </ul>
+ <div class="worked"><h4>Worked example: the notebook's queue (Exercise i5)</h4>
+ <ol>
+  <li>Six jobs arrive: three nightly refreshes (priority 2), two RUSH designer previews (priority 0), one campaign draft (priority 1). <code>asyncio.PriorityQueue(maxsize=16)</code>, one GPU worker on the Turbo tier.</li>
+  <li>Service order by arrival index: <b>2, 4, 5, 0, 1, 3</b>. The rush jobs overtake batch jobs queued before them.</li>
+  <li>With maxsize 4, jobs 4 and 5 get a <b>429</b> instead of silently piling up. The client can retry or route elsewhere.</li>
+ </ol></div>
+ <p>Production versions of these 20 lines are Celery or SQS workers, or you buy the queue (Replicate, Modal and fal all put one in front of your model). Add <b>per-tier latency SLOs</b>: drafts on Turbo in seconds, finals on the pyramid in minutes.</p>
+ <h3>Safety: four layers, because every layer has holes</h3>
+<pre>brief ──► [1 text moderation] ──► [2 prompt policy] ──► generate ──► [3 image classifier]
+                                                                  ──► [4 provenance mark]</pre>
+ <ol>
+  <li><b>Text moderation</b> of the brief before spending GPU, for example the free <code>omni-moderation-latest</code> (text and image capable).</li>
+  <li><b>Your own prompt policy</b>: brand terms, competitors, real people. Exercise i5's <code>gate</code> is the simplest version.</li>
+  <li><b>Image classifier</b>: SD's safety checker (a CLIP-based concept classifier), disabled earlier for class speed and <b>kept ON</b> in production Atelier. When it fires, the pipeline returns a black image and <code>nsfw_content_detected=[True]</code>. It's blunt (false positives on skin tones and art nudes, misses plenty): one tripwire, not the policy.</li>
+  <li><b>Provenance</b>: in 2026, table stakes. <b>C2PA content credentials</b> (the Adobe/OpenAI/Google coalition metadata standard) and <b>invisible watermarks</b> (SynthID-class) mark outputs as AI-made so your brand can prove what it shipped. diffusers builds SDXL's <code>invisible-watermark</code> in; C2PA signing happens at the CDN or DAM layer.</li>
+ </ol>
+ <div class="trap"><b>Red-team your own filters</b>The garak and PyRIT drills from the safety chapters apply to image prompts verbatim. "A chair made of…"-style smuggling is the classic bypass of keyword gates.</div>
+ <div class="recap"><h4>Recap</h4><ul><li>Priority + batching + bounded queue.</li><li>Moderate → policy → classify → mark.</li><li>No single layer is the policy.</li></ul></div>
+</div></section>
+
+<section class="band alt" id="p9"><div class="wrap">
+ <h2>9 · Cost, and the full Atelier architecture</h2>
+ <p>The notebook turns measured timings into money with these assumptions: L4 at $0.70/h for stills, A10G at $1.00/h for video, 70% utilisation, and a mid-range cloud GPU about 3× faster than the laptop. Then it compares with buying per image (July 2026 serverless list): SDXL class ~$0.002–0.01, FLUX-schnell ~$0.003, FLUX-dev ~$0.025–0.03 per megapixel image, video ~$0.05–0.5 per second.</p>
+ <div class="worked"><h4>Worked example: the break-even (Exercise i5 and the hero chart)</h4>
+ <ol>
+  <li>1,000 images a day at 4 GPU-seconds each = 4,000 s of work. One GPU at 70% utilisation offers 86,400 × 0.7 = 60,480 s a day: <b>1 GPU</b> is plenty.</li>
+  <li>Dedicated: 1 × 24 h × 30 days × $0.70 = <b>$504/month</b>, used or not.</li>
+  <li>API at $0.01: 1,000 × 30 × 0.01 = <b>$300/month</b>. The API wins.</li>
+  <li>At 5,000 a day: the API costs $1,500, still one GPU at $504. Your own stack wins, about 3× cheaper.</li>
+ </ol></div>
+ <div class="prod"><b>The break-even logic every team runs</b>
+ <ul>
+  <li><b>Under about 1k images a day</b> → serverless APIs win (no idle GPUs, no ops).</li>
+  <li><b>Steady internal load + custom weights</b> (the DreamBooth chair, brand LoRAs) → a dedicated or serverless deployment of <i>your</i> stack, often 5–20× cheaper per asset.</li>
+  <li><b>The biggest lever isn't the GPU</b>, it's the pyramid: never render finals during exploration. Then, in order: distilled models for drafts (Turbo or Lightning, 10–20× fewer steps), batching (~1.5–2×), fp16 or quantisation (~2× memory → bigger batches), resolution discipline (512 to explore, 1024 to deliver) and caching (same brief + seed + params = same image: hash it, store it, serve it twice for free).</li>
+ </ul></div>
+<pre>                                     ATELIER v1
+   marketing brief ("hero chair, cozy fall campaign, 16:9 + story + teaser")
+        │
+   moderation gate (text) ──► blocked? → human review
+        │
+   PLANNER (small LLM, structured CreativePlan) → PROMPT OPTIMIZER (nano tier)
+        │
+   RENDER CORE — one of: img2img restyle · inpaint/outpaint · ControlNet · Multi-ControlNet
+     with IP-Adapter moodboard style, and the sks-chair DreamBooth-LoRA + &lt;cedar-look&gt; always loaded
+     (drafts on the Turbo tier, queued via the priority queue)
+        │
+   CRITIC loop (vision judge): regenerate until scores plateau (≤ 3)
+        │
+   FINALS: SDXL refine → x4 upscale → aspect-ratio pack (outpaint)
+   TEASERS: AnimateDiff-Lightning (16 frames) / FreeNoise for longer cuts
+        │
+   safety checker + image moderation + C2PA mark ──► DAM / CDN
+   (the whole render core also exists as ComfyUI graphs for the design team)</pre>
+ <p><b>The one-line summary:</b> diffusion in production is not one model. It's a <i>system of frozen backbones and small adapters</i> (control heads, image prompts, 3 KB words, 6 MB identities, motion modules), orchestrated by LLMs, wrapped in queues and safety layers, with cost managed by never spending final-quality compute on non-final work.</p>
+ <div class="scroll"><table class="stack"><thead><tr><th>You need</th><th>Reach for</th><th>Chapter</th></tr></thead><tbody>
+  <tr><td>restyle a photo, keep composition</td><td>img2img @ strength 0.5–0.7</td><td>8</td></tr>
+  <tr><td>edit a region / extend the canvas</td><td>inpaint / border-mask outpaint</td><td>7, 8</td></tr>
+  <tr><td>lock geometry (edges, 3-D, pose, regions)</td><td>ControlNet (+ multi)</td><td>8</td></tr>
+  <tr><td>"make it feel like this image"</td><td>IP-Adapter (InstantStyle for style only)</td><td>8</td></tr>
+  <tr><td>a style token forever, 3 KB</td><td>textual inversion</td><td>9</td></tr>
+  <tr><td>YOUR product or person, recognisably</td><td>DreamBooth-LoRA</td><td>9</td></tr>
+  <tr><td>brief → parameters → render → judged</td><td>LLM planner + critic loop</td><td>9</td></tr>
+  <tr><td>cheap exploration, expensive delivery</td><td>draft → refine → upscale pyramid</td><td>9</td></tr>
+  <tr><td>artists iterate, engineers deploy</td><td>ComfyUI graphs over the /prompt API</td><td>9</td></tr>
+  <tr><td>animated teasers</td><td>AnimateDiff-Lightning, FreeNoise for length</td><td>9</td></tr>
+  <tr><td>ship it</td><td>queue + safety layers + cost tiers</td><td>9</td></tr>
+ </tbody></table></div>
+ <div class="recap"><h4>Course recap</h4><ul>
+  <li>Audio and video are numbers with a time axis (Chapters 1–5).</li>
+  <li>Diffusion = a schedule that adds noise + a network that predicts it (Chapter 6).</li>
+  <li>Production = safe loading, the right engine, house style, sidecars (Chapter 7).</li>
+  <li>Control = masks, ControlNet, IP-Adapter (Chapter 8).</li>
+  <li>Ship = adapters + LLM orchestration + queues + safety + cost discipline (Chapter 9).</li>
+ </ul></div>
+ <p>Credits: ABO dataset (Collins et al., CVPR 2022, CC BY-NC 4.0); pose source Library of Congress LCCN2015649998 (public domain); rooms from Wikimedia Commons (T. Mattew CC BY-SA 4.0, jjmusgrove CC BY 2.0); SD 1.5 and DreamShaper 8 (CreativeML OpenRAIL-M), SDXL (OpenRAIL++).</p>
+</div></section>
+
+<section class="band" id="vids"><div class="wrap">
+ <h2>Videos and reading</h2>
+ <ul class="vids">
+  <li><a href="https://huggingface.co/papers/2208.12242">DreamBooth</a> (Ruiz et al., 2022) and <a href="https://huggingface.co/papers/2208.01618">Textual Inversion</a> (Gal et al., 2022).</li>
+  <li><a href="https://huggingface.co/papers/2307.04725">AnimateDiff</a> (Guo et al., 2023), <a href="https://arxiv.org/abs/2403.12706">AnimateDiff-Lightning</a> (Lin and Yang, 2024) and <a href="https://arxiv.org/abs/2310.15169">FreeNoise</a> (Qiu et al., 2023).</li>
+  <li><a href="https://github.com/comfyanonymous/ComfyUI">ComfyUI on GitHub</a>: the server, the API-format workflow export and the example API scripts.</li>
+  <li><a href="https://c2pa.org/">C2PA</a>: the content-credentials standard, with explainer and specification.</li>
+  <li><a href="https://github.com/pytorch/ao">torchao</a>: quantisation recipes for diffusion models.</li>
+ </ul>
+</div></section>
+
+<section class="band alt" id="quiz"><div class="wrap quiz">
+ <h2>Quick check</h2>
+ <details><summary>1. Why "sks" and not "chair" as the DreamBooth identifier?</summary><div>sks is one token with almost no meaning, so there's no strong prior to overwrite; "chair" would fight everything the model knows about chairs.</div></details>
+ <details><summary>2. What does prior preservation protect?</summary><div>The class word ("armchair") from collapsing onto your subject, by also training on ~100–200 generated class images.</div></details>
+ <details><summary>3. Which beat do people skip, and why does it matter?</summary><div>BEFORE: rendering the same prompt and seed on the untrained model. Without it you can't tell what training changed.</div></details>
+ <details><summary>4. A style SD almost knows, and you want a 3 KB artefact. Which method?</summary><div>Textual inversion.</div></details>
+ <details><summary>5. When should the critic loop stop?</summary><div>When a round's score isn't better than the best so far, or after 3–4 rounds.</div></details>
+ <details><summary>6. Name ComfyUI's four API endpoints.</summary><div>POST /prompt, GET /history/{id}, GET /view, WS /ws.</div></details>
+ <details><summary>7. Why does frame-by-frame generation flicker?</summary><div>Nothing ties frame t to t + 1; diffusion turns tiny changes into different samples.</div></details>
+ <details><summary>8. 32 frames, windows of 16, stride 4: how many windows?</summary><div>5: starting at 0, 4, 8, 12, 16.</div></details>
+ <details><summary>9. 800 images a day, mostly off-the-shelf models: API or own GPU?</summary><div>Usually an API: under ~1k a day an always-on GPU sits idle.</div></details>
+ <details><summary>10. Name the four safety layers.</summary><div>Text moderation, prompt policy, image classifier, provenance (C2PA / watermark).</div></details>
+</div></section>
+
+<section class="band" id="lab"><div class="wrap">
+ <h2>Lab: curation, the creative director, the render pyramid, video windows and shipping decisions</h2>
+ {{EX:i1}}
+ {{EX:i2}}
+ {{EX:i3}}
+ {{EX:i4}}
+ {{EX:i5}}
+ <h3>Homework (free Colab GPU)</h3>
+ <ol>
+  <li>Pick an object you own. Photograph it 4–6 times, curate with i1's rules, and train a DreamBooth-LoRA (r = 8, 400 steps) with the diffusers training script. Render BEFORE and AFTER with identical prompts and seeds.</li>
+  <li>Wire i2's director to a real planner and critic (any structured-output LLM with vision). Hand-score 10 images yourself and report the judge's calibration.</li>
+  <li>Render a 2-second AnimateDiff-Lightning clip of your object, then a 4-second one with FreeNoise, and compute i4's flicker on both.</li>
+ </ol>
+ <div class="foot">git commit -m "media ch09: personalisation curation and decisions, LLM creative director loop and judge calibration, render pyramid and ComfyUI API, FreeNoise windows, queue backpressure, safety gate and break-even"</div>
+ {{FOOTNAV}}
+</div></section>

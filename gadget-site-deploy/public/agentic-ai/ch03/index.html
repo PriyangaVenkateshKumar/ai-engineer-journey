@@ -1,0 +1,1266 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Agentic AI · 3 · The agent loop: ReAct from scratch</title>
+<meta name="claude:search" content="Chapter 3 of a beginner agentic AI course: the ReAct reason-act-observe loop built from scratch, scripted fake LLMs for testing, stop conditions, max steps and token budgets, loop detection, failure modes, and a Text2SQL agent with SQL safety checks. Step-through agent trace and Python exercises.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* VOICE patient teacher, workbook density; simple words, deep content
+   IDEA a lab notebook: every idea is a drawing you can poke, then code you can run
+   PICTURE one live mechanism per chapter (agent loop stepper, router, memory scorer, supervisor)
+   COLOUR white ground, black ink, safety-yellow "you are here" accents, same as Python for AI
+   TYPE Hanken Grotesk + JetBrains Mono
+   LAYOUT nav strip, hero with the live picture, sticky section links, alternating bands */
+
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#1a1a19);--ink:light-dark(#141414,#ecebe6);--mut:light-dark(#5b5b57,#a9a8a1);--pl:light-dark(#d8d8d4,#2c2c2a);--pl2:light-dark(#efefec,#232321);--y:#ffe600;--yi:#141414;--ok:light-dark(#1e7a3c,#6ad08a);--bad:light-dark(#b3261e,#ff8a80);--line:light-dark(#c9c9c4,#3a3a37);--blue:light-dark(#1d4ed8,#8ab4ff)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Hanken Grotesk",system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(28px,4vw,56px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1100px;margin:0 auto}
+.alt{background:var(--pl2)}
+h1{font-size:clamp(34px,5vw,50px);line-height:1.05;letter-spacing:-.02em;margin:.1em 0 .2em;font-weight:700;text-wrap:balance}
+h2{font-size:clamp(24px,3vw,30px);line-height:1.15;letter-spacing:-.01em;margin:0 0 .5em;font-weight:700}
+h3{font-size:19px;margin:1.4em 0 .3em}
+p{margin:.5em 0;max-width:75ch}
+.meta{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;color:var(--mut);font-size:15px}
+code,pre,.mono{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:14px}
+pre{overflow-x:auto;background:var(--pl2);border:1px solid var(--line);border-radius:6px;padding:14px;line-height:1.5;margin:10px 0}
+.alt pre{background:var(--bg)}
+:not(pre)>code{background:var(--pl);padding:1px 5px;border-radius:3px;font-size:.9em;overflow-wrap:anywhere}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(320px,100%),1fr));gap:18px 36px}
+.jb{border-left:4px solid var(--y);background:var(--pl2);padding:10px 14px;margin:12px 0;border-radius:0 6px 6px 0}
+.alt .jb{background:var(--bg)}
+.trap{border-left:4px solid var(--bad);background:var(--pl2);padding:10px 14px;margin:12px 0;border-radius:0 6px 6px 0}
+.alt .trap{background:var(--bg)}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:700}
+td code{white-space:nowrap}
+a{color:inherit;text-decoration-thickness:1px;text-underline-offset:3px}
+ol,ul{padding-left:1.3em}li{margin:.3em 0}
+details{border:1px solid var(--line);border-radius:6px;padding:10px 14px;margin:8px 0;background:var(--bg)}
+summary{cursor:pointer;font-weight:500}
+.why{color:var(--mut);font-size:15px}
+.links{display:flex;flex-wrap:wrap;gap:10px;margin:14px 0}
+.links a{display:inline-block;padding:8px 14px;border:1px solid var(--ink);border-radius:6px;text-decoration:none;font-weight:500;min-height:44px;line-height:26px}
+.tocwrap{background:var(--bg);border-bottom:1px solid var(--line)}
+.toc{display:flex;gap:8px;overflow-x:auto;padding:8px max(5vw,16px)}.toc a{flex:none;padding:6px 12px;border:1px solid var(--line);border-radius:16px;text-decoration:none;font-size:14px}
+@media(min-width:900px){.tocwrap{position:sticky;top:0;z-index:5}}
+.tag{display:inline-block;font-size:12px;font-weight:700;padding:2px 8px;border-radius:10px;margin-left:6px;vertical-align:middle}
+.core{background:#141414;color:#ffe600}.stretch{background:#ffe600;color:#141414}.boss{background:#b3261e;color:#fff}
+:root[data-theme=dark] .core,.x{outline:1px solid #555}
+.lab{border:2px solid var(--ink);border-radius:8px;padding:14px 16px;margin:18px 0;background:var(--bg)}
+.lab h4{margin:0 0 6px;font-size:17px}
+.lab .mins{color:var(--mut);font-size:14px;font-weight:400}
+.ed{width:100%;min-height:220px;font:14px/1.5 "JetBrains Mono",monospace;padding:12px;border:1px solid var(--line);border-radius:6px;background:var(--pl2);color:var(--ink);tab-size:4;resize:vertical;white-space:pre;overflow:auto}
+.btns{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
+.btn{font:500 15px "Hanken Grotesk",sans-serif;padding:8px 14px;border:1px solid var(--ink);border-radius:6px;background:var(--bg);color:var(--ink);cursor:pointer;min-height:44px}
+.btn.pri{background:var(--ink);color:var(--bg)}
+.btn:focus-visible,.ed:focus-visible,a:focus-visible{outline:3px solid var(--y);outline-offset:2px}
+.out{margin:6px 0 0;min-height:0;white-space:pre-wrap;display:none}
+.out.show{display:block}.out.ok{border-color:var(--ok)}.out.err{border-color:var(--bad)}
+.fig{position:relative;border:1px solid var(--line);border-radius:8px;background:var(--bg);margin:14px 0;overflow:hidden}
+.alt .fig{background:var(--bg)}
+.fig svg{display:block;width:100%;height:auto}
+.fig svg text{font-family:"Hanken Grotesk",system-ui,sans-serif;fill:var(--ink)}
+.fig svg .mono{font-family:"JetBrains Mono",monospace}
+.cap{padding:8px 14px;border-top:1px solid var(--line);font-size:15px;color:var(--mut)}
+.stepper{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);gap:0}
+@media(max-width:700px){.stepper{grid-template-columns:1fr}}
+.codecol{padding:14px;border-right:1px solid var(--line);font:14px/1.9 "JetBrains Mono",monospace}
+.codecol div{padding:0 8px;border-radius:4px}
+.codecol div.now{background:var(--y);color:var(--yi)}
+.codecol div.done{color:var(--mut)}
+.ruler{display:flex;flex-wrap:wrap;gap:4px;margin:10px 0}
+.cell{width:44px;text-align:center;border:1px solid var(--line);border-radius:6px;padding:4px 0;font:14px "JetBrains Mono",monospace}
+.cell b{display:block;font-size:20px;line-height:1.4}
+.cell small{display:block;color:var(--mut);font-size:12px}
+.cell.on{background:var(--y);color:var(--yi);border-color:var(--yi)}
+.cell.on small{color:var(--yi)}
+.ctl{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin:10px 0}
+label{font-weight:500;display:block;margin-bottom:4px;font-size:15px}
+input[type=text]{width:100%;font:16px "JetBrains Mono",monospace;padding:10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink)}
+input[type=range]{width:100%;accent-color:var(--ink);height:28px}
+.res{font:18px "JetBrains Mono",monospace;padding:10px 14px;background:var(--ink);color:var(--bg);border-radius:6px;overflow-wrap:anywhere}
+.pace{display:grid;gap:6px;margin:14px 0}
+.pace div{display:grid;grid-template-columns:minmax(0,13em) minmax(0,1fr) 5.5em;gap:10px;align-items:center;font-size:15px}
+.pace i{display:block;height:14px;background:var(--ink);border-radius:3px}
+.pace i.s{background:var(--y);border:1px solid var(--yi)}
+.pace span:last-child{text-align:right;white-space:nowrap;color:var(--mut)}
+@media(max-width:600px){.pace div{grid-template-columns:minmax(0,1fr) 4.5em}.pace div i{grid-column:1/-1;grid-row:2}table{font-size:13px}th,td{padding:6px 4px}}
+.cmp{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.cmp pre{margin:0}
+.cmp h5{margin:0 0 4px;font-size:14px;color:var(--mut)}
+@media(max-width:600px){.cmp{grid-template-columns:1fr}}
+.c1{color:#c2410c}.c2{color:var(--blue)}.c3{color:#15803d}.c4{color:#9333ea}
+:root[data-theme=dark] .c1{color:#fb923c}:root[data-theme=dark] .c3{color:#4ade80}:root[data-theme=dark] .c4{color:#c084fc}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .c1{color:#fb923c}:root:not([data-theme=light]) .c3{color:#4ade80}:root:not([data-theme=light]) .c4{color:#c084fc}}
+.anat{font:clamp(15px,2.6vw,22px)/1.6 "JetBrains Mono",monospace;padding:16px;overflow-x:auto;white-space:nowrap}
+.pipe{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:10px 0}
+.stage{border:1px solid var(--line);border-radius:8px;padding:10px;min-height:96px;background:var(--pl2)}
+.stage b{display:block;font-size:14px}
+.stage .slot{font:13px "JetBrains Mono",monospace;margin-top:8px;min-height:22px;padding:2px 6px;border-radius:4px;transition:background .2s}
+.stage .slot.hot{background:var(--y);color:var(--yi)}
+.memrow{display:grid;grid-template-columns:8em minmax(0,1fr) 6em;gap:10px;align-items:center;font-size:15px;margin:4px 0}
+.memrow i{display:block;height:16px;border-radius:3px;background:var(--ink);transition:width .3s}
+.memrow span:last-child{text-align:right;white-space:nowrap}
+@media(max-width:600px){.pipe{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+.foot{font-family:"JetBrains Mono",monospace;font-size:15px;background:var(--ink);color:var(--bg);padding:12px 14px;border-radius:6px;overflow-wrap:anywhere}
+.status{font-size:14px;color:var(--mut);margin-left:4px;align-self:center}
+select.sel{width:100%;font:16px "Hanken Grotesk",sans-serif;padding:10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);min-height:44px}
+.gantt{display:grid;gap:6px;margin:12px 0}
+.grow{display:grid;grid-template-columns:4.5em minmax(0,1fr);gap:8px;align-items:center;font:13px "JetBrains Mono",monospace}
+.gtrack{position:relative;height:22px;background:var(--pl2);border-radius:4px}
+.gbar{position:absolute;top:2px;bottom:2px;background:var(--ink);border-radius:3px;transition:left .4s,width .4s}
+.gbar.q{background:transparent;border:1px dashed var(--mut)}
+.nums{display:grid;grid-template-columns:repeat(auto-fit,minmax(10em,1fr));gap:10px}
+.nums div{border:1px solid var(--line);border-radius:6px;padding:8px 12px}
+.nums b{display:block;font-size:clamp(22px,3vw,30px);line-height:1.1;white-space:nowrap}
+.nums span{color:var(--mut);font-size:14px}
+
+.bcrow{display:flex;flex-wrap:wrap;gap:18px;align-items:center;margin:14px 0}
+.bgrid{display:grid;gap:3px}
+.bgrid i{width:26px;height:26px;border-radius:4px;background:var(--ink);display:block}
+.bgrid i.v{background:transparent;border:2px dashed var(--mut)}
+.bgrid i.r{background:var(--y);border:1px solid var(--yi)}
+.bop{font:700 22px "JetBrains Mono",monospace}
+.blab{font:13px "JetBrains Mono",monospace;color:var(--mut);text-align:center;margin-top:4px}
+.axisdemo{padding:14px;display:flex;flex-wrap:wrap;gap:24px;align-items:center;font:15px "JetBrains Mono",monospace}
+.axisdemo table{width:auto;border-collapse:separate;border-spacing:4px}
+.axisdemo td{border:1px solid var(--line);border-radius:4px;text-align:center;min-width:36px;padding:6px}
+.axisdemo td.hl{background:var(--y);color:var(--yi)}
+.bars{display:grid;gap:5px;margin-top:12px}
+.bar{display:grid;grid-template-columns:7em minmax(0,1fr) 4.5em;gap:8px;align-items:center;font-size:15px}
+.bar i{display:block;height:18px;background:var(--ink);border-radius:3px;transition:width .2s}
+.bar.off i{background:var(--pl)}.bar.off{color:var(--mut)}
+.bar span:last-child{text-align:right;font-family:"JetBrains Mono",monospace;font-size:13px}
+.attgrid{display:grid;grid-template-columns:5.5em repeat(6,minmax(0,1fr));gap:3px;font-size:13px;max-width:560px}
+.attgrid div{aspect-ratio:1/1;border-radius:3px;display:flex;align-items:center;justify-content:center;font:11px "JetBrains Mono",monospace}
+.attgrid .lab2{aspect-ratio:auto;justify-content:flex-start;font:13px "Hanken Grotesk",sans-serif}
+.attgrid .top{aspect-ratio:auto;font:12px "Hanken Grotesk",sans-serif;overflow:hidden}
+
+.sac{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1.3fr) minmax(0,1fr);gap:12px;margin-top:12px}
+@media(max-width:700px){.sac{grid-template-columns:1fr}}
+.sac h5{margin:0 0 6px;font-size:14px;color:var(--mut)}
+.sac .col{border:1px solid var(--line);border-radius:8px;padding:8px;min-height:120px;background:var(--bg)}
+.rowc{display:grid;grid-template-columns:3em 1fr 4.5em;gap:6px;font:13px "JetBrains Mono",monospace;padding:3px 6px;border-radius:4px;margin:2px 0;transition:opacity .3s}
+.rowc span:last-child{text-align:right}
+.k-luna{background:color-mix(in srgb,var(--y) 70%,transparent)}.k-pro{background:color-mix(in srgb,var(--blue) 25%,transparent)}.k-mini{background:color-mix(in srgb,var(--ok) 25%,transparent)}
+.grp{border:1px dashed var(--line);border-radius:6px;padding:4px;margin:6px 0}
+.dim{opacity:.25}
+.jt table{font:13px "JetBrains Mono",monospace}.jt td,.jt th{padding:4px 8px}
+.jt tr.keep td{background:color-mix(in srgb,var(--y) 55%,transparent)}
+.jt td.na{color:var(--mut)}
+
+.fig svg .pb{fill:var(--ink);opacity:.75}
+.fig svg .mb{fill:var(--y);stroke:var(--yi);stroke-width:.5}
+.fig svg .pick{stroke:var(--bad);stroke-width:2}
+.fig svg .mu,.fig svg .truth{stroke:var(--bad);stroke-width:2}
+.fig svg .grid{stroke:var(--line);stroke-width:1}
+.fig svg .ciOk{stroke:var(--ink);stroke-width:2.2}.fig svg .ciBad{stroke:var(--bad);stroke-width:3}
+.fig svg .dotOk{fill:var(--ink)}.fig svg .dotBad{fill:var(--bad)}
+.rd{font-size:15px;padding:10px 14px;border-top:1px solid var(--line)}
+.bygrid{display:grid;grid-template-columns:repeat(40,1fr);gap:2px;padding:12px 14px}
+.bygrid i{display:block;aspect-ratio:1/1;border-radius:1px}
+.tp{background:var(--y);outline:1px solid var(--yi)}.fn{background:transparent;outline:2px solid var(--yi);outline-offset:-2px}
+.fp{background:var(--bad)}.tn{background:var(--pl)}
+:root[data-theme=dark] .fn{outline-color:var(--y)}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .fn{outline-color:var(--y)}}
+.kf{display:inline-block;width:12px;height:12px;vertical-align:-1px;border-radius:2px}
+.chips{display:flex;flex-wrap:wrap;gap:4px;padding:12px 14px 0}
+.chip{font:13px "JetBrains Mono",monospace;padding:3px 7px;border-radius:12px;border:1px solid var(--line)}
+.chip.A{background:var(--pl2)}.chip.B{background:var(--y);color:var(--yi);border-color:var(--yi)}
+.figs img{display:block;max-width:100%;height:auto;margin:8px 0;border:1px solid var(--line);border-radius:6px;background:#fff}
+.anat2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0}
+@media(max-width:700px){.anat2{grid-template-columns:1fr}}
+
+.fig svg .lvl{fill:none;stroke:var(--line);stroke-width:1.2}
+.fig svg .minpt{fill:var(--ok)}
+.fig svg .gdpath{fill:none;stroke:var(--bad);stroke-width:2}
+.fig svg .ball{fill:var(--y);stroke:var(--yi);stroke-width:2}
+.fig svg .startpt{fill:var(--ink)}
+.fig svg .grid0{stroke:var(--pl);stroke-width:1}
+.fig svg .tgrid{stroke:var(--blue);stroke-width:1;opacity:.45}
+.fig svg .usq{fill:color-mix(in srgb,var(--y) 60%,transparent);stroke:var(--yi);stroke-width:1}
+.fig svg .vu{stroke:#c2410c;stroke-width:3}.fig svg .vv{stroke:var(--blue);stroke-width:3}
+.fig svg .fu{fill:#c2410c}.fig svg .fv{fill:var(--blue)}
+.fig svg .hdl{fill:transparent;stroke:var(--mut);stroke-dasharray:3 3;cursor:grab;touch-action:none}
+.fig svg .proj{stroke:var(--ink);stroke-width:6;opacity:.5}.fig svg .projl{stroke:var(--mut);stroke-dasharray:4 4}
+.fig svg .curve{fill:none;stroke:var(--ink);stroke-width:2.5}
+.fig svg .tang{stroke:var(--ok);stroke-width:2.5}.fig svg .sec{stroke:var(--bad);stroke-width:2;stroke-dasharray:6 4}
+#gdSvg,#vecSvg{cursor:crosshair;touch-action:none}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0;align-items:start}
+@media(max-width:700px){.two{grid-template-columns:1fr}}
+.two .side{padding:14px;font-size:15px;border-left:1px solid var(--line)}
+@media(max-width:700px){.two .side{border-left:0;border-top:1px solid var(--line)}}
+.mut{color:var(--mut)}.cu{color:#c2410c;font-weight:700}.cv{color:var(--blue);font-weight:700}
+.pres{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.pres .btn{min-height:40px;padding:6px 10px}
+#cgSvg .nd rect{fill:var(--pl2);stroke:var(--ink);stroke-width:1.5}
+#cgSvg .nd.now rect{fill:var(--y);stroke:var(--yi)}
+#cgSvg .nd.now text{fill:var(--yi)}
+#cgSvg .gr{fill:var(--bad);font-weight:700}
+#cgSvg .hid{opacity:.12}
+#cgSvg .gr.hid{opacity:0}
+#cgSvg .edge{stroke:var(--mut);stroke-width:1.5;fill:none}
+.topnav{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between;padding:10px max(5vw,16px);border-bottom:1px solid var(--line);font-size:15px}
+.topnav a{text-decoration:none}.topnav a:hover{text-decoration:underline}
+.kid{border-left:4px solid var(--blue);background:var(--pl2);padding:10px 14px;margin:12px 0;border-radius:0 6px 6px 0}
+.net{border-left:4px solid #9333ea;background:var(--pl2);padding:10px 14px;margin:12px 0;border-radius:0 6px 6px 0}
+.prod{border-left:4px solid var(--ok);background:var(--pl2);padding:10px 14px;margin:12px 0;border-radius:0 6px 6px 0}
+.alt .kid,.alt .net,.alt .prod,.alt .recap,.alt .worked{background:var(--bg)}
+.kid>b:first-child,.net>b:first-child,.prod>b:first-child,.jb>b:first-child,.trap>b:first-child{display:block;font-size:14px;margin-bottom:2px}
+.worked{border:1px solid var(--line);border-radius:8px;padding:12px 16px;margin:14px 0;background:var(--pl2)}
+.worked h4{margin:0 0 6px;font-size:16px}
+.recap{border:2px solid var(--ink);border-radius:8px;padding:10px 16px;margin:20px 0 6px;background:var(--pl2)}
+.recap h4{margin:0 0 4px;font-size:15px}
+.recap ul{margin:4px 0}
+.src{font-size:14px;color:var(--mut);margin:6px 0 14px}
+.src b{color:var(--ink)}
+.vids li{margin:.5em 0}
+.quiz details summary{font-weight:500}
+.quiz details>div{padding-top:6px}
+.pillrow{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
+.pill{font:13px "JetBrains Mono",monospace;padding:4px 9px;border-radius:14px;border:1px solid var(--line);background:var(--bg)}
+.pill.on{background:var(--y);color:var(--yi);border-color:var(--yi)}
+.tok{display:inline-block;font:14px "JetBrains Mono",monospace;padding:2px 6px;margin:2px;border-radius:4px;border:1px solid var(--line);cursor:pointer;background:var(--bg)}
+.tok.sel{outline:3px solid var(--y)}
+.chunkview{font:14px/1.9 "JetBrains Mono",monospace;padding:12px 14px;white-space:pre-wrap;overflow-wrap:anywhere}
+.chunkview span{border-radius:3px;padding:1px 0}
+.k0{background:color-mix(in srgb,#2f6fde 25%,transparent)}.k1{background:color-mix(in srgb,#ffe600 55%,transparent)}.k2{background:color-mix(in srgb,#15803d 25%,transparent)}.k3{background:color-mix(in srgb,#c2410c 25%,transparent)}
+.ov{text-decoration:underline wavy var(--bad);text-underline-offset:4px}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(260px,100%),1fr));gap:12px;margin:14px 0}
+.cards>div{border:1px solid var(--line);border-radius:8px;padding:12px 14px;background:var(--bg)}
+.cards h5{margin:0 0 4px;font-size:15px}
+.cards p{font-size:15px;margin:.3em 0}
+textarea.box{width:100%;min-height:110px;font:15px/1.5 "JetBrains Mono",monospace;padding:10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink)}
+.meter{display:grid;grid-template-columns:minmax(0,11em) minmax(0,1fr) 4.5em;gap:8px;align-items:center;font-size:15px;margin:4px 0}
+.meter i{display:block;height:16px;background:var(--ink);border-radius:3px;transition:width .2s}
+.meter i.hot{background:var(--bad)}
+.meter span:last-child{text-align:right;font-family:"JetBrains Mono",monospace;font-size:13px}
+.chnav{display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between;margin-top:18px}
+.trace{font:14px/1.6 "JetBrains Mono",monospace;padding:12px 14px;max-height:360px;overflow:auto}
+.trace div{padding:3px 8px;border-radius:4px;margin:2px 0;border-left:4px solid var(--line);white-space:pre-wrap;overflow-wrap:anywhere}
+.trace .t-th{border-left-color:var(--blue)}.trace .t-act{border-left-color:#9333ea}.trace .t-obs{border-left-color:var(--ok)}.trace .t-ans{border-left-color:var(--ink);font-weight:700}.trace .t-err{border-left-color:var(--bad);color:var(--bad)}.trace .t-sys{border-left-color:var(--y)}
+.trace div.now{background:var(--y);color:var(--yi)}
+.kv{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;padding:10px 14px}
+.kv div{border:1px solid var(--line);border-radius:6px;padding:8px 10px;background:var(--pl2)}
+.kv b{display:block;font:700 20px "JetBrains Mono",monospace}
+.kv small{color:var(--mut);font-size:13px}
+.kv .bad b{color:var(--bad)}.kv .good b{color:var(--ok)}
+.flow{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:12px 14px}
+.flow span{font:13px "JetBrains Mono",monospace;padding:6px 10px;border:1px solid var(--line);border-radius:6px;background:var(--pl2)}
+.flow span.hot{background:var(--y);color:var(--yi);border-color:var(--yi)}
+.flow span.dead{opacity:.45;text-decoration:line-through}
+.flow i{font-style:normal;color:var(--mut)}
+.btnrow{display:flex;flex-wrap:wrap;gap:8px;padding:10px 14px}
+
+</style>
+</head>
+<body>
+<nav class="topnav"><a href="/agentic-ai/">Agentic AI and Advanced Agents · all chapters</a><span><a href="/agentic-ai/ch02/">← Ch 2</a> · Chapter 3 of 15 · <a href="/agentic-ai/ch04/">Ch 4 →</a></span></nav>
+<section class="band">
+ <div class="wrap">
+  <div class="meta"><span>Agentic AI and Advanced Agents · Chapter 3 of 15</span><span>core path about 4 hours · everything about 8 hours</span><span>5 tested exercises</span></div>
+  <h1>The agent loop: ReAct from scratch, with brakes</h1>
+  <p>Strip away every framework and an agent is about 25 lines: call the model, run whatever tools it asks for, append the results, repeat until it answers. This chapter writes that loop once, properly, and then spends most of its time on what goes wrong: loops that never end, tools called with the same bad input forever, budgets blown on one question, and answers that sound right but used the wrong table. You'll finish by building a Text2SQL agent whose safety rules live in code, not just in the prompt.</p>
+  <p class="src">Built from <b>Agentic AI 13 · Building agents that reason, reflect and remember</b> (the InsightAgent case study on the UCI Online Retail database, <code>run_react()</code>, failure modes and the thrash detector), <b>13 · Advanced agent patterns</b> (ReAct traces and the on-call engineer analogy) and <b>Advanced Agents 02 · Agentic Text2SQL</b> (persona, tools, dispatch map, orchestration loop), with a trace stepper and exercises added.</p>
+  <div class="fig" aria-label="ReAct trace stepper">
+   <div style="padding:14px 14px 0"><div class="ctl">
+    <div><label for="tScen">Scenario</label><select id="tScen" class="sel">
+     <option value="ok">Happy path: order 1005 replacement</option>
+     <option value="fix">Self-correction: wrong column, read the error, fix</option>
+     <option value="loop">Thrashing: same failing call again and again</option>
+     <option value="budget">Runaway: never decides it's done</option>
+    </select></div>
+    <div><label for="tGuard">Guards in the loop</label><select id="tGuard" class="sel"><option value="on">On: max 6 steps, repeat limit 2</option><option value="off">Off: just "while True"</option></select></div>
+   </div></div>
+   <div class="btnrow"><button class="btn" id="tBack">← Back</button><button class="btn pri" id="tNext">Next step →</button><button class="btn" id="tAll">Show all</button></div>
+   <div class="trace" id="tTrace" aria-live="polite"></div>
+   <div class="kv" id="tStats"></div>
+   <div class="cap">Blue = thought, purple = action (tool call), green = observation (tool result), yellow = your loop's guard speaking, red = error. Try "Thrashing" with guards off, then on: the repeat detector nudges once, then stops. With "Runaway", the step limit is the only thing between you and a large bill.</div>
+  </div>
+ </div>
+</section>
+<div class="tocwrap"><nav class="toc" aria-label="Sections"><a href="#p1">1 · ReAct</a><a href="#p2">2 · The loop in code</a><a href="#p3">3 · Testing with a fake LLM</a><a href="#p4">4 · Stop conditions</a><a href="#p5">5 · Failure modes</a><a href="#p6">6 · Text ReAct vs native tools</a><a href="#p7">7 · Text2SQL agent</a><a href="#p8">8 · Typed final answers</a><a href="#vids">Videos</a><a href="#quiz">Quick check</a><a href="#lab">Lab</a></nav></div>
+
+<section class="band alt" id="p1"><div class="wrap">
+ <h2>1 · ReAct: reason, act, observe, repeat</h2>
+ <p>ReAct (Yao et al., 2022) stands for <b>Re</b>asoning + <b>Act</b>ing. Before ReAct, models either reasoned without touching the world (chain of thought, which can invent facts) or acted without explaining themselves (brittle). ReAct interleaves them: a thought decides the next action, the action produces an observation, and the observation feeds the next thought.</p>
+ <div class="kid"><b>Like you're ten</b>The notebook's picture: a senior engineer at Amazon is paged at 2 AM because checkout fails for European customers. <i>Thought</i>: "could be payments, CDN or the database; check payments first." <i>Action</i>: open the payment logs. <i>Observation</i>: "payments healthy." <i>Thought</i>: "so not payments; check the database." Nobody writes the whole plan at 2 AM; each look decides the next look.</div>
+ <p>The notebook's e-commerce trace, for "Order 1005 hasn't arrived; what did they order and can we send replacements?":</p>
+ <pre><code>Thought 1: I need to look up order 1005 first.
+Action 1:  lookup_order("1005")
+Observation 1: Status: Delayed. Items: ["Wireless Mouse", "USB-C Hub"]. Customer: Jane Smith
+Thought 2: Delayed. Check stock for each item, starting with the mouse.
+Action 2:  check_inventory("Wireless Mouse")
+Observation 2: In stock: 45 units, warehouse Seattle-W2
+Thought 3: Now the hub.
+Action 3:  check_inventory("USB-C Hub")
+Observation 3: In stock: 3 units, warehouse Austin-W1
+Thought 4: Both available; the hub is low. I can answer.
+Final Answer: Order 1005 is delayed. Both items are available for replacement; only 3 USB-C hubs are left, so process it quickly.</code></pre>
+ <div class="scroll"><table class="stack"><thead><tr><th>Pattern</th><th>Uses tools?</th><th>Explains itself?</th><th>Adapts mid-task?</th></tr></thead><tbody>
+  <tr><td>Chain of thought</td><td>No</td><td>Yes</td><td>No new facts arrive</td></tr>
+  <tr><td>Act-only (tools, no thoughts)</td><td>Yes</td><td>No</td><td>Weakly</td></tr>
+  <tr><td><b>ReAct</b></td><td>Yes</td><td>Yes</td><td>Yes: each observation can change the plan</td></tr>
+  <tr><td>Plan-then-execute (Chapter 5)</td><td>Yes</td><td>Up front</td><td>Only by re-planning</td></tr>
+ </tbody></table></div>
+ <div class="recap"><h4>Recap</h4><ul><li>ReAct = thought → action → observation, repeated, then a final answer.</li><li>Observations ground the reasoning in real data, so fewer invented facts.</li><li>The thought before each action is also your best debugging log.</li></ul></div>
+</div></section>
+
+<section class="band" id="p2"><div class="wrap">
+ <h2>2 · The loop in code: <code>run_react()</code>, written once</h2>
+ <p>The notebook's design principle: one <code>run_react()</code> function that every later section (reflection, memory, structured output) reuses. Here it is, slightly tidied:</p>
+ <pre><code>def run_react(question, system=SYSTEM_REACT, max_steps=8):
+    messages = [{"role": "system", "content": system},
+                {"role": "user", "content": question}]
+    last_sql = None
+    for step in range(max_steps):                      # brake 1: bounded loop
+        msg = chat(messages, tools=TOOL_SCHEMAS)        # one model call
+        messages.append(msg.model_dump(exclude_none=True))
+        if not msg.tool_calls:                          # no request = final answer
+            return msg.content, last_sql
+        for tc in msg.tool_calls:                       # may be several (parallel)
+            args = json.loads(tc.function.arguments or "{}")
+            obs = TOOLS[tc.function.name](**args)
+            if tc.function.name == "run_sql":
+                last_sql = args.get("query")            # keep evidence for later checks
+            messages.append({"role": "tool", "tool_call_id": tc.id, "content": str(obs)})
+    return "Stopped: hit max_steps.", last_sql</code></pre>
+ <div class="worked"><h4>Worked example: reading the loop line by line</h4>
+ <ol>
+  <li><b><code>messages</code></b> is the agent's entire short-term memory. Nothing else carries over between calls: the API is stateless.</li>
+  <li><b><code>for step in range(max_steps)</code></b> is a <code>while</code> loop with a brake. Never write <code>while True</code> around a model.</li>
+  <li><b><code>if not msg.tool_calls</code></b>: the model signals "done" by answering without requesting a tool. That's the only natural exit.</li>
+  <li><b>The inner loop</b> handles parallel calls: one tool message per call, matched by id.</li>
+  <li><b><code>last_sql</code></b> is a small but important idea: keep the evidence (the actual SQL that produced the number), so a later step (Chapter 5's reflection, Chapter 12's evals) can check it.</li>
+  <li><b>What's missing</b> (you'll add it in the lab): error handling around <code>json.loads</code> and the tool, unknown tool names, a token budget, a repeat detector and a typed final answer.</li>
+ </ol></div>
+ <div class="net"><b>.NET bridge</b>This is a hosted <code>BackgroundService</code> loop: <code>for (var i = 0; i &lt; maxSteps &amp;&amp; !ct.IsCancellationRequested; i++) { var reply = await llm.CompleteAsync(history, tools, ct); if (reply.ToolCalls.Count == 0) return reply.Text; foreach (var c in reply.ToolCalls) history.Add(await dispatcher.RunAsync(c, ct)); }</code>. The message list is your aggregate's event log, replayed into every call.</div>
+ <div class="recap"><h4>Recap</h4><ul><li>The loop: call → if no tools, return → else run tools, append results → repeat, bounded.</li><li>The message list is the memory; the model is stateless.</li><li>Keep evidence (like the last SQL) for later verification.</li></ul></div>
+</div></section>
+
+<section class="band alt" id="p3"><div class="wrap">
+ <h2>3 · Testing an agent without paying for a model: scripted fake LLMs</h2>
+ <p>An agent loop is ordinary code, so it deserves ordinary unit tests. The trick: replace the model with a <b>scripted fake</b> that returns pre-written replies in order. Now you can test the loop's logic (dispatch, error handling, limits) deterministically, for free, in milliseconds.</p>
+ <pre><code>def scripted(*replies):
+    it = iter(replies)
+    def llm(messages, tools=None):
+        return next(it)          # each reply: {"content": ..., "tool_calls": [...]}
+    return llm
+
+llm = scripted(
+    {"content": "Check the schema first.", "tool_calls": [{"id": "1", "name": "get_schema", "arguments": '{"table": "orders"}'}]},
+    {"content": "Total is 42.", "tool_calls": []},
+)
+result = run_agent(llm, TOOLS, "How many orders?", max_steps=5)
+assert result["answer"] == "Total is 42." and result["steps"] == 2</code></pre>
+ <div class="cards">
+  <div><h5>Unit tests (fake LLM)</h5><p>Loop logic, dispatch, error paths, limits, parsing. Run on every commit. Exercises c2 to c5 work this way.</p></div>
+  <div><h5>Recorded replays</h5><p>Record real model replies once (a "cassette"), replay them in CI. Catches regressions in your code when prompts don't change.</p></div>
+  <div><h5>Live evals (real LLM)</h5><p>Does the model choose the right tools and answer correctly? Run nightly on a fixed question set (Chapter 12).</p></div>
+ </div>
+ <div class="net"><b>.NET bridge</b>Exactly like mocking <code>IChatClient</code> with Moq or NSubstitute and <code>SetupSequence(...).ReturnsAsync(r1).ReturnsAsync(r2)</code>. Microsoft.Extensions.AI even ships the <code>IChatClient</code> abstraction for this reason.</div>
+ <div class="recap"><h4>Recap</h4><ul><li>Fake the model to test the loop; use real models only to test the model's choices.</li><li>Three layers: unit with fakes, recorded replays, live evals.</li></ul></div>
+</div></section>
+
+<section class="band" id="p4"><div class="wrap">
+ <h2>4 · Stop conditions: the brakes every loop needs</h2>
+ <p>An agent should stop for exactly one good reason (it answered) and several safety reasons. Put all of them in code:</p>
+ <div class="scroll"><table class="stack"><thead><tr><th>Stop reason</th><th>Typical limit</th><th>What to return</th></tr></thead><tbody>
+  <tr><td>Answered (no tool calls)</td><td>n/a</td><td>The answer</td></tr>
+  <tr><td>Max steps</td><td>6 to 15 for most tasks</td><td>"I couldn't finish" + what was found so far</td></tr>
+  <tr><td>Token budget</td><td>e.g. 60,000 input tokens per task</td><td>Same, and log it as a cost incident</td></tr>
+  <tr><td>Wall-clock deadline</td><td>e.g. 60 s for chat, minutes for background jobs</td><td>Partial result, or hand off to a slower queue</td></tr>
+  <tr><td>Repeated identical call</td><td>2nd repeat: nudge; 3rd: stop</td><td>"Stuck", with the repeated call in the log</td></tr>
+  <tr><td>Needs a human</td><td>Risky action (Chapter 11)</td><td>A pending approval, not a failure</td></tr>
+ </tbody></table></div>
+ <div class="worked"><h4>Worked example: choosing max_steps from data</h4>
+ <p>You ran 200 eval questions. Successful runs took a median of 4 steps and a P95 of 7; the longest success took 9. Runs that went past 10 steps succeeded only 3 times in 40. Set <code>max_steps = 10</code>: it keeps about 99% of the successes and cuts the long, expensive failures. Using Chapter 1's formula with S = 2,500 and t = 700: a 10-step run costs 10 × 2,500 + 700 × 45 = 56,500 input tokens; a 25-step runaway costs 62,500 + 700 × 300 = 272,500. The limit saves about 216,000 tokens on every runaway.</p></div>
+ <div class="prod"><b>Production lens</b>Return the stop reason as data (<code>"stopped": "max_steps"</code>), not just text. Dashboards then show "8% of runs hit max_steps this week", which is often the first sign a prompt or tool regressed.</div>
+ <div class="recap"><h4>Recap</h4><ul><li>One good exit (answer) and many safety exits (steps, tokens, time, repeats, approval).</li><li>Pick limits from your eval data: above P95 of successes, below the long tail of failures.</li><li>Report the stop reason as a field.</li></ul></div>
+</div></section>
+
+<section class="band alt" id="p5"><div class="wrap">
+ <h2>5 · Failure modes: how agents go wrong, and the fix for each</h2>
+ <div class="scroll"><table class="stack"><thead><tr><th>Failure</th><th>What you see in the trace</th><th>Fix</th></tr></thead><tbody>
+  <tr><td>Thrashing</td><td>Same tool, same arguments, same error, again and again</td><td>Repeat detector: hash (name + sorted args); nudge "you already tried that, try something different", then stop</td></tr>
+  <tr><td>Ping-pong</td><td>A, B, A, B, A, B</td><td>Cycle detector over the last few calls</td></tr>
+  <tr><td>Hallucinated tool or argument</td><td><code>get_customer_by_email</code> that doesn't exist; column names it invented</td><td>Allow-list dispatch returning the list of real tools; schema tool before SQL, enforced in code</td></tr>
+  <tr><td>Premature answer</td><td>Answers after one step with a guess</td><td>Persona rule "always verify with a tool"; a reflection check (Chapter 5)</td></tr>
+  <tr><td>Never finishing</td><td>Keeps "double-checking"</td><td>Max steps; tell it in the prompt what "done" looks like</td></tr>
+  <tr><td>Context overflow</td><td>A tool returned 50,000 tokens</td><td>Cap and summarise tool output (Chapter 2)</td></tr>
+  <tr><td>Plausible but wrong</td><td>Clean answer, wrong number (e.g. revenue including cancelled orders)</td><td>Keep evidence (last SQL), verify against rules, evals with known answers</td></tr>
+  <tr><td>Error swallowing</td><td>Tool failed, model says "done!" anyway</td><td>Return errors clearly as observations; check the final answer cites real results</td></tr>
+ </tbody></table></div>
+ <div class="worked"><h4>Worked example: the revenue trap (from the InsightAgent notebook)</h4>
+ <p>Question: "What is our total revenue? (revenue = quantity × unit_price)". The UCI Online Retail data has 541,909 rows, including cancellations (invoice numbers starting with "C") with <b>negative quantities</b>. A naive <code>SELECT SUM(quantity * unit_price)</code> runs fine and returns a confident number, but it mixes sales and refunds. No error, no exception, a plausible answer: the most dangerous failure in the table. The notebook uses this exact question to motivate reflection (Chapter 5): SQL gives <i>verifiable</i> feedback you can check against business rules.</p></div>
+ <div class="kid"><b>Like you're ten</b>A thrashing agent is a kid pushing a door that says PULL, harder each time. The repeat detector is the grown-up who says "you've pushed three times, try pulling", and then, if needed, "OK, stop".</div>
+ <div class="recap"><h4>Recap</h4><ul><li>Loops: detect repeats and cycles, nudge, then stop.</li><li>Hallucinated names: allow-lists and schema-first rules in code.</li><li>Silent wrong answers are the hardest; keep evidence and verify.</li></ul></div>
+</div></section>
+
+<section class="band" id="p6"><div class="wrap">
+ <h2>6 · Text ReAct vs native tool calling</h2>
+ <p>The original ReAct paper had the model write <code>Thought:</code>, <code>Action:</code>, <code>Action Input:</code> as plain text, and the app parsed it with regular expressions, stopping generation at <code>Observation:</code> so the model couldn't invent the tool's result. Native tool calling (Chapter 2) replaced most of that.</p>
+ <div class="scroll"><table class="stack"><thead><tr><th></th><th>Text ReAct</th><th>Native tool calls</th></tr></thead><tbody>
+  <tr><td>Format</td><td>Free text you parse</td><td>Structured JSON from the API</td></tr>
+  <tr><td>Parse errors</td><td>Common: missing "Action Input", extra prose</td><td>Rare; strict mode can guarantee schema shape</td></tr>
+  <tr><td>Parallel calls</td><td>Awkward</td><td>Built in</td></tr>
+  <tr><td>Visible reasoning</td><td>Always (Thought lines)</td><td>Optional (content before tool calls), or hidden in reasoning models</td></tr>
+  <tr><td>When you still need it</td><td>Small open models without a tool-calling template; teaching; some local setups</td><td>Everything else</td></tr>
+ </tbody></table></div>
+ <div class="trap"><b>Trap: the model writes its own observation</b>Without a stop sequence at <code>Observation:</code>, a text-ReAct model happily continues "Observation: the order shipped yesterday" (invented), and your parser treats it as fact. Always stop generation before the observation and insert the real one yourself.</div>
+ <div class="recap"><h4>Recap</h4><ul><li>Text ReAct: parse Thought/Action/Final Answer yourself, stop at Observation.</li><li>Native tool calls are more reliable and support parallel calls; prefer them.</li><li>Exercise c1 builds a robust text parser anyway, because you'll meet it with local models.</li></ul></div>
+</div></section>
+
+<section class="band alt" id="p7"><div class="wrap">
+ <h2>7 · Case study: a Text2SQL agent with rules in code</h2>
+ <p>Advanced Agents 02 assembles the full agent: persona (Chapter 1), tools with schemas and a dispatch map (Chapter 2), the LLM planner and the ReAct orchestration loop, over the BIRD MySQL database. The tools:</p>
+ <div class="cards">
+  <div><h5><code>list_tables()</code></h5><p>Returns table names. Cheap, always safe.</p></div>
+  <div><h5><code>get_schema(table)</code></h5><p>Returns columns and types (and ideally 3 sample rows, which help the model spot formats like 'EUR' vs 'eur').</p></div>
+  <div><h5><code>execute_sql(query)</code></h5><p>Runs one read-only SELECT through the Chapter 1 guard, with a row cap. Errors come back as text so the model can fix them.</p></div>
+ </div>
+ <div class="fig"><svg viewBox="0 0 760 200" role="img" aria-label="Text2SQL loop: question, list tables, get schema, write SQL, guard, execute, error back to model or rows back, answer">
+  <g font-size="13" text-anchor="middle">
+   <rect x="10" y="80" width="100" height="40" rx="6" fill="var(--pl2)" stroke="var(--line)"/><text x="60" y="105">question</text>
+   <rect x="140" y="80" width="100" height="40" rx="6" fill="var(--ink)"/><text x="190" y="105" style="fill:var(--bg)">LLM</text>
+   <rect x="280" y="20" width="120" height="36" rx="6" fill="var(--pl2)" stroke="var(--line)"/><text x="340" y="43">list_tables</text>
+   <rect x="280" y="82" width="120" height="36" rx="6" fill="var(--pl2)" stroke="var(--line)"/><text x="340" y="105">get_schema</text>
+   <rect x="280" y="144" width="120" height="36" rx="6" fill="var(--pl2)" stroke="var(--line)"/><text x="340" y="167">execute_sql</text>
+   <rect x="440" y="144" width="130" height="36" rx="6" fill="var(--y)" stroke="var(--yi)"/><text x="505" y="160" style="fill:var(--yi)" font-size="12">guard: SELECT only,</text><text x="505" y="174" style="fill:var(--yi)" font-size="12">schema seen, LIMIT</text>
+   <rect x="610" y="144" width="130" height="36" rx="6" fill="var(--pl2)" stroke="var(--line)"/><text x="675" y="167">read-only DB user</text>
+   <rect x="610" y="60" width="130" height="40" rx="6" fill="var(--ink)"/><text x="675" y="85" style="fill:var(--bg)">answer + SQL</text>
+   <g stroke="var(--mut)" stroke-width="2" fill="none"><line x1="110" y1="100" x2="138" y2="100"/><line x1="240" y1="92" x2="278" y2="40"/><line x1="240" y1="100" x2="278" y2="100"/><line x1="240" y1="108" x2="278" y2="160"/><line x1="400" y1="162" x2="438" y2="162"/><line x1="570" y1="162" x2="608" y2="162"/><path d="M190 120 Q190 195 280 190" stroke-dasharray="4 3"/><line x1="240" y1="88" x2="608" y2="80"/></g>
+   <text x="200" y="190" font-size="11">errors and rows return as observations</text>
+  </g></svg><div class="cap">The yellow box is where "rules in the prompt" become "rules in code": only SELECT, only tables whose schema the agent has actually read this run, and a row cap. The database user underneath has SELECT permission only. Two locks, not one.</div></div>
+ <div class="worked"><h4>Worked example: self-correction costs one step, not a failure</h4>
+ <ol>
+  <li>Step 1: <code>list_tables</code> → <code>["account", "client", "loan", "trans", …]</code>.</li>
+  <li>Step 2: the model skips the schema and calls <code>execute_sql("SELECT COUNT(*) FROM client WHERE Currency='EUR'")</code>. Your guard says: "call get_schema('client') before querying it". (Enforcing the persona rule in code.)</li>
+  <li>Step 3: <code>get_schema("client")</code> → columns <code>client_id, gender, birth_date, district_id</code>. No currency at all.</li>
+  <li>Step 4: the model looks for another table, finds <code>account</code> has a <code>frequency</code> column but no currency either, and answers "this database has no currency field; here's what it does have". An honest "can't answer" beats a confident invented number.</li>
+ </ol>
+ <p>Each guard message costs one step (about 1 to 2 seconds and a few hundred tokens), but it turns silent errors into visible, fixable ones. That's Chapter 1's retry maths in practice.</p></div>
+ <div class="prod"><b>Production lens</b>Uber's Finch and Salesforce's Horizon (Chapter 1) add three things this toy doesn't: curated tables with business definitions ("revenue excludes cancellations") injected as context, per-user data permissions applied <i>in the database</i>, and logging of every SQL statement for audit. Add those before real users touch it.</div>
+ <div class="recap"><h4>Recap</h4><ul><li>Three tools: list, schema, execute; schema-first enforced in code.</li><li>The guard and a read-only DB user are two separate locks.</li><li>Guard messages turn silent errors into visible ones the model can fix.</li></ul></div>
+</div></section>
+
+<section class="band" id="p8"><div class="wrap">
+ <h2>8 · Typed final answers: stop regex-parsing prose</h2>
+ <p>The notebook's section 3 wraps <code>run_react</code> so the final answer becomes a validated Pydantic object, using OpenAI's structured outputs (<code>response_format=AnalyticsAnswer</code>):</p>
+ <pre><code>class AnalyticsAnswer(BaseModel):
+    answer_number: float
+    currency: str
+    sql_used: str
+    caveats: str</code></pre>
+ <p>Now <code>typed.answer_number</code> is a real float you can store, chart and assert on in tests, and <code>sql_used</code> is the evidence. Two ways to get it: a second "extract" call after the loop (the notebook's way, simple), or a <code>final_answer</code> tool whose arguments are the schema, so the model ends the loop by calling it (one call fewer, and the loop's exit becomes explicit).</p>
+ <div class="recap"><h4>Recap</h4><ul><li>Downstream code wants typed fields, not prose.</li><li>Use structured outputs after the loop, or a final_answer tool as the exit.</li><li>Include the evidence (SQL, sources) as a field.</li></ul></div>
+</div></section>
+
+<section class="band alt" id="vids"><div class="wrap">
+ <h2>Videos and reading</h2>
+ <ul class="vids">
+  <li><a href="https://arxiv.org/abs/2210.03629">ReAct paper</a> (Yao et al., 2022) and the <a href="https://react-lm.github.io/">project page</a> with example trajectories.</li>
+  <li><a href="https://www.deeplearning.ai/short-courses/ai-agents-in-langgraph/">DeepLearning.AI · AI agents in LangGraph</a>: lesson 1 builds a ReAct agent from scratch in plain Python.</li>
+  <li><a href="https://www.youtube.com/watch?v=zjkBMFhNj_g">Andrej Karpathy · Intro to large language models</a> (the "LLM OS" section frames tools and the loop).</li>
+  <li><a href="https://til.simonwillison.net/llms/python-react-pattern">Simon Willison · A simple Python implementation of the ReAct pattern</a>.</li>
+  <li><a href="https://bird-bench.github.io/">BIRD benchmark</a> (the Text2SQL databases used in Advanced Agents 01 and 02).</li>
+  <li><a href="https://archive.ics.uci.edu/dataset/352/online+retail">UCI Online Retail dataset</a> (InsightAgent's data).</li>
+ </ul>
+</div></section>
+
+<section class="band" id="quiz"><div class="wrap quiz">
+ <h2>Quick check</h2>
+ <details><summary>1. How does the loop know the model is done?</summary><div>The reply contains no tool calls (finish_reason "stop"). Every other exit is a safety brake you add.</div></details>
+ <details><summary>2. An agent calls <code>run_sql({"query": "SELECT * FROM order"})</code> three times with the same syntax error. What should your loop do on the second and third time?</summary><div>Second: inject a nudge ("you already tried this exact call and it failed with … try a different approach"). Third: stop with reason "loop" and log the call.</div></details>
+ <details><summary>3. Why stop generation at "Observation:" in text ReAct?</summary><div>Otherwise the model writes an invented observation and your parser treats it as a real tool result.</div></details>
+ <details><summary>4. Successful runs: median 3 steps, P95 6, max 8. Failures: half of them go past 12. Pick max_steps and explain.</summary><div>About 9 or 10: above every observed success with a small margin, well below where failures pile up. Re-check after prompt or model changes.</div></details>
+ <details><summary>5. The revenue answer is clean and confident but includes cancellations. Which failure mode, and what catches it?</summary><div>"Plausible but wrong". Caught by keeping the evidence (last SQL) and checking it against business rules, reflection with grounded checks, and evals with known answers.</div></details>
+ <details><summary>6. Your Text2SQL tool rejects queries on tables whose schema wasn't read in this run. What does that cost and what does it buy?</summary><div>Costs at most one extra step when the model skips the schema. Buys: no invented column names reach the database, and the persona's "never guess names" rule is actually enforced.</div></details>
+</div></section>
+
+<section class="band alt" id="lab"><div class="wrap">
+ <h2>Lab: build the loop, the brakes and a Text2SQL agent</h2>
+ <p>All exercises use scripted fake LLMs, so they run instantly and for free. The fakes behave like the real API's reply shape: <code>{"content": str | None, "tool_calls": [{"id", "name", "arguments"}]}</code>.</p>
+ 
+<div class="lab" data-id="c1">
+ <h4>Exercise c1 · Parse text-ReAct output robustly <span class="tag core">CORE</span> <span class="mins">about 35 min</span></h4>
+ <p>Small local models often can't do native tool calls, so they write text. Write <code>parse_react(text)</code> returning either <code>("final", answer)</code> or <code>("action", name, args_dict)</code>, and raising <code>ValueError</code> with a message that tells the model the correct format.</p>
+<ul>
+<li>Search the whole text. If <code>Final Answer:</code> appears, return everything after it, stripped (it may span several lines).</li>
+<li>Otherwise find <code>Action:</code> followed by a tool name (letters, digits, underscores). Arguments come either inline as <code>Action: name({"k": "v"})</code> or on a separate line <code>Action Input: {"k": "v"}</code>. No arguments at all (<code>Action: list_tables</code> or <code>Action: list_tables()</code>) means <code>{}</code>.</li>
+<li>Arguments must be a JSON object; a bare string like <code>Action Input: Chennai</code> becomes <code>{"input": "Chennai"}</code> (be lenient on input, the notebook's models do this a lot).</li>
+<li>If the text contains <code>Observation:</code> <i>after</i> the action, the model invented an observation: ignore everything from <code>Observation:</code> on (never trust it), but still return the action.</li>
+<li>If both <code>Final Answer:</code> and an <code>Action:</code> are present, the one that appears <b>first</b> wins.</li>
+<li>Labels are case-insensitive. Nothing recognisable → <code>ValueError</code> whose message contains <code>"Action:"</code> and <code>"Final Answer:"</code>.</li>
+</ul>
+ <textarea class="ed" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Code editor for exercise c1">import json, re
+
+def parse_react(text):
+    raise NotImplementedError
+
+# ---------- tests: leave these below, press Run ----------
+assert parse_react(&quot;Thought: I know it.\nFinal Answer: 42 customers&quot;) == (&quot;final&quot;, &quot;42 customers&quot;)
+assert parse_react(&quot;final answer:\n line one\n line two &quot;) == (&quot;final&quot;, &quot;line one\n line two&quot;)
+assert parse_react(&#x27;Thought: look up\nAction: lookup_order\nAction Input: {&quot;order_id&quot;: &quot;1005&quot;}&#x27;) == (&quot;action&quot;, &quot;lookup_order&quot;, {&quot;order_id&quot;: &quot;1005&quot;})
+assert parse_react(&#x27;Action: check_inventory({&quot;item&quot;: &quot;USB-C Hub&quot;})&#x27;) == (&quot;action&quot;, &quot;check_inventory&quot;, {&quot;item&quot;: &quot;USB-C Hub&quot;})
+assert parse_react(&quot;Action: list_tables&quot;) == (&quot;action&quot;, &quot;list_tables&quot;, {})
+assert parse_react(&quot;Action: list_tables()&quot;) == (&quot;action&quot;, &quot;list_tables&quot;, {})
+assert parse_react(&quot;ACTION: weather\naction input: Chennai&quot;) == (&quot;action&quot;, &quot;weather&quot;, {&quot;input&quot;: &quot;Chennai&quot;})
+t = &#x27;Action: lookup_order\nAction Input: {&quot;order_id&quot;: &quot;7&quot;}\nObservation: shipped yesterday (invented!)\nFinal Answer: it shipped&#x27;
+assert parse_react(t) == (&quot;action&quot;, &quot;lookup_order&quot;, {&quot;order_id&quot;: &quot;7&quot;}), parse_react(t)
+assert parse_react(&quot;Final Answer: done.\nAction: delete_everything&quot;) == (&quot;final&quot;, &quot;done.\nAction: delete_everything&quot;)
+try:
+    parse_react(&quot;I think the answer might be 5?&quot;)
+    raise AssertionError(&quot;should raise&quot;)
+except ValueError as e:
+    assert &quot;Action:&quot; in str(e) and &quot;Final Answer:&quot; in str(e)
+print(&quot;✅ c1 passed&quot;)
+</textarea>
+ <div class="btns"><button class="btn pri run">Run tests</button><button class="btn reset">Reset</button><button class="btn copy" data-l="Copy code">Copy code</button><span class="status" aria-live="polite"></span></div>
+ <pre class="out" aria-live="polite"></pre>
+ <details><summary>Show solution (try for 20 minutes first)</summary>
+  <div class="btns"><button class="btn copysol" data-l="Copy solution">Copy solution</button></div>
+  <pre class="sol"><code>import json, re
+
+def parse_react(text):
+    obs = re.search(r&quot;^\s*Observation\s*:&quot;, text, flags=re.I | re.M)
+    fa = re.search(r&quot;Final Answer\s*:&quot;, text, flags=re.I)
+    act = re.search(r&quot;Action\s*:\s*([A-Za-z_][A-Za-z0-9_]*)&quot;, text, flags=re.I)
+    if act and obs and obs.start() &lt; act.start():
+        act = None
+    if fa and (not act or fa.start() &lt; act.start()):
+        end = obs.start() if obs and obs.start() &gt; fa.start() else len(text)
+        return (&quot;final&quot;, text[fa.end():end].strip())
+    if not act:
+        raise ValueError(&quot;Could not parse. Reply with either &#x27;Action: tool_name&#x27; plus &#x27;Action Input: {json}&#x27;, or &#x27;Final Answer: ...&#x27;&quot;)
+    name = act.group(1)
+    rest = text[act.end():]
+    if obs and obs.start() &gt; act.start():
+        rest = text[act.end():obs.start()]
+    raw = None
+    m = re.match(r&quot;\s*\((.*)\)\s*$&quot;, rest.split(&quot;\n&quot;)[0])
+    if m:
+        raw = m.group(1).strip() or None
+    else:
+        m2 = re.search(r&quot;Action Input\s*:\s*(.+?)\s*$&quot;, rest, flags=re.I | re.S)
+        if m2:
+            raw = m2.group(1).strip()
+    if raw is None:
+        return (&quot;action&quot;, name, {})
+    try:
+        val = json.loads(raw)
+    except ValueError:
+        return (&quot;action&quot;, name, {&quot;input&quot;: raw.strip().strip(&#x27;&quot;&#x27;)})
+    if isinstance(val, dict):
+        return (&quot;action&quot;, name, val)
+    return (&quot;action&quot;, name, {&quot;input&quot;: val})</code></pre>
+ </details>
+</div>
+ 
+<div class="lab" data-id="c2">
+ <h4>Exercise c2 · The agent loop, tested with a scripted fake LLM <span class="tag core">CORE</span> <span class="mins">about 40 min</span></h4>
+ <p>Write <code>run_agent(llm, tools, question, system="You are a helpful agent.", max_steps=6)</code>.</p>
+<ul>
+<li><code>llm(messages)</code> returns <code>{"content": str | None, "tool_calls": [{"id", "name", "arguments"}]}</code> (arguments is a JSON string).</li>
+<li>Start messages with the system and user messages. Each step: call llm, append <code>{"role": "assistant", "content": ..., "tool_calls": ...}</code>. If there are no tool calls, stop with that content as the answer.</li>
+<li>Otherwise for each call append <code>{"role": "tool", "tool_call_id": id, "content": result}</code>, where result is <code>str(return value)</code>, or <code>"ERROR: unknown tool X"</code>, or <code>"ERROR: &lt;Type&gt;: &lt;msg&gt;"</code> if parsing or the tool raised. Never crash.</li>
+<li>Return <code>{"answer", "steps", "stopped", "messages", "tool_log"}</code>: steps = number of llm calls; stopped = <code>"answered"</code> or <code>"max_steps"</code> (answer is then <code>None</code>); tool_log = list of <code>(name, args_dict_or_None, ok_bool)</code>.</li>
+</ul>
+ <textarea class="ed" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Code editor for exercise c2">import json
+
+def scripted(*replies):
+    it = iter(replies)
+    seen = []
+    def llm(messages):
+        seen.append([dict(m) for m in messages])
+        return next(it)
+    llm.seen = seen
+    return llm
+
+def run_agent(llm, tools, question, system=&quot;You are a helpful agent.&quot;, max_steps=6):
+    raise NotImplementedError
+
+# ---------- tests: leave these below, press Run ----------
+ORDERS = {&quot;1005&quot;: {&quot;status&quot;: &quot;Delayed&quot;, &quot;items&quot;: [&quot;Wireless Mouse&quot;, &quot;USB-C Hub&quot;]}}
+STOCK = {&quot;Wireless Mouse&quot;: 45, &quot;USB-C Hub&quot;: 3}
+tools = {&quot;lookup_order&quot;: lambda order_id: ORDERS[order_id], &quot;check_inventory&quot;: lambda item: STOCK[item]}
+def tc(i, name, args): return {&quot;id&quot;: i, &quot;name&quot;: name, &quot;arguments&quot;: json.dumps(args)}
+llm = scripted(
+    {&quot;content&quot;: &quot;Look up the order.&quot;, &quot;tool_calls&quot;: [tc(&quot;a&quot;, &quot;lookup_order&quot;, {&quot;order_id&quot;: &quot;1005&quot;})]},
+    {&quot;content&quot;: None, &quot;tool_calls&quot;: [tc(&quot;b&quot;, &quot;check_inventory&quot;, {&quot;item&quot;: &quot;Wireless Mouse&quot;}), tc(&quot;c&quot;, &quot;check_inventory&quot;, {&quot;item&quot;: &quot;USB-C Hub&quot;})]},
+    {&quot;content&quot;: &quot;Delayed; both in stock (hub: 3 left).&quot;, &quot;tool_calls&quot;: []},
+)
+r = run_agent(llm, tools, &quot;Order 1005?&quot;)
+assert r[&quot;stopped&quot;] == &quot;answered&quot; and r[&quot;steps&quot;] == 3 and r[&quot;answer&quot;].startswith(&quot;Delayed&quot;)
+roles = [m[&quot;role&quot;] for m in r[&quot;messages&quot;]]
+assert roles == [&quot;system&quot;, &quot;user&quot;, &quot;assistant&quot;, &quot;tool&quot;, &quot;assistant&quot;, &quot;tool&quot;, &quot;tool&quot;, &quot;assistant&quot;], roles
+assert r[&quot;messages&quot;][5][&quot;tool_call_id&quot;] == &quot;b&quot; and r[&quot;messages&quot;][6][&quot;content&quot;] == &quot;3&quot;
+assert r[&quot;tool_log&quot;] == [(&quot;lookup_order&quot;, {&quot;order_id&quot;: &quot;1005&quot;}, True), (&quot;check_inventory&quot;, {&quot;item&quot;: &quot;Wireless Mouse&quot;}, True), (&quot;check_inventory&quot;, {&quot;item&quot;: &quot;USB-C Hub&quot;}, True)]
+assert len(llm.seen[2]) == 7, &quot;third call must see all 7 earlier messages&quot;
+llm2 = scripted(
+    {&quot;content&quot;: None, &quot;tool_calls&quot;: [tc(&quot;x&quot;, &quot;lookup_order&quot;, {&quot;order_id&quot;: &quot;9999&quot;}), tc(&quot;y&quot;, &quot;teleport&quot;, {})]},
+    {&quot;content&quot;: None, &quot;tool_calls&quot;: [{&quot;id&quot;: &quot;z&quot;, &quot;name&quot;: &quot;lookup_order&quot;, &quot;arguments&quot;: &quot;{bad json&quot;}]},
+    {&quot;content&quot;: &quot;Order not found.&quot;, &quot;tool_calls&quot;: []},
+)
+r2 = run_agent(llm2, tools, &quot;Order 9999?&quot;)
+assert r2[&quot;messages&quot;][3][&quot;content&quot;].startswith(&quot;ERROR: KeyError&quot;), r2[&quot;messages&quot;][3]
+assert r2[&quot;messages&quot;][4][&quot;content&quot;] == &quot;ERROR: unknown tool teleport&quot;
+assert r2[&quot;messages&quot;][6][&quot;content&quot;].startswith(&quot;ERROR: JSONDecodeError&quot;)
+assert [ok for _, _, ok in r2[&quot;tool_log&quot;]] == [False, False, False] and r2[&quot;answer&quot;] == &quot;Order not found.&quot;
+forever = scripted(*[{&quot;content&quot;: None, &quot;tool_calls&quot;: [tc(str(i), &quot;check_inventory&quot;, {&quot;item&quot;: &quot;USB-C Hub&quot;})]} for i in range(10)])
+r3 = run_agent(forever, tools, &quot;?&quot;, max_steps=4)
+assert r3[&quot;stopped&quot;] == &quot;max_steps&quot; and r3[&quot;answer&quot;] is None and r3[&quot;steps&quot;] == 4 and len(r3[&quot;tool_log&quot;]) == 4
+print(&quot;✅ c2 passed&quot;)
+</textarea>
+ <div class="btns"><button class="btn pri run">Run tests</button><button class="btn reset">Reset</button><button class="btn copy" data-l="Copy code">Copy code</button><span class="status" aria-live="polite"></span></div>
+ <pre class="out" aria-live="polite"></pre>
+ <details><summary>Show solution (try for 20 minutes first)</summary>
+  <div class="btns"><button class="btn copysol" data-l="Copy solution">Copy solution</button></div>
+  <pre class="sol"><code>import json
+
+def scripted(*replies):
+    it = iter(replies)
+    seen = []
+    def llm(messages):
+        seen.append([dict(m) for m in messages])
+        return next(it)
+    llm.seen = seen
+    return llm
+
+def run_agent(llm, tools, question, system=&quot;You are a helpful agent.&quot;, max_steps=6):
+    messages = [{&quot;role&quot;: &quot;system&quot;, &quot;content&quot;: system}, {&quot;role&quot;: &quot;user&quot;, &quot;content&quot;: question}]
+    log = []
+    for step in range(1, max_steps + 1):
+        r = llm(messages)
+        calls = r.get(&quot;tool_calls&quot;) or []
+        messages.append({&quot;role&quot;: &quot;assistant&quot;, &quot;content&quot;: r.get(&quot;content&quot;), &quot;tool_calls&quot;: calls})
+        if not calls:
+            return {&quot;answer&quot;: r.get(&quot;content&quot;), &quot;steps&quot;: step, &quot;stopped&quot;: &quot;answered&quot;, &quot;messages&quot;: messages, &quot;tool_log&quot;: log}
+        for c in calls:
+            fn, args = tools.get(c[&quot;name&quot;]), None
+            if fn is None:
+                out, ok = f&quot;ERROR: unknown tool {c[&#x27;name&#x27;]}&quot;, False
+            else:
+                try:
+                    args = json.loads(c.get(&quot;arguments&quot;) or &quot;{}&quot;)
+                    out, ok = str(fn(**args)), True
+                except Exception as e:
+                    out, ok = f&quot;ERROR: {type(e).__name__}: {e}&quot;, False
+            log.append((c[&quot;name&quot;], args, ok))
+            messages.append({&quot;role&quot;: &quot;tool&quot;, &quot;tool_call_id&quot;: c[&quot;id&quot;], &quot;content&quot;: out})
+    return {&quot;answer&quot;: None, &quot;steps&quot;: max_steps, &quot;stopped&quot;: &quot;max_steps&quot;, &quot;messages&quot;: messages, &quot;tool_log&quot;: log}</code></pre>
+ </details>
+</div>
+ 
+<div class="lab" data-id="c3">
+ <h4>Exercise c3 · Guards: budget, repeats and ping-pong cycles <span class="tag core">CORE</span> <span class="mins">about 40 min</span></h4>
+ <p>Write <code>class Guard(max_steps=8, max_tokens=50_000, repeat_limit=2, cycle_window=6)</code> with <code>record(name, args, tokens) → str</code>, called once per tool call with the input tokens of the model call that produced it. It returns:</p>
+<ul>
+<li><code>"stop:steps"</code> once more than <code>max_steps</code> calls have been recorded;</li>
+<li><code>"stop:tokens"</code> once the running token total exceeds <code>max_tokens</code>;</li>
+<li>for an identical call (same name and same args; args compared as canonical JSON with sorted keys, and string values compared after stripping and collapsing internal whitespace and lower-casing): <code>"nudge"</code> when it has been seen exactly <code>repeat_limit</code> times, <code>"stop:loop"</code> when seen more than that;</li>
+<li><code>"stop:cycle"</code> when the last <code>cycle_window</code> call signatures alternate between exactly two different signatures (A, B, A, B, A, B);</li>
+<li>otherwise <code>"ok"</code>.</li>
+</ul>
+<p>Check order: steps, tokens, loop/nudge, cycle. Also add <code>nudge_message(name, args)</code> returning a string that contains the tool name and the word <code>"different"</code>, for the loop to inject as a system message.</p>
+ <textarea class="ed" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Code editor for exercise c3">import json
+
+class Guard:
+    def __init__(self, max_steps=8, max_tokens=50_000, repeat_limit=2, cycle_window=6):
+        raise NotImplementedError
+
+    def record(self, name, args, tokens):
+        raise NotImplementedError
+
+    def nudge_message(self, name, args):
+        raise NotImplementedError
+
+# ---------- tests: leave these below, press Run ----------
+g = Guard(max_steps=10, max_tokens=10**9, repeat_limit=2)
+assert g.record(&quot;run_sql&quot;, {&quot;query&quot;: &quot;SELECT * FROM order&quot;}, 100) == &quot;ok&quot;
+assert g.record(&quot;run_sql&quot;, {&quot;query&quot;: &quot;  select *   from ORDER &quot;}, 100) == &quot;nudge&quot;
+assert g.record(&quot;run_sql&quot;, {&quot;query&quot;: &quot;SELECT * FROM order&quot;}, 100) == &quot;stop:loop&quot;
+m = g.nudge_message(&quot;run_sql&quot;, {&quot;query&quot;: &quot;x&quot;})
+assert &quot;run_sql&quot; in m and &quot;different&quot; in m
+g = Guard(max_steps=3)
+assert [g.record(&quot;t&quot;, {&quot;i&quot;: i}, 10) for i in range(4)] == [&quot;ok&quot;, &quot;ok&quot;, &quot;ok&quot;, &quot;stop:steps&quot;]
+g = Guard(max_tokens=1000)
+assert g.record(&quot;a&quot;, {}, 600) == &quot;ok&quot; and g.record(&quot;b&quot;, {}, 500) == &quot;stop:tokens&quot;
+g = Guard(repeat_limit=5, cycle_window=6)
+seq = [g.record(n, {&quot;q&quot;: 1}, 1) for n in [&quot;A&quot;, &quot;B&quot;, &quot;A&quot;, &quot;B&quot;, &quot;A&quot;, &quot;B&quot;]]
+assert seq == [&quot;ok&quot;, &quot;ok&quot;, &quot;ok&quot;, &quot;ok&quot;, &quot;ok&quot;, &quot;stop:cycle&quot;], seq
+g = Guard(repeat_limit=5, cycle_window=6)
+seq = [g.record(n, {&quot;q&quot;: 1}, 1) for n in [&quot;A&quot;, &quot;B&quot;, &quot;C&quot;, &quot;A&quot;, &quot;B&quot;, &quot;C&quot;]]
+assert &quot;stop:cycle&quot; not in seq
+g = Guard()
+assert g.record(&quot;get&quot;, {&quot;b&quot;: 1, &quot;a&quot;: 2}, 1) == &quot;ok&quot; and g.record(&quot;get&quot;, {&quot;a&quot;: 2, &quot;b&quot;: 1}, 1) == &quot;nudge&quot;
+print(&quot;✅ c3 passed&quot;)
+</textarea>
+ <div class="btns"><button class="btn pri run">Run tests</button><button class="btn reset">Reset</button><button class="btn copy" data-l="Copy code">Copy code</button><span class="status" aria-live="polite"></span></div>
+ <pre class="out" aria-live="polite"></pre>
+ <details><summary>Show solution (try for 20 minutes first)</summary>
+  <div class="btns"><button class="btn copysol" data-l="Copy solution">Copy solution</button></div>
+  <pre class="sol"><code>import json, re
+
+def _norm(v):
+    if isinstance(v, str):
+        return re.sub(r&quot;\s+&quot;, &quot; &quot;, v.strip()).lower()
+    if isinstance(v, dict):
+        return {k: _norm(x) for k, x in v.items()}
+    if isinstance(v, list):
+        return [_norm(x) for x in v]
+    return v
+
+class Guard:
+    def __init__(self, max_steps=8, max_tokens=50_000, repeat_limit=2, cycle_window=6):
+        self.max_steps, self.max_tokens = max_steps, max_tokens
+        self.repeat_limit, self.cycle_window = repeat_limit, cycle_window
+        self.steps, self.tokens, self.counts, self.sigs = 0, 0, {}, []
+
+    def sig(self, name, args):
+        return name + &quot;::&quot; + json.dumps(_norm(args or {}), sort_keys=True)
+
+    def record(self, name, args, tokens):
+        self.steps += 1
+        self.tokens += tokens
+        s = self.sig(name, args)
+        self.counts[s] = self.counts.get(s, 0) + 1
+        self.sigs.append(s)
+        if self.steps &gt; self.max_steps:
+            return &quot;stop:steps&quot;
+        if self.tokens &gt; self.max_tokens:
+            return &quot;stop:tokens&quot;
+        if self.counts[s] &gt; self.repeat_limit:
+            return &quot;stop:loop&quot;
+        if self.counts[s] == self.repeat_limit:
+            return &quot;nudge&quot;
+        w = self.sigs[-self.cycle_window:]
+        if len(w) == self.cycle_window and len(set(w)) == 2 and all(w[i] != w[i + 1] for i in range(len(w) - 1)):
+            return &quot;stop:cycle&quot;
+        return &quot;ok&quot;
+
+    def nudge_message(self, name, args):
+        return (f&quot;You already called {name} with {json.dumps(args, sort_keys=True)} and it did not help. &quot;
+                f&quot;Do not repeat it. Try a different approach: read the schema, change the arguments, or answer with what you know.&quot;)</code></pre>
+ </details>
+</div>
+ 
+<div class="lab" data-id="c4">
+ <h4>Exercise c4 · A text-ReAct agent with stop sequences and format repair <span class="tag stretch">STRETCH</span> <span class="mins">about 45 min</span></h4>
+ <p>Build the original-paper style agent for models without native tool calling, using your <code>parse_react</code> from c1 (it's included below the starter so this exercise stands alone).</p>
+<p><code>run_text_react(llm, tools, question, max_steps=6)</code>:</p>
+<ul>
+<li>The prompt is one growing string. Start: <code>PROMPT_HEADER</code> (given) + <code>f"Question: {question}\n"</code>.</li>
+<li>Each step call <code>llm(prompt, stop=["\nObservation:"])</code>. A real API would cut the text at the stop sequence; our fake may not, so <b>you</b> must also cut the reply at the first <code>"\nObservation:"</code> yourself. Append the (cut) reply plus <code>"\n"</code> to the prompt.</li>
+<li>Parse it. Final answer → return <code>{"answer", "steps", "format_errors", "prompt"}</code>.</li>
+<li>Action → run the tool (unknown tool or exception → observation <code>"ERROR: ..."</code>) and append <code>f"Observation: {result}\n"</code>.</li>
+<li>Parse error → append <code>f"Observation: FORMAT ERROR. {message}\n"</code> and count it in <code>format_errors</code>. It uses a step.</li>
+<li>After max_steps without an answer, return answer <code>None</code>.</li>
+</ul>
+ <textarea class="ed" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Code editor for exercise c4">import json, re
+PROMPT_HEADER = (&quot;Answer the question. Use this format:\nThought: ...\nAction: tool_name\nAction Input: {json}\n&quot;
+                 &quot;Observation: (filled in by the system)\n... repeat ...\nFinal Answer: ...\nTools: lookup_order, check_inventory\n\n&quot;)
+
+def parse_react(text):
+    obs = re.search(r&quot;^\s*Observation\s*:&quot;, text, flags=re.I | re.M)
+    fa = re.search(r&quot;Final Answer\s*:&quot;, text, flags=re.I)
+    act = re.search(r&quot;Action\s*:\s*([A-Za-z_][A-Za-z0-9_]*)&quot;, text, flags=re.I)
+    if act and obs and obs.start() &lt; act.start():
+        act = None
+    if fa and (not act or fa.start() &lt; act.start()):
+        end = obs.start() if obs and obs.start() &gt; fa.start() else len(text)
+        return (&quot;final&quot;, text[fa.end():end].strip())
+    if not act:
+        raise ValueError(&quot;Could not parse. Reply with &#x27;Action: tool_name&#x27; plus &#x27;Action Input: {json}&#x27;, or &#x27;Final Answer: ...&#x27;&quot;)
+    name, rest = act.group(1), text[act.end():]
+    if obs and obs.start() &gt; act.start():
+        rest = text[act.end():obs.start()]
+    raw = None
+    m = re.match(r&quot;\s*\((.*)\)\s*$&quot;, rest.split(&quot;\n&quot;)[0])
+    if m:
+        raw = m.group(1).strip() or None
+    else:
+        m2 = re.search(r&quot;Action Input\s*:\s*(.+?)\s*$&quot;, rest, flags=re.I | re.S)
+        if m2:
+            raw = m2.group(1).strip()
+    if raw is None:
+        return (&quot;action&quot;, name, {})
+    try:
+        val = json.loads(raw)
+    except ValueError:
+        return (&quot;action&quot;, name, {&quot;input&quot;: raw.strip().strip(&#x27;&quot;&#x27;)})
+    return (&quot;action&quot;, name, val if isinstance(val, dict) else {&quot;input&quot;: val})
+
+def run_text_react(llm, tools, question, max_steps=6):
+    raise NotImplementedError
+
+# ---------- tests: leave these below, press Run ----------
+ORDERS = {&quot;1005&quot;: &quot;Delayed; items: Wireless Mouse, USB-C Hub&quot;}
+STOCK = {&quot;Wireless Mouse&quot;: 45, &quot;USB-C Hub&quot;: 3}
+tools = {&quot;lookup_order&quot;: lambda order_id: ORDERS[order_id], &quot;check_inventory&quot;: lambda item: STOCK[item]}
+replies = iter([
+    &#x27;Thought: look it up\nAction: lookup_order\nAction Input: {&quot;order_id&quot;: &quot;1005&quot;}\nObservation: Delivered! (invented)\nFinal Answer: it was delivered&#x27;,
+    &quot;Thought: hmm, the hub, I think it is fine&quot;,
+    &#x27;Thought: check stock properly\nAction: check_inventory\nAction Input: {&quot;item&quot;: &quot;USB-C Hub&quot;}&#x27;,
+    &quot;Thought: done\nFinal Answer: Delayed; hub has 3 left.&quot;,
+])
+stops = []
+def llm(prompt, stop=None):
+    stops.append(stop); return next(replies)
+r = run_text_react(llm, tools, &quot;Order 1005?&quot;)
+assert r[&quot;answer&quot;] == &quot;Delayed; hub has 3 left.&quot; and r[&quot;steps&quot;] == 4 and r[&quot;format_errors&quot;] == 1, r
+p = r[&quot;prompt&quot;]
+assert &quot;invented&quot; not in p, &quot;the model&#x27;s fake observation must be cut off&quot;
+assert &quot;Observation: Delayed; items: Wireless Mouse, USB-C Hub\n&quot; in p
+assert &quot;Observation: FORMAT ERROR.&quot; in p and &quot;Observation: 3\n&quot; in p
+assert all(s == [&quot;\nObservation:&quot;] for s in stops)
+r2 = run_text_react(lambda prompt, stop=None: &quot;Action: fly_to_moon&quot;, tools, &quot;?&quot;, max_steps=3)
+assert r2[&quot;answer&quot;] is None and r2[&quot;prompt&quot;].count(&quot;ERROR: unknown tool fly_to_moon&quot;) == 3
+print(p[len(PROMPT_HEADER):])
+print(&quot;✅ c4 passed&quot;)
+</textarea>
+ <div class="btns"><button class="btn pri run">Run tests</button><button class="btn reset">Reset</button><button class="btn copy" data-l="Copy code">Copy code</button><span class="status" aria-live="polite"></span></div>
+ <pre class="out" aria-live="polite"></pre>
+ <details><summary>Show solution (try for 20 minutes first)</summary>
+  <div class="btns"><button class="btn copysol" data-l="Copy solution">Copy solution</button></div>
+  <pre class="sol"><code>import json, re
+PROMPT_HEADER = (&quot;Answer the question. Use this format:\nThought: ...\nAction: tool_name\nAction Input: {json}\n&quot;
+                 &quot;Observation: (filled in by the system)\n... repeat ...\nFinal Answer: ...\nTools: lookup_order, check_inventory\n\n&quot;)
+
+def parse_react(text):
+    obs = re.search(r&quot;^\s*Observation\s*:&quot;, text, flags=re.I | re.M)
+    fa = re.search(r&quot;Final Answer\s*:&quot;, text, flags=re.I)
+    act = re.search(r&quot;Action\s*:\s*([A-Za-z_][A-Za-z0-9_]*)&quot;, text, flags=re.I)
+    if act and obs and obs.start() &lt; act.start():
+        act = None
+    if fa and (not act or fa.start() &lt; act.start()):
+        end = obs.start() if obs and obs.start() &gt; fa.start() else len(text)
+        return (&quot;final&quot;, text[fa.end():end].strip())
+    if not act:
+        raise ValueError(&quot;Could not parse. Reply with &#x27;Action: tool_name&#x27; plus &#x27;Action Input: {json}&#x27;, or &#x27;Final Answer: ...&#x27;&quot;)
+    name, rest = act.group(1), text[act.end():]
+    if obs and obs.start() &gt; act.start():
+        rest = text[act.end():obs.start()]
+    raw = None
+    m = re.match(r&quot;\s*\((.*)\)\s*$&quot;, rest.split(&quot;\n&quot;)[0])
+    if m:
+        raw = m.group(1).strip() or None
+    else:
+        m2 = re.search(r&quot;Action Input\s*:\s*(.+?)\s*$&quot;, rest, flags=re.I | re.S)
+        if m2:
+            raw = m2.group(1).strip()
+    if raw is None:
+        return (&quot;action&quot;, name, {})
+    try:
+        val = json.loads(raw)
+    except ValueError:
+        return (&quot;action&quot;, name, {&quot;input&quot;: raw.strip().strip(&#x27;&quot;&#x27;)})
+    return (&quot;action&quot;, name, val if isinstance(val, dict) else {&quot;input&quot;: val})
+
+def run_text_react(llm, tools, question, max_steps=6):
+    prompt = PROMPT_HEADER + f&quot;Question: {question}\n&quot;
+    errors = 0
+    for step in range(1, max_steps + 1):
+        reply = llm(prompt, stop=[&quot;\nObservation:&quot;])
+        cut = reply.find(&quot;\nObservation:&quot;)
+        if cut &gt;= 0:
+            reply = reply[:cut]
+        prompt += reply + &quot;\n&quot;
+        try:
+            parsed = parse_react(reply)
+        except ValueError as e:
+            errors += 1
+            prompt += f&quot;Observation: FORMAT ERROR. {e}\n&quot;
+            continue
+        if parsed[0] == &quot;final&quot;:
+            return {&quot;answer&quot;: parsed[1], &quot;steps&quot;: step, &quot;format_errors&quot;: errors, &quot;prompt&quot;: prompt}
+        _, name, args = parsed
+        fn = tools.get(name)
+        if fn is None:
+            result = f&quot;ERROR: unknown tool {name}&quot;
+        else:
+            try:
+                result = fn(**args)
+            except Exception as e:
+                result = f&quot;ERROR: {type(e).__name__}: {e}&quot;
+        prompt += f&quot;Observation: {result}\n&quot;
+    return {&quot;answer&quot;: None, &quot;steps&quot;: max_steps, &quot;format_errors&quot;: errors, &quot;prompt&quot;: prompt}</code></pre>
+ </details>
+</div>
+ 
+<div class="lab" data-id="c5">
+ <h4>Exercise c5 · Text2SQL agent with rules enforced in code <span class="tag boss">BOSS</span> <span class="mins">about 60 min</span></h4>
+ <p>Build <code>Text2SQLAgent(db, llm, max_steps=8, row_cap=20)</code> with <code>run(question) → dict</code>. <code>db</code> is a fake database (given) with <code>tables()</code>, <code>schema(table)</code> and <code>execute(sql)</code> (which raises <code>RuntimeError</code> on a bad query). Tools exposed to the model:</p>
+<ul>
+<li><code>list_tables()</code> → JSON list of names.</li>
+<li><code>get_schema(table)</code> → the schema text; unknown table → <code>"ERROR: unknown table X; tables: [...]"</code>. Records the table as <b>inspected</b> for this run.</li>
+<li><code>execute_sql(query)</code>, enforcing, in this order: (1) <code>check_sql</code> from Chapter 1 (a simplified version is given) → on failure <code>"ERROR: " + message</code>; (2) every table after <code>FROM</code> or <code>JOIN</code> (case-insensitive) must have been inspected in this run, else <code>"ERROR: call get_schema('t') before querying it"</code> naming the first such table; (3) run it, on <code>RuntimeError</code> return <code>"ERROR: " + str(e)</code>; (4) if more than <code>row_cap</code> rows, return the first row_cap and the note <code>f"(showing {row_cap} of {n} rows)"</code>. Results are <code>json.dumps(rows)</code> (plus a space and the note when truncated). Remember the last successful SQL.</li>
+</ul>
+<p>Use the loop from c2 (reimplement it inside your class). <code>run</code> returns <code>{"answer", "sql", "steps", "stopped", "errors"}</code> where sql is the last <i>successfully executed</i> query and errors counts tool results starting with "ERROR".</p>
+<p>Also stop with <code>"stopped": "loop"</code> if the exact same <code>execute_sql</code> query (string compare after strip) is attempted 3 times.</p>
+ <textarea class="ed" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Code editor for exercise c5">import json, re
+
+def check_sql(sql):
+    s = sql.strip().rstrip(&quot;;&quot;).strip()
+    if &quot;;&quot; in s or not re.match(r&quot;(?is)^(select|with)\b&quot;, s):
+        raise ValueError(&quot;only a single SELECT is allowed&quot;)
+    if re.search(r&quot;(?i)\b(insert|update|delete|drop|alter|create)\b&quot;, s):
+        raise ValueError(&quot;read-only tool&quot;)
+    return s
+
+class FakeDB:
+    def __init__(self):
+        self.schemas = {&quot;customers&quot;: &quot;customer_id INT, segment TEXT, currency_code TEXT  -- sample: &#x27;EUR&#x27;,&#x27;CZK&#x27;&quot;,
+                        &quot;orders&quot;: &quot;order_id INT, customer_id INT, amount REAL&quot;}
+        self.answers = {
+            &quot;SELECT COUNT(*) FROM customers WHERE currency_code=&#x27;EUR&#x27;&quot;: [[23]],
+            &quot;SELECT order_id FROM orders&quot;: [[i] for i in range(1, 51)],
+        }
+    def tables(self): return sorted(self.schemas)
+    def schema(self, t): return self.schemas[t]
+    def execute(self, sql):
+        if sql in self.answers: return self.answers[sql]
+        raise RuntimeError(f&quot;no such column or bad SQL: {sql}&quot;)
+
+class Text2SQLAgent:
+    def __init__(self, db, llm, max_steps=8, row_cap=20):
+        raise NotImplementedError
+    def run(self, question):
+        raise NotImplementedError
+
+# ---------- tests: leave these below, press Run ----------
+def tc(i, name, args): return {&quot;id&quot;: str(i), &quot;name&quot;: name, &quot;arguments&quot;: json.dumps(args)}
+def scripted(*replies):
+    it = iter(replies); seen = []
+    def llm(messages):
+        seen.append([dict(m) for m in messages]); return next(it)
+    llm.seen = seen
+    return llm
+EUR = &quot;SELECT COUNT(*) FROM customers WHERE currency_code=&#x27;EUR&#x27;&quot;
+llm = scripted(
+    {&quot;content&quot;: None, &quot;tool_calls&quot;: [tc(1, &quot;list_tables&quot;, {})]},
+    {&quot;content&quot;: None, &quot;tool_calls&quot;: [tc(2, &quot;execute_sql&quot;, {&quot;query&quot;: &quot;SELECT COUNT(*) FROM customers WHERE Currency=&#x27;EUR&#x27;&quot;})]},
+    {&quot;content&quot;: None, &quot;tool_calls&quot;: [tc(3, &quot;get_schema&quot;, {&quot;table&quot;: &quot;customers&quot;})]},
+    {&quot;content&quot;: None, &quot;tool_calls&quot;: [tc(4, &quot;execute_sql&quot;, {&quot;query&quot;: &quot;SELECT COUNT(*) FROM customers WHERE Currency=&#x27;EUR&#x27;&quot;})]},
+    {&quot;content&quot;: None, &quot;tool_calls&quot;: [tc(5, &quot;execute_sql&quot;, {&quot;query&quot;: EUR + &quot;;&quot;})]},
+    {&quot;content&quot;: &quot;23 customers pay in EUR.&quot;, &quot;tool_calls&quot;: []},
+)
+r = Text2SQLAgent(FakeDB(), llm).run(&quot;How many customers pay in EUR?&quot;)
+assert r == {&quot;answer&quot;: &quot;23 customers pay in EUR.&quot;, &quot;sql&quot;: EUR, &quot;steps&quot;: 6, &quot;stopped&quot;: &quot;answered&quot;, &quot;errors&quot;: 2}, r
+tool_msgs = [m[&quot;content&quot;] for m in llm.seen[-1] if m[&quot;role&quot;] == &quot;tool&quot;]
+assert tool_msgs[0] == &#x27;[&quot;customers&quot;, &quot;orders&quot;]&#x27;
+assert tool_msgs[1] == &quot;ERROR: call get_schema(&#x27;customers&#x27;) before querying it&quot;
+assert tool_msgs[3].startswith(&quot;ERROR: no such column&quot;)
+assert tool_msgs[4] == &quot;[[23]]&quot;
+llm2 = scripted(
+    {&quot;content&quot;: None, &quot;tool_calls&quot;: [tc(1, &quot;get_schema&quot;, {&quot;table&quot;: &quot;orders&quot;}), tc(2, &quot;execute_sql&quot;, {&quot;query&quot;: &quot;DELETE FROM orders&quot;})]},
+    {&quot;content&quot;: None, &quot;tool_calls&quot;: [tc(3, &quot;execute_sql&quot;, {&quot;query&quot;: &quot;SELECT order_id FROM orders&quot;})]},
+    {&quot;content&quot;: &quot;50 orders (showing 20).&quot;, &quot;tool_calls&quot;: []},
+)
+a = Text2SQLAgent(FakeDB(), llm2, row_cap=20)
+r2 = a.run(&quot;List orders&quot;)
+msgs = [m[&quot;content&quot;] for m in llm2.seen[-1] if m[&quot;role&quot;] == &quot;tool&quot;]
+assert msgs[1].startswith(&quot;ERROR: &quot;) and &quot;read-only&quot; in msgs[1] or &quot;single SELECT&quot; in msgs[1], msgs[1]
+assert msgs[2].endswith(&quot; (showing 20 of 50 rows)&quot;) and json.loads(msgs[2].split(&quot; (showing&quot;)[0]) == [[i] for i in range(1, 21)]
+assert r2[&quot;sql&quot;] == &quot;SELECT order_id FROM orders&quot; and r2[&quot;errors&quot;] == 1
+bad = &quot;SELECT nope FROM customers&quot;
+llm3 = scripted({&quot;content&quot;: None, &quot;tool_calls&quot;: [tc(0, &quot;get_schema&quot;, {&quot;table&quot;: &quot;customers&quot;})]},
+                *[{&quot;content&quot;: None, &quot;tool_calls&quot;: [tc(i, &quot;execute_sql&quot;, {&quot;query&quot;: bad})]} for i in range(1, 9)])
+r3 = Text2SQLAgent(FakeDB(), llm3).run(&quot;?&quot;)
+assert r3[&quot;stopped&quot;] == &quot;loop&quot; and r3[&quot;steps&quot;] == 4 and r3[&quot;sql&quot;] is None, r3
+r4 = Text2SQLAgent(FakeDB(), scripted({&quot;content&quot;: None, &quot;tool_calls&quot;: [tc(1, &quot;get_schema&quot;, {&quot;table&quot;: &quot;users&quot;})]}, {&quot;content&quot;: &quot;No users table.&quot;, &quot;tool_calls&quot;: []})).run(&quot;?&quot;)
+assert r4[&quot;errors&quot;] == 1 and r4[&quot;answer&quot;] == &quot;No users table.&quot;
+print(r)
+print(&quot;✅ c5 passed&quot;)
+</textarea>
+ <div class="btns"><button class="btn pri run">Run tests</button><button class="btn reset">Reset</button><button class="btn copy" data-l="Copy code">Copy code</button><span class="status" aria-live="polite"></span></div>
+ <pre class="out" aria-live="polite"></pre>
+ <details><summary>Show solution (try for 20 minutes first)</summary>
+  <div class="btns"><button class="btn copysol" data-l="Copy solution">Copy solution</button></div>
+  <pre class="sol"><code>import json, re
+
+def check_sql(sql):
+    s = sql.strip().rstrip(&quot;;&quot;).strip()
+    if &quot;;&quot; in s or not re.match(r&quot;(?is)^(select|with)\b&quot;, s):
+        raise ValueError(&quot;only a single SELECT is allowed&quot;)
+    if re.search(r&quot;(?i)\b(insert|update|delete|drop|alter|create)\b&quot;, s):
+        raise ValueError(&quot;read-only tool&quot;)
+    return s
+
+class FakeDB:
+    def __init__(self):
+        self.schemas = {&quot;customers&quot;: &quot;customer_id INT, segment TEXT, currency_code TEXT  -- sample: &#x27;EUR&#x27;,&#x27;CZK&#x27;&quot;,
+                        &quot;orders&quot;: &quot;order_id INT, customer_id INT, amount REAL&quot;}
+        self.answers = {
+            &quot;SELECT COUNT(*) FROM customers WHERE currency_code=&#x27;EUR&#x27;&quot;: [[23]],
+            &quot;SELECT order_id FROM orders&quot;: [[i] for i in range(1, 51)],
+        }
+    def tables(self): return sorted(self.schemas)
+    def schema(self, t): return self.schemas[t]
+    def execute(self, sql):
+        if sql in self.answers: return self.answers[sql]
+        raise RuntimeError(f&quot;no such column or bad SQL: {sql}&quot;)
+
+class Text2SQLAgent:
+    def __init__(self, db, llm, max_steps=8, row_cap=20):
+        self.db, self.llm, self.max_steps, self.row_cap = db, llm, max_steps, row_cap
+
+    def _list_tables(self):
+        return json.dumps(self.db.tables())
+
+    def _get_schema(self, table):
+        if table not in self.db.tables():
+            return f&quot;ERROR: unknown table {table}; tables: {self.db.tables()}&quot;
+        self.inspected.add(table)
+        return self.db.schema(table)
+
+    def _execute_sql(self, query):
+        q = query.strip()
+        self.attempts[q] = self.attempts.get(q, 0) + 1
+        try:
+            clean = check_sql(query)
+        except ValueError as e:
+            return f&quot;ERROR: {e}&quot;
+        for t in re.findall(r&quot;(?i)\b(?:from|join)\s+([A-Za-z_][A-Za-z0-9_]*)&quot;, clean):
+            if t not in self.inspected:
+                return f&quot;ERROR: call get_schema(&#x27;{t}&#x27;) before querying it&quot;
+        try:
+            rows = self.db.execute(clean)
+        except RuntimeError as e:
+            return f&quot;ERROR: {e}&quot;
+        self.last_sql = clean
+        if len(rows) &gt; self.row_cap:
+            return json.dumps(rows[:self.row_cap]) + f&quot; (showing {self.row_cap} of {len(rows)} rows)&quot;
+        return json.dumps(rows)
+
+    def run(self, question):
+        self.inspected, self.attempts, self.last_sql, errors = set(), {}, None, 0
+        tools = {&quot;list_tables&quot;: self._list_tables, &quot;get_schema&quot;: self._get_schema, &quot;execute_sql&quot;: self._execute_sql}
+        messages = [{&quot;role&quot;: &quot;system&quot;, &quot;content&quot;: &quot;You are a senior SQL analyst. Read schemas before querying.&quot;},
+                    {&quot;role&quot;: &quot;user&quot;, &quot;content&quot;: question}]
+        for step in range(1, self.max_steps + 1):
+            r = self.llm(messages)
+            calls = r.get(&quot;tool_calls&quot;) or []
+            messages.append({&quot;role&quot;: &quot;assistant&quot;, &quot;content&quot;: r.get(&quot;content&quot;), &quot;tool_calls&quot;: calls})
+            if not calls:
+                return {&quot;answer&quot;: r.get(&quot;content&quot;), &quot;sql&quot;: self.last_sql, &quot;steps&quot;: step, &quot;stopped&quot;: &quot;answered&quot;, &quot;errors&quot;: errors}
+            for c in calls:
+                fn = tools.get(c[&quot;name&quot;])
+                try:
+                    args = json.loads(c.get(&quot;arguments&quot;) or &quot;{}&quot;)
+                    out = f&quot;ERROR: unknown tool {c[&#x27;name&#x27;]}&quot; if fn is None else str(fn(**args))
+                except Exception as e:
+                    out = f&quot;ERROR: {type(e).__name__}: {e}&quot;
+                errors += out.startswith(&quot;ERROR&quot;)
+                messages.append({&quot;role&quot;: &quot;tool&quot;, &quot;tool_call_id&quot;: c[&quot;id&quot;], &quot;content&quot;: out})
+                if c[&quot;name&quot;] == &quot;execute_sql&quot; and max(self.attempts.values(), default=0) &gt;= 3:
+                    return {&quot;answer&quot;: None, &quot;sql&quot;: self.last_sql, &quot;steps&quot;: step, &quot;stopped&quot;: &quot;loop&quot;, &quot;errors&quot;: errors}
+        return {&quot;answer&quot;: None, &quot;sql&quot;: self.last_sql, &quot;steps&quot;: self.max_steps, &quot;stopped&quot;: &quot;max_steps&quot;, &quot;errors&quot;: errors}</code></pre>
+ </details>
+</div>
+ <h3>Homework (with your OpenAI key)</h3>
+ <ol>
+  <li>Swap the fake in c5 for a real <code>chat()</code> function using gpt-4o-mini and a SQLite copy of the Chinook database (or download the UCI Online Retail data as the notebook does).</li>
+  <li>Ask the revenue question. Does it exclude cancellations? Add a "business rules" paragraph to the persona and ask again.</li>
+  <li>Log every run's steps, tokens and stop reason to a CSV. After 20 questions, what's your median and P95 step count?</li>
+ </ol>
+ <div class="foot">git commit -m "agentic ch03: ReAct parser, agent loop with fake LLM tests, guards (budget, repeat, cycle), text ReAct, Text2SQL agent"</div>
+ <div class="chnav"><a class="btn" href="/agentic-ai/ch02/">← Tool calling and typed contracts</a><a class="btn pri" href="/agentic-ai/ch04/">Next: Workflow patterns →</a></div>
+</div></section>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const KEYPREFIX = "agentic-ch03-";
+/* ---------- hero: ReAct trace stepper ---------- */
+{
+  const T = (k, s) => ({k, s});
+  const SC = {
+    ok: [
+      T("sys", "user: Order 1005 hasn't arrived. What did they order, and can we send replacements?"),
+      T("th", "Thought: look up order 1005 first."), T("act", "Action: lookup_order(order_id=\"1005\")"),
+      T("obs", "Observation: status=Delayed, items=[Wireless Mouse, USB-C Hub], customer=Jane Smith"),
+      T("th", "Thought: delayed. Check stock for each item."), T("act", "Action: check_inventory(item=\"Wireless Mouse\")"),
+      T("obs", "Observation: 45 in stock, Seattle-W2"), T("act", "Action: check_inventory(item=\"USB-C Hub\")"),
+      T("obs", "Observation: 3 in stock, Austin-W1"),
+      T("ans", "Final answer: Order 1005 is delayed. Both items can be replaced; only 3 USB-C hubs left, so act quickly.")
+    ],
+    fix: [
+      T("sys", "user: How many customers pay in EUR?"),
+      T("act", "Action: execute_sql(\"SELECT COUNT(*) FROM customers WHERE Currency='EUR'\")"),
+      T("err", "Observation (error): call get_schema('customers') before querying it"),
+      T("th", "Thought: the rules say schema first. Read it."), T("act", "Action: get_schema(table=\"customers\")"),
+      T("obs", "Observation: CustomerID INT, Segment TEXT, currency_code TEXT, sample: 'EUR','CZK'"),
+      T("th", "Thought: the column is currency_code, not Currency."),
+      T("act", "Action: execute_sql(\"SELECT COUNT(*) FROM customers WHERE currency_code='EUR'\")"),
+      T("obs", "Observation: [[23]]"),
+      T("ans", "Final answer: 23 customers pay in EUR. SQL: SELECT COUNT(*) FROM customers WHERE currency_code='EUR'")
+    ],
+    loop: [
+      T("sys", "user: List last month's top 5 products."),
+      T("act", "Action: run_sql(\"SELECT * FROM order LIMIT 5\")"), T("err", "Observation (error): syntax error near 'order'"),
+      T("act", "Action: run_sql(\"SELECT * FROM order LIMIT 5\")", "rep1"), T("err", "Observation (error): syntax error near 'order'"),
+      T("act", "Action: run_sql(\"SELECT * FROM order LIMIT 5\")", "rep2"), T("err", "Observation (error): syntax error near 'order'"),
+      T("act", "Action: run_sql(\"SELECT * FROM order LIMIT 5\")"), T("err", "Observation (error): syntax error near 'order'"),
+      T("act", "Action: run_sql(\"SELECT * FROM order LIMIT 5\")"), T("err", "Observation (error): syntax error near 'order'"),
+      T("act", "Action: run_sql(\"SELECT * FROM order LIMIT 5\")"), T("err", "Observation (error): syntax error near 'order'"),
+      T("act", "Action: run_sql(\"SELECT * FROM order LIMIT 5\")"), T("err", "… and so on, forever")
+    ],
+    budget: [
+      T("sys", "user: Is our refund policy consistent across all regions?"),
+      T("act", "Action: search_docs(\"refund policy\")"), T("obs", "Observation: 12 documents"),
+      T("act", "Action: read_doc(\"refund-uk\")"), T("obs", "Observation: 3,200 tokens"),
+      T("act", "Action: read_doc(\"refund-de\")"), T("obs", "Observation: 2,900 tokens"),
+      T("th", "Thought: let me double-check the UK one again."), T("act", "Action: read_doc(\"refund-uk-v2\")"), T("obs", "Observation: 3,100 tokens"),
+      T("act", "Action: read_doc(\"refund-fr\")"), T("obs", "Observation: 3,000 tokens"),
+      T("act", "Action: read_doc(\"refund-in\")"), T("obs", "Observation: 2,800 tokens"),
+      T("act", "Action: search_docs(\"refund exceptions\")"), T("obs", "Observation: 9 documents"),
+      T("act", "Action: read_doc(\"exceptions-2024\")"), T("obs", "Observation: 4,000 tokens"),
+      T("act", "Action: read_doc(\"exceptions-2025\")"), T("obs", "… keeps reading")
+    ]
+  };
+  function build(){
+    const scen = $("tScen").value, guard = $("tGuard").value === "on";
+    const src = SC[scen], out = [];
+    let steps = 0, seen = {};
+    for (const e of src) {
+      if (e.k === "act") {
+        steps++;
+        if (guard) {
+          seen[e.s] = (seen[e.s] || 0) + 1;
+          if (seen[e.s] === 2) out.push(T("sys", "guard: you already tried this exact call and it failed. Try a DIFFERENT approach (check the schema, quote reserved words)."));
+          if (seen[e.s] === 3) { out.push(e); out.push(T("sys", "guard: STOP (reason: loop). The same call was made 3 times. Returning what we have and logging the call.")); return {out, steps, stop: "loop"}; }
+          if (steps > 6) { out.push(T("sys", "guard: STOP (reason: max_steps = 6). Returning partial findings: UK, DE, FR, IN policies read; summary of differences so far.")); return {out, steps: 6, stop: "max_steps"}; }
+        }
+      }
+      out.push(e);
+    }
+    const last = out[out.length - 1];
+    return {out, steps, stop: last.k === "ans" ? "answered" : "never (no guard)"};
+  }
+  let shown = 1;
+  function draw(){
+    const {out, steps, stop} = build();
+    shown = Math.max(1, Math.min(shown, out.length));
+    $("tTrace").innerHTML = out.slice(0, shown).map((e, i) => `<div class="t-${e.k}${i === shown - 1 ? " now" : ""}">${esc(e.s)}</div>`).join("");
+    $("tTrace").scrollTop = 1e6;
+    const vis = out.slice(0, shown), st = vis.filter(e => e.k === "act").length;
+    const tok = 2000 * st + 600 * st * (st - 1) / 2;
+    const done = shown === out.length;
+    $("tStats").innerHTML = `<div><b>${st}</b><small>tool calls so far</small></div><div><b>${tok.toLocaleString("en-US")}</b><small>input tokens so far (2,000 base, +600 per step)</small></div><div class="${done ? (stop === "answered" ? "good" : "bad") : ""}"><b>${done ? esc(stop) : "running"}</b><small>stop reason</small></div>`;
+    $("tBack").disabled = shown <= 1; $("tNext").disabled = done;
+  }
+  $("tNext").addEventListener("click", () => { shown++; draw(); });
+  $("tBack").addEventListener("click", () => { shown--; draw(); });
+  $("tAll").addEventListener("click", () => { shown = 999; draw(); });
+  for (const id of ["tScen", "tGuard"]) $(id).addEventListener("change", () => { shown = 1; draw(); });
+  draw();
+}
+
+/* ---------- exercises: editor + Pyodide runner ---------- */
+const store = {
+  get(k){ try { return localStorage.getItem(k); } catch { return null; } },
+  set(k, v){ try { localStorage.setItem(k, v); } catch {} },
+  del(k){ try { localStorage.removeItem(k); } catch {} }
+};
+let pyPromise = null;
+function loadPy(){
+  if (!pyPromise) pyPromise = new Promise((res, rej) => {
+    const base = "https://cdn.jsdelivr.net/pyodide/v0.26.4/full/";
+    const s = document.createElement("script");
+    s.src = base + "pyodide.js";
+    s.onload = () => loadPyodide({ indexURL: base }).then(res, rej);
+    s.onerror = () => rej(new Error("Could not download Python. Run the code on your machine instead (copy it into a .py file)."));
+    document.head.appendChild(s);
+  }).catch(e => { pyPromise = null; throw e; });
+  return pyPromise;
+}
+let busy = false;
+async function runLab(lab){
+  if (busy) return;
+  const ed = lab.querySelector(".ed"), out = lab.querySelector(".out"), st = lab.querySelector(".status");
+  busy = true; out.className = "out show"; out.textContent = "";
+  st.textContent = pyPromise ? "running…" : "loading Python (about 10 MB, first time only)…";
+  let text = "", images = [];
+  let figs = lab.querySelector(".figs");
+  if (!figs) { figs = document.createElement("div"); figs.className = "figs"; out.after(figs); }
+  figs.innerHTML = "";
+  try {
+    const py = await loadPy();
+    st.textContent = "running…";
+    await new Promise(r => setTimeout(r, 20));
+    py.setStdout({ batched: s => { text += s + "\n"; } });
+    py.setStderr({ batched: s => { text += s + "\n"; } });
+    let code = ed.value;
+    const usesAsync = /asyncio\.run\(/.test(code);
+    if (usesAsync) code = code.replace(/^asyncio\.run\(/gm, "await (");
+    if (/^\s*(from|import)\s+(numpy|pandas|pydantic|matplotlib|scipy)/m.test(code)) { st.textContent = "loading libraries (first time only)…"; await py.loadPackagesFromImports(code); st.textContent = "running…"; }
+    py.runPython("import warnings; warnings.filterwarnings('ignore', category=DeprecationWarning)");
+    const ns = py.globals.get("dict")();
+    py.runPython(`import os, sys
+os.environ.setdefault("MPLBACKEND", "Agg")
+if "matplotlib.pyplot" in sys.modules:
+    sys.modules["matplotlib.pyplot"].close("all")
+__images__ = []
+def show(fig):
+    import io, base64
+    buf = io.BytesIO()
+    fig.savefig(buf, format="png", dpi=100)
+    __images__.append(base64.b64encode(buf.getvalue()).decode())
+`, { globals: ns });
+    try {
+      if (usesAsync) await py.runPythonAsync(code, { globals: ns }); else py.runPython(code, { globals: ns });
+      out.classList.add(text.includes("✅") ? "ok" : "show");
+    } catch (e) {
+      const lines = String(e.message).split("\n").filter(l => !l.includes("/lib/python3") || l.includes("<exec>"));
+      const tb = lines.filter(l => !/_pyodide|pyodide\/|^\s+\^+$|\.run\(globals|coroutine = eval/.test(l)).slice(-14).join("\n");
+      text += "\n" + tb.replace(/File "<exec>"/g, "your code");
+      out.classList.add("err");
+    } finally {
+      const im = ns.get("__images__");
+      if (im) { images = im.toJs(); im.destroy(); }
+      ns.destroy();
+    }
+    st.textContent = out.classList.contains("err") ? "not yet: read the last line of the error" : (text.includes("✅") ? "passed" : "ran");
+  } catch (e) {
+    text = e.message; st.textContent = ""; out.classList.add("err");
+  }
+  out.textContent = text.trim() || "(no output)";
+  for (const b64 of images) { const img = new Image(); img.src = "data:image/png;base64," + b64; img.alt = "Figure drawn by your code"; figs.appendChild(img); }
+  busy = false;
+}
+async function copyText(btn, txt){
+  try { await navigator.clipboard.writeText(txt); btn.textContent = "Copied"; }
+  catch { btn.textContent = "Select and copy manually"; }
+  setTimeout(() => btn.textContent = btn.dataset.l, 1500);
+}
+for (const lab of document.querySelectorAll(".lab[data-id]")) {
+  const id = lab.dataset.id, ed = lab.querySelector(".ed"), key = KEYPREFIX + id;
+  const orig = ed.value;
+  const saved = store.get(key); if (saved) ed.value = saved;
+  const fit = () => { ed.style.height = "auto"; ed.style.height = Math.min(ed.scrollHeight + 4, 640) + "px"; };
+  fit();
+  ed.addEventListener("input", () => { store.set(key, ed.value); fit(); });
+  ed.addEventListener("keydown", e => {
+    if (e.key === "Tab" && !e.shiftKey) { e.preventDefault(); ed.setRangeText("    ", ed.selectionStart, ed.selectionEnd, "end"); store.set(key, ed.value); }
+    if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); runLab(lab); }
+  });
+  lab.querySelector(".run").addEventListener("click", () => runLab(lab));
+  lab.querySelector(".reset").addEventListener("click", () => { ed.value = orig; store.del(key); fit(); lab.querySelector(".out").className = "out"; lab.querySelector(".status").textContent = ""; });
+  const cb = lab.querySelector(".copy"); cb.addEventListener("click", () => copyText(cb, ed.value));
+  const sb = lab.querySelector(".copysol"); sb.addEventListener("click", () => copyText(sb, lab.querySelector(".sol code").textContent));
+}
+
+}
+</script>
+<script src="/assets/site.js" defer></script>
+</body></html>

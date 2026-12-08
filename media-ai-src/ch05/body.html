@@ -1,0 +1,207 @@
+<section class="band">
+ <div class="wrap">
+  <div class="meta"><span>Beyond text · Chapter 5 of 9</span><span>core path about 3 hours · everything about 6 hours</span><span>5 tested exercises</span></div>
+  <h1>Inside video models: patches, tubelets, motion and honest evals</h1>
+  <p>Chapter 4 treated the video model as a black box you feed frames. This chapter opens the box just far enough to predict its behaviour: why one model swallows a 20-minute video while another chokes on 16 frames, why "door opening" and "door closing" are impossible to tell apart from single frames, and how to evaluate a video classifier without fooling yourself. Video adds <b>one axis, time</b>, and almost every design decision in the field follows from how that axis multiplies cost and brings motion in as a new signal.</p>
+  <p class="src">Built from <b>Advanced Agents 13 · The video modality, from pixels to a classifier</b>: §1 a video is a 4-D tensor (memory, I/P/B frames), §2 temporal and spatial redundancy (MAD, SSIM, local std), §3 frame sampling and resizing, §4 optical flow and 3-D vs (2+1)D convolution with channels, §5 patch and tubelet tokenisation, §6 TimeSformer divided attention, the model-family table, VideoMAE shapes, §7 an 8-class evaluation with three feature sets over 10 splits, §8 video–text retrieval, §9–12 shape cheat-sheet, production checklist, troubleshooting and the camera-shake exercise. Extra material added: attention memory maths, R(2+1)D's matched width, and real systems.</p>
+  <div class="fig" aria-label="Video tokens and attention cost">
+   <div style="padding:14px 14px 0"><div class="ctl">
+    <div><label for="vtT">Frames: <span id="vtTv"></span></label><input type="range" id="vtT" min="4" max="64" step="4" value="16"></div>
+    <div><label for="vtR">Frame size</label><select id="vtR" class="sel"><option value="224" selected>224 × 224</option><option value="336">336 × 336</option><option value="448">448 × 448</option></select></div>
+    <div><label for="vtP">Patch size P</label><select id="vtP" class="sel"><option value="14">14</option><option value="16" selected>16</option><option value="32">32</option></select></div>
+    <div><label for="vtU">Tubelet depth t</label><select id="vtU" class="sel"><option value="1" selected>1 (one frame)</option><option value="2">2 frames</option><option value="4">4 frames</option></select></div>
+   </div></div>
+   <div id="vtSvg" style="padding:6px 14px"></div>
+   <div class="kv" id="vtOut"></div>
+   <div class="rd" id="vtRead"></div>
+   <div class="cap">Each frame is cut into P × P patches; each patch (or each P × P × t tubelet) becomes one token. Joint space-time attention compares every token with every other one; TimeSformer's divided attention compares across time at each position, then within each frame. Slide the frames from 16 to 64.</div>
+  </div>
+ </div>
+</section>
+<div class="tocwrap"><nav class="toc" aria-label="Sections"><a href="#p1">1 · Redundancy</a><a href="#p2">2 · Why order matters</a><a href="#p3">3 · Optical flow</a><a href="#p4">4 · 3-D vs (2+1)D</a><a href="#p5">5 · Patches and tubelets</a><a href="#p6">6 · The model families</a><a href="#p7">7 · Honest evaluation</a><a href="#p8">8 · Shipping it</a><a href="#vids">Videos</a><a href="#quiz">Quick check</a><a href="#lab">Lab</a></nav></div>
+
+<section class="band alt" id="p1"><div class="wrap">
+ <h2>1 · Video is the most redundant data you'll handle</h2>
+ <p>The notebook measures redundancy instead of asserting it:</p>
+ <ul>
+  <li><b>Temporal</b>: mean absolute difference and <b>SSIM</b> (structural similarity, 1.0 = identical) between consecutive frames. SSIM near 1.0 means frame t + 1 is almost a copy of frame t, so dense sampling spends compute on near-duplicates.</li>
+  <li><b>Spatial</b>: the standard deviation in each 3 × 3 neighbourhood as a simple detail proxy. Large flat regions (walls, sky) carry little detail, which is exactly what resizing and patchifying throw away cheaply.</li>
+ </ul>
+ <div class="worked"><h4>Worked example: how much survives sampling and resizing</h4>
+ <ol>
+  <li>A 10-second clip at 30 fps, 1920 × 1080: 300 × 1920 × 1080 × 3 = 1.87 billion numbers.</li>
+  <li>Sample 16 frames (TSN-style, one per segment) and resize to 224 × 224: 16 × 224 × 224 × 3 = 2.4 million numbers.</li>
+  <li>That's about <b>780× smaller</b>, and an action classifier loses very little, because the dropped information was mostly repetition.</li>
+ </ol></div>
+ <div class="prod"><b>Real systems</b>Video codecs are built on this: H.264 and its successors send a full keyframe now and then and only the changes in between. YouTube-scale video understanding systems do the same thing at the model level: sample sparsely, and spend compute only where frames change.</div>
+ <div class="recap"><h4>Recap</h4><ul><li>Neighbouring frames are near-copies (SSIM ≈ 1).</li><li>Flat regions carry little detail.</li><li>So you sample in time and resize in space before modelling.</li></ul></div>
+</div></section>
+
+<section class="band" id="p2"><div class="wrap">
+ <h2>2 · Why a bag of frames can't tell opening from closing</h2>
+ <p>Show someone a set of photos of a door, shuffled. They can't tell whether it was opening or closing: the photos are the same set, only the <b>order</b> differs. Any model that looks at frames independently and averages them has the same blindness.</p>
+ <div class="worked"><h4>Worked example: the notebook's 8-class experiment (Exercise e3)</h4>
+ <p>Synthetic clips: a square moves in one of 4 directions (right, left, down, up) at one of 2 speeds. 8 classes; chance = 1 ÷ 8 = 12.5%.</p>
+ <ol>
+  <li><b>Model A: one random frame.</b> The same frame appears in a left-moving clip and its time-reversed right-moving twin, and a single frame has no speed. Expected: ≈ chance. In the notebook and in your exercise it lands around 15–25%.</li>
+  <li><b>Model B: direction-only motion features.</b> Encodes which way the object moved but not how far. Direction is solved; within each direction, slow vs fast is a coin flip: ≈ <b>50%</b>. The confusion matrix shows 2 × 2 blocks along the diagonal: that's the failure mode, readable at a glance.</li>
+  <li><b>Model C: add magnitude</b> (how far per frame, plus an acceleration term in the notebook). Speed comes back: close to 100% on clean data; the notebook's version, with jitter and overlapping speed bands, stays honestly short of 1.000.</li>
+ </ol>
+ <p>The point is the method: temporal features → classifier → an honest held-out metric, with a visible failure mode and a principled fix. It transfers directly to real backbones.</p></div>
+ <div class="kid"><b>Like you're ten</b>A photo of a ball in the air can't tell you if it's going up or coming down. Two photos a moment apart can. A video model has to look at more than one moment at once, or it's guessing.</div>
+ <div class="recap"><h4>Recap</h4><ul><li>Single frames are blind to order and speed.</li><li>Direction-only features collapse speed classes.</li><li>Model time explicitly, and read the confusion matrix.</li></ul></div>
+</div></section>
+
+<section class="band alt" id="p3"><div class="wrap">
+ <h2>3 · Optical flow: a training-free motion field</h2>
+ <p><b>Optical flow</b> estimates, for every pixel, how far it moved between two frames: a displacement (u, v). The magnitude says <i>how much</i> moved; the angle says <i>which way</i>. Farnebäck's dense flow (in OpenCV) needs no training and is still a strong baseline feature.</p>
+ <div class="worked"><h4>Worked example: reading flow numbers</h4>
+ <ol>
+  <li>A car pixel has (u, v) = (6, −1): it moved 6 px right and 1 px up. Magnitude √(36 + 1) = 6.08 px per frame; angle atan2(−1, 6) ≈ −9.5°, nearly horizontal.</li>
+  <li>At 30 fps that's 6.08 × 30 ≈ 182 px per second across the screen.</li>
+  <li>Background pixels: (0, 0). Average over the whole frame and the car's motion is diluted by the static background, so compute statistics over moving pixels or use the magnitude distribution.</li>
+ </ol></div>
+ <h3>The camera moves too</h3>
+ <p>If the camera shakes, every pixel gets the same extra flow, and "mean motion" now measures the camera, not the object. The standard fix is <b>global motion compensation</b>: subtract each frame pair's median flow (most pixels are background, so the median is the camera's motion) before computing features. Exercise e4 shows the direction flip from "left" to "right" under shake, and the fix.</p>
+ <div class="trap"><b>Trap</b>Flow all zeros? The frames may be identical (check consecutive-frame difference first). Flow exploding? The motion is huge compared with the search window: tune Farnebäck's <code>winsize</code> and <code>levels</code>, and convert to greyscale first.</div>
+ <div class="recap"><h4>Recap</h4><ul><li>Flow = per-pixel (u, v); magnitude and angle are features.</li><li>Subtract the median flow to remove camera motion.</li><li>Check frame differences before blaming the flow.</li></ul></div>
+</div></section>
+
+<section class="band" id="p4"><div class="wrap">
+ <h2>4 · 3-D convolution vs factorised (2+1)D</h2>
+ <p>An image CNN slides a k × k kernel over space. A 3-D CNN (C3D, I3D) slides a k × k × k kernel over space <i>and</i> time, mixing both. Its kernel footprint grows with <b>k³</b>, which is why 3-D CNN clips are usually capped at about 16–64 frames.</p>
+ <p><b>Factorising</b> into a 2-D spatial conv (k × k × 1) followed by a 1-D temporal conv (1 × 1 × k) keeps a similar receptive field with a footprint of <b>k² + k</b>.</p>
+ <div class="worked"><h4>Worked example: k = 3 and real channel counts</h4>
+ <ol>
+  <li>Footprint: 3³ = 27 vs 3² + 3 = 12: <b>2.25×</b> smaller. At k = 7: 343 vs 56, 6.1×.</li>
+  <li>A real layer also pays for channels. 3-D: k<sub>t</sub>·k<sub>h</sub>·k<sub>w</sub>·C<sub>in</sub>·C<sub>out</sub> = 3·3·3·64·64 = <b>110,592</b> weights.</li>
+  <li>(2+1)D with a middle width C<sub>mid</sub> = 64: 3·3·64·64 + 3·64·64 = 36,864 + 12,288 = <b>49,152</b>.</li>
+  <li>The R(2+1)D paper instead chose C<sub>mid</sub> so the counts <i>match</i>: floor(110,592 ÷ (3·3·64 + 3·64)) = floor(110,592 ÷ 768) = <b>144</b>. Same parameter budget, but an extra non-linearity between the two steps, and it trained better.</li>
+ </ol></div>
+ <div class="trap"><b>Trap</b>Factorised isn't the same filter. It keeps a comparable receptive-field shape but can't represent every possible 3-D kernel. The notebook runs both on the same volume to show the cost structure, not to claim identical outputs.</div>
+ <div class="net"><b>.NET bridge</b>It's the same trick as replacing a nested loop over (x, y, t) with two passes: one over (x, y) per frame, then one over t per pixel. Fewer operations, nearly the same coverage, the way a separable blur filter is two 1-D passes.</div>
+ <div class="recap"><h4>Recap</h4><ul><li>3-D kernels cost ∝ k³; (2+1)D ∝ k² + k.</li><li>Multiply by channels for the real budget.</li><li>Factorised ≠ identical, but usually as good and cheaper.</li></ul></div>
+</div></section>
+
+<section class="band alt" id="p5"><div class="wrap">
+ <h2>5 · Patches and tubelets: how video becomes tokens</h2>
+ <p>Transformers need a sequence. Each frame is cut into non-overlapping P × P patches (P is 14 or 16 in practice); each patch is flattened and projected to <b>one token</b>, tagged with a 3-D position (x, y, t) instead of text's 1-D position. A <b>tubelet</b> groups t consecutive frames into one P × P × t cube, dividing the token count by t.</p>
+ <div class="worked"><h4>Worked example: 16 frames at 224 px, P = 16</h4>
+ <ol>
+  <li>Patches per frame: (224 ÷ 16)² = 14² = <b>196</b> (the classic ViT number).</li>
+  <li>Tokens: 16 × 196 = <b>3,136</b>. With 2-frame tubelets: 8 × 196 = <b>1,568</b>.</li>
+  <li>Joint attention compares every pair: 3,136² ≈ <b>9.8 million</b> scores per head per layer. One fp16 attention matrix: 9.8M × 2 bytes ≈ <b>19.7 MB</b>, times heads, times layers, times batch.</li>
+  <li>64 frames at 448 px: 64 × 28² = 50,176 tokens; one attention matrix ≈ <b>5 GB</b>. That's why nobody does joint attention at that size.</li>
+ </ol></div>
+ <h3>TimeSformer's divided space-time attention</h3>
+ <p>Instead of all-pairs, do two cheaper passes per layer: <b>temporal</b> (each patch position attends to itself across the T frames: S × T² pairs) then <b>spatial</b> (each frame's S patches attend to each other: T × S²).</p>
+ <div class="worked"><h4>Worked example: the saving</h4>
+ <p>T = 16, S = 196. Joint: (16 × 196)² = 9,834,496. Divided: 196 × 16² + 16 × 196² = 50,176 + 614,656 = 664,832. About <b>14.8× fewer</b> scores, and the gap widens with more frames.</p></div>
+ <p>This one formula explains Chapter 4's bills too: bigger frames → more patches → more tokens; more frames → more tokens; double the resolution → 4× the tokens. OpenAI's 512-px tiles are a coarse, model-agnostic version of the same idea: picture each tile as a fat patch.</p>
+ <div class="recap"><h4>Recap</h4><ul><li>N = (T ÷ t) × (h ÷ P) × (w ÷ P).</li><li>Joint attention ∝ N²; divided ∝ S·T² + T·S².</li><li>Patch size and tubelet depth are the levers.</li></ul></div>
+</div></section>
+
+<section class="band" id="p6"><div class="wrap">
+ <h2>6 · The model families, and what they actually are</h2>
+ <div class="scroll"><table class="stack"><thead><tr><th>Family</th><th>Main idea</th><th>Strength</th><th>Weakness</th></tr></thead><tbody>
+  <tr><td>2-D CNN per frame</td><td>An image model over sampled frames</td><td>Cheap, simple</td><td>Weak on temporal order</td></tr>
+  <tr><td>3-D CNN (C3D, I3D)</td><td>Local space-time kernels</td><td>Good motion locality</td><td>Expensive for long clips</td></tr>
+  <tr><td>R(2+1)D, S3D</td><td>Factorise space, then time</td><td>Cheaper than full 3-D</td><td>Still a local receptive field</td></tr>
+  <tr><td><b>TimeSformer</b></td><td>Divided space-time attention</td><td>Long-range temporal relations</td><td>Token cost grows fast</td></tr>
+  <tr><td><b>ViViT</b></td><td>Factorised video Transformer + tubelets</td><td>Flexible tokenisation</td><td>Compute-heavy</td></tr>
+  <tr><td><b>VideoMAE</b></td><td>Masked-autoencoder pretraining over tubelets</td><td>Data-efficient representations</td><td>Not a one-line classifier story</td></tr>
+  <tr><td>Video–language (CLIP4Clip …)</td><td>Joint video–text embedding</td><td>Retrieval, captioning, QA</td><td>Heavier infrastructure</td></tr>
+ </tbody></table></div>
+ <div class="trap"><b>Trap</b>VideoMAE does <b>not</b> use divided attention. Its encoder is a fairly standard ViT over tubelets, pretrained by hiding most of them (a very high masking ratio, about 90%, works because video is so redundant) and reconstructing the missing pixels. The divided-attention picture belongs to TimeSformer.</div>
+ <div class="worked"><h4>Worked example: the shapes in the guarded VideoMAE demo</h4>
+ <p><code>MCG-NJU/videomae-base-finetuned-kinetics</code>: the processor turns 16 sampled RGB frames into <code>pixel_values</code> of shape <b>(1, 16, 3, 224, 224)</b> (batch, frames, channels, height, width). The model returns <code>logits</code> of shape <b>(1, 400)</b>: one score for each Kinetics-400 action class, softmax → top-1 label. About 300 MB of weights downloaded once; a CPU is fine for one clip.</p></div>
+ <h3>Video ↔ text retrieval</h3>
+ <p>The CLIP4Clip recipe: encode each sampled frame with an image encoder, <b>mean-pool and L2-normalise</b> into one video vector, encode the text query the same way, rank by cosine. The notebook's offline fallback only demonstrates the mechanics with random projections; it isn't language understanding. With real weights the same four steps run on genuine joint image–text vectors.</p>
+ <div class="recap"><h4>Recap</h4><ul><li>CNNs (2-D, 3-D, factorised) vs Transformers (TimeSformer, ViViT, VideoMAE).</li><li>VideoMAE = ViT over tubelets + masked pretraining.</li><li>Retrieval = pool, normalise, dot product.</li></ul></div>
+</div></section>
+
+<section class="band alt" id="p7"><div class="wrap">
+ <h2>7 · Honest evaluation: many splits, the right metric</h2>
+ <p>With 96 clips, one train/test split can be lucky or unlucky by several points. The notebook scores every model over <b>10 random 70/30 splits</b> and reports mean ± standard deviation and min–max, keeping one representative split (seed 42) for confusion matrices and a concrete misclassified example.</p>
+ <div class="worked"><h4>Worked example: reading "0.781 ± 0.042 (min 0.724, max 0.862)"</h4>
+ <ol>
+  <li>Mean 0.781: the typical accuracy.</li>
+  <li>Std 0.042: a typical split is about 4 points away from the mean.</li>
+  <li>The range spans 14 points. If someone reports only their best split (0.862), they've overstated the model by 8 points.</li>
+  <li>To claim model C beats B, the gap should be clearly bigger than this spread, or use a paired test on the same splits (Python for AI Module 5).</li>
+ </ol></div>
+ <div class="prod"><b>Pick the metric for the task</b>Accuracy suits a balanced toy classifier. Real video systems use top-k accuracy or macro-F1 for action recognition with imbalance, Recall@K / MRR / nDCG for retrieval, temporal IoU for localisation, event-level precision/recall for detection, and latency, throughput and cost for serving.</div>
+ <div class="recap"><h4>Recap</h4><ul><li>Repeat splits; report mean ± std and range.</li><li>Keep one fixed split for confusion matrices.</li><li>Choose the metric that matches the task.</li></ul></div>
+</div></section>
+
+<section class="band" id="p8"><div class="wrap">
+ <h2>8 · Shipping it: the shape cheat-sheet and the checklist</h2>
+ <div class="scroll"><table class="stack"><thead><tr><th>Stage</th><th>Object</th><th>Typical shape</th><th>Why it changes</th></tr></thead><tbody>
+  <tr><td>Decoded clip</td><td>RGB frames</td><td>(T, H, W, 3) uint8</td><td>Raw; memory ∝ T·H·W·C</td></tr>
+  <tr><td>Sampled</td><td>Kept frames</td><td>(T′, H, W, 3), T′ ≪ T</td><td>Temporal redundancy</td></tr>
+  <tr><td>Resized</td><td>Model input</td><td>(T′, 224, 224, 3)</td><td>Spatial redundancy</td></tr>
+  <tr><td>Batched for conv3d</td><td>CNN input</td><td>(B, C, T′, h, w)</td><td>Channels first</td></tr>
+  <tr><td>Patch tokens</td><td>ViT input</td><td>(B, N, d), N = T′·(h/P)·(w/P)</td><td>Sequence for attention</td></tr>
+  <tr><td>Tubelet tokens</td><td>ViViT / VideoMAE input</td><td>(B, N/t, d)</td><td>Depth-t cubes</td></tr>
+  <tr><td>Optical flow</td><td>Motion</td><td>(T′ − 1, H, W, 2)</td><td>(u, v) per pixel</td></tr>
+  <tr><td>Clip embedding</td><td>Retrieval</td><td>(B, d), unit length</td><td>Mean-pool + normalise</td></tr>
+  <tr><td>Class logits</td><td>Classifier</td><td>(B, n_classes)</td><td>Linear head on pooled token</td></tr>
+ </tbody></table></div>
+ <h3>Production pipeline checklist</h3>
+ <ol>
+  <li><b>Decode</b>: codecs, fps normalisation, keyframe-aware seeking, corrupt-stream fallbacks.</li>
+  <li><b>Sample</b>: uniform, segment or event-aware; a fixed seed; a max frame count.</li>
+  <li><b>Transform</b>: resize/crop, normalise to the backbone's statistics, channels-first, consistent dtype.</li>
+  <li><b>Model</b>: pick by latency and accuracy budget.</li>
+  <li><b>Postprocess</b>: temporal pooling, smoothing, thresholds, de-duplicate overlapping windows.</li>
+  <li><b>Evaluate and monitor</b>: task metric, latency, throughput, cost, input drift.</li>
+ </ol>
+ <div class="scroll"><table class="stack"><thead><tr><th>Symptom</th><th>Likely cause</th><th>Fix</th></tr></thead><tbody>
+  <tr><td><code>read()</code> returns False straight away</td><td>Seeking landed between keyframes, or a bad codec</td><td>Decode sequentially from a keyframe; install ffmpeg/PyAV; re-encode to H.264</td></tr>
+  <tr><td>Sampled frames look duplicated</td><td>Stride finer than the scene changes</td><td>Bigger stride, or segment / motion-aware sampling</td></tr>
+  <tr><td>3-D CNN out of memory</td><td>Clip too long for k³ memory</td><td>Fewer frames, smaller frames, (2+1)D or a Transformer</td></tr>
+  <tr><td>Transformer slow or out of memory</td><td>Token count N too large</td><td>Bigger P, tubelets, fewer frames, divided attention</td></tr>
+  <tr><td>Accuracy ≈ chance</td><td>Features carry no temporal information</td><td>Order-sensitive features (flow, temporal gradients)</td></tr>
+  <tr><td>Retrieval ranks look random</td><td>Embeddings not L2-normalised</td><td>Normalise both video and text vectors</td></tr>
+ </tbody></table></div>
+ <div class="recap"><h4>Recap</h4><ul><li>Carry the shape table; most bugs are shape bugs.</li><li>Decode → sample → transform → model → postprocess → monitor.</li><li>Token count is the cost lever.</li></ul></div>
+</div></section>
+
+<section class="band alt" id="vids"><div class="wrap">
+ <h2>Videos and reading</h2>
+ <ul class="vids">
+  <li><a href="https://arxiv.org/abs/2102.05095">TimeSformer: Is Space-Time Attention All You Need for Video Understanding?</a> (Bertasius, Wang, Torresani, 2021).</li>
+  <li><a href="https://arxiv.org/abs/2103.15691">ViViT: A Video Vision Transformer</a> (Arnab et al., 2021) and <a href="https://arxiv.org/abs/2203.12602">VideoMAE</a> (Tong et al., 2022).</li>
+  <li><a href="https://arxiv.org/abs/1711.11248">A Closer Look at Spatiotemporal Convolutions for Action Recognition</a> (R(2+1)D, Tran et al., 2018).</li>
+  <li><a href="https://huggingface.co/docs/transformers/model_doc/videomae">Hugging Face · VideoMAE docs</a> with a runnable classification example.</li>
+  <li><a href="https://docs.opencv.org/4.x/d4/dee/tutorial_optical_flow.html">OpenCV · Optical flow tutorial</a> (Lucas–Kanade and Farnebäck).</li>
+ </ul>
+</div></section>
+
+<section class="band" id="quiz"><div class="wrap quiz">
+ <h2>Quick check</h2>
+ <details><summary>1. Why can't a frame-only classifier tell "door opening" from "door closing"?</summary><div>Both clips contain the same frames; only the order differs, and frame-only features ignore order.</div></details>
+ <details><summary>2. Tokens for 32 frames at 224 px, P = 16, tubelet depth 2?</summary><div>(32 ÷ 2) × 14 × 14 = 16 × 196 = 3,136.</div></details>
+ <details><summary>3. You double the frame resolution. What happens to joint attention cost?</summary><div>Tokens ×4, attention ×16 (N²).</div></details>
+ <details><summary>4. Footprint of a 5 × 5 × 5 kernel vs (2+1)D?</summary><div>125 vs 25 + 5 = 30: about 4.2× smaller.</div></details>
+ <details><summary>5. Your direction features flip under camera shake. Fix?</summary><div>Global motion compensation: subtract each frame pair's median flow before computing statistics.</div></details>
+ <details><summary>6. Does VideoMAE use divided attention?</summary><div>No. It's a standard ViT over tubelets with masked-autoencoder pretraining.</div></details>
+ <details><summary>7. A colleague reports 0.86 accuracy from one split. What do you ask for?</summary><div>Mean ± std over repeated splits (and the min–max), plus the confusion matrix on a fixed split.</div></details>
+</div></section>
+
+<section class="band alt" id="lab"><div class="wrap">
+ <h2>Lab: tokens and attention, conv budgets, the 8-class experiment, camera shake and repeated splits</h2>
+ {{EX:e1}}
+ {{EX:e2}}
+ {{EX:e3}}
+ {{EX:e4}}
+ {{EX:e5}}
+ <h3>Homework (free Colab)</h3>
+ <ol>
+  <li>Run <code>MCG-NJU/videomae-base-finetuned-kinetics</code> on a 10-second clip of your own. Print the shapes of <code>pixel_values</code> and <code>logits</code> and the top-3 labels.</li>
+  <li>Compute Farnebäck flow on the same clip with OpenCV, plot the magnitude over time, and mark where your d4 shot-cut detector fires.</li>
+  <li>Extend Exercise e3 with camera shake and fix it with your e4 compensation. Report repeated-split accuracy before and after with e5.</li>
+ </ol>
+ <div class="foot">git commit -m "media ch05: video token and attention maths, 3D vs (2+1)D budgets, frame-only vs motion classifiers, global motion compensation, repeated-split evaluation"</div>
+ {{FOOTNAV}}
+</div></section>
