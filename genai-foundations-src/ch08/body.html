@@ -1,0 +1,210 @@
+<section class="band">
+ <div class="wrap">
+  <div class="meta"><span>GenAI Foundations · Chapter 8 of 9</span><span>core path about 3.5 hours · everything about 7 hours</span><span>5 tested exercises</span></div>
+  <h1>Evals and observability: proving an AI feature works, and keeps working</h1>
+  <p>In normal software, <code>assert add(2, 2) == 4</code> settles it. With LLMs the same input can give different outputs, many different answers can all be right, and users type things you never imagined. Evals are how you turn "it looked fine in the demo" into numbers you can put in a pull request, a release gate and a dashboard. This chapter covers the metrics (exact, n-gram, semantic, LLM-as-a-judge), how to trust a judge, how to build the dataset, and how to watch it all in production.</p>
+  <p class="src">Built from <b>GenAI notebook 08 · Designing eval pipelines for AI apps and observability</b> (LLM products, why evals are hard, model vs product evals, Opik experiments, BLEU, ROUGE, BERTScore, LLM-as-a-judge), with worked numbers, a live metric playground and exercises added.</p>
+  <div class="fig" aria-label="Metric playground">
+   <div style="padding:14px 14px 0">
+    <div class="pres" id="mpPresets"></div>
+    <div class="grid2" style="gap:12px">
+     <div><label for="mpRef">Reference (the "right" answer)</label><textarea class="box" id="mpRef"></textarea></div>
+     <div><label for="mpCand">Candidate (the model's answer)</label><textarea class="box" id="mpCand"></textarea></div>
+    </div>
+   </div>
+   <div id="mpBars" style="padding:10px 14px"></div>
+   <div class="cap">Type, or pick a preset. Watch the <b>paraphrase</b> preset: a perfectly correct answer in different words scores near zero on BLEU and low on ROUGE. Then <b>wrong but similar</b>: one changed number ("5" → "50") barely dents the n-gram scores. Word overlap measures wording, not truth. That's why the chapter ends at semantic metrics and LLM judges.</div>
+  </div>
+ </div>
+</section>
+<div class="tocwrap"><nav class="toc" aria-label="Sections"><a href="#p1">1 · Why evals are hard</a><a href="#p2">2 · Model vs product evals</a><a href="#p3">3 · Classification metrics</a><a href="#p4">4 · BLEU and ROUGE</a><a href="#p5">5 · BERTScore</a><a href="#p6">6 · LLM as a judge</a><a href="#p7">7 · Pipeline and observability</a><a href="#vids">Videos</a><a href="#quiz">Quick check</a><a href="#lab">Lab</a></nav></div>
+
+<section class="band alt" id="p1"><div class="wrap">
+ <h2>1 · Why LLM evals are hard: four challenges</h2>
+ <p>The notebook starts by defining an <b>LLM product</b>: user-facing features (support chatbot, writing assistant) or internal tools (ticket triage, contract review), built as simple prompts, RAG systems, agents, or multi-prompt chains. Each shape fails differently, but all share four challenges:</p>
+ <div class="cards">
+  <div><h5>1 · Non-deterministic</h5><p>Same input, different outputs between runs. A single passing run proves little; you measure rates over many cases.</p></div>
+  <div><h5>2 · No single correct answer</h5><p>"Summarize this email" has thousands of good answers. Exact-match tests are useless for most outputs.</p></div>
+  <div><h5>3 · Huge input space</h5><p>Users write in typos, other languages, sarcasm, 3-page pastes. The lab set never matches the wild.</p></div>
+  <div><h5>4 · Unique risks</h5><p>Hallucinations, prompt injection and jailbreaks, data leaks, bias and toxicity. Things a normal unit test never checks.</p></div>
+ </div>
+ <div class="kid"><b>Like you're ten</b>Grading a maths test is easy: 7 × 8 is 56 or it isn't. Grading an essay is hard: many essays are good in different ways. LLM evals are essay grading, done thousands of times, fairly, by a rubric.</div>
+ <div class="net"><b>.NET bridge</b>Think of evals as an xUnit suite whose asserts return a score instead of pass/fail, and whose test runner reports a pass <i>rate</i> with a threshold: "at least 92% of 300 cases must pass" is the release gate.</div>
+ <div class="recap"><h4>Recap</h4><ul><li>LLM outputs vary, have many right answers, face endless inputs, and carry new risks.</li><li>So we measure rates over datasets, not single runs.</li><li>Evals = tests for fuzzy output.</li></ul></div>
+</div></section>
+
+<section class="band" id="p2"><div class="wrap">
+ <h2>2 · Model evals vs product evals</h2>
+ <div class="scroll"><table class="stack"><thead><tr><th></th><th>Model evals</th><th>Product evals</th></tr></thead><tbody>
+  <tr><td>Question</td><td>How capable is this model in general?</td><td>Does <i>my feature</i> do <i>my job</i> well?</td></tr>
+  <tr><td>Data</td><td>Public benchmarks: MMLU (knowledge), HumanEval (code), GSM8K (maths), HellaSwag, TruthfulQA</td><td>Your inputs: real tickets, your documents, your edge cases</td></tr>
+  <tr><td>Who runs it</td><td>Model builders, leaderboards</td><td>You</td></tr>
+  <tr><td>Limits</td><td>Contamination (test data leaked into training), doesn't match your task</td><td>Costs effort to build; must be maintained</td></tr>
+  <tr><td>Use it to</td><td>Shortlist 2 or 3 models</td><td>Pick one, tune prompts, gate releases</td></tr>
+ </tbody></table></div>
+ <div class="worked"><h4>Worked example: criteria are use-case specific</h4><p>The notebook's customer-support Q&amp;A system. Useful criteria: <b>correct</b> per the policy docs, <b>grounded</b> (no claims outside the docs), <b>complete</b> (answers every part), <b>tone</b> (polite, no blame), <b>safe</b> (no other customer's data, no legal promises), <b>format</b> (under 120 words, steps as a list). A writing assistant would need completely different criteria. Write criteria first, then pick metrics for each.</p></div>
+ <h3>Two families of methods</h3>
+ <div class="scroll"><table class="stack"><thead><tr><th></th><th>Reference-based</th><th>Reference-free</th></tr></thead><tbody>
+  <tr><td>Needs</td><td>A known good answer per test case</td><td>Only the input and output (maybe context)</td></tr>
+  <tr><td>Techniques</td><td>Exact match, word overlap (BLEU, ROUGE), embedding similarity (BERTScore), LLM judge with the reference</td><td>Regex and format checks, text statistics, schema validation, LLM judge by criteria, small ML classifiers</td></tr>
+  <tr><td>Best for</td><td>Offline tests, regressions, comparing versions</td><td>Production monitoring, creative tasks, live guardrails</td></tr>
+ </tbody></table></div>
+ <div class="recap"><h4>Recap</h4><ul><li>Benchmarks shortlist models; your own evals choose and gate.</li><li>Write criteria per use case first.</li><li>Reference-based for offline testing; reference-free for production.</li></ul></div>
+</div></section>
+
+<section class="band alt" id="p3"><div class="wrap">
+ <h2>3 · When there <i>is</i> one right answer: classification metrics</h2>
+ <p>Many LLM features are secretly classifiers: route a ticket, detect sentiment, flag PII, yes/no "is this answer grounded". The notebook runs exactly this with Opik across several models and custom metrics. Use the classic metrics; they're exact.</p>
+ <div class="worked"><h4>Worked example: the "Billing" class over 100 emails</h4>
+  <p>The model labelled 40 emails Billing; 30 of those really are Billing (<b>true positives</b>), 10 aren't (<b>false positives</b>). It missed 5 real Billing emails (<b>false negatives</b>).</p>
+  <ul>
+   <li><b>Precision</b> = TP ÷ (TP + FP) = 30 ÷ 40 = <b>0.75</b>: when it says Billing, it's right 75% of the time.</li>
+   <li><b>Recall</b> = TP ÷ (TP + FN) = 30 ÷ 35 = <b>0.857</b>: it finds 86% of the Billing emails.</li>
+   <li><b>F1</b> = 2PR ÷ (P + R) = 2 × 0.75 × 0.857 ÷ 1.607 = <b>0.80</b>.</li>
+  </ul>
+  <p>Report per class and the <b>macro average</b> (mean over classes), not just accuracy: if 90% of emails are "Other", a model that always says "Other" scores 90% accuracy and is useless.</p></div>
+ <div class="recap"><h4>Recap</h4><ul><li>Precision: trust in a positive. Recall: coverage of positives. F1 balances both.</li><li>Report per class and macro-F1; accuracy hides minority-class failures.</li><li>Use exact metrics wherever the output is a label.</li></ul></div>
+</div></section>
+
+<section class="band" id="p4"><div class="wrap">
+ <h2>4 · Word-overlap metrics: BLEU and ROUGE</h2>
+ <p>Born in translation (BLEU, 2002) and summarization (ROUGE, 2004). Cheap, deterministic, need a reference. The notebook evaluates SQuAD question answering with both, logged to Opik.</p>
+ <div class="worked"><h4>Worked example: reference "the cat sat on the mat", candidate "the cat is on the mat"</h4>
+  <div class="scroll"><table><thead><tr><th>n-gram</th><th>Candidate n-grams</th><th>Also in reference (clipped)</th><th>Precision p<sub>n</sub></th></tr></thead><tbody>
+   <tr><td>1</td><td>the, cat, is, on, the, mat</td><td>the ×2, cat, on, mat</td><td>5/6 = 0.833</td></tr>
+   <tr><td>2</td><td>the cat, cat is, is on, on the, the mat</td><td>the cat, on the, the mat</td><td>3/5 = 0.6</td></tr>
+   <tr><td>3</td><td>the cat is, cat is on, is on the, on the mat</td><td>on the mat</td><td>1/4 = 0.25</td></tr>
+   <tr><td>4</td><td>the cat is on, cat is on the, is on the mat</td><td>none</td><td>0/3 = 0</td></tr>
+  </tbody></table></div>
+  <p><b>BLEU-4</b> = brevity penalty × geometric mean of p₁…p₄. One zero makes the geometric mean zero, so BLEU-4 = <b>0</b> for a nearly perfect sentence! That's why sentence-level BLEU uses <b>smoothing</b>, and why BLEU is really meant for whole test sets. BLEU-2 = √(0.833 × 0.6) = <b>0.707</b>. "Clipped" means "the" counts at most twice because the reference has it twice, so "the the the the" can't game it. The brevity penalty (e<sup>1 − r/c</sup> when the candidate is shorter than the reference) stops one-word answers from scoring perfect precision.</p>
+  <p><b>ROUGE-1</b> (unigram overlap): 5 matched words; recall 5/6, precision 5/6, F1 = <b>0.833</b>. <b>ROUGE-L</b> uses the longest common subsequence, "the cat on the mat" = 5 words, also 0.833 here; it rewards in-order matches without requiring them to be adjacent.</p></div>
+ <div class="trap"><b>Trap</b>BLEU and ROUGE reward wording, not meaning. A correct paraphrase scores low; a fluent answer with one wrong number scores high. Use them for regressions on stable tasks (translation, templated summaries), never as your only quality signal.</div>
+ <div class="recap"><h4>Recap</h4><ul><li>BLEU = clipped n-gram precision, geometric mean, brevity penalty. Precision-oriented.</li><li>ROUGE-N = n-gram overlap (recall-oriented); ROUGE-L = longest common subsequence.</li><li>Cheap and blind to meaning.</li></ul></div>
+</div></section>
+
+<section class="band alt" id="p5"><div class="wrap">
+ <h2>5 · BERTScore: overlap of <i>meaning</i>, token by token</h2>
+ <p>BERTScore embeds every token of the candidate and the reference with a contextual model (Chapter 2), builds a cosine-similarity matrix, and <b>greedily matches</b> each token to its most similar partner.</p>
+ <div class="worked"><h4>Worked example: candidate "the feline rested", reference "the cat sat"</h4>
+<pre><code>             the    cat    sat      (reference)
+the         1.00   0.20   0.10
+feline      0.10   0.90   0.30
+rested      0.10   0.30   0.70      (candidate)</code></pre>
+  <ul>
+   <li><b>BERT-precision</b>: for each candidate token, its best match (row max): 1.00, 0.90, 0.70 → mean <b>0.867</b>. "Is everything I said supported?"</li>
+   <li><b>BERT-recall</b>: for each reference token, its best match (column max): 1.00, 0.90, 0.70 → mean <b>0.867</b>. "Did I cover everything?"</li>
+   <li><b>F1</b> = <b>0.867</b>. ROUGE-1 for the same pair: only "the" matches → 0.333.</li>
+  </ul>
+  <p>Contextual embeddings mean "bank" in "river bank" and "bank account" get different vectors, so matches respect meaning in context.</p></div>
+ <div class="scroll"><table class="stack"><thead><tr><th>Strengths</th><th>Limits (from the notebook)</th></tr></thead><tbody>
+  <tr><td>Handles paraphrase and synonyms; correlates better with human judgement than n-grams; no training needed; inspectable token matches</td><td>Needs a model (slower, GPU helps); scores depend on which model; still needs a reference; doesn't check facts or logic ("5 days" vs "50 days" are very similar vectors); raw scores cluster high, so use rescaled baselines</td></tr>
+ </tbody></table></div>
+ <div class="recap"><h4>Recap</h4><ul><li>BERTScore = greedy token matching on contextual embeddings → P, R, F1.</li><li>Captures paraphrase; still blind to factual errors and needs a reference.</li><li>Combine with a judge for correctness.</li></ul></div>
+</div></section>
+
+<section class="band" id="p6"><div class="wrap">
+ <h2>6 · LLM as a judge</h2>
+ <p>Use an LLM, with a separate, focused prompt, to grade outputs. Why it works even though LLMs wrote the outputs (the notebook's "paradox"): <b>critiquing is easier than creating</b>. The judge doesn't redo the task; it answers one narrow question like "Is every claim in this answer supported by the context? yes/no".</p>
+ <div class="cards">
+  <div><h5>Pairwise</h5><p>"Which of A and B better answers the question?" For comparing models or prompt versions.</p></div>
+  <div><h5>Criteria, reference-free</h5><p>"Is this reply polite? Concise? Does it contain advice we don't allow?"</p></div>
+  <div><h5>Criteria, reference-based</h5><p>Given the source documents or a reference answer: "Is it faithful to the context? Does it match the reference's meaning?"</p></div>
+ </div>
+ <h3>Writing a judge prompt that you can trust</h3>
+<pre><code>You are grading a customer-support answer for FAITHFULNESS.
+Context: &lt;context&gt;{docs}&lt;/context&gt;
+Answer: &lt;answer&gt;{answer}&lt;/answer&gt;
+An answer is FAITHFUL if every factual claim in it is stated in or directly implied by the context.
+It is UNFAITHFUL if any claim is missing from or contradicts the context.
+First list each claim and whether the context supports it. Then give the verdict.
+Reply as JSON: {"claims": [...], "verdict": "FAITHFUL" | "UNFAITHFUL"}</code></pre>
+ <ul>
+  <li><b>One criterion per judge.</b> Separate judges for faithfulness, tone and completeness are easier to calibrate than one "rate 1 to 10".</li>
+  <li><b>Binary or 3-level labels</b> beat 1 to 10 scales: models (and humans) are inconsistent about the difference between a 6 and a 7.</li>
+  <li><b>Define every label</b> in words, and give 2 or 3 examples of hard cases.</li>
+  <li><b>Reasoning before verdict</b>, JSON output, temperature 0.</li>
+ </ul>
+ <h3>Known judge biases</h3>
+ <ul>
+  <li><b>Position bias</b>: in pairwise mode, prefers whichever answer comes first (or second). Fix: run both orders; count a win only if consistent.</li>
+  <li><b>Verbosity bias</b>: longer answers look better. Fix: tell it length isn't quality; control for length.</li>
+  <li><b>Self-preference</b>: a model rates its own family's outputs higher. Fix: use a different model family as judge.</li>
+ </ul>
+ <h3>Calibrate the judge against humans</h3>
+ <div class="worked"><h4>Worked example: Cohen's kappa</h4><p>You and the judge label the same 100 answers. Both PASS 60, both FAIL 20, judge PASS / you FAIL 10, judge FAIL / you PASS 10. Raw agreement p<sub>o</sub> = 80/100 = 0.80. But two raters who each say PASS 70% of the time would agree by chance p<sub>e</sub> = 0.7 × 0.7 + 0.3 × 0.3 = 0.58. Kappa = (p<sub>o</sub> − p<sub>e</sub>) ÷ (1 − p<sub>e</sub>) = 0.22 ÷ 0.42 = <b>0.52</b>: moderate. Read the 20 disagreements, sharpen the label definitions, repeat until kappa is about 0.7 or more. Only then let the judge gate releases.</p></div>
+ <div class="recap"><h4>Recap</h4><ul><li>Judges work because grading one narrow criterion is easier than generating.</li><li>One criterion, binary labels, definitions, reasoning first, JSON out.</li><li>Check position, verbosity and self-preference bias; calibrate with kappa against human labels.</li></ul></div>
+</div></section>
+
+<section class="band alt" id="p7"><div class="wrap">
+ <h2>7 · The eval pipeline and production observability</h2>
+ <div class="fig"><svg viewBox="0 0 760 190" role="img" aria-label="Eval loop: dataset feeds experiments in CI, which produce scores and a release gate; production traces feed sampled cases and user feedback back into the dataset">
+  <g font-size="13" text-anchor="middle">
+   <rect x="10" y="60" width="130" height="60" rx="8" fill="var(--pl2)" stroke="var(--line)"/><text x="75" y="86" font-weight="700">Golden dataset</text><text x="75" y="104" font-size="12">100 to 500 cases</text>
+   <rect x="180" y="60" width="140" height="60" rx="8" fill="var(--pl2)" stroke="var(--line)"/><text x="250" y="86" font-weight="700">Experiment</text><text x="250" y="104" font-size="12">prompt v7 × model</text>
+   <rect x="360" y="60" width="130" height="60" rx="8" fill="var(--pl2)" stroke="var(--line)"/><text x="425" y="86" font-weight="700">Scores</text><text x="425" y="104" font-size="12">metrics + judges</text>
+   <rect x="530" y="60" width="100" height="60" rx="8" fill="var(--y)" stroke="var(--yi)"/><text x="580" y="94" font-weight="700" style="fill:var(--yi)">Gate</text>
+   <rect x="660" y="60" width="90" height="60" rx="8" fill="var(--ink)"/><text x="705" y="86" style="fill:var(--bg)">Production</text><text x="705" y="104" font-size="12" style="fill:var(--bg)">traces</text>
+   <g stroke="var(--mut)" stroke-width="2" fill="none"><line x1="140" y1="90" x2="178" y2="90"/><line x1="320" y1="90" x2="358" y2="90"/><line x1="490" y1="90" x2="528" y2="90"/><line x1="630" y1="90" x2="658" y2="90"/><path d="M705 120 L705 160 L75 160 L75 122" stroke-dasharray="5 4"/></g>
+   <text x="390" y="180" font-size="12" fill="var(--mut)">failures, thumbs-down and sampled traffic become new test cases</text>
+  </g></svg></div>
+ <h3>Building the dataset</h3>
+ <ul>
+  <li><b>Start with 50 hand-written cases</b> covering the main paths, then add edge cases: empty input, very long input, other languages, attacks (Chapter 9).</li>
+  <li><b>Synthetic cases</b>: ask an LLM to write varied questions per document; review a sample by hand.</li>
+  <li><b>Production samples</b>: every bug report and thumbs-down becomes a test case. The set grows with the product.</li>
+  <li><b>Size</b>: with 100 cases, a pass rate of 90% has a 95% margin of about ±6 points (1.96 × √(0.9 × 0.1 ÷ 100) = 0.059). To detect a 3-point change you need several hundred cases.</li>
+ </ul>
+ <h3>Tracing and observability</h3>
+ <p>The notebook uses <b>Opik</b>: decorate functions with <code>@track</code> and every call becomes a <b>trace</b> (one user request) made of <b>spans</b> (retrieval, rerank, LLM call, tool call), each with inputs, outputs, tokens, latency and cost. Experiments run a dataset through your app and store scores per version. Langfuse, LangSmith, Phoenix and Evidently do the same; OpenTelemetry's GenAI conventions are making traces portable.</p>
+<pre><code>from opik import track
+@track
+def retrieve(q): ...
+@track
+def answer(q):
+    docs = retrieve(q)
+    return llm(build_prompt(q, docs))     # the trace shows both spans, nested</code></pre>
+ <div class="cards">
+  <div><h5>Offline evals (before release)</h5><p>Golden set in CI on every prompt or model change. Block the merge if the gate fails.</p></div>
+  <div><h5>Online evals (after release)</h5><p>Reference-free judges on a 1 to 5% sample of live traffic; format and safety checks on 100%. Dashboards per day and per version.</p></div>
+  <div><h5>Signals to alert on</h5><p>Faithfulness rate drop, refusal spike, latency p95, cost per request, finish_reason = length, thumbs-down rate.</p></div>
+ </div>
+ <div class="recap"><h4>Recap</h4><ul><li>Dataset → experiment → scores → gate → production → new cases: a loop.</li><li>Trace every request as nested spans with tokens, latency and cost.</li><li>Offline evals gate releases; online evals watch for drift.</li></ul></div>
+</div></section>
+
+<section class="band" id="vids"><div class="wrap">
+ <h2>Videos and reading</h2>
+ <ul class="vids">
+  <li><a href="https://www.evidentlyai.com/llm-guide/llm-as-a-judge">Evidently · LLM-as-a-judge guide</a>, the notebook's source for Part 6.</li>
+  <li><a href="https://hamel.dev/blog/posts/evals/">Hamel Husain · Your AI product needs evals</a>: the most practical essay on the topic.</li>
+  <li><a href="https://eugeneyan.com/writing/llm-evaluators/">Eugene Yan · Evaluating the effectiveness of LLM-evaluators</a>: research summary on judge biases.</li>
+  <li><a href="https://www.deeplearning.ai/short-courses/evaluating-ai-agents/">DeepLearning.AI · Evaluating AI agents</a> (free short course).</li>
+  <li><a href="https://www.comet.com/docs/opik/">Opik docs</a>: tracing, datasets, experiments.</li>
+  <li><a href="https://arxiv.org/abs/1904.09675">BERTScore paper</a>.</li>
+ </ul>
+</div></section>
+
+<section class="band alt" id="quiz"><div class="wrap quiz">
+ <h2>Quick check</h2>
+ <details><summary>1. TP 45, FP 5, FN 15. Precision, recall, F1?</summary><div>P = 45/50 = 0.9, R = 45/60 = 0.75, F1 = 2 × 0.9 × 0.75 ÷ 1.65 = <b>0.818</b>.</div></details>
+ <details><summary>2. Reference "refunds take 5 days", candidate "refunds take 50 days". ROUGE-1 F1? What does it tell you?</summary><div>3 of 4 words match both ways: F1 = <b>0.75</b> for a factually wrong answer. Overlap metrics can't catch wrong numbers.</div></details>
+ <details><summary>3. Judge and human: both pass 70, both fail 10, disagree 20 (10 each way). Kappa?</summary><div>p<sub>o</sub> = 0.8. Each rater passes 80%: p<sub>e</sub> = 0.64 + 0.04 = 0.68. κ = 0.12 ÷ 0.32 = <b>0.375</b>. Despite 80% agreement, weak.</div></details>
+ <details><summary>4. In pairwise mode, the judge picks A in both orders 60 times, B in both 25 times, flips 15 times. Win rate for A?</summary><div>Count only consistent verdicts: 60 ÷ 85 ≈ <b>70.6%</b>; report the 15% inconsistency too.</div></details>
+ <details><summary>5. How many cases to get a ±3-point margin at 90% pass rate?</summary><div>1.96 × √(0.09 ÷ n) = 0.03 → n = 0.09 × (1.96 ÷ 0.03)² ≈ <b>384</b>.</div></details>
+</div></section>
+
+<section class="band" id="lab"><div class="wrap">
+ <h2>Lab: an eval toolkit you'll reuse in every project</h2>
+ {{EX:h1}}
+ {{EX:h2}}
+ {{EX:h3}}
+ {{EX:h4}}
+ {{EX:h5}}
+ <h3>Homework</h3>
+ <ol>
+  <li>Create a free Opik account, wrap one of your SumLab summarizers with <code>@track</code>, and run an experiment over 20 articles with ROUGE-L and a faithfulness judge.</li>
+  <li>Label the same 30 outputs yourself, compute kappa against the judge with your h5 function, and rewrite the judge prompt once to improve it.</li>
+  <li>Add the golden-set run to a GitHub Actions workflow that fails if faithfulness drops more than 3 points.</li>
+ </ol>
+ <div class="foot">git commit -m "genai ch08: classification report, BLEU/ROUGE, BERTScore, judge harness with position-bias check, kappa + bootstrap gate"</div>
+ {{FOOTNAV}}
+</div></section>

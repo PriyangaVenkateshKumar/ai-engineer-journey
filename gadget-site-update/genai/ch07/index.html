@@ -1,0 +1,876 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GenAI Foundations · 7 · Vision and multimodal AI</title>
+<meta name="claude:search" content="Chapter 7 of a beginner GenAI course: CNNs, Vision Transformers, YOLO object detection, IoU and non-max suppression, focal loss, CLIP contrastive learning and multimodal RAG with ColPali and vision-language models. Drag-the-boxes IoU demo and NumPy exercises.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* VOICE patient teacher, workbook density; simple words, deep content
+   IDEA a lab notebook: every idea is a drawing you can poke, then code you can run
+   PICTURE one live mechanism per chapter (sampler, attention grid, chunker, judge)
+   COLOUR white ground, black ink, safety-yellow "you are here" accents, same as Python for AI
+   TYPE Hanken Grotesk + JetBrains Mono
+   LAYOUT nav strip, hero with the live picture, sticky section links, alternating bands */
+
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#1a1a19);--ink:light-dark(#141414,#ecebe6);--mut:light-dark(#5b5b57,#a9a8a1);--pl:light-dark(#d8d8d4,#2c2c2a);--pl2:light-dark(#efefec,#232321);--y:#ffe600;--yi:#141414;--ok:light-dark(#1e7a3c,#6ad08a);--bad:light-dark(#b3261e,#ff8a80);--line:light-dark(#c9c9c4,#3a3a37);--blue:light-dark(#1d4ed8,#8ab4ff)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Hanken Grotesk",system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(28px,4vw,56px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1100px;margin:0 auto}
+.alt{background:var(--pl2)}
+h1{font-size:clamp(34px,5vw,50px);line-height:1.05;letter-spacing:-.02em;margin:.1em 0 .2em;font-weight:700;text-wrap:balance}
+h2{font-size:clamp(24px,3vw,30px);line-height:1.15;letter-spacing:-.01em;margin:0 0 .5em;font-weight:700}
+h3{font-size:19px;margin:1.4em 0 .3em}
+p{margin:.5em 0;max-width:75ch}
+.meta{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;color:var(--mut);font-size:15px}
+code,pre,.mono{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:14px}
+pre{overflow-x:auto;background:var(--pl2);border:1px solid var(--line);border-radius:6px;padding:14px;line-height:1.5;margin:10px 0}
+.alt pre{background:var(--bg)}
+:not(pre)>code{background:var(--pl);padding:1px 5px;border-radius:3px;font-size:.9em;overflow-wrap:anywhere}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(320px,100%),1fr));gap:18px 36px}
+.jb{border-left:4px solid var(--y);background:var(--pl2);padding:10px 14px;margin:12px 0;border-radius:0 6px 6px 0}
+.alt .jb{background:var(--bg)}
+.trap{border-left:4px solid var(--bad);background:var(--pl2);padding:10px 14px;margin:12px 0;border-radius:0 6px 6px 0}
+.alt .trap{background:var(--bg)}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:700}
+td code{white-space:nowrap}
+a{color:inherit;text-decoration-thickness:1px;text-underline-offset:3px}
+ol,ul{padding-left:1.3em}li{margin:.3em 0}
+details{border:1px solid var(--line);border-radius:6px;padding:10px 14px;margin:8px 0;background:var(--bg)}
+summary{cursor:pointer;font-weight:500}
+.why{color:var(--mut);font-size:15px}
+.links{display:flex;flex-wrap:wrap;gap:10px;margin:14px 0}
+.links a{display:inline-block;padding:8px 14px;border:1px solid var(--ink);border-radius:6px;text-decoration:none;font-weight:500;min-height:44px;line-height:26px}
+.tocwrap{background:var(--bg);border-bottom:1px solid var(--line)}
+.toc{display:flex;gap:8px;overflow-x:auto;padding:8px max(5vw,16px)}.toc a{flex:none;padding:6px 12px;border:1px solid var(--line);border-radius:16px;text-decoration:none;font-size:14px}
+@media(min-width:900px){.tocwrap{position:sticky;top:0;z-index:5}}
+.tag{display:inline-block;font-size:12px;font-weight:700;padding:2px 8px;border-radius:10px;margin-left:6px;vertical-align:middle}
+.core{background:#141414;color:#ffe600}.stretch{background:#ffe600;color:#141414}.boss{background:#b3261e;color:#fff}
+:root[data-theme=dark] .core,.x{outline:1px solid #555}
+.lab{border:2px solid var(--ink);border-radius:8px;padding:14px 16px;margin:18px 0;background:var(--bg)}
+.lab h4{margin:0 0 6px;font-size:17px}
+.lab .mins{color:var(--mut);font-size:14px;font-weight:400}
+.ed{width:100%;min-height:220px;font:14px/1.5 "JetBrains Mono",monospace;padding:12px;border:1px solid var(--line);border-radius:6px;background:var(--pl2);color:var(--ink);tab-size:4;resize:vertical;white-space:pre;overflow:auto}
+.btns{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
+.btn{font:500 15px "Hanken Grotesk",sans-serif;padding:8px 14px;border:1px solid var(--ink);border-radius:6px;background:var(--bg);color:var(--ink);cursor:pointer;min-height:44px}
+.btn.pri{background:var(--ink);color:var(--bg)}
+.btn:focus-visible,.ed:focus-visible,a:focus-visible{outline:3px solid var(--y);outline-offset:2px}
+.out{margin:6px 0 0;min-height:0;white-space:pre-wrap;display:none}
+.out.show{display:block}.out.ok{border-color:var(--ok)}.out.err{border-color:var(--bad)}
+.fig{position:relative;border:1px solid var(--line);border-radius:8px;background:var(--bg);margin:14px 0;overflow:hidden}
+.alt .fig{background:var(--bg)}
+.fig svg{display:block;width:100%;height:auto}
+.fig svg text{font-family:"Hanken Grotesk",system-ui,sans-serif;fill:var(--ink)}
+.fig svg .mono{font-family:"JetBrains Mono",monospace}
+.cap{padding:8px 14px;border-top:1px solid var(--line);font-size:15px;color:var(--mut)}
+.stepper{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);gap:0}
+@media(max-width:700px){.stepper{grid-template-columns:1fr}}
+.codecol{padding:14px;border-right:1px solid var(--line);font:14px/1.9 "JetBrains Mono",monospace}
+.codecol div{padding:0 8px;border-radius:4px}
+.codecol div.now{background:var(--y);color:var(--yi)}
+.codecol div.done{color:var(--mut)}
+.ruler{display:flex;flex-wrap:wrap;gap:4px;margin:10px 0}
+.cell{width:44px;text-align:center;border:1px solid var(--line);border-radius:6px;padding:4px 0;font:14px "JetBrains Mono",monospace}
+.cell b{display:block;font-size:20px;line-height:1.4}
+.cell small{display:block;color:var(--mut);font-size:12px}
+.cell.on{background:var(--y);color:var(--yi);border-color:var(--yi)}
+.cell.on small{color:var(--yi)}
+.ctl{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin:10px 0}
+label{font-weight:500;display:block;margin-bottom:4px;font-size:15px}
+input[type=text]{width:100%;font:16px "JetBrains Mono",monospace;padding:10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink)}
+input[type=range]{width:100%;accent-color:var(--ink);height:28px}
+.res{font:18px "JetBrains Mono",monospace;padding:10px 14px;background:var(--ink);color:var(--bg);border-radius:6px;overflow-wrap:anywhere}
+.pace{display:grid;gap:6px;margin:14px 0}
+.pace div{display:grid;grid-template-columns:minmax(0,13em) minmax(0,1fr) 5.5em;gap:10px;align-items:center;font-size:15px}
+.pace i{display:block;height:14px;background:var(--ink);border-radius:3px}
+.pace i.s{background:var(--y);border:1px solid var(--yi)}
+.pace span:last-child{text-align:right;white-space:nowrap;color:var(--mut)}
+@media(max-width:600px){.pace div{grid-template-columns:minmax(0,1fr) 4.5em}.pace div i{grid-column:1/-1;grid-row:2}table{font-size:13px}th,td{padding:6px 4px}}
+.cmp{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.cmp pre{margin:0}
+.cmp h5{margin:0 0 4px;font-size:14px;color:var(--mut)}
+@media(max-width:600px){.cmp{grid-template-columns:1fr}}
+.c1{color:#c2410c}.c2{color:var(--blue)}.c3{color:#15803d}.c4{color:#9333ea}
+:root[data-theme=dark] .c1{color:#fb923c}:root[data-theme=dark] .c3{color:#4ade80}:root[data-theme=dark] .c4{color:#c084fc}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .c1{color:#fb923c}:root:not([data-theme=light]) .c3{color:#4ade80}:root:not([data-theme=light]) .c4{color:#c084fc}}
+.anat{font:clamp(15px,2.6vw,22px)/1.6 "JetBrains Mono",monospace;padding:16px;overflow-x:auto;white-space:nowrap}
+.pipe{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:10px 0}
+.stage{border:1px solid var(--line);border-radius:8px;padding:10px;min-height:96px;background:var(--pl2)}
+.stage b{display:block;font-size:14px}
+.stage .slot{font:13px "JetBrains Mono",monospace;margin-top:8px;min-height:22px;padding:2px 6px;border-radius:4px;transition:background .2s}
+.stage .slot.hot{background:var(--y);color:var(--yi)}
+.memrow{display:grid;grid-template-columns:8em minmax(0,1fr) 6em;gap:10px;align-items:center;font-size:15px;margin:4px 0}
+.memrow i{display:block;height:16px;border-radius:3px;background:var(--ink);transition:width .3s}
+.memrow span:last-child{text-align:right;white-space:nowrap}
+@media(max-width:600px){.pipe{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+.foot{font-family:"JetBrains Mono",monospace;font-size:15px;background:var(--ink);color:var(--bg);padding:12px 14px;border-radius:6px;overflow-wrap:anywhere}
+.status{font-size:14px;color:var(--mut);margin-left:4px;align-self:center}
+select.sel{width:100%;font:16px "Hanken Grotesk",sans-serif;padding:10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);min-height:44px}
+.gantt{display:grid;gap:6px;margin:12px 0}
+.grow{display:grid;grid-template-columns:4.5em minmax(0,1fr);gap:8px;align-items:center;font:13px "JetBrains Mono",monospace}
+.gtrack{position:relative;height:22px;background:var(--pl2);border-radius:4px}
+.gbar{position:absolute;top:2px;bottom:2px;background:var(--ink);border-radius:3px;transition:left .4s,width .4s}
+.gbar.q{background:transparent;border:1px dashed var(--mut)}
+.nums{display:grid;grid-template-columns:repeat(auto-fit,minmax(10em,1fr));gap:10px}
+.nums div{border:1px solid var(--line);border-radius:6px;padding:8px 12px}
+.nums b{display:block;font-size:clamp(22px,3vw,30px);line-height:1.1;white-space:nowrap}
+.nums span{color:var(--mut);font-size:14px}
+
+.bcrow{display:flex;flex-wrap:wrap;gap:18px;align-items:center;margin:14px 0}
+.bgrid{display:grid;gap:3px}
+.bgrid i{width:26px;height:26px;border-radius:4px;background:var(--ink);display:block}
+.bgrid i.v{background:transparent;border:2px dashed var(--mut)}
+.bgrid i.r{background:var(--y);border:1px solid var(--yi)}
+.bop{font:700 22px "JetBrains Mono",monospace}
+.blab{font:13px "JetBrains Mono",monospace;color:var(--mut);text-align:center;margin-top:4px}
+.axisdemo{padding:14px;display:flex;flex-wrap:wrap;gap:24px;align-items:center;font:15px "JetBrains Mono",monospace}
+.axisdemo table{width:auto;border-collapse:separate;border-spacing:4px}
+.axisdemo td{border:1px solid var(--line);border-radius:4px;text-align:center;min-width:36px;padding:6px}
+.axisdemo td.hl{background:var(--y);color:var(--yi)}
+.bars{display:grid;gap:5px;margin-top:12px}
+.bar{display:grid;grid-template-columns:7em minmax(0,1fr) 4.5em;gap:8px;align-items:center;font-size:15px}
+.bar i{display:block;height:18px;background:var(--ink);border-radius:3px;transition:width .2s}
+.bar.off i{background:var(--pl)}.bar.off{color:var(--mut)}
+.bar span:last-child{text-align:right;font-family:"JetBrains Mono",monospace;font-size:13px}
+.attgrid{display:grid;grid-template-columns:5.5em repeat(6,minmax(0,1fr));gap:3px;font-size:13px;max-width:560px}
+.attgrid div{aspect-ratio:1/1;border-radius:3px;display:flex;align-items:center;justify-content:center;font:11px "JetBrains Mono",monospace}
+.attgrid .lab2{aspect-ratio:auto;justify-content:flex-start;font:13px "Hanken Grotesk",sans-serif}
+.attgrid .top{aspect-ratio:auto;font:12px "Hanken Grotesk",sans-serif;overflow:hidden}
+
+.sac{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1.3fr) minmax(0,1fr);gap:12px;margin-top:12px}
+@media(max-width:700px){.sac{grid-template-columns:1fr}}
+.sac h5{margin:0 0 6px;font-size:14px;color:var(--mut)}
+.sac .col{border:1px solid var(--line);border-radius:8px;padding:8px;min-height:120px;background:var(--bg)}
+.rowc{display:grid;grid-template-columns:3em 1fr 4.5em;gap:6px;font:13px "JetBrains Mono",monospace;padding:3px 6px;border-radius:4px;margin:2px 0;transition:opacity .3s}
+.rowc span:last-child{text-align:right}
+.k-luna{background:color-mix(in srgb,var(--y) 70%,transparent)}.k-pro{background:color-mix(in srgb,var(--blue) 25%,transparent)}.k-mini{background:color-mix(in srgb,var(--ok) 25%,transparent)}
+.grp{border:1px dashed var(--line);border-radius:6px;padding:4px;margin:6px 0}
+.dim{opacity:.25}
+.jt table{font:13px "JetBrains Mono",monospace}.jt td,.jt th{padding:4px 8px}
+.jt tr.keep td{background:color-mix(in srgb,var(--y) 55%,transparent)}
+.jt td.na{color:var(--mut)}
+
+.fig svg .pb{fill:var(--ink);opacity:.75}
+.fig svg .mb{fill:var(--y);stroke:var(--yi);stroke-width:.5}
+.fig svg .pick{stroke:var(--bad);stroke-width:2}
+.fig svg .mu,.fig svg .truth{stroke:var(--bad);stroke-width:2}
+.fig svg .grid{stroke:var(--line);stroke-width:1}
+.fig svg .ciOk{stroke:var(--ink);stroke-width:2.2}.fig svg .ciBad{stroke:var(--bad);stroke-width:3}
+.fig svg .dotOk{fill:var(--ink)}.fig svg .dotBad{fill:var(--bad)}
+.rd{font-size:15px;padding:10px 14px;border-top:1px solid var(--line)}
+.bygrid{display:grid;grid-template-columns:repeat(40,1fr);gap:2px;padding:12px 14px}
+.bygrid i{display:block;aspect-ratio:1/1;border-radius:1px}
+.tp{background:var(--y);outline:1px solid var(--yi)}.fn{background:transparent;outline:2px solid var(--yi);outline-offset:-2px}
+.fp{background:var(--bad)}.tn{background:var(--pl)}
+:root[data-theme=dark] .fn{outline-color:var(--y)}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .fn{outline-color:var(--y)}}
+.kf{display:inline-block;width:12px;height:12px;vertical-align:-1px;border-radius:2px}
+.chips{display:flex;flex-wrap:wrap;gap:4px;padding:12px 14px 0}
+.chip{font:13px "JetBrains Mono",monospace;padding:3px 7px;border-radius:12px;border:1px solid var(--line)}
+.chip.A{background:var(--pl2)}.chip.B{background:var(--y);color:var(--yi);border-color:var(--yi)}
+.figs img{display:block;max-width:100%;height:auto;margin:8px 0;border:1px solid var(--line);border-radius:6px;background:#fff}
+.anat2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0}
+@media(max-width:700px){.anat2{grid-template-columns:1fr}}
+
+.fig svg .lvl{fill:none;stroke:var(--line);stroke-width:1.2}
+.fig svg .minpt{fill:var(--ok)}
+.fig svg .gdpath{fill:none;stroke:var(--bad);stroke-width:2}
+.fig svg .ball{fill:var(--y);stroke:var(--yi);stroke-width:2}
+.fig svg .startpt{fill:var(--ink)}
+.fig svg .grid0{stroke:var(--pl);stroke-width:1}
+.fig svg .tgrid{stroke:var(--blue);stroke-width:1;opacity:.45}
+.fig svg .usq{fill:color-mix(in srgb,var(--y) 60%,transparent);stroke:var(--yi);stroke-width:1}
+.fig svg .vu{stroke:#c2410c;stroke-width:3}.fig svg .vv{stroke:var(--blue);stroke-width:3}
+.fig svg .fu{fill:#c2410c}.fig svg .fv{fill:var(--blue)}
+.fig svg .hdl{fill:transparent;stroke:var(--mut);stroke-dasharray:3 3;cursor:grab;touch-action:none}
+.fig svg .proj{stroke:var(--ink);stroke-width:6;opacity:.5}.fig svg .projl{stroke:var(--mut);stroke-dasharray:4 4}
+.fig svg .curve{fill:none;stroke:var(--ink);stroke-width:2.5}
+.fig svg .tang{stroke:var(--ok);stroke-width:2.5}.fig svg .sec{stroke:var(--bad);stroke-width:2;stroke-dasharray:6 4}
+#gdSvg,#vecSvg{cursor:crosshair;touch-action:none}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0;align-items:start}
+@media(max-width:700px){.two{grid-template-columns:1fr}}
+.two .side{padding:14px;font-size:15px;border-left:1px solid var(--line)}
+@media(max-width:700px){.two .side{border-left:0;border-top:1px solid var(--line)}}
+.mut{color:var(--mut)}.cu{color:#c2410c;font-weight:700}.cv{color:var(--blue);font-weight:700}
+.pres{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.pres .btn{min-height:40px;padding:6px 10px}
+#cgSvg .nd rect{fill:var(--pl2);stroke:var(--ink);stroke-width:1.5}
+#cgSvg .nd.now rect{fill:var(--y);stroke:var(--yi)}
+#cgSvg .nd.now text{fill:var(--yi)}
+#cgSvg .gr{fill:var(--bad);font-weight:700}
+#cgSvg .hid{opacity:.12}
+#cgSvg .gr.hid{opacity:0}
+#cgSvg .edge{stroke:var(--mut);stroke-width:1.5;fill:none}
+.topnav{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between;padding:10px max(5vw,16px);border-bottom:1px solid var(--line);font-size:15px}
+.topnav a{text-decoration:none}.topnav a:hover{text-decoration:underline}
+.kid{border-left:4px solid var(--blue);background:var(--pl2);padding:10px 14px;margin:12px 0;border-radius:0 6px 6px 0}
+.net{border-left:4px solid #9333ea;background:var(--pl2);padding:10px 14px;margin:12px 0;border-radius:0 6px 6px 0}
+.prod{border-left:4px solid var(--ok);background:var(--pl2);padding:10px 14px;margin:12px 0;border-radius:0 6px 6px 0}
+.alt .kid,.alt .net,.alt .prod,.alt .recap,.alt .worked{background:var(--bg)}
+.kid>b:first-child,.net>b:first-child,.prod>b:first-child,.jb>b:first-child,.trap>b:first-child{display:block;font-size:14px;margin-bottom:2px}
+.worked{border:1px solid var(--line);border-radius:8px;padding:12px 16px;margin:14px 0;background:var(--pl2)}
+.worked h4{margin:0 0 6px;font-size:16px}
+.recap{border:2px solid var(--ink);border-radius:8px;padding:10px 16px;margin:20px 0 6px;background:var(--pl2)}
+.recap h4{margin:0 0 4px;font-size:15px}
+.recap ul{margin:4px 0}
+.src{font-size:14px;color:var(--mut);margin:6px 0 14px}
+.src b{color:var(--ink)}
+.vids li{margin:.5em 0}
+.quiz details summary{font-weight:500}
+.quiz details>div{padding-top:6px}
+.pillrow{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
+.pill{font:13px "JetBrains Mono",monospace;padding:4px 9px;border-radius:14px;border:1px solid var(--line);background:var(--bg)}
+.pill.on{background:var(--y);color:var(--yi);border-color:var(--yi)}
+.tok{display:inline-block;font:14px "JetBrains Mono",monospace;padding:2px 6px;margin:2px;border-radius:4px;border:1px solid var(--line);cursor:pointer;background:var(--bg)}
+.tok.sel{outline:3px solid var(--y)}
+.chunkview{font:14px/1.9 "JetBrains Mono",monospace;padding:12px 14px;white-space:pre-wrap;overflow-wrap:anywhere}
+.chunkview span{border-radius:3px;padding:1px 0}
+.k0{background:color-mix(in srgb,#2f6fde 25%,transparent)}.k1{background:color-mix(in srgb,#ffe600 55%,transparent)}.k2{background:color-mix(in srgb,#15803d 25%,transparent)}.k3{background:color-mix(in srgb,#c2410c 25%,transparent)}
+.ov{text-decoration:underline wavy var(--bad);text-underline-offset:4px}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(260px,100%),1fr));gap:12px;margin:14px 0}
+.cards>div{border:1px solid var(--line);border-radius:8px;padding:12px 14px;background:var(--bg)}
+.cards h5{margin:0 0 4px;font-size:15px}
+.cards p{font-size:15px;margin:.3em 0}
+textarea.box{width:100%;min-height:110px;font:15px/1.5 "JetBrains Mono",monospace;padding:10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink)}
+.meter{display:grid;grid-template-columns:minmax(0,11em) minmax(0,1fr) 4.5em;gap:8px;align-items:center;font-size:15px;margin:4px 0}
+.meter i{display:block;height:16px;background:var(--ink);border-radius:3px;transition:width .2s}
+.meter i.hot{background:var(--bad)}
+.meter span:last-child{text-align:right;font-family:"JetBrains Mono",monospace;font-size:13px}
+.chnav{display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between;margin-top:18px}
+
+</style>
+</head>
+<body>
+<nav class="topnav"><a href="/genai/">GenAI Foundations · all chapters</a><span><a href="/genai/ch06/">← Ch 6</a> · Chapter 7 of 9 · <a href="/genai/ch08/">Ch 8 →</a></span></nav>
+<section class="band">
+ <div class="wrap">
+  <div class="meta"><span>GenAI Foundations · Chapter 7 of 9</span><span>core path about 3.5 hours · everything about 7 hours</span><span>5 tested NumPy exercises</span></div>
+  <h1>Vision and multimodal AI: from pixels to "show me the page that answers this"</h1>
+  <p>Many real AI features start with an image: a scanned invoice, a photo of a damaged parcel, a slide deck, a dash-cam frame. This chapter goes from how a computer reads pixels (convolutions), to how transformers read images (ViT), to finding objects in real time (YOLO), to putting pictures and words in the <i>same</i> embedding space (CLIP), to RAG over images and PDF pages (multimodal RAG with ColPali and vision-language models).</p>
+  <p class="src">Built from <b>GenAI notebook 05 (vision half: CNNs to ViT)</b>, <b>06 · YOLO single-stage object detection</b> (plus its RetinaNet post-read) and <b>12 · Multimodal RAG</b> (CLIP, GPT-4o vision, ColPali, Qwen2-VL), with worked numbers, a draggable IoU demo and exercises added.</p>
+  <div class="fig" aria-label="IoU demo with draggable predicted box">
+   <div class="two">
+    <svg id="iouSvg" viewBox="0 0 400 300" role="img" aria-label="Ground-truth box and a draggable predicted box with their overlap shaded"></svg>
+    <div class="side">
+     <div><label for="iouT">Match threshold: <span id="iouTV"></span></label><input type="range" id="iouT" min="10" max="95" step="5" value="50"></div>
+     <div class="res" id="iouRes" style="margin:10px 0"></div>
+     <div id="iouRead"></div>
+    </div>
+   </div>
+   <div class="cap">Green dashed = the true position of the car; yellow = the model's predicted box. <b>Drag the yellow box</b> (or its bottom-right corner to resize). IoU = overlap area ÷ combined area. Detectors count a prediction as correct only if IoU passes a threshold, usually 0.5; COCO's stricter score averages over thresholds 0.5 to 0.95. You'll write <code>iou()</code> and non-max suppression in Exercise g3.</div>
+  </div>
+ </div>
+</section>
+<div class="tocwrap"><nav class="toc" aria-label="Sections"><a href="#p1">1 · CNNs</a><a href="#p2">2 · Vision Transformers</a><a href="#p3">3 · YOLO</a><a href="#p4">4 · Focal loss</a><a href="#p5">5 · CLIP</a><a href="#p6">6 · Multimodal RAG</a><a href="#p7">7 · Production lens</a><a href="#vids">Videos</a><a href="#quiz">Quick check</a><a href="#lab">Lab</a></nav></div>
+
+<section class="band alt" id="p1"><div class="wrap">
+ <h2>1 · CNNs: how computers learned to see (2012 to 2020)</h2>
+ <p>An image is a grid of numbers: a 224 × 224 colour photo is 224 × 224 × 3 = 150,528 numbers from 0 to 255. A <b>convolution</b> slides a small grid of weights (a <b>kernel</b>, e.g. 3 × 3) over the image, and at each spot multiplies and adds. Kernels learn to light up on edges, then corners, then textures, then wheels and eyes as layers stack.</p>
+ <div class="worked"><h4>Worked example: a vertical-edge detector</h4>
+  <p>Image (4 × 4) and kernel (3 × 3: left column +1, middle 0, right −1):</p>
+<pre><code>image              kernel
+1 2 0 1            1 0 -1
+0 1 3 1            1 0 -1
+2 1 0 0            1 0 -1
+1 0 1 2</code></pre>
+  <ul>
+   <li>Top-left 3 × 3 window: left column 1 + 0 + 2 = 3, right column 0 + 3 + 0 = 3 → 3 − 3 = <b>0</b> (no edge).</li>
+   <li>Top-right window (columns 2 to 4): left 2 + 1 + 1 = 4, right 1 + 1 + 0 = 2 → <b>2</b>.</li>
+   <li>Bottom-left (rows 2 to 4): left 0 + 2 + 1 = 3, right 3 + 0 + 1 = 4 → <b>−1</b>. Bottom-right: left 1 + 1 + 0 = 2, right 1 + 0 + 2 = 3 → <b>−1</b>.</li>
+  </ul>
+  <p>Output = [[0, 2], [−1, −1]]: a 2 × 2 "edge map". A trained CNN has hundreds of such kernels per layer, all learned. Then <b>pooling</b> (take the max of each 2 × 2 block) shrinks the map so later layers see bigger areas.</p></div>
+ <div class="scroll"><table class="stack"><thead><tr><th>CNN strengths</th><th>CNN limits</th></tr></thead><tbody>
+  <tr><td>Built-in assumptions (nearby pixels matter; a cat is a cat anywhere in the frame) make them data-efficient</td><td>Each layer sees only a local window; relating far-apart parts of an image takes many layers</td></tr>
+  <tr><td>Fast, small, run on phones and CPUs</td><td>Gains flattened as data grew; transformers kept improving with scale</td></tr>
+ </tbody></table></div>
+ <div class="recap"><h4>Recap</h4><ul><li>Convolution = slide a small learned kernel, multiply and add.</li><li>Stacked layers go from edges to objects; pooling widens the view.</li><li>Efficient and local; global relationships are hard.</li></ul></div>
+</div></section>
+
+<section class="band" id="p2"><div class="wrap">
+ <h2>2 · Vision Transformers: an image is 196 words</h2>
+ <p>ViT (2020) asked: what if we treat an image like a sentence? The notebook's five steps, with real numbers for ViT-Base:</p>
+ <ol>
+  <li><b>Cut into patches.</b> 224 × 224 image, 16 × 16 patches → 14 × 14 = <b>196 patches</b>. Each patch has 16 × 16 × 3 = <b>768</b> numbers.</li>
+  <li><b>Embed each patch.</b> One shared linear layer maps 768 raw pixel numbers → a 768-dim vector (same as a token embedding).</li>
+  <li><b>Add a [CLS] token and positions.</b> A learned "summary" token is prepended (197 tokens), and a learned position vector is added to each, so the model knows patch 0 is top-left.</li>
+  <li><b>Transformer encoder.</b> 12 layers of self-attention, no causal mask: every patch can look at every other patch from layer 1. A wheel can attend to the other wheel across the image immediately.</li>
+  <li><b>Classify.</b> The final [CLS] vector goes to a small head → class probabilities.</li>
+ </ol>
+ <div class="fig"><svg viewBox="0 0 760 170" role="img" aria-label="ViT pipeline: image split into a 4 by 4 grid of patches, flattened into a row of patch tokens plus a CLS token, fed to a transformer encoder, then a classification head">
+  <g font-size="13" text-anchor="middle">
+   <g transform="translate(20,25)">
+    <rect width="120" height="120" fill="var(--pl2)" stroke="var(--ink)"/>
+    <g stroke="var(--ink)"><line x1="30" y1="0" x2="30" y2="120"/><line x1="60" y1="0" x2="60" y2="120"/><line x1="90" y1="0" x2="90" y2="120"/><line x1="0" y1="30" x2="120" y2="30"/><line x1="0" y1="60" x2="120" y2="60"/><line x1="0" y1="90" x2="120" y2="90"/></g>
+    <rect x="0" y="0" width="30" height="30" fill="var(--y)" stroke="var(--yi)"/>
+    <text x="60" y="140">image → patches</text>
+   </g>
+   <g transform="translate(170,70)">
+    <rect x="0" y="0" width="34" height="30" rx="4" fill="var(--ink)"/><text x="17" y="20" font-size="11" style="fill:var(--bg)">CLS</text>
+    <rect x="40" y="0" width="30" height="30" rx="4" fill="var(--y)" stroke="var(--yi)"/><text x="55" y="20" font-size="11" style="fill:var(--yi)">p1</text>
+    <rect x="76" y="0" width="30" height="30" rx="4" fill="var(--pl2)" stroke="var(--line)"/><text x="91" y="20" font-size="11">p2</text>
+    <rect x="112" y="0" width="30" height="30" rx="4" fill="var(--pl2)" stroke="var(--line)"/><text x="127" y="20" font-size="11">p3</text>
+    <text x="165" y="20">…</text>
+    <rect x="188" y="0" width="38" height="30" rx="4" fill="var(--pl2)" stroke="var(--line)"/><text x="207" y="20" font-size="11">p196</text>
+    <text x="113" y="55">+ position embeddings</text>
+   </g>
+   <rect x="430" y="55" width="170" height="60" rx="8" fill="var(--pl2)" stroke="var(--ink)"/><text x="515" y="82">Transformer encoder</text><text x="515" y="100" font-size="12">12 layers, full attention</text>
+   <rect x="640" y="62" width="110" height="46" rx="8" fill="var(--ink)"/><text x="695" y="90" style="fill:var(--bg)">"cat" 0.94</text>
+   <g stroke="var(--mut)" stroke-width="2"><line x1="145" y1="85" x2="166" y2="85"/><line x1="400" y1="85" x2="428" y2="85"/><line x1="600" y1="85" x2="638" y2="85"/></g>
+  </g></svg></div>
+ <div class="worked"><h4>Worked example: why patch size is a cost knob</h4><p>Patch 16 → 196 patches → attention grid 197² ≈ 38,800 scores per head per layer. Patch 8 → 28 × 28 = 784 patches → 785² ≈ 616,000: 16× the attention cost for finer detail. Same trade-off as long prompts in Chapter 2. This is also why image inputs to GPT-style models cost "tokens": the image is literally turned into patch tokens.</p></div>
+ <div class="scroll"><table class="stack"><thead><tr><th></th><th>CNN</th><th>ViT</th></tr></thead><tbody>
+  <tr><td>Sees globally</td><td>Only after many layers</td><td>From layer 1</td></tr>
+  <tr><td>Data needed</td><td>Less (built-in assumptions)</td><td>More (learns them), but scales better</td></tr>
+  <tr><td>Used today in</td><td>Edge devices, real-time detection backbones</td><td>CLIP, vision-language models, most new vision models</td></tr>
+ </tbody></table></div>
+ <div class="recap"><h4>Recap</h4><ul><li>ViT = patches as tokens + positions + CLS + transformer encoder.</li><li>224/16 → 196 patches of 768 numbers each.</li><li>Smaller patches = more detail, quadratically more attention.</li></ul></div>
+</div></section>
+
+<section class="band alt" id="p3"><div class="wrap">
+ <h2>3 · YOLO: finding every object in one look</h2>
+ <p>The notebook's scenario: a self-driving prototype must find traffic lights, stop signs, vehicles, pedestrians and animals in a dash-cam feed, <b>in real time</b>, on commodity hardware, and accurately enough to be safe.</p>
+ <p><b>Two-stage detectors</b> (the R-CNN family) first propose ~2,000 candidate regions, then classify each. Accurate, but three moving parts, multi-phase training and slow inference. <b>Single-stage detectors</b> (YOLO, SSD, RetinaNet) predict all boxes and classes in <b>one forward pass</b>, treating detection as one big regression problem.</p>
+ <h3>How YOLO thinks</h3>
+ <ol>
+  <li>Divide the image into a grid (e.g. 13 × 13).</li>
+  <li>Each cell predicts a few boxes (one per <b>anchor</b>, a preset box shape like "tall and thin" for people, "wide" for cars). Each box = x, y, w, h, an <b>objectness</b> score (is there an object here?) and class probabilities.</li>
+  <li>The cell containing an object's centre is responsible for it.</li>
+  <li>Keep boxes with high confidence; remove duplicates with <b>non-max suppression</b> (NMS).</li>
+ </ol>
+ <div class="worked"><h4>Worked example: how many boxes does YOLOv3 predict?</h4><p>At a 416 × 416 input it predicts at three scales (for small, medium and large objects): grids of 13 × 13, 26 × 26 and 52 × 52, with 3 anchors each. Boxes = 3 × (169 + 676 + 2,704) = 3 × 3,549 = <b>10,647</b>. Each has 4 coordinates + 1 objectness + 80 COCO classes = 85 numbers. Most have objectness near 0 and are discarded; NMS cleans up the rest. YOLOv3 ran at about 29 ms per frame vs RetinaNet's ~98 ms in the notebook's comparison, at slightly lower accuracy.</p></div>
+ <h3>Non-max suppression, step by step</h3>
+ <p>Three "car" boxes with scores 0.92, 0.85, 0.60. Box 2 overlaps box 1 with IoU 0.72; box 3 overlaps box 1 with IoU 0.10. NMS at threshold 0.5: keep the best (0.92); remove any box with IoU &gt; 0.5 against it (box 2 goes); box 3 survives as a separate car. Result: 2 cars.</p>
+ <h3>The YOLO loss has three parts</h3>
+ <ul>
+  <li><b>Box loss</b>: how far the predicted x, y, w, h are from the truth (only for cells responsible for an object).</li>
+  <li><b>Objectness loss</b>: is there an object or not, for every box. Most boxes are background, so this is very imbalanced (Part 4).</li>
+  <li><b>Class loss</b>: which class, for boxes that contain objects.</li>
+ </ul>
+ <div class="prod"><b>Production lens</b>The notebook runs a pretrained YOLOv5 exported to <b>ONNX</b>, an open model format that runs on ONNX Runtime on CPU, GPU or edge devices without PyTorch. It's the "compile once, run anywhere" step, like publishing a self-contained .NET app.</div>
+ <div class="recap"><h4>Recap</h4><ul><li>Single-stage = one pass predicts all boxes; fast enough for video.</li><li>Grid cells × anchors × scales → thousands of boxes; NMS removes duplicates.</li><li>Loss = box + objectness + class. Ship with ONNX.</li></ul></div>
+</div></section>
+
+<section class="band" id="p4"><div class="wrap">
+ <h2>4 · Focal loss: when 99% of the answers are "background"</h2>
+ <p>In 10,647 boxes, maybe 5 contain objects. With normal cross-entropy, the thousands of <i>easy</i> background boxes, each contributing a small loss, add up and drown out the few hard examples. RetinaNet's <b>focal loss</b> (the notebook's post-read) multiplies the loss by (1 − p<sub>t</sub>)<sup>γ</sup>, where p<sub>t</sub> is the probability given to the correct answer:</p>
+ <div class="res">FL(p<sub>t</sub>) = −(1 − p<sub>t</sub>)<sup>γ</sup> · ln(p<sub>t</sub>), usually γ = 2</div>
+ <div class="worked"><h4>Worked example</h4>
+  <div class="scroll"><table><thead><tr><th>Example</th><th>p<sub>t</sub></th><th>Cross-entropy −ln p<sub>t</sub></th><th>Factor (1 − p<sub>t</sub>)²</th><th>Focal loss</th></tr></thead><tbody>
+   <tr><td>Easy background box</td><td>0.9</td><td>0.105</td><td>0.01</td><td>0.00105</td></tr>
+   <tr><td>Hard pedestrian in shadow</td><td>0.1</td><td>2.303</td><td>0.81</td><td>1.865</td></tr>
+  </tbody></table></div>
+  <p>The easy box's loss shrinks 100×; the hard one keeps 81% of its loss. 10,000 easy boxes now contribute about 10.5 instead of 1,054. With 5 hard boxes (5 × 1.865 = 9.3), the hard ones go from about 1% of the total loss to about 47%: training now focuses on what's hard. The same trick helps any very imbalanced problem, like fraud detection.</p></div>
+ <div class="recap"><h4>Recap</h4><ul><li>Detection is massively imbalanced: mostly background.</li><li>Focal loss down-weights easy examples by (1 − p)<sup>γ</sup>.</li><li>Useful anywhere positives are rare.</li></ul></div>
+</div></section>
+
+<section class="band alt" id="p5"><div class="wrap">
+ <h2>5 · CLIP: pictures and words in one space</h2>
+ <p><b>CLIP</b> (OpenAI, 2021) has two encoders: one for images (a ViT), one for text (a transformer). Both output vectors in the <b>same</b> space, so a photo of a dog and the sentence "a photo of a dog" land close together.</p>
+ <h3>How it's trained: contrastive learning</h3>
+ <ol>
+  <li>Take a batch of N (image, caption) pairs from the web (CLIP used 400 million pairs).</li>
+  <li>Embed all N images and N captions; compute the N × N similarity grid.</li>
+  <li>The diagonal (image i with caption i) are the true pairs; the other N² − N cells are wrong pairs.</li>
+  <li>Loss: for each image, softmax over the captions and maximise the correct one; and the same for each caption over images. That's in-batch negatives again (Chapter 5's MNRL), applied in both directions.</li>
+ </ol>
+ <div class="worked"><h4>Worked example: zero-shot classification</h4><p>Want to sort photos into cat, dog, car, with no training? Embed three captions: "a photo of a cat", "a photo of a dog", "a photo of a car". Embed the image. Similarities, say 0.31, 0.24, 0.12. Multiply by CLIP's learned temperature (~100) → 31, 24, 12, softmax → cat ≈ 0.999. New category tomorrow ("a photo of a bicycle")? Add a caption. In the CLIP paper, this zero-shot approach matched a ResNet-50 trained on ImageNet's 1.28 million labelled images, without using any of them.</p></div>
+ <div class="recap"><h4>Recap</h4><ul><li>CLIP = image encoder + text encoder, shared space.</li><li>Trained by matching the right caption among N in a batch, both directions.</li><li>Zero-shot: classify by comparing an image to text labels.</li></ul></div>
+</div></section>
+
+<section class="band" id="p6"><div class="wrap">
+ <h2>6 · Multimodal RAG: retrieving images and pages</h2>
+ <p>Text-only RAG fails when the answer is a diagram, a chart in a PDF, a product photo, or an assembly step in an IKEA manual. The notebook builds two systems:</p>
+ <h3>A · CLIP retrieval + a vision LLM</h3>
+ <ol>
+  <li>Embed every image (and text) in the knowledge base with CLIP into one vector store.</li>
+  <li>Embed the user's question with CLIP's text encoder; retrieve the nearest images.</li>
+  <li>Send the question plus the retrieved images to a vision-capable LLM (GPT-4o in the notebook) to write the answer.</li>
+ </ol>
+ <h3>B · ColPali + a vision-language model, for documents</h3>
+ <p>Classic PDF RAG is fragile: OCR, layout parsing, tables, figures. <b>ColPali</b> skips all of it: it treats each <b>page as an image</b>, and produces one vector <i>per patch</i> of the page (about a thousand), not one per page. To score a page for a query, it uses <b>late interaction (MaxSim)</b>: for each query token, find its best-matching patch on the page, and add those maxima up.</p>
+ <div class="worked"><h4>Worked example: MaxSim</h4><p>Query "tighten the cam lock" → 3 query token vectors. On page 7, the best patch for "tighten" scores 0.9 (the arrow diagram), for "cam" 0.7, for "lock" 0.4. Page score = 0.9 + 0.7 + 0.4 = <b>2.0</b>. Page 3's maxima are 0.5, 0.2, 0.3 = 1.0. Page 7 wins. Each word gets to find its own evidence anywhere on the page, which a single page vector can't do.</p></div>
+ <p>Then the notebook passes the winning page images and the question to <b>Qwen2-VL</b>, an open vision-language model, which reads the page like a person and answers. The pipeline (download IKEA PDFs → page images → ColPali index → retrieve → Qwen2-VL answer) is a template for invoices, slides, insurance forms and technical manuals.</p>
+ <div class="scroll"><table class="stack"><thead><tr><th>Approach</th><th>Index</th><th>Best for</th><th>Cost</th></tr></thead><tbody>
+  <tr><td>OCR text + text RAG</td><td>Extracted text chunks</td><td>Text-heavy, clean documents</td><td>Cheapest</td></tr>
+  <tr><td>CLIP</td><td>One vector per image</td><td>Photos, products, "find similar images"</td><td>Low</td></tr>
+  <tr><td>ColPali</td><td>~1,000 vectors per page</td><td>Visually rich PDFs: tables, diagrams, scans</td><td>Much more storage; strong quality</td></tr>
+ </tbody></table></div>
+ <div class="recap"><h4>Recap</h4><ul><li>Multimodal RAG = retrieve images or page images, answer with a vision LLM.</li><li>CLIP for photos; ColPali (multi-vector, MaxSim) for document pages.</li><li>Storage grows a lot with multi-vector indexes; measure the quality gain.</li></ul></div>
+</div></section>
+
+<section class="band alt" id="p7"><div class="wrap">
+ <h2>7 · Production lens for vision features</h2>
+ <div class="cards">
+  <div><h5>Image tokens cost money</h5><p>A vision LLM turns each image into hundreds to a few thousand tokens depending on resolution. Downscale to what the question needs; use "low detail" modes for simple checks.</p></div>
+  <div><h5>Latency</h5><p>YOLO-class detectors run in milliseconds; a vision LLM takes seconds. Use the detector as a filter, the LLM only on frames that matter.</p></div>
+  <div><h5>Privacy</h5><p>Photos contain faces, ID cards, number plates, screens. Blur or crop before sending to a third-party API; know your retention terms.</p></div>
+  <div><h5>Evaluation</h5><p>Detection: mAP at IoU thresholds. Retrieval: Recall@k on labelled (question, page) pairs. Answers: a judge with the page as reference (Chapter 8).</p></div>
+ </div>
+</div></section>
+
+<section class="band" id="vids"><div class="wrap">
+ <h2>Videos and reading</h2>
+ <ul class="vids">
+  <li><a href="https://www.youtube.com/watch?v=KuXjwB4LzSA">3Blue1Brown · But what is a convolution?</a>: the clearest animation of sliding kernels.</li>
+  <li><a href="https://poloclub.github.io/cnn-explainer/">CNN Explainer (interactive)</a>: click through every layer of a real CNN in the browser.</li>
+  <li><a href="https://www.pinecone.io/learn/series/image-search/vision-transformers/">Pinecone · Vision Transformers</a>, the notebook's ViT reference.</li>
+  <li><a href="https://arxiv.org/abs/1506.02640">YOLO paper</a>, <a href="https://arxiv.org/abs/1804.02767">YOLOv3</a> (famously readable), and <a href="https://arxiv.org/abs/1708.02002">RetinaNet / focal loss</a>.</li>
+  <li><a href="https://openai.com/index/clip/">OpenAI · CLIP</a> and the <a href="https://github.com/google-research-datasets/wit">WIT dataset</a> from the notebook.</li>
+  <li><a href="https://huggingface.co/blog/manu/colpali">Hugging Face · ColPali</a>: efficient document retrieval with vision language models.</li>
+ </ul>
+</div></section>
+
+<section class="band alt" id="quiz"><div class="wrap quiz">
+ <h2>Quick check</h2>
+ <details><summary>1. A 384 × 384 image with 16 × 16 patches: how many patch tokens, and numbers per patch?</summary><div>24 × 24 = <b>576</b> patches; 16 × 16 × 3 = 768 numbers each.</div></details>
+ <details><summary>2. Boxes (0,0,4,4) and (1,0,5,4). IoU?</summary><div>Intersection (1,0)-(4,4) = 3 × 4 = 12. Union 16 + 16 − 12 = 20. IoU = <b>0.6</b>.</div></details>
+ <details><summary>3. Focal loss γ = 2 at p<sub>t</sub> = 0.5. Compare with cross-entropy.</summary><div>CE = ln 2 = 0.693. Factor 0.5² = 0.25. FL = <b>0.173</b>, a quarter.</div></details>
+ <details><summary>4. A YOLO model at 608 × 608 with the same three-scale design (strides 32, 16, 8, 3 anchors). How many boxes?</summary><div>Grids 19, 38, 76: 361 + 1,444 + 5,776 = 7,581 × 3 = <b>22,743</b>.</div></details>
+ <details><summary>5. Why can't you search a CLIP image index with OpenAI text embeddings?</summary><div>Different models, different spaces (Chapter 5). Use CLIP's own text encoder for the query.</div></details>
+</div></section>
+
+<section class="band" id="lab"><div class="wrap">
+ <h2>Lab: vision building blocks in NumPy</h2>
+ 
+<div class="lab" data-id="g1">
+ <h4>Exercise g1 · Convolution and max pooling by hand <span class="tag core">CORE</span> <span class="mins">about 35 min</span></h4>
+ <p>Write <code>conv2d(img, kernel, stride=1)</code> for a 2-D image with no padding ("valid"): output size = (H − kH) // stride + 1 by (W − kW) // stride + 1; each output cell = sum of the window × kernel (this is technically cross-correlation, which is what deep-learning libraries call convolution). Then <code>max_pool(x, size=2)</code>: non-overlapping size × size blocks, take the max, drop any leftover rows/columns.</p>
+<p>Part 1's worked example: the 4 × 4 image with the vertical-edge kernel → [[0, 2], [−1, −1]].</p>
+ <textarea class="ed" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Code editor for exercise g1">import numpy as np
+
+def conv2d(img, kernel, stride=1):
+    raise NotImplementedError
+
+def max_pool(x, size=2):
+    raise NotImplementedError
+
+# ---------- tests: leave these below, press Run ----------
+img = np.array([[1, 2, 0, 1], [0, 1, 3, 1], [2, 1, 0, 0], [1, 0, 1, 2]])
+k = np.array([[1, 0, -1]] * 3)
+assert np.array_equal(conv2d(img, k), [[0, 2], [-1, -1]]), conv2d(img, k)
+big = np.arange(36).reshape(6, 6)
+assert conv2d(big, np.ones((3, 3)), stride=3).shape == (2, 2)
+assert conv2d(big, np.ones((2, 2)), stride=2)[0, 0] == 0 + 1 + 6 + 7
+assert np.array_equal(max_pool(big), [[7, 9, 11], [19, 21, 23], [31, 33, 35]])
+assert max_pool(np.arange(25).reshape(5, 5)).shape == (2, 2)
+print(&quot;✅ g1 passed&quot;)
+</textarea>
+ <div class="btns"><button class="btn pri run">Run tests</button><button class="btn reset">Reset</button><button class="btn copy" data-l="Copy code">Copy code</button><span class="status" aria-live="polite"></span></div>
+ <pre class="out" aria-live="polite"></pre>
+ <details><summary>Show solution (try for 20 minutes first)</summary>
+  <div class="btns"><button class="btn copysol" data-l="Copy solution">Copy solution</button></div>
+  <pre class="sol"><code>import numpy as np
+
+def conv2d(img, kernel, stride=1):
+    img, k = np.asarray(img, float), np.asarray(kernel, float)
+    H, W = img.shape; kh, kw = k.shape
+    oh, ow = (H - kh) // stride + 1, (W - kw) // stride + 1
+    out = np.zeros((oh, ow))
+    for i in range(oh):
+        for j in range(ow):
+            out[i, j] = (img[i*stride:i*stride+kh, j*stride:j*stride+kw] * k).sum()
+    return out
+
+def max_pool(x, size=2):
+    x = np.asarray(x, float)
+    h, w = x.shape[0] // size, x.shape[1] // size
+    return x[:h*size, :w*size].reshape(h, size, w, size).max(axis=(1, 3))</code></pre>
+ </details>
+</div>
+ 
+<div class="lab" data-id="g2">
+ <h4>Exercise g2 · ViT patchify and token counts <span class="tag core">CORE</span> <span class="mins">about 30 min</span></h4>
+ <p>Write <code>patchify(img, p)</code>: img is (H, W, C); return an array of shape (N, p·p·C) where N = (H/p)·(W/p), patches ordered row by row (left to right, then down), each patch flattened in (row, col, channel) order. Raise <code>ValueError</code> if H or W isn't divisible by p.</p>
+<p>Then <code>vit_tokens(h, w, p, cls=True)</code> = number of tokens the transformer sees, and <code>attention_cells(h, w, p)</code> = tokens² (with CLS). Part 2: 224, 224, 16 → 197 tokens and 38,809 cells.</p>
+ <textarea class="ed" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Code editor for exercise g2">import numpy as np
+
+def patchify(img, p):
+    raise NotImplementedError
+
+def vit_tokens(h, w, p, cls=True):
+    raise NotImplementedError
+
+def attention_cells(h, w, p):
+    raise NotImplementedError
+
+# ---------- tests: leave these below, press Run ----------
+img = np.arange(4 * 6 * 3).reshape(4, 6, 3)
+P = patchify(img, 2)
+assert P.shape == (6, 12)
+assert np.array_equal(P[0], img[0:2, 0:2].reshape(-1))
+assert np.array_equal(P[1], img[0:2, 2:4].reshape(-1)), &quot;row-by-row order&quot;
+assert np.array_equal(P[3], img[2:4, 0:2].reshape(-1))
+assert patchify(np.zeros((224, 224, 3)), 16).shape == (196, 768)
+assert vit_tokens(224, 224, 16) == 197 and attention_cells(224, 224, 16) == 38809
+assert vit_tokens(384, 384, 16, cls=False) == 576
+try:
+    patchify(np.zeros((10, 10, 3)), 4); raise AssertionError(&quot;should raise&quot;)
+except ValueError:
+    pass
+print(&quot;✅ g2 passed&quot;)
+</textarea>
+ <div class="btns"><button class="btn pri run">Run tests</button><button class="btn reset">Reset</button><button class="btn copy" data-l="Copy code">Copy code</button><span class="status" aria-live="polite"></span></div>
+ <pre class="out" aria-live="polite"></pre>
+ <details><summary>Show solution (try for 20 minutes first)</summary>
+  <div class="btns"><button class="btn copysol" data-l="Copy solution">Copy solution</button></div>
+  <pre class="sol"><code>import numpy as np
+
+def patchify(img, p):
+    img = np.asarray(img)
+    H, W, C = img.shape
+    if H % p or W % p:
+        raise ValueError(&quot;image size must be divisible by patch size&quot;)
+    x = img.reshape(H // p, p, W // p, p, C).transpose(0, 2, 1, 3, 4)
+    return x.reshape(-1, p * p * C)
+
+def vit_tokens(h, w, p, cls=True):
+    if h % p or w % p:
+        raise ValueError(&quot;not divisible&quot;)
+    return (h // p) * (w // p) + (1 if cls else 0)
+
+def attention_cells(h, w, p):
+    return vit_tokens(h, w, p) ** 2</code></pre>
+ </details>
+</div>
+ 
+<div class="lab" data-id="g3">
+ <h4>Exercise g3 · IoU and non-max suppression <span class="tag stretch">STRETCH</span> <span class="mins">about 45 min</span></h4>
+ <p><code>iou(a, b)</code> for boxes (x1, y1, x2, y2) with x2 &gt; x1, y2 &gt; y1. Then <code>nms(boxes, scores, classes, thr=0.5)</code>: process each class separately; within a class, sort by score (descending, ties by index), keep the best, drop every remaining box of that class with IoU &gt; thr against a kept box, repeat. Return kept indices sorted by score descending (ties by index). Boxes of different classes never suppress each other (a person standing in front of a car).</p>
+ <textarea class="ed" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Code editor for exercise g3">def iou(a, b):
+    raise NotImplementedError
+
+def nms(boxes, scores, classes, thr=0.5):
+    raise NotImplementedError
+
+# ---------- tests: leave these below, press Run ----------
+assert abs(iou((0, 0, 4, 4), (2, 2, 6, 6)) - 4 / 28) &lt; 1e-12
+assert iou((0, 0, 4, 4), (1, 0, 5, 4)) == 0.6
+assert iou((0, 0, 1, 1), (2, 2, 3, 3)) == 0.0
+boxes = [(0, 0, 10, 10), (1, 1, 10, 10), (20, 20, 30, 30), (0, 0, 10, 10)]
+scores = [0.92, 0.85, 0.60, 0.70]
+classes = [&quot;car&quot;, &quot;car&quot;, &quot;car&quot;, &quot;person&quot;]
+assert nms(boxes, scores, classes) == [0, 3, 2], nms(boxes, scores, classes)
+assert nms(boxes, scores, classes, thr=0.9) == [0, 1, 3, 2]
+assert nms([], [], []) == []
+print(&quot;✅ g3 passed&quot;)
+</textarea>
+ <div class="btns"><button class="btn pri run">Run tests</button><button class="btn reset">Reset</button><button class="btn copy" data-l="Copy code">Copy code</button><span class="status" aria-live="polite"></span></div>
+ <pre class="out" aria-live="polite"></pre>
+ <details><summary>Show solution (try for 20 minutes first)</summary>
+  <div class="btns"><button class="btn copysol" data-l="Copy solution">Copy solution</button></div>
+  <pre class="sol"><code>def iou(a, b):
+    ix = max(0.0, min(a[2], b[2]) - max(a[0], b[0]))
+    iy = max(0.0, min(a[3], b[3]) - max(a[1], b[1]))
+    inter = ix * iy
+    union = (a[2] - a[0]) * (a[3] - a[1]) + (b[2] - b[0]) * (b[3] - b[1]) - inter
+    return inter / union if union &gt; 0 else 0.0
+
+def nms(boxes, scores, classes, thr=0.5):
+    keep = []
+    for c in set(classes):
+        idx = sorted((i for i in range(len(boxes)) if classes[i] == c), key=lambda i: (-scores[i], i))
+        while idx:
+            best = idx.pop(0)
+            keep.append(best)
+            idx = [i for i in idx if iou(boxes[best], boxes[i]) &lt;= thr]
+    return sorted(keep, key=lambda i: (-scores[i], i))</code></pre>
+ </details>
+</div>
+ 
+<div class="lab" data-id="g4">
+ <h4>Exercise g4 · Focal loss vs cross-entropy <span class="tag stretch">STRETCH</span> <span class="mins">about 30 min</span></h4>
+ <p>Write <code>bce(p, y)</code> = mean binary cross-entropy for predicted probabilities p and labels y in {0, 1} (clip p to [1e−7, 1 − 1e−7]), and <code>focal(p, y, gamma=2.0, alpha=None)</code>: with p<sub>t</sub> = p if y = 1 else 1 − p, loss = −(1 − p<sub>t</sub>)<sup>γ</sup> ln p<sub>t</sub>; if alpha is given, multiply positives by alpha and negatives by 1 − alpha. Return the mean.</p>
+<p>Then <code>easy_share(p, y, gamma)</code>: the fraction of the <b>total</b> (summed) loss coming from easy examples (p<sub>t</sub> &gt; 0.8), for γ = gamma (γ = 0 is plain cross-entropy). The test reproduces Part 4: 10,000 easy background boxes and 5 hard objects.</p>
+ <textarea class="ed" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Code editor for exercise g4">import numpy as np
+
+def bce(p, y):
+    raise NotImplementedError
+
+def focal(p, y, gamma=2.0, alpha=None):
+    raise NotImplementedError
+
+def easy_share(p, y, gamma):
+    raise NotImplementedError
+
+# ---------- tests: leave these below, press Run ----------
+assert abs(bce([0.9], [1]) - 0.10536) &lt; 1e-4
+assert abs(focal([0.9], [1]) - 0.0010536) &lt; 1e-6
+assert abs(focal([0.1], [1]) - 1.8651) &lt; 1e-3
+assert abs(focal([0.9], [0]) - focal([0.1], [1])) &lt; 1e-12, &quot;y=0 uses 1-p&quot;
+assert abs(focal([0.5], [1], alpha=0.25) - 0.25 * 0.25 * np.log(2)) &lt; 1e-12
+p = np.r_[np.full(10000, 0.1), np.full(5, 0.1)]   # 10,000 background boxes (y=0, p=0.1 -&gt; easy) + 5 hard objects (y=1, p=0.1)
+y = np.r_[np.zeros(10000), np.ones(5)]
+ce_share, fl_share = easy_share(p, y, 0), easy_share(p, y, 2)
+assert ce_share &gt; 0.98 and fl_share &lt; 0.55, (ce_share, fl_share)  # 5 hard boxes go from ~1% to ~47% of the loss
+print(f&quot;share of loss from easy boxes: cross-entropy {ce_share:.1%}, focal {fl_share:.1%}&quot;)
+print(&quot;✅ g4 passed&quot;)
+</textarea>
+ <div class="btns"><button class="btn pri run">Run tests</button><button class="btn reset">Reset</button><button class="btn copy" data-l="Copy code">Copy code</button><span class="status" aria-live="polite"></span></div>
+ <pre class="out" aria-live="polite"></pre>
+ <details><summary>Show solution (try for 20 minutes first)</summary>
+  <div class="btns"><button class="btn copysol" data-l="Copy solution">Copy solution</button></div>
+  <pre class="sol"><code>import numpy as np
+
+def _pt(p, y):
+    p = np.clip(np.asarray(p, float), 1e-7, 1 - 1e-7); y = np.asarray(y)
+    return np.where(y == 1, p, 1 - p)
+
+def _fl(p, y, gamma, alpha=None):
+    pt = _pt(p, y)
+    loss = -((1 - pt) ** gamma) * np.log(pt)
+    if alpha is not None:
+        loss = loss * np.where(np.asarray(y) == 1, alpha, 1 - alpha)
+    return loss
+
+def bce(p, y):
+    return float(_fl(p, y, 0.0).mean())
+
+def focal(p, y, gamma=2.0, alpha=None):
+    return float(_fl(p, y, gamma, alpha).mean())
+
+def easy_share(p, y, gamma):
+    l = _fl(p, y, gamma)
+    easy = _pt(p, y) &gt; 0.8
+    return float(l[easy].sum() / l.sum())</code></pre>
+ </details>
+</div>
+ 
+<div class="lab" data-id="g5">
+ <h4>Exercise g5 · CLIP&#x27;s loss, zero-shot labels and ColPali MaxSim <span class="tag boss">BOSS</span> <span class="mins">about 50 min</span></h4>
+ <p>Three functions from Parts 5 and 6:</p>
+<ul>
+<li><code>clip_loss(img, txt, temp=0.07)</code>: normalize rows; logits = imĝ·txt̂ᵀ ÷ temp (N × N); return the mean of the image→text cross-entropy (rows, correct = diagonal) and the text→image cross-entropy (columns), i.e. (L_rows + L_cols) ÷ 2. Stable log-sum-exp please.</li>
+<li><code>zero_shot(img_vec, label_vecs, labels, scale=100.0)</code>: cosine of the image with each label vector × scale, softmax, return <code>(best_label, probs_dict)</code>.</li>
+<li><code>maxsim(q_tokens, page_patches)</code>: ColPali late interaction: q (n_q, d), page (n_p, d), both normalized inside; score = Σ over query tokens of max over patches of the dot product. And <code>rank_pages(q, pages)</code> → page indices best first.</li>
+</ul>
+ <textarea class="ed" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Code editor for exercise g5">import numpy as np
+
+def clip_loss(img, txt, temp=0.07):
+    raise NotImplementedError
+
+def zero_shot(img_vec, label_vecs, labels, scale=100.0):
+    raise NotImplementedError
+
+def maxsim(q_tokens, page_patches):
+    raise NotImplementedError
+
+def rank_pages(q, pages):
+    raise NotImplementedError
+
+# ---------- tests: leave these below, press Run ----------
+rng = np.random.default_rng(7)
+I = rng.normal(size=(6, 32))
+assert clip_loss(I, I + 0.01 * rng.normal(size=I.shape)) &lt; 0.01
+assert clip_loss(I, rng.normal(size=(6, 32))) &gt; 1.0
+assert abs(clip_loss(I, I) - clip_loss(I, I, temp=0.07)) &lt; 1e-12
+labels = [&quot;cat&quot;, &quot;dog&quot;, &quot;car&quot;]
+lv = np.eye(3)
+best, probs = zero_shot([0.31, 0.24, 0.12], lv, labels)
+assert best == &quot;cat&quot; and probs[&quot;cat&quot;] &gt; 0.99 and abs(sum(probs.values()) - 1) &lt; 1e-9
+e = np.eye(4)
+q = e[:3]
+page7 = np.vstack([0.9 * e[0] + np.sqrt(1 - 0.81) * e[3], 0.7 * e[1] + np.sqrt(1 - 0.49) * e[3], 0.4 * e[2] + np.sqrt(1 - 0.16) * e[3]])
+page3 = np.vstack([0.5 * e[0] + np.sqrt(0.75) * e[3], 0.3 * e[2] + np.sqrt(0.91) * e[3]])
+assert abs(maxsim(q, page7) - 2.0) &lt; 1e-9, maxsim(q, page7)
+assert rank_pages(q, [page3, page7]) == [1, 0]
+print(&quot;✅ g5 passed&quot;)
+</textarea>
+ <div class="btns"><button class="btn pri run">Run tests</button><button class="btn reset">Reset</button><button class="btn copy" data-l="Copy code">Copy code</button><span class="status" aria-live="polite"></span></div>
+ <pre class="out" aria-live="polite"></pre>
+ <details><summary>Show solution (try for 20 minutes first)</summary>
+  <div class="btns"><button class="btn copysol" data-l="Copy solution">Copy solution</button></div>
+  <pre class="sol"><code>import numpy as np
+
+def _n(x):
+    x = np.atleast_2d(np.asarray(x, float))
+    return x / np.linalg.norm(x, axis=1, keepdims=True)
+
+def _ce_rows(L):
+    m = L.max(axis=1, keepdims=True)
+    lse = m[:, 0] + np.log(np.exp(L - m).sum(axis=1))
+    return float((lse - np.diag(L)).mean())
+
+def clip_loss(img, txt, temp=0.07):
+    L = _n(img) @ _n(txt).T / temp
+    return (_ce_rows(L) + _ce_rows(L.T)) / 2
+
+def zero_shot(img_vec, label_vecs, labels, scale=100.0):
+    s = (_n(label_vecs) @ _n(img_vec)[0]) * scale
+    e = np.exp(s - s.max()); p = e / e.sum()
+    return labels[int(np.argmax(p))], {l: float(v) for l, v in zip(labels, p)}
+
+def maxsim(q_tokens, page_patches):
+    return float((_n(q_tokens) @ _n(page_patches).T).max(axis=1).sum())
+
+def rank_pages(q, pages):
+    sc = [maxsim(q, p) for p in pages]
+    return sorted(range(len(pages)), key=lambda i: (-sc[i], i))</code></pre>
+ </details>
+</div>
+ <h3>Homework</h3>
+ <ol>
+  <li>Run the notebook's YOLOv5 ONNX cell on three of your own photos. Count detections at confidence 0.25 vs 0.5.</li>
+  <li>With <code>open_clip</code> or Hugging Face CLIP, zero-shot classify 10 photos into 4 labels you choose. Try "a photo of a X" vs just "X".</li>
+  <li>Send one invoice image to a vision LLM with your key and ask for JSON (vendor, date, total). Compare with OCR text + text LLM.</li>
+ </ol>
+ <div class="foot">git commit -m "genai ch07: conv2d + pooling, ViT patchify, IoU + NMS, focal loss, CLIP loss + MaxSim"</div>
+ <div class="chnav"><a class="btn" href="/genai/ch06/">← RAG</a><a class="btn pri" href="/genai/ch08/">Next: Evals and observability →</a></div>
+</div></section>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const KEYPREFIX = "genai-ch07-";
+/* ---------- hero: IoU with a draggable predicted box ---------- */
+{
+  const svg = $("iouSvg"), W = 400, H = 300;
+  const gt = { x: 110, y: 90, w: 160, h: 110 };
+  let pb = { x: 150, y: 120, w: 150, h: 110 }, mode = null, off = [0, 0];
+  const iou = (a, b) => {
+    const ix = Math.max(0, Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x));
+    const iy = Math.max(0, Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y));
+    const inter = ix * iy, uni = a.w * a.h + b.w * b.h - inter;
+    return { inter, uni, v: uni ? inter / uni : 0, ix, iy };
+  };
+  function draw(){
+    const r = iou(gt, pb), T = +$("iouT").value / 100;
+    $("iouTV").textContent = T.toFixed(2);
+    const ix0 = Math.max(gt.x, pb.x), iy0 = Math.max(gt.y, pb.y);
+    let s = `<rect x="0" y="0" width="${W}" height="${H}" fill="var(--pl2)"/>`;
+    s += `<rect x="${gt.x}" y="${gt.y}" width="${gt.w}" height="${gt.h}" fill="none" stroke="var(--ok)" stroke-width="3" stroke-dasharray="7 4"/><text x="${gt.x + 4}" y="${gt.y - 6}" font-size="13" font-weight="700">truth: car</text>`;
+    if (r.inter > 0) s += `<rect x="${ix0}" y="${iy0}" width="${r.ix}" height="${r.iy}" fill="color-mix(in srgb,var(--ink) 30%,transparent)"/>`;
+    s += `<rect id="pbBox" x="${pb.x}" y="${pb.y}" width="${pb.w}" height="${pb.h}" fill="color-mix(in srgb,var(--y) 35%,transparent)" stroke="var(--yi)" stroke-width="2.5" style="cursor:move"/>`;
+    s += `<text x="${pb.x + 4}" y="${pb.y + pb.h + 16}" font-size="13" font-weight="700">prediction 0.88</text>`;
+    s += `<rect id="pbHandle" x="${pb.x + pb.w - 9}" y="${pb.y + pb.h - 9}" width="18" height="18" fill="var(--y)" stroke="var(--yi)" style="cursor:nwse-resize"/>`;
+    svg.innerHTML = s;
+    const ok = r.v >= T;
+    $("iouRes").innerHTML = `IoU = ${Math.round(r.inter).toLocaleString("en-US")} ÷ ${Math.round(r.uni).toLocaleString("en-US")} = <b>${r.v.toFixed(3)}</b>`;
+    $("iouRead").innerHTML = `<p>Overlap (grey) = ${Math.round(r.ix)} × ${Math.round(r.iy)} px. Union = truth area ${gt.w * gt.h} + prediction area ${Math.round(pb.w * pb.h)} − overlap.</p><p style="font-weight:700;color:${ok ? "var(--ok)" : "var(--bad)"}">${ok ? "Counts as a correct detection (true positive)" : "Does not count: a false positive, and the car is a missed detection"} at threshold ${T.toFixed(2)}.</p>`;
+  }
+  const pt = e => { const b = svg.getBoundingClientRect(); return [(e.clientX - b.left) / b.width * W, (e.clientY - b.top) / b.height * H]; };
+  svg.addEventListener("pointerdown", e => {
+    const [x, y] = pt(e);
+    if (e.target.id === "pbHandle") mode = "size";
+    else if (e.target.id === "pbBox") { mode = "move"; off = [x - pb.x, y - pb.y]; }
+    else return;
+    svg.setPointerCapture(e.pointerId); e.preventDefault();
+  });
+  svg.addEventListener("pointermove", e => {
+    if (!mode) return;
+    const [x, y] = pt(e);
+    if (mode === "move") { pb.x = Math.max(0, Math.min(W - pb.w, x - off[0])); pb.y = Math.max(0, Math.min(H - pb.h, y - off[1])); }
+    else { pb.w = Math.max(20, Math.min(W - pb.x, x - pb.x)); pb.h = Math.max(20, Math.min(H - pb.y, y - pb.y)); }
+    draw();
+  });
+  svg.addEventListener("pointerup", () => mode = null);
+  svg.style.touchAction = "none";
+  $("iouT").addEventListener("input", draw);
+  draw();
+}
+
+/* ---------- exercises: editor + Pyodide runner ---------- */
+const store = {
+  get(k){ try { return localStorage.getItem(k); } catch { return null; } },
+  set(k, v){ try { localStorage.setItem(k, v); } catch {} },
+  del(k){ try { localStorage.removeItem(k); } catch {} }
+};
+let pyPromise = null;
+function loadPy(){
+  if (!pyPromise) pyPromise = new Promise((res, rej) => {
+    const base = "https://cdn.jsdelivr.net/pyodide/v0.26.4/full/";
+    const s = document.createElement("script");
+    s.src = base + "pyodide.js";
+    s.onload = () => loadPyodide({ indexURL: base }).then(res, rej);
+    s.onerror = () => rej(new Error("Could not download Python. Run the code on your machine instead (copy it into a .py file)."));
+    document.head.appendChild(s);
+  }).catch(e => { pyPromise = null; throw e; });
+  return pyPromise;
+}
+let busy = false;
+async function runLab(lab){
+  if (busy) return;
+  const ed = lab.querySelector(".ed"), out = lab.querySelector(".out"), st = lab.querySelector(".status");
+  busy = true; out.className = "out show"; out.textContent = "";
+  st.textContent = pyPromise ? "running…" : "loading Python (about 10 MB, first time only)…";
+  let text = "", images = [];
+  let figs = lab.querySelector(".figs");
+  if (!figs) { figs = document.createElement("div"); figs.className = "figs"; out.after(figs); }
+  figs.innerHTML = "";
+  try {
+    const py = await loadPy();
+    st.textContent = "running…";
+    await new Promise(r => setTimeout(r, 20));
+    py.setStdout({ batched: s => { text += s + "\n"; } });
+    py.setStderr({ batched: s => { text += s + "\n"; } });
+    let code = ed.value;
+    const usesAsync = /asyncio\.run\(/.test(code);
+    if (usesAsync) code = code.replace(/^asyncio\.run\(/gm, "await (");
+    if (/^\s*(from|import)\s+(numpy|pandas|pydantic|matplotlib|scipy)/m.test(code)) { st.textContent = "loading libraries (first time only)…"; await py.loadPackagesFromImports(code); st.textContent = "running…"; }
+    py.runPython("import warnings; warnings.filterwarnings('ignore', category=DeprecationWarning)");
+    const ns = py.globals.get("dict")();
+    py.runPython(`import os, sys
+os.environ.setdefault("MPLBACKEND", "Agg")
+if "matplotlib.pyplot" in sys.modules:
+    sys.modules["matplotlib.pyplot"].close("all")
+__images__ = []
+def show(fig):
+    import io, base64
+    buf = io.BytesIO()
+    fig.savefig(buf, format="png", dpi=100)
+    __images__.append(base64.b64encode(buf.getvalue()).decode())
+`, { globals: ns });
+    try {
+      if (usesAsync) await py.runPythonAsync(code, { globals: ns }); else py.runPython(code, { globals: ns });
+      out.classList.add(text.includes("✅") ? "ok" : "show");
+    } catch (e) {
+      const lines = String(e.message).split("\n").filter(l => !l.includes("/lib/python3") || l.includes("<exec>"));
+      const tb = lines.filter(l => !/_pyodide|pyodide\/|^\s+\^+$|\.run\(globals|coroutine = eval/.test(l)).slice(-14).join("\n");
+      text += "\n" + tb.replace(/File "<exec>"/g, "your code");
+      out.classList.add("err");
+    } finally {
+      const im = ns.get("__images__");
+      if (im) { images = im.toJs(); im.destroy(); }
+      ns.destroy();
+    }
+    st.textContent = out.classList.contains("err") ? "not yet: read the last line of the error" : (text.includes("✅") ? "passed" : "ran");
+  } catch (e) {
+    text = e.message; st.textContent = ""; out.classList.add("err");
+  }
+  out.textContent = text.trim() || "(no output)";
+  for (const b64 of images) { const img = new Image(); img.src = "data:image/png;base64," + b64; img.alt = "Figure drawn by your code"; figs.appendChild(img); }
+  busy = false;
+}
+async function copyText(btn, txt){
+  try { await navigator.clipboard.writeText(txt); btn.textContent = "Copied"; }
+  catch { btn.textContent = "Select and copy manually"; }
+  setTimeout(() => btn.textContent = btn.dataset.l, 1500);
+}
+for (const lab of document.querySelectorAll(".lab[data-id]")) {
+  const id = lab.dataset.id, ed = lab.querySelector(".ed"), key = KEYPREFIX + id;
+  const orig = ed.value;
+  const saved = store.get(key); if (saved) ed.value = saved;
+  const fit = () => { ed.style.height = "auto"; ed.style.height = Math.min(ed.scrollHeight + 4, 640) + "px"; };
+  fit();
+  ed.addEventListener("input", () => { store.set(key, ed.value); fit(); });
+  ed.addEventListener("keydown", e => {
+    if (e.key === "Tab" && !e.shiftKey) { e.preventDefault(); ed.setRangeText("    ", ed.selectionStart, ed.selectionEnd, "end"); store.set(key, ed.value); }
+    if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); runLab(lab); }
+  });
+  lab.querySelector(".run").addEventListener("click", () => runLab(lab));
+  lab.querySelector(".reset").addEventListener("click", () => { ed.value = orig; store.del(key); fit(); lab.querySelector(".out").className = "out"; lab.querySelector(".status").textContent = ""; });
+  const cb = lab.querySelector(".copy"); cb.addEventListener("click", () => copyText(cb, ed.value));
+  const sb = lab.querySelector(".copysol"); sb.addEventListener("click", () => copyText(sb, lab.querySelector(".sol code").textContent));
+}
+
+}
+</script>
+<script src="/assets/site.js" defer></script>
+</body></html>

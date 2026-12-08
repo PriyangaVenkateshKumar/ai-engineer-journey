@@ -1,0 +1,203 @@
+<section class="band">
+ <div class="wrap">
+  <div class="meta"><span>GenAI Foundations · Chapter 7 of 9</span><span>core path about 3.5 hours · everything about 7 hours</span><span>5 tested NumPy exercises</span></div>
+  <h1>Vision and multimodal AI: from pixels to "show me the page that answers this"</h1>
+  <p>Many real AI features start with an image: a scanned invoice, a photo of a damaged parcel, a slide deck, a dash-cam frame. This chapter goes from how a computer reads pixels (convolutions), to how transformers read images (ViT), to finding objects in real time (YOLO), to putting pictures and words in the <i>same</i> embedding space (CLIP), to RAG over images and PDF pages (multimodal RAG with ColPali and vision-language models).</p>
+  <p class="src">Built from <b>GenAI notebook 05 (vision half: CNNs to ViT)</b>, <b>06 · YOLO single-stage object detection</b> (plus its RetinaNet post-read) and <b>12 · Multimodal RAG</b> (CLIP, GPT-4o vision, ColPali, Qwen2-VL), with worked numbers, a draggable IoU demo and exercises added.</p>
+  <div class="fig" aria-label="IoU demo with draggable predicted box">
+   <div class="two">
+    <svg id="iouSvg" viewBox="0 0 400 300" role="img" aria-label="Ground-truth box and a draggable predicted box with their overlap shaded"></svg>
+    <div class="side">
+     <div><label for="iouT">Match threshold: <span id="iouTV"></span></label><input type="range" id="iouT" min="10" max="95" step="5" value="50"></div>
+     <div class="res" id="iouRes" style="margin:10px 0"></div>
+     <div id="iouRead"></div>
+    </div>
+   </div>
+   <div class="cap">Green dashed = the true position of the car; yellow = the model's predicted box. <b>Drag the yellow box</b> (or its bottom-right corner to resize). IoU = overlap area ÷ combined area. Detectors count a prediction as correct only if IoU passes a threshold, usually 0.5; COCO's stricter score averages over thresholds 0.5 to 0.95. You'll write <code>iou()</code> and non-max suppression in Exercise g3.</div>
+  </div>
+ </div>
+</section>
+<div class="tocwrap"><nav class="toc" aria-label="Sections"><a href="#p1">1 · CNNs</a><a href="#p2">2 · Vision Transformers</a><a href="#p3">3 · YOLO</a><a href="#p4">4 · Focal loss</a><a href="#p5">5 · CLIP</a><a href="#p6">6 · Multimodal RAG</a><a href="#p7">7 · Production lens</a><a href="#vids">Videos</a><a href="#quiz">Quick check</a><a href="#lab">Lab</a></nav></div>
+
+<section class="band alt" id="p1"><div class="wrap">
+ <h2>1 · CNNs: how computers learned to see (2012 to 2020)</h2>
+ <p>An image is a grid of numbers: a 224 × 224 colour photo is 224 × 224 × 3 = 150,528 numbers from 0 to 255. A <b>convolution</b> slides a small grid of weights (a <b>kernel</b>, e.g. 3 × 3) over the image, and at each spot multiplies and adds. Kernels learn to light up on edges, then corners, then textures, then wheels and eyes as layers stack.</p>
+ <div class="worked"><h4>Worked example: a vertical-edge detector</h4>
+  <p>Image (4 × 4) and kernel (3 × 3: left column +1, middle 0, right −1):</p>
+<pre><code>image              kernel
+1 2 0 1            1 0 -1
+0 1 3 1            1 0 -1
+2 1 0 0            1 0 -1
+1 0 1 2</code></pre>
+  <ul>
+   <li>Top-left 3 × 3 window: left column 1 + 0 + 2 = 3, right column 0 + 3 + 0 = 3 → 3 − 3 = <b>0</b> (no edge).</li>
+   <li>Top-right window (columns 2 to 4): left 2 + 1 + 1 = 4, right 1 + 1 + 0 = 2 → <b>2</b>.</li>
+   <li>Bottom-left (rows 2 to 4): left 0 + 2 + 1 = 3, right 3 + 0 + 1 = 4 → <b>−1</b>. Bottom-right: left 1 + 1 + 0 = 2, right 1 + 0 + 2 = 3 → <b>−1</b>.</li>
+  </ul>
+  <p>Output = [[0, 2], [−1, −1]]: a 2 × 2 "edge map". A trained CNN has hundreds of such kernels per layer, all learned. Then <b>pooling</b> (take the max of each 2 × 2 block) shrinks the map so later layers see bigger areas.</p></div>
+ <div class="scroll"><table class="stack"><thead><tr><th>CNN strengths</th><th>CNN limits</th></tr></thead><tbody>
+  <tr><td>Built-in assumptions (nearby pixels matter; a cat is a cat anywhere in the frame) make them data-efficient</td><td>Each layer sees only a local window; relating far-apart parts of an image takes many layers</td></tr>
+  <tr><td>Fast, small, run on phones and CPUs</td><td>Gains flattened as data grew; transformers kept improving with scale</td></tr>
+ </tbody></table></div>
+ <div class="recap"><h4>Recap</h4><ul><li>Convolution = slide a small learned kernel, multiply and add.</li><li>Stacked layers go from edges to objects; pooling widens the view.</li><li>Efficient and local; global relationships are hard.</li></ul></div>
+</div></section>
+
+<section class="band" id="p2"><div class="wrap">
+ <h2>2 · Vision Transformers: an image is 196 words</h2>
+ <p>ViT (2020) asked: what if we treat an image like a sentence? The notebook's five steps, with real numbers for ViT-Base:</p>
+ <ol>
+  <li><b>Cut into patches.</b> 224 × 224 image, 16 × 16 patches → 14 × 14 = <b>196 patches</b>. Each patch has 16 × 16 × 3 = <b>768</b> numbers.</li>
+  <li><b>Embed each patch.</b> One shared linear layer maps 768 raw pixel numbers → a 768-dim vector (same as a token embedding).</li>
+  <li><b>Add a [CLS] token and positions.</b> A learned "summary" token is prepended (197 tokens), and a learned position vector is added to each, so the model knows patch 0 is top-left.</li>
+  <li><b>Transformer encoder.</b> 12 layers of self-attention, no causal mask: every patch can look at every other patch from layer 1. A wheel can attend to the other wheel across the image immediately.</li>
+  <li><b>Classify.</b> The final [CLS] vector goes to a small head → class probabilities.</li>
+ </ol>
+ <div class="fig"><svg viewBox="0 0 760 170" role="img" aria-label="ViT pipeline: image split into a 4 by 4 grid of patches, flattened into a row of patch tokens plus a CLS token, fed to a transformer encoder, then a classification head">
+  <g font-size="13" text-anchor="middle">
+   <g transform="translate(20,25)">
+    <rect width="120" height="120" fill="var(--pl2)" stroke="var(--ink)"/>
+    <g stroke="var(--ink)"><line x1="30" y1="0" x2="30" y2="120"/><line x1="60" y1="0" x2="60" y2="120"/><line x1="90" y1="0" x2="90" y2="120"/><line x1="0" y1="30" x2="120" y2="30"/><line x1="0" y1="60" x2="120" y2="60"/><line x1="0" y1="90" x2="120" y2="90"/></g>
+    <rect x="0" y="0" width="30" height="30" fill="var(--y)" stroke="var(--yi)"/>
+    <text x="60" y="140">image → patches</text>
+   </g>
+   <g transform="translate(170,70)">
+    <rect x="0" y="0" width="34" height="30" rx="4" fill="var(--ink)"/><text x="17" y="20" font-size="11" style="fill:var(--bg)">CLS</text>
+    <rect x="40" y="0" width="30" height="30" rx="4" fill="var(--y)" stroke="var(--yi)"/><text x="55" y="20" font-size="11" style="fill:var(--yi)">p1</text>
+    <rect x="76" y="0" width="30" height="30" rx="4" fill="var(--pl2)" stroke="var(--line)"/><text x="91" y="20" font-size="11">p2</text>
+    <rect x="112" y="0" width="30" height="30" rx="4" fill="var(--pl2)" stroke="var(--line)"/><text x="127" y="20" font-size="11">p3</text>
+    <text x="165" y="20">…</text>
+    <rect x="188" y="0" width="38" height="30" rx="4" fill="var(--pl2)" stroke="var(--line)"/><text x="207" y="20" font-size="11">p196</text>
+    <text x="113" y="55">+ position embeddings</text>
+   </g>
+   <rect x="430" y="55" width="170" height="60" rx="8" fill="var(--pl2)" stroke="var(--ink)"/><text x="515" y="82">Transformer encoder</text><text x="515" y="100" font-size="12">12 layers, full attention</text>
+   <rect x="640" y="62" width="110" height="46" rx="8" fill="var(--ink)"/><text x="695" y="90" style="fill:var(--bg)">"cat" 0.94</text>
+   <g stroke="var(--mut)" stroke-width="2"><line x1="145" y1="85" x2="166" y2="85"/><line x1="400" y1="85" x2="428" y2="85"/><line x1="600" y1="85" x2="638" y2="85"/></g>
+  </g></svg></div>
+ <div class="worked"><h4>Worked example: why patch size is a cost knob</h4><p>Patch 16 → 196 patches → attention grid 197² ≈ 38,800 scores per head per layer. Patch 8 → 28 × 28 = 784 patches → 785² ≈ 616,000: 16× the attention cost for finer detail. Same trade-off as long prompts in Chapter 2. This is also why image inputs to GPT-style models cost "tokens": the image is literally turned into patch tokens.</p></div>
+ <div class="scroll"><table class="stack"><thead><tr><th></th><th>CNN</th><th>ViT</th></tr></thead><tbody>
+  <tr><td>Sees globally</td><td>Only after many layers</td><td>From layer 1</td></tr>
+  <tr><td>Data needed</td><td>Less (built-in assumptions)</td><td>More (learns them), but scales better</td></tr>
+  <tr><td>Used today in</td><td>Edge devices, real-time detection backbones</td><td>CLIP, vision-language models, most new vision models</td></tr>
+ </tbody></table></div>
+ <div class="recap"><h4>Recap</h4><ul><li>ViT = patches as tokens + positions + CLS + transformer encoder.</li><li>224/16 → 196 patches of 768 numbers each.</li><li>Smaller patches = more detail, quadratically more attention.</li></ul></div>
+</div></section>
+
+<section class="band alt" id="p3"><div class="wrap">
+ <h2>3 · YOLO: finding every object in one look</h2>
+ <p>The notebook's scenario: a self-driving prototype must find traffic lights, stop signs, vehicles, pedestrians and animals in a dash-cam feed, <b>in real time</b>, on commodity hardware, and accurately enough to be safe.</p>
+ <p><b>Two-stage detectors</b> (the R-CNN family) first propose ~2,000 candidate regions, then classify each. Accurate, but three moving parts, multi-phase training and slow inference. <b>Single-stage detectors</b> (YOLO, SSD, RetinaNet) predict all boxes and classes in <b>one forward pass</b>, treating detection as one big regression problem.</p>
+ <h3>How YOLO thinks</h3>
+ <ol>
+  <li>Divide the image into a grid (e.g. 13 × 13).</li>
+  <li>Each cell predicts a few boxes (one per <b>anchor</b>, a preset box shape like "tall and thin" for people, "wide" for cars). Each box = x, y, w, h, an <b>objectness</b> score (is there an object here?) and class probabilities.</li>
+  <li>The cell containing an object's centre is responsible for it.</li>
+  <li>Keep boxes with high confidence; remove duplicates with <b>non-max suppression</b> (NMS).</li>
+ </ol>
+ <div class="worked"><h4>Worked example: how many boxes does YOLOv3 predict?</h4><p>At a 416 × 416 input it predicts at three scales (for small, medium and large objects): grids of 13 × 13, 26 × 26 and 52 × 52, with 3 anchors each. Boxes = 3 × (169 + 676 + 2,704) = 3 × 3,549 = <b>10,647</b>. Each has 4 coordinates + 1 objectness + 80 COCO classes = 85 numbers. Most have objectness near 0 and are discarded; NMS cleans up the rest. YOLOv3 ran at about 29 ms per frame vs RetinaNet's ~98 ms in the notebook's comparison, at slightly lower accuracy.</p></div>
+ <h3>Non-max suppression, step by step</h3>
+ <p>Three "car" boxes with scores 0.92, 0.85, 0.60. Box 2 overlaps box 1 with IoU 0.72; box 3 overlaps box 1 with IoU 0.10. NMS at threshold 0.5: keep the best (0.92); remove any box with IoU &gt; 0.5 against it (box 2 goes); box 3 survives as a separate car. Result: 2 cars.</p>
+ <h3>The YOLO loss has three parts</h3>
+ <ul>
+  <li><b>Box loss</b>: how far the predicted x, y, w, h are from the truth (only for cells responsible for an object).</li>
+  <li><b>Objectness loss</b>: is there an object or not, for every box. Most boxes are background, so this is very imbalanced (Part 4).</li>
+  <li><b>Class loss</b>: which class, for boxes that contain objects.</li>
+ </ul>
+ <div class="prod"><b>Production lens</b>The notebook runs a pretrained YOLOv5 exported to <b>ONNX</b>, an open model format that runs on ONNX Runtime on CPU, GPU or edge devices without PyTorch. It's the "compile once, run anywhere" step, like publishing a self-contained .NET app.</div>
+ <div class="recap"><h4>Recap</h4><ul><li>Single-stage = one pass predicts all boxes; fast enough for video.</li><li>Grid cells × anchors × scales → thousands of boxes; NMS removes duplicates.</li><li>Loss = box + objectness + class. Ship with ONNX.</li></ul></div>
+</div></section>
+
+<section class="band" id="p4"><div class="wrap">
+ <h2>4 · Focal loss: when 99% of the answers are "background"</h2>
+ <p>In 10,647 boxes, maybe 5 contain objects. With normal cross-entropy, the thousands of <i>easy</i> background boxes, each contributing a small loss, add up and drown out the few hard examples. RetinaNet's <b>focal loss</b> (the notebook's post-read) multiplies the loss by (1 − p<sub>t</sub>)<sup>γ</sup>, where p<sub>t</sub> is the probability given to the correct answer:</p>
+ <div class="res">FL(p<sub>t</sub>) = −(1 − p<sub>t</sub>)<sup>γ</sup> · ln(p<sub>t</sub>), usually γ = 2</div>
+ <div class="worked"><h4>Worked example</h4>
+  <div class="scroll"><table><thead><tr><th>Example</th><th>p<sub>t</sub></th><th>Cross-entropy −ln p<sub>t</sub></th><th>Factor (1 − p<sub>t</sub>)²</th><th>Focal loss</th></tr></thead><tbody>
+   <tr><td>Easy background box</td><td>0.9</td><td>0.105</td><td>0.01</td><td>0.00105</td></tr>
+   <tr><td>Hard pedestrian in shadow</td><td>0.1</td><td>2.303</td><td>0.81</td><td>1.865</td></tr>
+  </tbody></table></div>
+  <p>The easy box's loss shrinks 100×; the hard one keeps 81% of its loss. 10,000 easy boxes now contribute about 10.5 instead of 1,054. With 5 hard boxes (5 × 1.865 = 9.3), the hard ones go from about 1% of the total loss to about 47%: training now focuses on what's hard. The same trick helps any very imbalanced problem, like fraud detection.</p></div>
+ <div class="recap"><h4>Recap</h4><ul><li>Detection is massively imbalanced: mostly background.</li><li>Focal loss down-weights easy examples by (1 − p)<sup>γ</sup>.</li><li>Useful anywhere positives are rare.</li></ul></div>
+</div></section>
+
+<section class="band alt" id="p5"><div class="wrap">
+ <h2>5 · CLIP: pictures and words in one space</h2>
+ <p><b>CLIP</b> (OpenAI, 2021) has two encoders: one for images (a ViT), one for text (a transformer). Both output vectors in the <b>same</b> space, so a photo of a dog and the sentence "a photo of a dog" land close together.</p>
+ <h3>How it's trained: contrastive learning</h3>
+ <ol>
+  <li>Take a batch of N (image, caption) pairs from the web (CLIP used 400 million pairs).</li>
+  <li>Embed all N images and N captions; compute the N × N similarity grid.</li>
+  <li>The diagonal (image i with caption i) are the true pairs; the other N² − N cells are wrong pairs.</li>
+  <li>Loss: for each image, softmax over the captions and maximise the correct one; and the same for each caption over images. That's in-batch negatives again (Chapter 5's MNRL), applied in both directions.</li>
+ </ol>
+ <div class="worked"><h4>Worked example: zero-shot classification</h4><p>Want to sort photos into cat, dog, car, with no training? Embed three captions: "a photo of a cat", "a photo of a dog", "a photo of a car". Embed the image. Similarities, say 0.31, 0.24, 0.12. Multiply by CLIP's learned temperature (~100) → 31, 24, 12, softmax → cat ≈ 0.999. New category tomorrow ("a photo of a bicycle")? Add a caption. In the CLIP paper, this zero-shot approach matched a ResNet-50 trained on ImageNet's 1.28 million labelled images, without using any of them.</p></div>
+ <div class="recap"><h4>Recap</h4><ul><li>CLIP = image encoder + text encoder, shared space.</li><li>Trained by matching the right caption among N in a batch, both directions.</li><li>Zero-shot: classify by comparing an image to text labels.</li></ul></div>
+</div></section>
+
+<section class="band" id="p6"><div class="wrap">
+ <h2>6 · Multimodal RAG: retrieving images and pages</h2>
+ <p>Text-only RAG fails when the answer is a diagram, a chart in a PDF, a product photo, or an assembly step in an IKEA manual. The notebook builds two systems:</p>
+ <h3>A · CLIP retrieval + a vision LLM</h3>
+ <ol>
+  <li>Embed every image (and text) in the knowledge base with CLIP into one vector store.</li>
+  <li>Embed the user's question with CLIP's text encoder; retrieve the nearest images.</li>
+  <li>Send the question plus the retrieved images to a vision-capable LLM (GPT-4o in the notebook) to write the answer.</li>
+ </ol>
+ <h3>B · ColPali + a vision-language model, for documents</h3>
+ <p>Classic PDF RAG is fragile: OCR, layout parsing, tables, figures. <b>ColPali</b> skips all of it: it treats each <b>page as an image</b>, and produces one vector <i>per patch</i> of the page (about a thousand), not one per page. To score a page for a query, it uses <b>late interaction (MaxSim)</b>: for each query token, find its best-matching patch on the page, and add those maxima up.</p>
+ <div class="worked"><h4>Worked example: MaxSim</h4><p>Query "tighten the cam lock" → 3 query token vectors. On page 7, the best patch for "tighten" scores 0.9 (the arrow diagram), for "cam" 0.7, for "lock" 0.4. Page score = 0.9 + 0.7 + 0.4 = <b>2.0</b>. Page 3's maxima are 0.5, 0.2, 0.3 = 1.0. Page 7 wins. Each word gets to find its own evidence anywhere on the page, which a single page vector can't do.</p></div>
+ <p>Then the notebook passes the winning page images and the question to <b>Qwen2-VL</b>, an open vision-language model, which reads the page like a person and answers. The pipeline (download IKEA PDFs → page images → ColPali index → retrieve → Qwen2-VL answer) is a template for invoices, slides, insurance forms and technical manuals.</p>
+ <div class="scroll"><table class="stack"><thead><tr><th>Approach</th><th>Index</th><th>Best for</th><th>Cost</th></tr></thead><tbody>
+  <tr><td>OCR text + text RAG</td><td>Extracted text chunks</td><td>Text-heavy, clean documents</td><td>Cheapest</td></tr>
+  <tr><td>CLIP</td><td>One vector per image</td><td>Photos, products, "find similar images"</td><td>Low</td></tr>
+  <tr><td>ColPali</td><td>~1,000 vectors per page</td><td>Visually rich PDFs: tables, diagrams, scans</td><td>Much more storage; strong quality</td></tr>
+ </tbody></table></div>
+ <div class="recap"><h4>Recap</h4><ul><li>Multimodal RAG = retrieve images or page images, answer with a vision LLM.</li><li>CLIP for photos; ColPali (multi-vector, MaxSim) for document pages.</li><li>Storage grows a lot with multi-vector indexes; measure the quality gain.</li></ul></div>
+</div></section>
+
+<section class="band alt" id="p7"><div class="wrap">
+ <h2>7 · Production lens for vision features</h2>
+ <div class="cards">
+  <div><h5>Image tokens cost money</h5><p>A vision LLM turns each image into hundreds to a few thousand tokens depending on resolution. Downscale to what the question needs; use "low detail" modes for simple checks.</p></div>
+  <div><h5>Latency</h5><p>YOLO-class detectors run in milliseconds; a vision LLM takes seconds. Use the detector as a filter, the LLM only on frames that matter.</p></div>
+  <div><h5>Privacy</h5><p>Photos contain faces, ID cards, number plates, screens. Blur or crop before sending to a third-party API; know your retention terms.</p></div>
+  <div><h5>Evaluation</h5><p>Detection: mAP at IoU thresholds. Retrieval: Recall@k on labelled (question, page) pairs. Answers: a judge with the page as reference (Chapter 8).</p></div>
+ </div>
+</div></section>
+
+<section class="band" id="vids"><div class="wrap">
+ <h2>Videos and reading</h2>
+ <ul class="vids">
+  <li><a href="https://www.youtube.com/watch?v=KuXjwB4LzSA">3Blue1Brown · But what is a convolution?</a>: the clearest animation of sliding kernels.</li>
+  <li><a href="https://poloclub.github.io/cnn-explainer/">CNN Explainer (interactive)</a>: click through every layer of a real CNN in the browser.</li>
+  <li><a href="https://www.pinecone.io/learn/series/image-search/vision-transformers/">Pinecone · Vision Transformers</a>, the notebook's ViT reference.</li>
+  <li><a href="https://arxiv.org/abs/1506.02640">YOLO paper</a>, <a href="https://arxiv.org/abs/1804.02767">YOLOv3</a> (famously readable), and <a href="https://arxiv.org/abs/1708.02002">RetinaNet / focal loss</a>.</li>
+  <li><a href="https://openai.com/index/clip/">OpenAI · CLIP</a> and the <a href="https://github.com/google-research-datasets/wit">WIT dataset</a> from the notebook.</li>
+  <li><a href="https://huggingface.co/blog/manu/colpali">Hugging Face · ColPali</a>: efficient document retrieval with vision language models.</li>
+ </ul>
+</div></section>
+
+<section class="band alt" id="quiz"><div class="wrap quiz">
+ <h2>Quick check</h2>
+ <details><summary>1. A 384 × 384 image with 16 × 16 patches: how many patch tokens, and numbers per patch?</summary><div>24 × 24 = <b>576</b> patches; 16 × 16 × 3 = 768 numbers each.</div></details>
+ <details><summary>2. Boxes (0,0,4,4) and (1,0,5,4). IoU?</summary><div>Intersection (1,0)-(4,4) = 3 × 4 = 12. Union 16 + 16 − 12 = 20. IoU = <b>0.6</b>.</div></details>
+ <details><summary>3. Focal loss γ = 2 at p<sub>t</sub> = 0.5. Compare with cross-entropy.</summary><div>CE = ln 2 = 0.693. Factor 0.5² = 0.25. FL = <b>0.173</b>, a quarter.</div></details>
+ <details><summary>4. A YOLO model at 608 × 608 with the same three-scale design (strides 32, 16, 8, 3 anchors). How many boxes?</summary><div>Grids 19, 38, 76: 361 + 1,444 + 5,776 = 7,581 × 3 = <b>22,743</b>.</div></details>
+ <details><summary>5. Why can't you search a CLIP image index with OpenAI text embeddings?</summary><div>Different models, different spaces (Chapter 5). Use CLIP's own text encoder for the query.</div></details>
+</div></section>
+
+<section class="band" id="lab"><div class="wrap">
+ <h2>Lab: vision building blocks in NumPy</h2>
+ {{EX:g1}}
+ {{EX:g2}}
+ {{EX:g3}}
+ {{EX:g4}}
+ {{EX:g5}}
+ <h3>Homework</h3>
+ <ol>
+  <li>Run the notebook's YOLOv5 ONNX cell on three of your own photos. Count detections at confidence 0.25 vs 0.5.</li>
+  <li>With <code>open_clip</code> or Hugging Face CLIP, zero-shot classify 10 photos into 4 labels you choose. Try "a photo of a X" vs just "X".</li>
+  <li>Send one invoice image to a vision LLM with your key and ask for JSON (vendor, date, total). Compare with OCR text + text LLM.</li>
+ </ol>
+ <div class="foot">git commit -m "genai ch07: conv2d + pooling, ViT patchify, IoU + NMS, focal loss, CLIP loss + MaxSim"</div>
+ {{FOOTNAV}}
+</div></section>

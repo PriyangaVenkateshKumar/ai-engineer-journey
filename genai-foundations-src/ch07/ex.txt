@@ -1,0 +1,245 @@
+### EX g1 | core | Convolution and max pooling by hand | 35
+### PROMPT
+<p>Write <code>conv2d(img, kernel, stride=1)</code> for a 2-D image with no padding ("valid"): output size = (H − kH) // stride + 1 by (W − kW) // stride + 1; each output cell = sum of the window × kernel (this is technically cross-correlation, which is what deep-learning libraries call convolution). Then <code>max_pool(x, size=2)</code>: non-overlapping size × size blocks, take the max, drop any leftover rows/columns.</p>
+<p>Part 1's worked example: the 4 × 4 image with the vertical-edge kernel → [[0, 2], [−1, −1]].</p>
+### STARTER
+import numpy as np
+
+def conv2d(img, kernel, stride=1):
+    raise NotImplementedError
+
+def max_pool(x, size=2):
+    raise NotImplementedError
+### SOLUTION
+import numpy as np
+
+def conv2d(img, kernel, stride=1):
+    img, k = np.asarray(img, float), np.asarray(kernel, float)
+    H, W = img.shape; kh, kw = k.shape
+    oh, ow = (H - kh) // stride + 1, (W - kw) // stride + 1
+    out = np.zeros((oh, ow))
+    for i in range(oh):
+        for j in range(ow):
+            out[i, j] = (img[i*stride:i*stride+kh, j*stride:j*stride+kw] * k).sum()
+    return out
+
+def max_pool(x, size=2):
+    x = np.asarray(x, float)
+    h, w = x.shape[0] // size, x.shape[1] // size
+    return x[:h*size, :w*size].reshape(h, size, w, size).max(axis=(1, 3))
+### TESTS
+img = np.array([[1, 2, 0, 1], [0, 1, 3, 1], [2, 1, 0, 0], [1, 0, 1, 2]])
+k = np.array([[1, 0, -1]] * 3)
+assert np.array_equal(conv2d(img, k), [[0, 2], [-1, -1]]), conv2d(img, k)
+big = np.arange(36).reshape(6, 6)
+assert conv2d(big, np.ones((3, 3)), stride=3).shape == (2, 2)
+assert conv2d(big, np.ones((2, 2)), stride=2)[0, 0] == 0 + 1 + 6 + 7
+assert np.array_equal(max_pool(big), [[7, 9, 11], [19, 21, 23], [31, 33, 35]])
+assert max_pool(np.arange(25).reshape(5, 5)).shape == (2, 2)
+print("✅ g1 passed")
+
+### EX g2 | core | ViT patchify and token counts | 30
+### PROMPT
+<p>Write <code>patchify(img, p)</code>: img is (H, W, C); return an array of shape (N, p·p·C) where N = (H/p)·(W/p), patches ordered row by row (left to right, then down), each patch flattened in (row, col, channel) order. Raise <code>ValueError</code> if H or W isn't divisible by p.</p>
+<p>Then <code>vit_tokens(h, w, p, cls=True)</code> = number of tokens the transformer sees, and <code>attention_cells(h, w, p)</code> = tokens² (with CLS). Part 2: 224, 224, 16 → 197 tokens and 38,809 cells.</p>
+### STARTER
+import numpy as np
+
+def patchify(img, p):
+    raise NotImplementedError
+
+def vit_tokens(h, w, p, cls=True):
+    raise NotImplementedError
+
+def attention_cells(h, w, p):
+    raise NotImplementedError
+### SOLUTION
+import numpy as np
+
+def patchify(img, p):
+    img = np.asarray(img)
+    H, W, C = img.shape
+    if H % p or W % p:
+        raise ValueError("image size must be divisible by patch size")
+    x = img.reshape(H // p, p, W // p, p, C).transpose(0, 2, 1, 3, 4)
+    return x.reshape(-1, p * p * C)
+
+def vit_tokens(h, w, p, cls=True):
+    if h % p or w % p:
+        raise ValueError("not divisible")
+    return (h // p) * (w // p) + (1 if cls else 0)
+
+def attention_cells(h, w, p):
+    return vit_tokens(h, w, p) ** 2
+### TESTS
+img = np.arange(4 * 6 * 3).reshape(4, 6, 3)
+P = patchify(img, 2)
+assert P.shape == (6, 12)
+assert np.array_equal(P[0], img[0:2, 0:2].reshape(-1))
+assert np.array_equal(P[1], img[0:2, 2:4].reshape(-1)), "row-by-row order"
+assert np.array_equal(P[3], img[2:4, 0:2].reshape(-1))
+assert patchify(np.zeros((224, 224, 3)), 16).shape == (196, 768)
+assert vit_tokens(224, 224, 16) == 197 and attention_cells(224, 224, 16) == 38809
+assert vit_tokens(384, 384, 16, cls=False) == 576
+try:
+    patchify(np.zeros((10, 10, 3)), 4); raise AssertionError("should raise")
+except ValueError:
+    pass
+print("✅ g2 passed")
+
+### EX g3 | stretch | IoU and non-max suppression | 45
+### PROMPT
+<p><code>iou(a, b)</code> for boxes (x1, y1, x2, y2) with x2 &gt; x1, y2 &gt; y1. Then <code>nms(boxes, scores, classes, thr=0.5)</code>: process each class separately; within a class, sort by score (descending, ties by index), keep the best, drop every remaining box of that class with IoU &gt; thr against a kept box, repeat. Return kept indices sorted by score descending (ties by index). Boxes of different classes never suppress each other (a person standing in front of a car).</p>
+### STARTER
+def iou(a, b):
+    raise NotImplementedError
+
+def nms(boxes, scores, classes, thr=0.5):
+    raise NotImplementedError
+### SOLUTION
+def iou(a, b):
+    ix = max(0.0, min(a[2], b[2]) - max(a[0], b[0]))
+    iy = max(0.0, min(a[3], b[3]) - max(a[1], b[1]))
+    inter = ix * iy
+    union = (a[2] - a[0]) * (a[3] - a[1]) + (b[2] - b[0]) * (b[3] - b[1]) - inter
+    return inter / union if union > 0 else 0.0
+
+def nms(boxes, scores, classes, thr=0.5):
+    keep = []
+    for c in set(classes):
+        idx = sorted((i for i in range(len(boxes)) if classes[i] == c), key=lambda i: (-scores[i], i))
+        while idx:
+            best = idx.pop(0)
+            keep.append(best)
+            idx = [i for i in idx if iou(boxes[best], boxes[i]) <= thr]
+    return sorted(keep, key=lambda i: (-scores[i], i))
+### TESTS
+assert abs(iou((0, 0, 4, 4), (2, 2, 6, 6)) - 4 / 28) < 1e-12
+assert iou((0, 0, 4, 4), (1, 0, 5, 4)) == 0.6
+assert iou((0, 0, 1, 1), (2, 2, 3, 3)) == 0.0
+boxes = [(0, 0, 10, 10), (1, 1, 10, 10), (20, 20, 30, 30), (0, 0, 10, 10)]
+scores = [0.92, 0.85, 0.60, 0.70]
+classes = ["car", "car", "car", "person"]
+assert nms(boxes, scores, classes) == [0, 3, 2], nms(boxes, scores, classes)
+assert nms(boxes, scores, classes, thr=0.9) == [0, 1, 3, 2]
+assert nms([], [], []) == []
+print("✅ g3 passed")
+
+### EX g4 | stretch | Focal loss vs cross-entropy | 30
+### PROMPT
+<p>Write <code>bce(p, y)</code> = mean binary cross-entropy for predicted probabilities p and labels y in {0, 1} (clip p to [1e−7, 1 − 1e−7]), and <code>focal(p, y, gamma=2.0, alpha=None)</code>: with p<sub>t</sub> = p if y = 1 else 1 − p, loss = −(1 − p<sub>t</sub>)<sup>γ</sup> ln p<sub>t</sub>; if alpha is given, multiply positives by alpha and negatives by 1 − alpha. Return the mean.</p>
+<p>Then <code>easy_share(p, y, gamma)</code>: the fraction of the <b>total</b> (summed) loss coming from easy examples (p<sub>t</sub> &gt; 0.8), for γ = gamma (γ = 0 is plain cross-entropy). The test reproduces Part 4: 10,000 easy background boxes and 5 hard objects.</p>
+### STARTER
+import numpy as np
+
+def bce(p, y):
+    raise NotImplementedError
+
+def focal(p, y, gamma=2.0, alpha=None):
+    raise NotImplementedError
+
+def easy_share(p, y, gamma):
+    raise NotImplementedError
+### SOLUTION
+import numpy as np
+
+def _pt(p, y):
+    p = np.clip(np.asarray(p, float), 1e-7, 1 - 1e-7); y = np.asarray(y)
+    return np.where(y == 1, p, 1 - p)
+
+def _fl(p, y, gamma, alpha=None):
+    pt = _pt(p, y)
+    loss = -((1 - pt) ** gamma) * np.log(pt)
+    if alpha is not None:
+        loss = loss * np.where(np.asarray(y) == 1, alpha, 1 - alpha)
+    return loss
+
+def bce(p, y):
+    return float(_fl(p, y, 0.0).mean())
+
+def focal(p, y, gamma=2.0, alpha=None):
+    return float(_fl(p, y, gamma, alpha).mean())
+
+def easy_share(p, y, gamma):
+    l = _fl(p, y, gamma)
+    easy = _pt(p, y) > 0.8
+    return float(l[easy].sum() / l.sum())
+### TESTS
+assert abs(bce([0.9], [1]) - 0.10536) < 1e-4
+assert abs(focal([0.9], [1]) - 0.0010536) < 1e-6
+assert abs(focal([0.1], [1]) - 1.8651) < 1e-3
+assert abs(focal([0.9], [0]) - focal([0.1], [1])) < 1e-12, "y=0 uses 1-p"
+assert abs(focal([0.5], [1], alpha=0.25) - 0.25 * 0.25 * np.log(2)) < 1e-12
+p = np.r_[np.full(10000, 0.1), np.full(5, 0.1)]   # 10,000 background boxes (y=0, p=0.1 -> easy) + 5 hard objects (y=1, p=0.1)
+y = np.r_[np.zeros(10000), np.ones(5)]
+ce_share, fl_share = easy_share(p, y, 0), easy_share(p, y, 2)
+assert ce_share > 0.98 and fl_share < 0.55, (ce_share, fl_share)  # 5 hard boxes go from ~1% to ~47% of the loss
+print(f"share of loss from easy boxes: cross-entropy {ce_share:.1%}, focal {fl_share:.1%}")
+print("✅ g4 passed")
+
+### EX g5 | boss | CLIP's loss, zero-shot labels and ColPali MaxSim | 50
+### PROMPT
+<p>Three functions from Parts 5 and 6:</p>
+<ul>
+<li><code>clip_loss(img, txt, temp=0.07)</code>: normalize rows; logits = imĝ·txt̂ᵀ ÷ temp (N × N); return the mean of the image→text cross-entropy (rows, correct = diagonal) and the text→image cross-entropy (columns), i.e. (L_rows + L_cols) ÷ 2. Stable log-sum-exp please.</li>
+<li><code>zero_shot(img_vec, label_vecs, labels, scale=100.0)</code>: cosine of the image with each label vector × scale, softmax, return <code>(best_label, probs_dict)</code>.</li>
+<li><code>maxsim(q_tokens, page_patches)</code>: ColPali late interaction: q (n_q, d), page (n_p, d), both normalized inside; score = Σ over query tokens of max over patches of the dot product. And <code>rank_pages(q, pages)</code> → page indices best first.</li>
+</ul>
+### STARTER
+import numpy as np
+
+def clip_loss(img, txt, temp=0.07):
+    raise NotImplementedError
+
+def zero_shot(img_vec, label_vecs, labels, scale=100.0):
+    raise NotImplementedError
+
+def maxsim(q_tokens, page_patches):
+    raise NotImplementedError
+
+def rank_pages(q, pages):
+    raise NotImplementedError
+### SOLUTION
+import numpy as np
+
+def _n(x):
+    x = np.atleast_2d(np.asarray(x, float))
+    return x / np.linalg.norm(x, axis=1, keepdims=True)
+
+def _ce_rows(L):
+    m = L.max(axis=1, keepdims=True)
+    lse = m[:, 0] + np.log(np.exp(L - m).sum(axis=1))
+    return float((lse - np.diag(L)).mean())
+
+def clip_loss(img, txt, temp=0.07):
+    L = _n(img) @ _n(txt).T / temp
+    return (_ce_rows(L) + _ce_rows(L.T)) / 2
+
+def zero_shot(img_vec, label_vecs, labels, scale=100.0):
+    s = (_n(label_vecs) @ _n(img_vec)[0]) * scale
+    e = np.exp(s - s.max()); p = e / e.sum()
+    return labels[int(np.argmax(p))], {l: float(v) for l, v in zip(labels, p)}
+
+def maxsim(q_tokens, page_patches):
+    return float((_n(q_tokens) @ _n(page_patches).T).max(axis=1).sum())
+
+def rank_pages(q, pages):
+    sc = [maxsim(q, p) for p in pages]
+    return sorted(range(len(pages)), key=lambda i: (-sc[i], i))
+### TESTS
+rng = np.random.default_rng(7)
+I = rng.normal(size=(6, 32))
+assert clip_loss(I, I + 0.01 * rng.normal(size=I.shape)) < 0.01
+assert clip_loss(I, rng.normal(size=(6, 32))) > 1.0
+assert abs(clip_loss(I, I) - clip_loss(I, I, temp=0.07)) < 1e-12
+labels = ["cat", "dog", "car"]
+lv = np.eye(3)
+best, probs = zero_shot([0.31, 0.24, 0.12], lv, labels)
+assert best == "cat" and probs["cat"] > 0.99 and abs(sum(probs.values()) - 1) < 1e-9
+e = np.eye(4)
+q = e[:3]
+page7 = np.vstack([0.9 * e[0] + np.sqrt(1 - 0.81) * e[3], 0.7 * e[1] + np.sqrt(1 - 0.49) * e[3], 0.4 * e[2] + np.sqrt(1 - 0.16) * e[3]])
+page3 = np.vstack([0.5 * e[0] + np.sqrt(0.75) * e[3], 0.3 * e[2] + np.sqrt(0.91) * e[3]])
+assert abs(maxsim(q, page7) - 2.0) < 1e-9, maxsim(q, page7)
+assert rank_pages(q, [page3, page7]) == [1, 0]
+print("✅ g5 passed")

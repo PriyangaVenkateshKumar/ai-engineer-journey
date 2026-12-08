@@ -1,0 +1,247 @@
+### EX b1 | core | Scaled dot-product attention with a causal mask | 35
+### PROMPT
+<p>Write <code>softmax(x, axis=-1)</code> that is numerically stable (subtract the row max first, so <code>softmax([1000, 1001])</code> doesn't overflow) and <code>attention(Q, K, V, causal=False)</code> returning <code>(output, weights)</code> using softmax(Q·Kᵀ/√d<sub>k</sub>)·V. With <code>causal=True</code>, set scores where key index &gt; query index to <code>-np.inf</code> before softmax.</p>
+<p>Check against Part 4's worked example: X = [[1,0],[0,1],[1,1]] (cat, sat, it) used as Q, K and V. The weights for "it" are 0.248, 0.248, 0.503 and its output is [0.752, 0.752].</p>
+### STARTER
+import numpy as np
+
+def softmax(x, axis=-1):
+    raise NotImplementedError
+
+def attention(Q, K, V, causal=False):
+    raise NotImplementedError
+### SOLUTION
+import numpy as np
+
+def softmax(x, axis=-1):
+    x = np.asarray(x, dtype=float)
+    m = np.max(x, axis=axis, keepdims=True)
+    e = np.exp(x - m)
+    return e / e.sum(axis=axis, keepdims=True)
+
+def attention(Q, K, V, causal=False):
+    Q, K, V = (np.asarray(a, dtype=float) for a in (Q, K, V))
+    d = Q.shape[-1]
+    scores = Q @ K.T / np.sqrt(d)
+    if causal:
+        n, m = scores.shape
+        scores = np.where(np.triu(np.ones((n, m)), k=1) == 1, -np.inf, scores)
+    w = softmax(scores, axis=-1)
+    return w @ V, w
+### TESTS
+X = np.array([[1, 0], [0, 1], [1, 1]], dtype=float)
+out, w = attention(X, X, X)
+assert np.allclose(w[2], [0.2483, 0.2483, 0.5035], atol=1e-3), w[2]
+assert np.allclose(out[2], [0.7518, 0.7518], atol=1e-3), out[2]
+assert np.allclose(w.sum(axis=1), 1)
+assert np.allclose(softmax(np.array([1000.0, 1001.0])), [0.26894142, 0.73105858])
+out_c, w_c = attention(X, X, X, causal=True)
+assert np.allclose(w_c[0], [1, 0, 0]) and np.allclose(np.triu(w_c, 1), 0)
+assert np.allclose(out_c[2], out[2])  # last token sees everything either way
+rng = np.random.default_rng(0)
+Q, K, V = rng.normal(size=(5, 8)), rng.normal(size=(5, 8)), rng.normal(size=(5, 3))
+o, ww = attention(Q, K, V, causal=True)
+assert o.shape == (5, 3) and np.allclose(o[0], V[0])
+print(np.round(w, 3))
+print("✅ b1 passed")
+
+### EX b2 | core | Byte pair encoding from scratch | 45
+### PROMPT
+<p>Write <code>learn_bpe(word_counts, num_merges)</code>: split each word into characters plus an end marker <code>"_"</code>; repeat <code>num_merges</code> times: count adjacent pairs weighted by word count, pick the most frequent pair (ties: the alphabetically smallest pair, comparing as tuples), merge it everywhere. Return the list of merges as tuples, e.g. <code>[("e", "s"), ("es", "t"), ("est", "_")]</code>. Stop early if no pairs remain.</p>
+<p>Then <code>encode(word, merges)</code>: split into characters + <code>"_"</code> and apply the merges <b>in the order they were learned</b>. Return the token list.</p>
+<p>The test uses Part 2's worked example: <code>{"low": 5, "lower": 2, "newest": 6, "widest": 3}</code>.</p>
+### STARTER
+from collections import Counter
+
+def learn_bpe(word_counts, num_merges):
+    raise NotImplementedError
+
+def encode(word, merges):
+    raise NotImplementedError
+### SOLUTION
+from collections import Counter
+
+def _merge(symbols, pair):
+    out, i = [], 0
+    while i < len(symbols):
+        if i < len(symbols) - 1 and (symbols[i], symbols[i + 1]) == pair:
+            out.append(symbols[i] + symbols[i + 1]); i += 2
+        else:
+            out.append(symbols[i]); i += 1
+    return out
+
+def learn_bpe(word_counts, num_merges):
+    words = {w: list(w) + ["_"] for w in word_counts}
+    merges = []
+    for _ in range(num_merges):
+        pairs = Counter()
+        for w, syms in words.items():
+            for a, b in zip(syms, syms[1:]):
+                pairs[(a, b)] += word_counts[w]
+        if not pairs:
+            break
+        best = min(pairs, key=lambda p: (-pairs[p], p))
+        merges.append(best)
+        words = {w: _merge(s, best) for w, s in words.items()}
+    return merges
+
+def encode(word, merges):
+    syms = list(word) + ["_"]
+    for m in merges:
+        syms = _merge(syms, m)
+    return syms
+### TESTS
+wc = {"low": 5, "lower": 2, "newest": 6, "widest": 3}
+m = learn_bpe(wc, 3)
+assert m == [("e", "s"), ("es", "t"), ("est", "_")], m
+assert encode("newest", m) == ["n", "e", "w", "est_"], encode("newest", m)
+m10 = learn_bpe(wc, 10)
+assert encode("lowest", m10)[-1] == "est_" and "".join(encode("lowest", m10)) == "lowest_"
+assert len(encode("newest", m10)) < len(encode("newest", m))
+assert learn_bpe({"a": 1}, 5) == [("a", "_")]
+print("merges:", m10)
+print("lowest ->", encode("lowest", m10))
+print("✅ b2 passed")
+
+### EX b3 | stretch | Multi-head attention: split, attend, merge | 45
+### PROMPT
+<p>Write <code>multi_head(X, Wq, Wk, Wv, Wo, n_heads, causal=True)</code>. X is (n, d_model); each W is (d_model, d_model). Steps: Q = X·Wq (same for K, V); split the last dimension into <code>n_heads</code> heads of size d_model/n_heads (raise <code>ValueError</code> if it doesn't divide); run your attention per head; concatenate the head outputs back to (n, d_model); multiply by Wo. Return the (n, d_model) result.</p>
+<p>Tip: <code>Q.reshape(n, h, dh).transpose(1, 0, 2)</code> gives (h, n, dh). The test checks your answer against a slow loop that slices columns <code>[i*dh:(i+1)*dh]</code> per head, which is exactly what reshape does. A helper <code>attention</code> is provided.</p>
+### STARTER
+import numpy as np
+
+def attention(Q, K, V, causal=False):
+    s = Q @ K.T / np.sqrt(Q.shape[-1])
+    if causal:
+        s = np.where(np.triu(np.ones(s.shape), 1) == 1, -np.inf, s)
+    s = np.exp(s - s.max(-1, keepdims=True)); w = s / s.sum(-1, keepdims=True)
+    return w @ V
+
+def multi_head(X, Wq, Wk, Wv, Wo, n_heads, causal=True):
+    raise NotImplementedError
+### SOLUTION
+import numpy as np
+
+def attention(Q, K, V, causal=False):
+    s = Q @ K.T / np.sqrt(Q.shape[-1])
+    if causal:
+        s = np.where(np.triu(np.ones(s.shape), 1) == 1, -np.inf, s)
+    s = np.exp(s - s.max(-1, keepdims=True)); w = s / s.sum(-1, keepdims=True)
+    return w @ V
+
+def multi_head(X, Wq, Wk, Wv, Wo, n_heads, causal=True):
+    n, d = X.shape
+    if d % n_heads:
+        raise ValueError(f"d_model {d} not divisible by {n_heads} heads")
+    dh = d // n_heads
+    split = lambda M: M.reshape(n, n_heads, dh).transpose(1, 0, 2)
+    Q, K, V = split(X @ Wq), split(X @ Wk), split(X @ Wv)
+    heads = [attention(Q[h], K[h], V[h], causal) for h in range(n_heads)]
+    return np.concatenate(heads, axis=-1) @ Wo
+### TESTS
+rng = np.random.default_rng(1)
+n, d, h = 6, 12, 3
+X = rng.normal(size=(n, d)); Wq, Wk, Wv, Wo = (rng.normal(size=(d, d)) * 0.3 for _ in range(4))
+got = multi_head(X, Wq, Wk, Wv, Wo, h)
+dh = d // h
+Q, K, V = X @ Wq, X @ Wk, X @ Wv
+slow = np.concatenate([attention(Q[:, i*dh:(i+1)*dh], K[:, i*dh:(i+1)*dh], V[:, i*dh:(i+1)*dh], True) for i in range(h)], axis=1) @ Wo
+assert got.shape == (n, d) and np.allclose(got, slow), "mismatch with per-head loop"
+one = multi_head(X, Wq, Wk, Wv, Wo, 1)
+assert not np.allclose(one, got), "1 head and 3 heads should differ"
+try:
+    multi_head(X, Wq, Wk, Wv, Wo, 5); raise AssertionError("should raise")
+except ValueError:
+    pass
+print("✅ b3 passed")
+
+### EX b4 | stretch | Positions: sinusoidal table and a RoPE proof | 40
+### PROMPT
+<p>Part A: <code>sinusoidal(n_pos, d)</code> returns the original transformer's (n_pos, d) table: for column pairs i = 0, 1, …, d/2 − 1, <code>PE[p, 2i] = sin(p / 10000**(2i/d))</code> and <code>PE[p, 2i+1] = cos(p / 10000**(2i/d))</code>.</p>
+<p>Part B: <code>rope(x, pos, base=10000)</code> rotates a vector x (even length d) at position pos: for each pair (x[2i], x[2i+1]) use angle θ = pos / base**(2i/d) and return (x₀cosθ − x₁sinθ, x₀sinθ + x₁cosθ) for each pair. The test proves Part 3's claim: <code>rope(q, m) · rope(k, n)</code> depends only on m − n.</p>
+### STARTER
+import numpy as np
+
+def sinusoidal(n_pos, d):
+    raise NotImplementedError
+
+def rope(x, pos, base=10000):
+    raise NotImplementedError
+### SOLUTION
+import numpy as np
+
+def sinusoidal(n_pos, d):
+    pe = np.zeros((n_pos, d))
+    p = np.arange(n_pos)[:, None]
+    i = np.arange(d // 2)[None, :]
+    ang = p / 10000 ** (2 * i / d)
+    pe[:, 0::2] = np.sin(ang)
+    pe[:, 1::2] = np.cos(ang)
+    return pe
+
+def rope(x, pos, base=10000):
+    x = np.asarray(x, dtype=float)
+    d = x.shape[-1]
+    i = np.arange(d // 2)
+    th = pos / base ** (2 * i / d)
+    a, b = x[0::2], x[1::2]
+    out = np.empty_like(x)
+    out[0::2] = a * np.cos(th) - b * np.sin(th)
+    out[1::2] = a * np.sin(th) + b * np.cos(th)
+    return out
+### TESTS
+pe = sinusoidal(50, 8)
+assert pe.shape == (50, 8) and np.allclose(pe[0], [0, 1] * 4)
+assert np.isclose(pe[3, 0], np.sin(3)) and np.isclose(pe[3, 3], np.cos(3 / 10000 ** (2 / 8)))
+rng = np.random.default_rng(2)
+q, k = rng.normal(size=16), rng.normal(size=16)
+s1 = rope(q, 7) @ rope(k, 5)
+s2 = rope(q, 107) @ rope(k, 105)
+s3 = rope(q, 9) @ rope(k, 5)
+assert np.isclose(s1, s2), (s1, s2)
+assert not np.isclose(s1, s3)
+assert np.isclose(np.linalg.norm(rope(q, 33)), np.linalg.norm(q)), "rotation must keep length"
+r = rope([1.0, 0.0], 3, base=1)  # 2-d, angle = 3 radians
+assert np.allclose(r, [np.cos(3), np.sin(3)])
+print("score gap 2 at pos 7:", round(float(s1), 4), " at pos 107:", round(float(s2), 4))
+print("✅ b4 passed")
+
+### EX b5 | boss | Count parameters and KV cache like a capacity planner | 40
+### PROMPT
+<p>Write <code>gpt_params(vocab, n_ctx, d, n_layers, ffn_mult=4)</code> for a GPT-2-style model exactly as in Part 6's table: token + position embeddings; per layer QKV (d×3d + 3d), output (d×d + d), FFN up (d×ffn_mult·d + ffn_mult·d), FFN down (ffn_mult·d×d + d), 2 layer norms (2×2d); final layer norm (2d); output layer tied (no extra).</p>
+<p>Then <code>kv_cache_bytes(n_tokens, n_layers, n_kv_heads, head_dim, bytes_per=2, batch=1)</code> = 2 × layers × kv_heads × head_dim × bytes × tokens × batch.</p>
+<p>And <code>max_users(gpu_gb, weights_gb, tokens_per_user, **kv)</code>: how many full-length users fit in the memory left after weights (use 1 GB = 1e9 bytes, round down, never negative).</p>
+### STARTER
+def gpt_params(vocab, n_ctx, d, n_layers, ffn_mult=4):
+    raise NotImplementedError
+
+def kv_cache_bytes(n_tokens, n_layers, n_kv_heads, head_dim, bytes_per=2, batch=1):
+    raise NotImplementedError
+
+def max_users(gpu_gb, weights_gb, tokens_per_user, **kv):
+    raise NotImplementedError
+### SOLUTION
+def gpt_params(vocab, n_ctx, d, n_layers, ffn_mult=4):
+    f = ffn_mult * d
+    emb = vocab * d + n_ctx * d
+    per = (d * 3 * d + 3 * d) + (d * d + d) + (d * f + f) + (f * d + d) + 2 * 2 * d
+    return emb + n_layers * per + 2 * d
+
+def kv_cache_bytes(n_tokens, n_layers, n_kv_heads, head_dim, bytes_per=2, batch=1):
+    return 2 * n_layers * n_kv_heads * head_dim * bytes_per * n_tokens * batch
+
+def max_users(gpu_gb, weights_gb, tokens_per_user, **kv):
+    free = (gpu_gb - weights_gb) * 1e9
+    per = kv_cache_bytes(tokens_per_user, **kv)
+    return max(0, int(free // per))
+### TESTS
+assert gpt_params(50257, 1024, 768, 12) == 124_439_808, gpt_params(50257, 1024, 768, 12)
+assert gpt_params(50257, 1024, 1600, 48) == 1_557_611_200  # GPT-2 XL, "1.5B"
+llama = dict(n_layers=32, n_kv_heads=8, head_dim=128)
+assert kv_cache_bytes(1, **llama) == 131072
+assert kv_cache_bytes(8192, **llama) == 1 << 30
+assert kv_cache_bytes(1, n_layers=32, n_kv_heads=32, head_dim=128) == 4 * 131072
+assert max_users(80, 16, 8192, **llama) == 59, max_users(80, 16, 8192, **llama)
+assert max_users(16, 16, 100, **llama) == 0
+print("GPT-2 small:", f"{gpt_params(50257, 1024, 768, 12):,}")
+print("✅ b5 passed")

@@ -1,0 +1,236 @@
+### EX a1 | core | Cost meter: price one call and a month of traffic | 25
+### PROMPT
+<p>Write <code>call_cost(usage, price)</code> where <code>usage</code> is a dict like the API's <code>{"prompt_tokens": 1750, "completion_tokens": 160, "cached_tokens": 0}</code> (<code>cached_tokens</code> may be missing; it is the part of prompt_tokens served from cache) and <code>price</code> is <code>{"in": 0.15, "out": 0.60, "cached_in": 0.0375}</code> in dollars per million tokens. Uncached input pays <code>in</code>, cached input pays <code>cached_in</code>, output pays <code>out</code>. Return dollars as a float.</p>
+<p>Then <code>monthly_cost(calls_per_day, usage, price, days=30)</code>, rounded to 2 decimals. Raise <code>ValueError</code> if any token count is negative or cached_tokens exceeds prompt_tokens (a real bug when someone logs the wrong field).</p>
+<p>Check with the worked example from Part 4: 1,750 in, 160 out, small prices, 5,000 calls a day → about $53.78 a month (exactly $53.775; floats may round it to 53.77, and that's fine).</p>
+### STARTER
+def call_cost(usage, price):
+    raise NotImplementedError
+
+def monthly_cost(calls_per_day, usage, price, days=30):
+    raise NotImplementedError
+### SOLUTION
+def call_cost(usage, price):
+    p = usage.get("prompt_tokens", 0)
+    c = usage.get("completion_tokens", 0)
+    k = usage.get("cached_tokens", 0)
+    if min(p, c, k) < 0 or k > p:
+        raise ValueError(f"bad usage: {usage}")
+    return ((p - k) * price["in"] + k * price.get("cached_in", price["in"]) + c * price["out"]) / 1_000_000
+
+def monthly_cost(calls_per_day, usage, price, days=30):
+    return round(call_cost(usage, price) * calls_per_day * days, 2)
+### TESTS
+small = {"in": 0.15, "out": 0.60, "cached_in": 0.0375}
+u = {"prompt_tokens": 1750, "completion_tokens": 160}
+assert abs(call_cost(u, small) - 0.0003585) < 1e-12, call_cost(u, small)
+assert abs(monthly_cost(5000, u, small) - 53.78) <= 0.011, monthly_cost(5000, u, small)  # 53.775 rounds to 53.77 or 53.78 depending on float error
+large = {"in": 15, "out": 60}
+assert monthly_cost(5000, u, large) == 5377.5
+cached = {"prompt_tokens": 1750, "completion_tokens": 160, "cached_tokens": 1000}
+assert abs(call_cost(cached, small) - (750 * 0.15 + 1000 * 0.0375 + 160 * 0.6) / 1e6) < 1e-12
+for bad in [{"prompt_tokens": -1, "completion_tokens": 5}, {"prompt_tokens": 10, "completion_tokens": 5, "cached_tokens": 11}]:
+    try:
+        call_cost(bad, small); raise AssertionError("should raise ValueError")
+    except ValueError:
+        pass
+print("small:", monthly_cost(5000, u, small), " large:", monthly_cost(5000, u, large))
+print("✅ a1 passed")
+
+### EX a2 | core | Trim chat history to fit a token budget | 35
+### PROMPT
+<p>Calls are stateless, so you resend history, and it grows every turn. Write <code>build_messages(system, history, user, budget, count=lambda s: len(s.split()))</code>:</p>
+<ul>
+<li><code>history</code> is a list of <code>{"role": "user"|"assistant", "content": str}</code>, oldest first.</li>
+<li>The result is <code>[system message] + kept history + [new user message]</code>.</li>
+<li>Keep the <b>most recent</b> history that fits: total of <code>count(content)</code> over all returned messages must be ≤ <code>budget</code>.</li>
+<li>Drop history in <b>whole turns</b> (a user message and the assistant reply after it), oldest first, so the model never sees an answer without its question.</li>
+<li>If system + new user alone exceed the budget, raise <code>ValueError</code>.</li>
+<li>Reject any history role other than user/assistant with <code>ValueError</code>.</li>
+</ul>
+<p>The default <code>count</code> uses words as a stand-in for tokens so the tests are readable; in real code you pass a tokenizer.</p>
+### STARTER
+def build_messages(system, history, user, budget, count=lambda s: len(s.split())):
+    raise NotImplementedError
+### SOLUTION
+def build_messages(system, history, user, budget, count=lambda s: len(s.split())):
+    for m in history:
+        if m["role"] not in ("user", "assistant"):
+            raise ValueError(f"bad role {m['role']!r}")
+    head = {"role": "system", "content": system}
+    tail = {"role": "user", "content": user}
+    used = count(system) + count(user)
+    if used > budget:
+        raise ValueError("system + user message alone exceed the budget")
+    turns, cur = [], []
+    for m in history:
+        if m["role"] == "user" and cur:
+            turns.append(cur); cur = []
+        cur.append(m)
+    if cur:
+        turns.append(cur)
+    kept = []
+    for turn in reversed(turns):
+        cost = sum(count(m["content"]) for m in turn)
+        if used + cost > budget:
+            break
+        kept = turn + kept
+        used += cost
+    return [head] + kept + [tail]
+### TESTS
+h = [
+    {"role": "user", "content": "hi there"},
+    {"role": "assistant", "content": "hello how can I help"},
+    {"role": "user", "content": "refund status please"},
+    {"role": "assistant", "content": "it was sent yesterday"},
+]
+out = build_messages("be brief", h, "thanks a lot", budget=100)
+assert len(out) == 6 and out[0]["role"] == "system" and out[-1]["content"] == "thanks a lot"
+out = build_messages("be brief", h, "thanks a lot", budget=2 + 3 + 3 + 4)
+assert [m["content"] for m in out] == ["be brief", "refund status please", "it was sent yesterday", "thanks a lot"], out
+out = build_messages("be brief", h, "thanks a lot", budget=10)
+assert [m["role"] for m in out] == ["system", "user"], out
+for bad_budget in [3]:
+    try:
+        build_messages("be brief", h, "thanks a lot", budget=bad_budget); raise AssertionError("should raise")
+    except ValueError:
+        pass
+try:
+    build_messages("x", [{"role": "tool", "content": "y"}], "z", 50); raise AssertionError("should raise")
+except ValueError:
+    pass
+print("✅ a2 passed")
+
+### EX a3 | stretch | Retry with exponential backoff and jitter | 40
+### PROMPT
+<p>Write <code>backoff_delays(n, base=0.5, cap=8.0, rng=None)</code> returning the list of n waits: attempt i (0-based) has ceiling <code>min(cap, base × 2**i)</code>; with <code>rng</code> (a <code>random.Random</code>) each wait is <code>rng.uniform(0, ceiling)</code> ("full jitter"), without it the wait is the ceiling.</p>
+<p>Then <code>call_with_retry(fn, max_attempts=5, sleep=time.sleep, rng=None)</code>: call <code>fn()</code>; if it raises <code>ApiError</code> with a <b>retryable</b> status (429, 500, 502, 503, 504) sleep the next delay and try again; any other status re-raises at once; after <code>max_attempts</code> failures re-raise the last error. Return <code>fn()</code>'s value on success. Inject <code>sleep</code> so tests don't actually wait (the same trick as injecting a clock in .NET).</p>
+### STARTER
+import random, time
+
+class ApiError(Exception):
+    def __init__(self, status):
+        super().__init__(f"HTTP {status}")
+        self.status = status
+
+RETRYABLE = {429, 500, 502, 503, 504}
+
+def backoff_delays(n, base=0.5, cap=8.0, rng=None):
+    raise NotImplementedError
+
+def call_with_retry(fn, max_attempts=5, sleep=time.sleep, rng=None):
+    raise NotImplementedError
+### SOLUTION
+import random, time
+
+class ApiError(Exception):
+    def __init__(self, status):
+        super().__init__(f"HTTP {status}")
+        self.status = status
+
+RETRYABLE = {429, 500, 502, 503, 504}
+
+def backoff_delays(n, base=0.5, cap=8.0, rng=None):
+    out = []
+    for i in range(n):
+        ceiling = min(cap, base * 2 ** i)
+        out.append(rng.uniform(0, ceiling) if rng else ceiling)
+    return out
+
+def call_with_retry(fn, max_attempts=5, sleep=time.sleep, rng=None):
+    delays = backoff_delays(max_attempts, rng=rng)
+    for attempt in range(max_attempts):
+        try:
+            return fn()
+        except ApiError as e:
+            if e.status not in RETRYABLE or attempt == max_attempts - 1:
+                raise
+            sleep(delays[attempt])
+### TESTS
+assert backoff_delays(6) == [0.5, 1.0, 2.0, 4.0, 8.0, 8.0]
+r = backoff_delays(6, rng=random.Random(1))
+assert all(0 <= d <= c for d, c in zip(r, [0.5, 1, 2, 4, 8, 8])) and r != backoff_delays(6)
+slept = []
+def flaky_factory(statuses, value="ok"):
+    it = iter(statuses)
+    def fn():
+        s = next(it, None)
+        if s is None:
+            return value
+        raise ApiError(s)
+    return fn
+assert call_with_retry(flaky_factory([429, 503]), sleep=slept.append) == "ok" and slept == [0.5, 1.0], slept
+slept.clear()
+try:
+    call_with_retry(flaky_factory([400]), sleep=slept.append); raise AssertionError("400 must not be retried")
+except ApiError as e:
+    assert e.status == 400 and slept == []
+slept.clear()
+try:
+    call_with_retry(flaky_factory([500] * 10), max_attempts=3, sleep=slept.append); raise AssertionError("should give up")
+except ApiError as e:
+    assert e.status == 500 and slept == [0.5, 1.0], slept
+print("✅ a3 passed")
+
+### EX a4 | boss | A tiny agent loop with a fake model | 50
+### PROMPT
+<p>Build the while-loop from Part 5. A "model" is any function <code>llm(messages) -> dict</code> returning either <code>{"answer": str}</code> or <code>{"tool": name, "args": {...}}</code>. Write <code>run_agent(llm, tools, question, max_steps=5)</code>:</p>
+<ul>
+<li>Start <code>messages = [{"role": "user", "content": question}]</code>.</li>
+<li>Each step call <code>llm(messages)</code>. If it has <code>"answer"</code>, return <code>{"answer": ..., "steps": n_tool_calls, "trace": [tool names called in order]}</code>.</li>
+<li>If it asks for a tool, append <code>{"role": "assistant", "tool": name, "args": args}</code>, run it, and append <code>{"role": "tool", "name": name, "content": str(result)}</code>.</li>
+<li>Unknown tool: don't crash; append a tool message whose content starts with <code>"ERROR: unknown tool"</code> so the model can recover.</li>
+<li>A tool that raises: append <code>"ERROR: " + str(exc)</code> as its result.</li>
+<li>After <code>max_steps</code> tool calls without an answer, raise <code>RuntimeError</code>.</li>
+</ul>
+### STARTER
+def run_agent(llm, tools, question, max_steps=5):
+    raise NotImplementedError
+### SOLUTION
+def run_agent(llm, tools, question, max_steps=5):
+    messages = [{"role": "user", "content": question}]
+    trace = []
+    for _ in range(max_steps + 1):
+        reply = llm(messages)
+        if "answer" in reply:
+            return {"answer": reply["answer"], "steps": len(trace), "trace": trace}
+        if len(trace) >= max_steps:
+            break
+        name, args = reply["tool"], reply.get("args", {})
+        trace.append(name)
+        messages.append({"role": "assistant", "tool": name, "args": args})
+        if name not in tools:
+            result = f"ERROR: unknown tool {name!r}"
+        else:
+            try:
+                result = str(tools[name](**args))
+            except Exception as e:
+                result = "ERROR: " + str(e)
+        messages.append({"role": "tool", "name": name, "content": result})
+    raise RuntimeError(f"agent did not finish in {max_steps} steps")
+### TESTS
+def fake_llm(messages):
+    tool_msgs = [m for m in messages if m["role"] == "tool"]
+    if not tool_msgs:
+        return {"tool": "fx_rate", "args": {"pair": "GBP/INR"}}
+    if len(tool_msgs) == 1:
+        return {"tool": "multiply", "args": {"a": 250, "b": float(tool_msgs[0]["content"])}}
+    return {"answer": f"250 GBP is about {float(tool_msgs[-1]['content']):.0f} INR"}
+tools = {"fx_rate": lambda pair: 112.5, "multiply": lambda a, b: a * b}
+r = run_agent(fake_llm, tools, "How much is 250 GBP in INR?")
+assert r == {"answer": "250 GBP is about 28125 INR", "steps": 2, "trace": ["fx_rate", "multiply"]}, r
+seen = []
+def wrong_tool_llm(messages):
+    seen.append(messages[-1].get("content", ""))
+    if len(messages) == 1:
+        return {"tool": "delete_db", "args": {}}
+    return {"answer": "recovered"}
+assert run_agent(wrong_tool_llm, tools, "x")["answer"] == "recovered" and seen[-1].startswith("ERROR: unknown tool")
+def boom(**k): raise ValueError("rate source down")
+r = run_agent(lambda m: {"answer": m[-1]["content"]} if m[-1]["role"] == "tool" else {"tool": "fx", "args": {}}, {"fx": boom}, "q")
+assert r["answer"] == "ERROR: rate source down", r
+try:
+    run_agent(lambda m: {"tool": "fx_rate", "args": {"pair": "A/B"}}, tools, "loop forever", max_steps=3); raise AssertionError("should stop")
+except RuntimeError:
+    pass
+print("✅ a4 passed")

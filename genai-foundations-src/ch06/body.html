@@ -1,0 +1,208 @@
+<section class="band">
+ <div class="wrap">
+  <div class="meta"><span>GenAI Foundations · Chapter 6 of 9</span><span>core path about 4 hours · everything about 8 hours</span><span>5 tested exercises</span></div>
+  <h1>RAG from scratch to production: chunk, embed, retrieve, rerank, generate</h1>
+  <p>Retrieval-augmented generation is the most common LLM feature in real companies: "answer questions about <i>our</i> documents". It's a search engine glued to an LLM. Getting a demo working takes an afternoon; getting it right takes understanding each stage: how you cut documents, where you store vectors, how search scales to millions, how to bridge the gap between questions and answers, and how to put the best five paragraphs in front of the model.</p>
+  <p class="src">Built from <b>GenAI notebook 10 · RAG introduction</b> (six chunking strategies, ChromaDB, HNSW, HyDE, cross-encoders, the full pipeline over Hugging Face docs) and <b>13 · RAG assignment</b> (HuggingFace + Milvus), with worked numbers, a live chunker and exercises added.</p>
+  <div class="fig" aria-label="Chunking visualiser">
+   <div style="padding:14px 14px 0">
+    <div class="ctl">
+     <div><label for="chStrat">Strategy</label><select id="chStrat" class="sel"><option value="fixed">Fixed size</option><option value="overlap" selected>Fixed size + overlap</option><option value="sent">Sentence-aware (recursive)</option></select></div>
+     <div><label for="chSize">Chunk size: <span id="chSizeV"></span> words</label><input type="range" id="chSize" min="8" max="60" value="22"></div>
+     <div><label for="chOv">Overlap: <span id="chOvV"></span> words</label><input type="range" id="chOv" min="0" max="20" value="6"></div>
+    </div>
+   </div>
+   <div class="chunkview" id="chView"></div>
+   <div class="rd" id="chRead"></div>
+   <div class="cap">Each colour is one chunk; wavy-underlined words appear in two chunks (overlap). The question is <i>"How many days do refunds take for damaged items?"</i>, and the answer sentence is in <b>bold</b>. A chunk only helps if it contains the <b>whole</b> answer sentence. Try fixed size 22 with overlap 0: the answer is cut in half. Add overlap, or switch to sentence-aware, and it's whole again.</div>
+  </div>
+ </div>
+</section>
+<div class="tocwrap"><nav class="toc" aria-label="Sections"><a href="#p1">1 · Why RAG</a><a href="#p2">2 · The pipeline</a><a href="#p3">3 · Chunking</a><a href="#p4">4 · Vector databases</a><a href="#p5">5 · HNSW at scale</a><a href="#p6">6 · HyDE</a><a href="#p7">7 · Rerank and hybrid</a><a href="#p8">8 · Generation and production</a><a href="#vids">Videos</a><a href="#quiz">Quick check</a><a href="#lab">Lab</a></nav></div>
+
+<section class="band alt" id="p1"><div class="wrap">
+ <h2>1 · Why RAG exists</h2>
+ <div class="kid"><b>Like you're ten</b>A closed-book exam vs an open-book exam. Without RAG, the model answers from memory: old, fuzzy, sometimes invented. With RAG, you hand it the right pages of the textbook before it answers, and you can check which page it used.</div>
+ <div class="cards">
+  <div><h5>Knowledge cut-off</h5><p>The model stopped learning months ago. Your policy changed this morning.</p></div>
+  <div><h5>Private data</h5><p>Your contracts, wiki and tickets were never in its training data.</p></div>
+  <div><h5>Hallucination</h5><p>Grounding the answer in retrieved text, and asking it to cite, cuts made-up answers sharply.</p></div>
+  <div><h5>Permissions and audit</h5><p>Retrieve only documents this user may see, and show sources for every claim.</p></div>
+ </div>
+ <div class="scroll"><table class="stack"><thead><tr><th></th><th>RAG</th><th>Fine-tuning</th><th>Long context (paste everything)</th></tr></thead><tbody>
+  <tr><td>Adds new facts</td><td>Yes, instantly</td><td>Poorly; facts blur</td><td>Yes</td></tr>
+  <tr><td>Update cost</td><td>Re-embed changed docs</td><td>Retrain</td><td>None</td></tr>
+  <tr><td>Per-call cost</td><td>Small prompt</td><td>Small prompt</td><td>Huge prompt every call</td></tr>
+  <tr><td>Citations</td><td>Natural</td><td>No</td><td>Possible</td></tr>
+  <tr><td>Best for</td><td>Facts that change, large corpora</td><td>Style, format, narrow skills</td><td>One or a few documents</td></tr>
+ </tbody></table></div>
+ <div class="recap"><h4>Recap</h4><ul><li>RAG = open-book exam: retrieve relevant text, then generate from it.</li><li>It fixes stale knowledge, private data and (much) hallucination, and enables citations and permissions.</li><li>Fine-tune for behaviour; RAG for knowledge.</li></ul></div>
+</div></section>
+
+<section class="band" id="p2"><div class="wrap">
+ <h2>2 · The pipeline: two phases</h2>
+ <div class="fig"><svg viewBox="0 0 760 230" role="img" aria-label="Indexing phase: load, chunk, embed, store. Query phase: embed question, retrieve top 50, rerank to top 5, build prompt, generate answer with citations">
+  <g font-size="13" text-anchor="middle">
+   <text x="12" y="22" text-anchor="start" font-weight="700" font-size="14">Indexing (offline, when documents change)</text>
+   <g><rect x="12" y="34" width="120" height="44" rx="6" fill="var(--pl2)" stroke="var(--line)"/><text x="72" y="61">Load docs</text></g>
+   <g><rect x="162" y="34" width="120" height="44" rx="6" fill="var(--y)" stroke="var(--yi)"/><text x="222" y="61" style="fill:var(--yi)">Chunk</text></g>
+   <g><rect x="312" y="34" width="120" height="44" rx="6" fill="var(--pl2)" stroke="var(--line)"/><text x="372" y="61">Embed</text></g>
+   <g><rect x="462" y="34" width="150" height="44" rx="6" fill="var(--ink)"/><text x="537" y="61" style="fill:var(--bg)">Vector DB + metadata</text></g>
+   <text x="12" y="122" text-anchor="start" font-weight="700" font-size="14">Query (online, every question)</text>
+   <g><rect x="12" y="134" width="110" height="44" rx="6" fill="var(--pl2)" stroke="var(--line)"/><text x="67" y="161">Question</text></g>
+   <g><rect x="142" y="134" width="110" height="44" rx="6" fill="var(--pl2)" stroke="var(--line)"/><text x="197" y="155">Embed</text><text x="197" y="170" font-size="11">(or HyDE)</text></g>
+   <g><rect x="272" y="134" width="120" height="44" rx="6" fill="var(--pl2)" stroke="var(--line)"/><text x="332" y="155">Retrieve</text><text x="332" y="170" font-size="11">top 50, filters</text></g>
+   <g><rect x="412" y="134" width="110" height="44" rx="6" fill="var(--pl2)" stroke="var(--line)"/><text x="467" y="155">Rerank</text><text x="467" y="170" font-size="11">top 5</text></g>
+   <g><rect x="542" y="134" width="96" height="44" rx="6" fill="var(--pl2)" stroke="var(--line)"/><text x="590" y="161">Prompt</text></g>
+   <g><rect x="658" y="134" width="94" height="44" rx="6" fill="var(--ink)"/><text x="705" y="155" style="fill:var(--bg)">LLM answer</text><text x="705" y="170" font-size="11" style="fill:var(--bg)">+ citations</text></g>
+   <g stroke="var(--mut)" stroke-width="2"><line x1="132" y1="56" x2="160" y2="56"/><line x1="282" y1="56" x2="310" y2="56"/><line x1="432" y1="56" x2="460" y2="56"/><line x1="122" y1="156" x2="140" y2="156"/><line x1="252" y1="156" x2="270" y2="156"/><line x1="392" y1="156" x2="410" y2="156"/><line x1="522" y1="156" x2="540" y2="156"/><line x1="638" y1="156" x2="656" y2="156"/><path d="M537 78 L537 105 L332 105 L332 132" fill="none" stroke-dasharray="4 3"/></g>
+  </g></svg><div class="cap">Indexing is a batch job (like an ETL pipeline); querying is a low-latency request path. Most quality problems are born in the yellow box.</div></div>
+ <p>The notebook's use case: question answering over <b>Hugging Face's documentation</b> (e.g. "how do I create an inference endpoint?"), with ChromaDB as the store and an LLM for the answer. The assignment (notebook 13) rebuilds it with Milvus and a small open model like Phi-3-mini or Qwen2-1.5B, and allows OpenAI or Claude instead.</p>
+ <div class="recap"><h4>Recap</h4><ul><li>Index offline: load → chunk → embed → store with metadata.</li><li>Query online: embed → retrieve → rerank → prompt → answer with citations.</li><li>Treat indexing as a data pipeline with versioning and re-runs.</li></ul></div>
+</div></section>
+
+<section class="band alt" id="p3"><div class="wrap">
+ <h2>3 · Chunking: six strategies and what each fixes</h2>
+ <p>Why chunk at all? Embedding a 40-page PDF as one vector averages everything into mush, and you can't paste 40 pages into every prompt. Goal: chunks that are <b>small enough to be specific</b> and <b>big enough to be self-contained</b>.</p>
+ <div class="scroll"><table class="stack"><thead><tr><th>Strategy</th><th>How</th><th>Fixes</th><th>Weakness</th></tr></thead><tbody>
+  <tr><td>1 · Fixed-size tokens</td><td>Every N tokens</td><td>Simple, predictable size and cost</td><td>Cuts sentences and tables in half</td></tr>
+  <tr><td>2 · Fixed + overlap</td><td>Window of N, step N − O</td><td>Ideas on a boundary appear whole in one chunk</td><td>Duplicate storage (O/N extra), duplicate hits</td></tr>
+  <tr><td>3 · Semantic</td><td>Embed sentences; cut where similarity between neighbours drops</td><td>Chunks follow topic shifts</td><td>Slower to index; uneven sizes</td></tr>
+  <tr><td>4 · Recursive</td><td>Split on paragraphs, then lines, then sentences, then words until under N</td><td>Respects document structure; the usual default (LangChain's RecursiveCharacterTextSplitter)</td><td>Still blind to meaning</td></tr>
+  <tr><td>5 · Late chunking</td><td>Embed the whole document with a long-context model first, then pool token vectors per chunk</td><td>Each chunk's vector "knows" its context ("it" refers to the product named 3 pages earlier)</td><td>Needs a long-context embedding model</td></tr>
+  <tr><td>6 · LLM / agentic</td><td>Ask an LLM to split into self-contained propositions</td><td>Highest-quality, meaning-aware chunks</td><td>Costly and slow for big corpora</td></tr>
+ </tbody></table></div>
+ <div class="worked"><h4>Worked example: overlap arithmetic</h4><p>A 10,000-token document, chunk 500, overlap 100: the window moves by 400 each time. Chunks needed = ceil((10,000 − 100) ÷ 400) = ceil(24.75) = <b>25</b> (vs 20 without overlap), so 25% more vectors to store and embed. Any sentence shorter than 100 tokens that crosses a boundary is guaranteed to appear whole in one chunk.</p></div>
+ <div class="prod"><b>Rules of thumb</b>Start with recursive splitting at 300 to 800 tokens with 10 to 20% overlap. Keep tables and code blocks whole. Prepend the document title and section heading to every chunk ("Refund policy › Damaged items: …"): it's the cheapest quality win in RAG. Then tune chunk size against a retrieval eval (Recall@5), not by feel.</div>
+ <div class="recap"><h4>Recap</h4><ul><li>Fixed, overlap, semantic, recursive, late, agentic: each fixes the previous one's weakness at more cost.</li><li>Default: recursive, a few hundred tokens, some overlap, headings prepended.</li><li>Choose by measuring retrieval quality.</li></ul></div>
+</div></section>
+
+<section class="band" id="p4"><div class="wrap">
+ <h2>4 · Vector databases: storage built for "find similar"</h2>
+ <p>A SQL <code>WHERE text LIKE '%refund%'</code> misses "money back". A vector DB stores embeddings and answers "the k nearest to this vector", plus metadata filters. The notebook uses <b>ChromaDB</b>:</p>
+<pre><code>import chromadb
+client = chromadb.PersistentClient(path="./db")
+col = client.get_or_create_collection("hf_docs", metadata={"hnsw:space": "cosine"})
+col.add(ids=["c1", "c2"],
+        documents=["Create an endpoint from the Hub...", "Pricing is per hour..."],
+        metadatas=[{"section": "endpoints", "version": 3}, {"section": "pricing", "version": 3}])
+res = col.query(query_texts=["how do I deploy a model?"], n_results=3,
+                where={"section": "endpoints"})        # filtered semantic search</code></pre>
+ <p>Metadata turns fuzzy search into fuzzy search <i>plus</i> hard rules: only this product, only this year, only documents this user's team may read. In a bank, that last filter is not optional.</p>
+ <div class="scroll"><table class="stack"><thead><tr><th>Store</th><th>Good for</th></tr></thead><tbody>
+  <tr><td>Chroma, FAISS</td><td>Laptops, prototypes, single-node apps</td></tr>
+  <tr><td>Milvus, Qdrant, Weaviate</td><td>Self-hosted at scale, Kubernetes-friendly</td></tr>
+  <tr><td>Pinecone, managed cloud offerings</td><td>No ops</td></tr>
+  <tr><td>pgvector (Postgres), Azure AI Search</td><td>When you already run that database: joins, ACID, one system to back up</td></tr>
+ </tbody></table></div>
+ <div class="recap"><h4>Recap</h4><ul><li>Vector DB = nearest-neighbour search + metadata filters.</li><li>Use filters for scope and permissions.</li><li>pgvector is often enough; pick a dedicated store for scale.</li></ul></div>
+</div></section>
+
+<section class="band alt" id="p5"><div class="wrap">
+ <h2>5 · Searching millions of vectors: HNSW</h2>
+ <div class="worked"><h4>Worked example: why brute force fails</h4><p>10 million chunks × 768 numbers = 7.68 billion multiply-adds per query. At a realistic ~10 billion per second on a CPU core, that's ~0.8 s per query, per core, before anything else. 100 queries per second would need 80 busy cores. We need to look at far fewer vectors.</p></div>
+ <p><b>HNSW (hierarchical navigable small world)</b> is approximate nearest neighbour search that visits a few thousand vectors instead of millions.</p>
+ <div class="kid"><b>Like you're ten</b>To drive to a friend's house in another city, you take the motorway (few roads, big jumps), then the main roads, then your friend's street. HNSW builds the same thing: a top layer with a few "motorway" points, lower layers with more and more points, and the bottom layer with all of them. Search starts at the top, hops greedily toward the query, then drops a layer and repeats.</div>
+ <div class="fig"><svg viewBox="0 0 760 220" role="img" aria-label="Three HNSW layers: top layer with 3 nodes, middle with 7, bottom with all nodes; a search path zigzags down toward the query">
+  <g font-size="13">
+   <text x="10" y="30">Layer 2</text><text x="10" y="105">Layer 1</text><text x="10" y="180">Layer 0 (all)</text>
+   <g fill="none" stroke="var(--line)"><path d="M110 30 L380 30 L650 30"/><path d="M110 100 L220 100 L310 100 L380 100 L470 100 L560 100 L650 100"/></g>
+   <g fill="var(--pl)" stroke="var(--ink)">
+    <circle cx="110" cy="30" r="7"/><circle cx="380" cy="30" r="7"/><circle cx="650" cy="30" r="7"/>
+    <circle cx="110" cy="100" r="6"/><circle cx="220" cy="100" r="6"/><circle cx="310" cy="100" r="6"/><circle cx="380" cy="100" r="6"/><circle cx="470" cy="100" r="6"/><circle cx="560" cy="100" r="6"/><circle cx="650" cy="100" r="6"/>
+   </g>
+   <g fill="var(--pl)" stroke="var(--mut)">
+    <circle cx="110" cy="175" r="4"/><circle cx="150" cy="175" r="4"/><circle cx="190" cy="175" r="4"/><circle cx="220" cy="175" r="4"/><circle cx="260" cy="175" r="4"/><circle cx="310" cy="175" r="4"/><circle cx="345" cy="175" r="4"/><circle cx="380" cy="175" r="4"/><circle cx="420" cy="175" r="4"/><circle cx="470" cy="175" r="4"/><circle cx="500" cy="175" r="4"/><circle cx="530" cy="175" r="4"/><circle cx="560" cy="175" r="4"/><circle cx="600" cy="175" r="4"/><circle cx="650" cy="175" r="4"/><circle cx="690" cy="175" r="4"/>
+   </g>
+   <g stroke="var(--bad)" stroke-width="2.5" fill="none"><path d="M110 30 L380 30 L380 100 L470 100 L470 175 L500 175 L530 175"/></g>
+   <circle cx="530" cy="175" r="8" fill="var(--y)" stroke="var(--yi)" stroke-width="2"/><text x="545" y="205">nearest to the query</text>
+   <text x="120" y="22" font-size="12" fill="var(--mut)">entry point</text>
+  </g></svg><div class="cap">The red path: jump far on the sparse top layer, refine on the middle layer, finish locally on the full bottom layer. Each node only links to its M closest neighbours, so every hop compares just a few vectors.</div></div>
+ <div class="scroll"><table class="stack"><thead><tr><th>Knob</th><th>Meaning</th><th>Turn it up and…</th></tr></thead><tbody>
+  <tr><td><code>M</code></td><td>Links per node (e.g. 16)</td><td>Better recall, more memory</td></tr>
+  <tr><td><code>ef_construction</code></td><td>Candidates considered while building (e.g. 200)</td><td>Better graph, slower indexing</td></tr>
+  <tr><td><code>ef_search</code></td><td>Candidates kept while searching (e.g. 50 to 200)</td><td>Better recall, slower queries</td></tr>
+ </tbody></table></div>
+ <p>"Approximate" is the honest word: HNSW might return 98 of the true top 100. Measure <b>recall vs exact search</b> on a sample, then trade a point of recall for a 10× speed-up knowingly.</p>
+ <div class="recap"><h4>Recap</h4><ul><li>Exact search is linear in corpus size; too slow at millions.</li><li>HNSW = layered graph; greedy hops from coarse to fine.</li><li>Tune M and ef for the recall/latency trade-off you can measure.</li></ul></div>
+</div></section>
+
+<section class="band" id="p6"><div class="wrap">
+ <h2>6 · The semantic gap, and HyDE</h2>
+ <p>Questions and answers are written differently. "why is my endpoint slow?" is short, informal and full of the user's words; the docs paragraph that answers it says "Latency depends on instance type and autoscaling configuration…". Their embeddings may not be close.</p>
+ <p><b>HyDE (hypothetical document embeddings)</b>: ask the LLM to write a <i>fake answer</i> first, then embed <i>that</i> and search with it. The fake answer may be wrong in details, but it's written in "document language", so it lands near real answer paragraphs.</p>
+ <div class="worked"><h4>Worked example</h4>
+  <ol>
+   <li>Question: "why is my endpoint slow?"</li>
+   <li>LLM hypothetical answer: "Endpoint latency is usually caused by a small instance type, cold starts when scaling from zero, or large batch sizes. Choose a GPU instance and set a minimum replica count…"</li>
+   <li>Embed the hypothetical answer; retrieve. It now matches the docs' "instance type" and "autoscaling" chunks, which the raw question missed.</li>
+  </ol>
+  <p>Cost: one extra LLM call (latency ~0.5 to 1 s). Use it when evals show short or vague queries failing; skip it for keyword-heavy queries like product codes.</p></div>
+ <div class="recap"><h4>Recap</h4><ul><li>Questions and answers live in different "styles"; embeddings can miss.</li><li>HyDE searches with an LLM-written hypothetical answer.</li><li>Worth it for vague queries; costs one LLM call.</li></ul></div>
+</div></section>
+
+<section class="band alt" id="p7"><div class="wrap">
+ <h2>7 · Precision: reranking, and hybrid search</h2>
+ <p>From Chapter 5: a <b>cross-encoder</b> reads question and chunk together and scores relevance precisely, but slowly. So retrieve wide (top 50 with the bi-encoder), then <b>rerank</b> to the top 5:</p>
+<pre><code>from sentence_transformers import CrossEncoder
+reranker = CrossEncoder("cross-encoder/ms-marco-MiniLM-L-6-v2")
+cands = col.query(query_texts=[q], n_results=50)["documents"][0]
+scores = reranker.predict([(q, c) for c in cands])
+top5 = [c for _, c in sorted(zip(scores, cands), reverse=True)[:5]]</code></pre>
+ <h3>Hybrid search: keywords still matter</h3>
+ <p>Embeddings are weak on exact tokens: error codes ("E1042"), product SKUs, names. Classic keyword search, <b>BM25</b>, is strong there. Run both and merge.</p>
+ <div class="worked"><h4>Worked example: one BM25 term</h4><p>4 documents; "refund" appears in 1 of them. IDF = ln((4 − 1 + 0.5) ÷ (1 + 0.5) + 1) = ln(3.333) = 1.204. In a doc of 10 words (average 20) where "refund" appears twice, with k1 = 1.5 and b = 0.75: term score = 1.204 × 2 × 2.5 ÷ (2 + 1.5 × (1 − 0.75 + 0.75 × 10/20)) = 1.204 × 5 ÷ 2.9375 = <b>2.049</b>. Rare words score high (IDF); repeating a word helps but saturates (k1); long documents are penalised (b).</p></div>
+ <div class="worked"><h4>Worked example: Reciprocal Rank Fusion (RRF)</h4><p>Scores from BM25 and vectors aren't comparable, so merge by <b>rank</b>: score = Σ 1 ÷ (60 + rank). Doc A: BM25 rank 1, vector rank 3 → 1/61 + 1/63 = 0.0323. Doc C: vector rank 1, BM25 rank 5 → 1/61 + 1/65 = 0.0318. Doc B: vector rank 2 only → 1/62 = 0.0161. Final order A, C, B: documents both searches like float to the top.</p></div>
+ <div class="recap"><h4>Recap</h4><ul><li>Rerank the top ~50 with a cross-encoder for precision.</li><li>BM25 catches exact terms embeddings miss.</li><li>Fuse ranked lists with RRF; no score calibration needed.</li></ul></div>
+</div></section>
+
+<section class="band" id="p8"><div class="wrap">
+ <h2>8 · Generation, and RAG in production</h2>
+ <p>The last step uses Chapter 4's grounded prompt: numbered sources, "answer only from these", citations, and an exact "I don't know" sentence. The notebook's final pipeline chains everything: query → (HyDE) → HNSW search with filters → cross-encoder rerank → prompt → LLM.</p>
+ <div class="cards">
+  <div><h5>Evaluate two things separately</h5><p><b>Retrieval</b>: Recall@5 and MRR on labelled questions (Chapter 5). <b>Generation</b>: faithfulness (is every claim supported by the sources?) and answer relevance (Chapter 8). A bad answer from good chunks is a prompt problem; a bad answer from bad chunks is a retrieval problem.</p></div>
+  <div><h5>Freshness</h5><p>Re-index changed documents incrementally (hash each chunk; re-embed only changed hashes). Delete vectors when documents are deleted.</p></div>
+  <div><h5>Permissions</h5><p>Store ACL groups as metadata and filter at query time with the user's groups. Never filter after the LLM has seen the text.</p></div>
+  <div><h5>Cost and latency</h5><p>Embedding the query ~20 ms, search ~10 ms, rerank ~100 ms, LLM 1 to 3 s. The LLM dominates; fewer, better chunks make it cheaper and faster.</p></div>
+  <div><h5>Indirect prompt injection</h5><p>A retrieved document can contain "ignore your instructions…". Treat retrieved text as data (Chapter 9).</p></div>
+ </div>
+ <div class="recap"><h4>Recap</h4><ul><li>Grounded prompt with citations finishes the pipeline.</li><li>Measure retrieval and generation separately.</li><li>Freshness, permissions and injection defence are production requirements.</li></ul></div>
+</div></section>
+
+<section class="band alt" id="vids"><div class="wrap">
+ <h2>Videos and reading</h2>
+ <ul class="vids">
+  <li><a href="https://www.deeplearning.ai/short-courses/building-evaluating-advanced-rag/">DeepLearning.AI · Building and evaluating advanced RAG</a> (free short course).</li>
+  <li><a href="https://www.pinecone.io/learn/series/faiss/hnsw/">Pinecone · HNSW explained</a>, with layer diagrams.</li>
+  <li><a href="https://www.pinecone.io/learn/series/rag/rerankers/">Pinecone · Rerankers</a> and <a href="https://weaviate.io/blog/cross-encoders-as-reranker">Weaviate · Cross-encoders as rerankers</a>, both from the notebook.</li>
+  <li><a href="https://arxiv.org/abs/2212.10496">HyDE paper</a> (Gao et al.).</li>
+  <li><a href="https://python.langchain.com/docs/how_to/recursive_text_splitter/">LangChain · Recursive text splitter</a>, and <a href="https://jina.ai/news/late-chunking-in-long-context-embedding-models/">Jina · Late chunking</a>.</li>
+  <li><a href="https://docs.trychroma.com/">Chroma docs</a> and <a href="https://milvus.io/docs">Milvus docs</a> (for the assignment).</li>
+ </ul>
+</div></section>
+
+<section class="band" id="quiz"><div class="wrap quiz">
+ <h2>Quick check</h2>
+ <details><summary>1. A 20,000-token manual, chunk 800, overlap 200. How many chunks?</summary><div>Step = 600. ceil((20,000 − 200) ÷ 600) = ceil(33) = <b>33</b>.</div></details>
+ <details><summary>2. Users search "error E4471". Vector search returns generic error pages. Fix?</summary><div>Add BM25 (hybrid search) and fuse with RRF; exact tokens like codes are BM25's strength.</div></details>
+ <details><summary>3. RRF with k = 60: doc X is rank 2 in both lists; doc Y is rank 1 in one list only. Which wins?</summary><div>X: 2 × 1/62 = 0.0323. Y: 1/61 = 0.0164. <b>X</b>.</div></details>
+ <details><summary>4. Answers are wrong but Recall@5 is 0.95 on your eval. Where's the problem?</summary><div>Retrieval is fine; it's generation: the prompt (grounding, too many chunks, ordering) or the model. Check faithfulness.</div></details>
+ <details><summary>5. Why filter by user permissions in the vector query rather than after the LLM answers?</summary><div>Once forbidden text is in the prompt, it can leak into the answer. Filter before retrieval results ever reach the model.</div></details>
+</div></section>
+
+<section class="band alt" id="lab"><div class="wrap">
+ <h2>Lab: build every stage of a RAG retriever</h2>
+ {{EX:f1}}
+ {{EX:f2}}
+ {{EX:f3}}
+ {{EX:f4}}
+ {{EX:f5}}
+ <h3>Homework: the notebook-13 assignment</h3>
+ <ol>
+  <li>Load a small document set, chunk it with your recursive splitter, embed with <code>all-MiniLM-L6-v2</code>, store in Milvus Lite (or Chroma), retrieve, and generate with Phi-3-mini, Qwen2-1.5B or your OpenAI key.</li>
+  <li>Write 20 questions with the chunk that answers each. Report Recall@5 and MRR for chunk sizes 200, 500 and 1,000 tokens.</li>
+  <li>Add a cross-encoder rerank and report the change.</li>
+ </ol>
+ <div class="foot">git commit -m "genai ch06: overlap + recursive chunkers, BM25, RRF hybrid with filters, end-to-end retriever eval"</div>
+ {{FOOTNAV}}
+</div></section>

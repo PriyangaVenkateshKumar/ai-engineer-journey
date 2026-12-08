@@ -1,0 +1,243 @@
+<section class="band">
+ <div class="wrap">
+  <div class="meta"><span>GenAI Foundations · Chapter 1 of 9</span><span>core path about 3 hours · everything about 6 hours</span><span>4 tested exercises, runnable in this page</span></div>
+  <h1>The AI engineering map: what you build, with what, and what it costs</h1>
+  <p>You already ship web apps: a React front end, an API, a database, a pipeline that deploys to Kubernetes. An AI engineer ships the same kind of app, with one new dependency in the middle: a <b>foundation model</b> you call like any other service. This chapter draws the whole map so every later chapter has a place to land: what the job is, the five layers of tools, what one API call really contains, how money is counted, and a first taste of RAG and agents.</p>
+  <p class="src">Built from <b>GenAI notebook 04 · Introduction to AI Engineering</b>, with more examples, worked numbers, pictures and exercises added.</p>
+  <div class="fig" aria-label="Token cost calculator">
+   <div style="padding:14px 14px 0">
+    <div class="ctl">
+     <div><label for="cReq">Requests per day: <span id="cReqV"></span></label><input type="range" id="cReq" min="100" max="200000" step="100" value="20000"></div>
+     <div><label for="cIn">Input tokens per request: <span id="cInV"></span></label><input type="range" id="cIn" min="50" max="20000" step="50" value="1500"></div>
+     <div><label for="cOut">Output tokens per request: <span id="cOutV"></span></label><input type="range" id="cOut" min="10" max="4000" step="10" value="300"></div>
+     <div><label for="cCache">Share of input served from cache: <span id="cCacheV"></span></label><input type="range" id="cCache" min="0" max="90" step="5" value="0"></div>
+    </div>
+   </div>
+   <div id="cBars" style="padding:4px 14px 10px"></div>
+   <div class="rd" id="cRead"></div>
+   <div class="cap">Every LLM bill is <b>tokens × price</b>. Move the sliders for a support chatbot and watch the monthly bill for three model sizes. Prices here are <b>example numbers per million tokens</b> (small $0.15 in / $0.60 out, medium $2.50 / $10, large $15 / $60), with cached input at a quarter of the input price; check your provider's pricing page for today's numbers. Try: raise input tokens from 1,500 to 12,000 (a RAG app stuffing in documents) and see input, not output, become the bill.</div>
+  </div>
+ </div>
+</section>
+<div class="tocwrap"><nav class="toc" aria-label="Sections"><a href="#p1">1 · The job</a><a href="#p2">2 · The five layers</a><a href="#p3">3 · One API call</a><a href="#p4">4 · Tokens and money</a><a href="#p5">5 · RAG and agents preview</a><a href="#p6">6 · Production lens</a><a href="#vids">Videos</a><a href="#quiz">Quick check</a><a href="#lab">Lab</a></nav></div>
+
+<section class="band alt" id="p1"><div class="wrap">
+ <h2>1 · What an AI engineer actually does</h2>
+ <div class="kid"><b>Like you're ten</b>Imagine a super-smart friend who has read most of the internet but lives in another city. You can send them a letter (a <i>prompt</i>) and they write back. They don't know about your homework unless you put it in the letter, they sometimes make things up, and each letter costs a few cents. An AI engineer is the person who writes the best letters, puts the right pages inside, checks the replies, and builds a post office so a million people can do this safely every day.</div>
+ <p>The notebook's definition: <b>AI engineering is building production applications powered by foundation models</b> (large language models, image models, speech models). The key word is <i>powered by</i>. You mostly <b>don't train</b> the model. Someone else spent millions training it. Your work is everything around it:</p>
+ <div class="cards">
+  <div><h5>Integration</h5><p>Call the model from your backend, pass the right data in, parse what comes out. Same skills as calling Stripe or Twilio, plus some new failure modes.</p></div>
+  <div><h5>Prompt design</h5><p>Write the instructions, examples and output format. A prompt is source code written in English, and it needs versioning and tests like code.</p></div>
+  <div><h5>Orchestration</h5><p>Chain steps: fetch documents (RAG), let the model call your functions (tools), loop until done (agents).</p></div>
+  <div><h5>Evaluation</h5><p>Prove it works. Outputs are fuzzy, so you build test sets and scoring, often with another model as the judge (Chapter 8).</p></div>
+  <div><h5>Fine-tuning (sometimes)</h5><p>Nudge an existing model with your examples when prompting alone isn't enough. Rarer than people think.</p></div>
+  <div><h5>Production</h5><p>Latency, cost, reliability, safety, privacy. This is where your full-stack background is a superpower.</p></div>
+ </div>
+ <h3>AI engineer vs ML engineer vs software engineer</h3>
+ <div class="scroll"><table class="stack">
+  <thead><tr><th>Question</th><th>ML engineer (classic)</th><th>AI engineer</th><th>Software engineer</th></tr></thead>
+  <tbody>
+   <tr><td>Where does the model come from?</td><td>Trains it from scratch on company data</td><td>Uses a pre-trained foundation model through an API or open weights</td><td>No model</td></tr>
+   <tr><td>Main work</td><td>Features, training, tuning</td><td>Prompts, retrieval, tools, evals, guardrails, serving</td><td>Business logic, APIs, UI</td></tr>
+   <tr><td>Data needed to start</td><td>Thousands of labelled rows</td><td>Zero to a few dozen examples</td><td>None</td></tr>
+   <tr><td>Time to first demo</td><td>Weeks</td><td>Hours</td><td>Days</td></tr>
+   <tr><td>What "testing" means</td><td>Accuracy on a held-out set</td><td>Eval sets scored by rules, metrics and judge models</td><td>Unit and integration tests with exact asserts</td></tr>
+   <tr><td>Biggest risk</td><td>Model doesn't learn</td><td>Model confidently says something wrong (hallucination), leaks data, or costs too much</td><td>Bugs</td></tr>
+  </tbody></table></div>
+ <div class="worked"><h4>Worked example: the same feature, three ways</h4>
+  <p>Feature: "sort incoming support emails into Billing, Bug, or Other".</p>
+  <ol>
+   <li><b>Software engineer:</b> keyword rules. If the email contains "invoice" or "refund" → Billing. Works for 70% of emails and breaks on "I was charged twice" (no keyword).</li>
+   <li><b>ML engineer:</b> label 5,000 old emails, train a classifier, deploy it. Maybe 92% accurate, but it took a month and needs retraining when a new category appears.</li>
+   <li><b>AI engineer:</b> a prompt "Classify this email as Billing, Bug or Other. Reply with one word." plus five examples. Works on day one at maybe 90%. Then you add an eval set of 200 labelled emails to measure it, and a rule that any answer not in the three words is retried. Adding a fourth category is a one-line prompt change.</li>
+  </ol>
+  <p>None of the three is always right. At 10 million emails a day, the trained classifier may be 100× cheaper per email. Knowing <b>when not to use an LLM</b> is part of the job.</p>
+ </div>
+ <div class="net"><b>.NET bridge</b>Think of the model as a NuGet package you can't read the source of, behind an <code>HttpClient</code>. You write an adapter (<code>ILlmClient</code>), inject it, mock it in xUnit, and wrap it with Polly-style retries. That's exactly how SumLab's projects take an injected <code>llm</code>.</div>
+ <div class="recap"><h4>Recap</h4><ul><li>AI engineering = building products around a model you didn't train.</li><li>The six jobs: integration, prompts, orchestration, evaluation, occasional fine-tuning, production.</li><li>LLMs win on time-to-value and flexibility; trained models or plain rules can win on cost at huge scale.</li></ul></div>
+</div></section>
+
+<section class="band" id="p2"><div class="wrap">
+ <h2>2 · The five layers of the stack</h2>
+ <p>The notebook sorts hundreds of tool names into five layers. Learn the layers, not the brand names: brands change every six months, the layers don't.</p>
+ <div class="fig"><svg viewBox="0 0 760 400" role="img" aria-label="Five layer stack: model hubs and data at the bottom, then infrastructure, providers, frameworks and the application ecosystem on top, with your app at the very top">
+  <g font-size="15">
+   <rect x="20" y="10" width="720" height="50" rx="8" fill="var(--y)" stroke="var(--yi)"/><text x="40" y="41" font-weight="700" style="fill:var(--yi)">Your app: chatbot, summarizer, agent, search</text>
+   <rect x="20" y="72" width="720" height="58" rx="8" fill="var(--pl2)" stroke="var(--line)"/><text x="40" y="96" font-weight="700">2 · App ecosystem</text><text x="40" y="119" font-size="13" class="mono">vector DBs · evals · security · tracking · quantization</text>
+   <rect x="20" y="140" width="720" height="58" rx="8" fill="var(--pl2)" stroke="var(--line)"/><text x="40" y="164" font-weight="700">3 · Frameworks</text><text x="40" y="187" font-size="13" class="mono">LangChain · LlamaIndex · LangGraph · CrewAI · DSPy · MCP</text>
+   <rect x="20" y="208" width="720" height="58" rx="8" fill="var(--pl2)" stroke="var(--line)"/><text x="40" y="232" font-weight="700">1 · Providers (the model behind an API)</text><text x="40" y="255" font-size="13" class="mono">OpenAI · Anthropic · Google · Together · OpenRouter · Azure OpenAI</text>
+   <rect x="20" y="276" width="720" height="58" rx="8" fill="var(--pl2)" stroke="var(--line)"/><text x="40" y="300" font-weight="700">4 · Infrastructure (run models yourself)</text><text x="40" y="323" font-size="13" class="mono">Ollama · LM Studio · vLLM · TGI · Ray Serve · Gradio</text>
+   <rect x="20" y="344" width="720" height="50" rx="8" fill="var(--pl2)" stroke="var(--line)"/><text x="40" y="374" font-weight="700">5 · Model hubs and data</text><text x="330" y="374" font-size="13" class="mono">Hugging Face Hub · MTEB · Distilabel</text>
+  </g></svg>
+  <div class="cap">Read it top-down like a request: your app uses ecosystem tools and a framework, which calls either a hosted provider (layer 1) or a model you serve yourself (layer 4), whose weights came from a hub (layer 5). Most beginners live in layers 1 to 3; production teams care a lot about 2 and 4.</div></div>
+ <div class="scroll"><table class="stack"><thead><tr><th>Layer</th><th>What it solves</th><th>Web-dev cousin</th><th>Names to know</th></tr></thead><tbody>
+  <tr><td>Providers</td><td>Rent a model per token, no GPUs to run</td><td>Stripe, Twilio, any SaaS API</td><td>OpenAI, Anthropic, Google, Azure OpenAI; OpenRouter and Together for open models</td></tr>
+  <tr><td>App ecosystem</td><td>Store embeddings, test quality, block attacks, log experiments</td><td>Postgres, Jest, a WAF, Datadog</td><td>Chroma, Pinecone, FAISS, Milvus · Ragas, DeepEval · garak, Langfuse · W&amp;B, MLflow, Comet</td></tr>
+  <tr><td>Frameworks</td><td>Glue: prompts, retrieval, tools, multi-step flows</td><td>Express, Spring, ASP.NET</td><td>LangChain, LlamaIndex, LangGraph, smolagents, CrewAI, AutoGen, DSPy, Outlines</td></tr>
+  <tr><td>Infrastructure</td><td>Serve open models fast on your own GPUs or laptop</td><td>Nginx + Kubernetes</td><td>Ollama, LM Studio (laptop) · vLLM, TGI, Ray Serve (servers) · Gradio, Streamlit (demos)</td></tr>
+  <tr><td>Hubs and data</td><td>Find models, compare them, make training data</td><td>npm registry</td><td>Hugging Face Hub, Ollama library, MTEB leaderboard (embeddings)</td></tr>
+ </tbody></table></div>
+ <h3>Pick a stack by goal (from the notebook, with the reason added)</h3>
+ <div class="scroll"><table class="stack"><thead><tr><th>Goal</th><th>Stack</th><th>Why</th></tr></thead><tbody>
+  <tr><td>RAG app over your documents</td><td>LangChain or LlamaIndex + vector DB + embedding model</td><td>You need storage for meaning (vectors) and glue to fetch then ask. Chapter 6.</td></tr>
+  <tr><td>Fine-tune a model</td><td>TRL or Unsloth + HF Transformers + W&amp;B</td><td>Training loops plus experiment tracking so you can compare runs.</td></tr>
+  <tr><td>Run locally, private</td><td>Ollama or LM Studio + a quantized GGUF model</td><td>Shrunk weights fit a laptop; nothing leaves the machine.</td></tr>
+  <tr><td>Production inference on your GPUs</td><td>vLLM or TGI on cloud or on-prem GPUs</td><td>They batch many users onto one GPU (Part 5).</td></tr>
+  <tr><td>Agents</td><td>LangGraph or smolagents + tool integrations</td><td>State machines around a model that calls your functions.</td></tr>
+ </tbody></table></div>
+ <div class="recap"><h4>Recap</h4><ul><li>Five layers: providers, app ecosystem, frameworks, infrastructure, hubs.</li><li>Every tool you meet slots into one layer; ask "which layer, and what's its web cousin?"</li><li>Start in layer 1 (a hosted API); move to layer 4 only for privacy, cost at scale, or control.</li></ul></div>
+</div></section>
+
+<section class="band alt" id="p3"><div class="wrap">
+ <h2>3 · One API call, every part explained</h2>
+ <p>This is the notebook's first call, annotated line by line.</p>
+<pre><code>from openai import OpenAI
+client = OpenAI()                       # reads OPENAI_API_KEY from the environment
+
+response = client.chat.completions.create(
+    model="gpt-4o-mini",                # which model; small = cheap and fast
+    messages=[                          # the whole conversation, every time
+        {"role": "system", "content": "You are a helpful assistant."},   # rules of the game
+        {"role": "user",   "content": "Explain machine learning in one sentence."},
+    ],
+    max_tokens=100,                     # hard cap on the reply length (and cost)
+    temperature=0.7,                    # 0 = same answer every time, higher = more varied
+)
+print(response.choices[0].message.content)
+print(response.usage)                   # prompt_tokens, completion_tokens: your bill</code></pre>
+ <div class="jb"><b>Jargon buster</b><b>Token</b>: a chunk of text the model reads, about ¾ of an English word ("unbelievable" might be "un" + "believ" + "able"). <b>Role</b>: who said a message: <code>system</code> (your rules), <code>user</code> (the person), <code>assistant</code> (the model's earlier replies). <b>Completion</b>: the model's reply.</div>
+ <h3>The surprise for web developers: the model has no memory</h3>
+ <p>Every call is <b>stateless</b>, like a REST call with no session. If you want the model to remember turn 1 in turn 5, you resend turns 1 to 4 inside <code>messages</code>. That means a chat gets <b>more expensive every turn</b>.</p>
+ <div class="worked"><h4>Worked example: why turn 10 costs more than turn 1</h4>
+  <p>Say the system prompt is 200 tokens, and each user question and each answer is 100 tokens.</p>
+  <ul>
+   <li>Turn 1 sends: 200 (system) + 100 (question) = <b>300</b> input tokens.</li>
+   <li>Turn 2 sends: 200 + 100 + 100 (old answer) + 100 (new question) = <b>500</b>.</li>
+   <li>Turn n sends: 200 + 100 + 200 × (n − 1). Turn 10 = 200 + 100 + 1,800 = <b>2,100</b>, seven times turn 1.</li>
+   <li>Total input over 10 turns = 300 + 500 + … + 2,100 = 10 turns × average 1,200 = <b>12,000</b> tokens.</li>
+  </ul>
+  <p>That's why production chatbots trim or summarize old turns (Exercise a2 builds the trimmer).</p></div>
+ <h3>Hosted API vs running an open model yourself</h3>
+ <p>The notebook runs the same question on TinyLlama 1.1B with Hugging Face <code>transformers</code>. Same <code>messages</code> list, different engine.</p>
+ <div class="scroll"><table class="stack"><thead><tr><th>Aspect</th><th>Hosted API (OpenAI, Azure)</th><th>Open model you run (HF, Ollama, vLLM)</th></tr></thead><tbody>
+  <tr><td>Setup</td><td>An API key</td><td>Download GBs of weights, need a GPU for speed</td></tr>
+  <tr><td>Cost model</td><td>Pay per token, zero when idle</td><td>Pay for the GPU per hour, busy or idle</td></tr>
+  <tr><td>Quality</td><td>Frontier models</td><td>Good and improving; small ones are much weaker</td></tr>
+  <tr><td>Privacy</td><td>Data goes to the provider (check their retention terms; Azure offers regional data)</td><td>Never leaves your network</td></tr>
+  <tr><td>Control</td><td>Provider can change or retire a model</td><td>You pin the exact weights forever</td></tr>
+ </tbody></table></div>
+ <div class="worked"><h4>Worked example: when does a GPU beat the API?</h4>
+  <p>Example numbers: a rented GPU at $2 per hour that can serve about 2,000 output tokens per second when well batched. In one hour that's 2,000 × 3,600 = 7.2 million tokens for $2, about <b>$0.28 per million</b>. A small hosted model at $0.60 per million output looks twice as expensive. But that GPU only hits 2,000 tokens/s when it's busy. At 10% busy, the effective price is $2.78 per million, and the API wins. Rule of thumb: <b>self-hosting pays only when traffic is high and steady</b>, or when data can't leave.</p></div>
+ <div class="prod"><b>Production lens</b>Never hard-code the model name across the codebase: put it in config, so swapping a retired model is a one-line deploy. Log <code>response.usage</code> on every call; it's your cost meter. Set <code>max_tokens</code> always: a runaway reply is both slow and expensive.</div>
+ <div class="recap"><h4>Recap</h4><ul><li>A call = model + messages (system, user, assistant) + limits like max_tokens and temperature.</li><li>Calls are stateless; chat history is resent and grows the bill every turn.</li><li>Hosted APIs win for spiky or small traffic; your own GPUs win at high steady load or strict privacy.</li></ul></div>
+</div></section>
+
+<section class="band" id="p4"><div class="wrap">
+ <h2>4 · Tokens and money, step by step</h2>
+ <p>Providers price per <b>million tokens</b>, with output tokens usually 3 to 5 times dearer than input (generating is slower than reading). The formula you'll use for the rest of your career:</p>
+ <div class="res">cost = input_tokens × input_price ÷ 1,000,000 + output_tokens × output_price ÷ 1,000,000</div>
+ <div class="worked"><h4>Worked example: a summarizer for 5,000 articles a day</h4>
+  <p>Each article is about 1,200 words. At roughly 1.33 tokens per word that's 1,600 tokens, plus a 150-token instruction = <b>1,750 input tokens</b>. Each summary is about 120 words = <b>160 output tokens</b>. Example prices for a small model: $0.15 in, $0.60 out per million.</p>
+  <ul>
+   <li>Input per article: 1,750 × 0.15 ÷ 1,000,000 = $0.0002625</li>
+   <li>Output per article: 160 × 0.60 ÷ 1,000,000 = $0.000096</li>
+   <li>Per article: $0.0003585. Per day: × 5,000 = <b>$1.79</b>. Per month (30 days): <b>$53.78</b>.</li>
+   <li>Same job on a large model at $15 / $60: per article 1,750 × 15 ÷ 1M + 160 × 60 ÷ 1M = $0.02625 + $0.0096 = $0.03585, so <b>$5,377 a month</b>. One hundred times more.</li>
+  </ul>
+  <p>The lesson: <b>start with the smallest model that passes your eval</b>, and only move up where the eval says you must.</p></div>
+ <div class="kid"><b>Like you're ten</b>Tokens are like taxi meters. Reading your letter costs a little per word; writing the reply costs more per word. A big model is a limousine: nicer, but the meter runs 100 times faster.</div>
+ <h3>Four levers that cut the bill</h3>
+ <ol>
+  <li><b>Smaller model</b> for easy steps (routing, classification), big model only for hard steps.</li>
+  <li><b>Shorter input</b>: send the 3 most relevant paragraphs, not the whole manual (that's RAG).</li>
+  <li><b>Prompt caching</b>: providers discount a repeated prefix (same system prompt and documents) heavily. Put the fixed part first, the changing part last.</li>
+  <li><b>Batch APIs</b>: many providers halve the price if you accept results within hours instead of seconds. Perfect for nightly jobs.</li>
+ </ol>
+ <div class="recap"><h4>Recap</h4><ul><li>cost = in × price_in + out × price_out, per million.</li><li>Model choice changes cost by 100×; prompt length is the next biggest lever.</li><li>Cache the stable prefix, batch non-urgent work, cap output.</li></ul></div>
+</div></section>
+
+<section class="band alt" id="p5"><div class="wrap">
+ <h2>5 · A first look at RAG, agents and serving</h2>
+ <p>The notebook previews three things later chapters cover in depth. Here is the one-picture version of each.</p>
+ <h3>RAG: a JOIN before the call</h3>
+ <div class="fig"><svg viewBox="0 0 760 170" role="img" aria-label="RAG pipeline: question goes to embedding, vector search returns top documents, prompt is built with documents and question, LLM answers">
+  <g font-size="14" text-anchor="middle">
+   <rect x="10" y="55" width="120" height="56" rx="8" fill="var(--pl2)" stroke="var(--line)"/><text x="70" y="80">Question</text><text x="70" y="98" font-size="12" class="mono">"refund time?"</text>
+   <rect x="160" y="55" width="130" height="56" rx="8" fill="var(--pl2)" stroke="var(--line)"/><text x="225" y="80">Embed</text><text x="225" y="98" font-size="12" class="mono">[0.12, −0.3, …]</text>
+   <rect x="320" y="55" width="130" height="56" rx="8" fill="var(--y)" stroke="var(--yi)"/><text x="385" y="80" style="fill:var(--yi)">Vector search</text><text x="385" y="98" font-size="12" style="fill:var(--yi)">top 3 chunks</text>
+   <rect x="480" y="55" width="130" height="56" rx="8" fill="var(--pl2)" stroke="var(--line)"/><text x="545" y="80">Build prompt</text><text x="545" y="98" font-size="12">docs + question</text>
+   <rect x="640" y="55" width="110" height="56" rx="8" fill="var(--ink)"/><text x="695" y="88" style="fill:var(--bg)">LLM answers</text>
+   <g stroke="var(--mut)" stroke-width="2"><line x1="130" y1="83" x2="158" y2="83"/><line x1="290" y1="83" x2="318" y2="83"/><line x1="450" y1="83" x2="478" y2="83"/><line x1="610" y1="83" x2="638" y2="83"/></g>
+   <text x="385" y="145" font-size="13" fill="var(--mut)">like SELECT … ORDER BY similarity LIMIT 3, then pass the rows to the model</text>
+  </g></svg></div>
+ <p>The notebook embeds five facts with <code>text-embedding-3-small</code> (1,536 numbers per text), stores them in FAISS, and retrieves the 2 nearest for each question. Why it matters: the model only knows its training data. RAG lets it answer about <i>your</i> refund policy, updated this morning, and cite where it read it.</p>
+ <h3>Agents: a while-loop around the model</h3>
+<pre><code>messages = [system, user_question]
+for step in range(MAX_STEPS):               # always cap the loop
+    reply = llm(messages, tools=TOOLS)      # model decides: answer, or call a tool
+    if reply.tool_call is None:
+        return reply.text                   # done
+    result = TOOLS[reply.tool_call.name](**reply.tool_call.args)   # YOUR code runs it
+    messages += [reply, {"role": "tool", "content": str(result)}]  # show the model the result
+raise RuntimeError("agent did not finish")</code></pre>
+ <p>Three parts from the notebook: the <b>LLM</b> (the reasoning engine), <b>tools</b> (functions it may ask for), and the <b>control loop</b> (your code). The model never runs anything itself: it returns a request, like an RPC stub, and your code decides whether to run it. The <b>ReAct</b> pattern is this loop with the model writing a short <i>Thought</i> before each <i>Action</i>. Exercise a4 builds it with a fake model.</p>
+ <div class="net"><b>.NET bridge</b>A tool call is like the model returning a serialized command object; your dispatcher is a <code>Dictionary&lt;string, Func&lt;JsonElement, Task&lt;string&gt;&gt;&gt;</code>. Unknown command names must be rejected, never reflected into a method call.</div>
+ <h3>Serving open models: why vLLM exists</h3>
+ <p>Generating one token needs the whole model's weights read from GPU memory. If you serve one user at a time, the GPU spends most of its time moving weights, not computing. <b>vLLM</b> fixes this with two ideas:</p>
+ <ul>
+  <li><b>Continuous batching</b>: as soon as one user's reply finishes, a waiting request joins the batch, so the GPU always works on many users at once.</li>
+  <li><b>PagedAttention</b>: the model's per-user memory (the "KV cache", Chapter 2) is stored in small pages like an operating system's virtual memory, so little GPU memory is wasted and more users fit.</li>
+ </ul>
+ <div class="worked"><h4>Worked example: batching</h4><p>Suppose one decoding step takes 20 ms whether it serves 1 user or 32 (the weights are read once either way). One user gets 1 token per 20 ms = 50 tokens/s. With 32 users batched, the GPU produces 32 tokens per 20 ms = 1,600 tokens/s, 32× the throughput on the same hardware, and each user still sees 50 tokens/s. That's the whole economic case for a serving engine.</p></div>
+ <div class="recap"><h4>Recap</h4><ul><li>RAG = search your data, paste the best bits into the prompt.</li><li>Agent = loop: model asks for a tool, your code runs it, result goes back, until it answers or hits the step cap.</li><li>vLLM = batching many users per GPU step plus paged memory.</li></ul></div>
+</div></section>
+
+<section class="band" id="p6"><div class="wrap">
+ <h2>6 · Production lens: the four things that break</h2>
+ <div class="cards">
+  <div><h5>Latency</h5><p>A reply of 300 tokens at 60 tokens/s takes 5 s. Stream tokens to the UI so the first words appear in under a second. Measure <b>time to first token</b> and <b>total time</b> separately.</p></div>
+  <div><h5>Cost</h5><p>Log tokens per request, per feature, per customer. Alert on spikes. Cap <code>max_tokens</code> and the agent's steps.</p></div>
+  <div><h5>Reliability</h5><p>APIs return 429 (rate limited) and 5xx. Retry those with exponential backoff and jitter; never retry 400 (your request is wrong). Have a fallback model. Exercise a3.</p></div>
+  <div><h5>Safety and privacy</h5><p>Mask PII before the call, check outputs before showing them, and treat any text the model reads as possibly hostile (Chapter 9).</p></div>
+ </div>
+ <div class="worked"><h4>Worked example: exponential backoff</h4><p>Base delay 0.5 s, doubling each attempt, capped at 8 s: attempt 1 waits 0.5 s, attempt 2 waits 1 s, then 2, 4, 8, 8. <b>Jitter</b> means each wait is a random value between 0 and that number, so 1,000 clients that failed together don't all retry at the same millisecond and knock the API over again.</p></div>
+ <div class="trap"><b>Trap</b>A bank-style rule: never log raw prompts that may contain customer data. Log a hash, the token counts, the model, the latency and a redacted copy.</div>
+ <div class="recap"><h4>Recap</h4><ul><li>Stream for perceived speed; measure first-token and total latency.</li><li>Retry only retryable errors, with backoff and jitter; keep a fallback.</li><li>Treat prompts and outputs as sensitive data.</li></ul></div>
+</div></section>
+
+<section class="band alt" id="vids"><div class="wrap">
+ <h2>Videos and reading</h2>
+ <ul class="vids">
+  <li><a href="https://www.youtube.com/watch?v=zjkBMFhNj_g">Andrej Karpathy · Intro to Large Language Models (1 h)</a>. The best single overview: what a model file is, how it's trained, where it's going. Watch first.</li>
+  <li><a href="https://www.youtube.com/watch?v=7xTGNNLPyMI">Andrej Karpathy · Deep Dive into LLMs like ChatGPT (3.5 h)</a>. The long version; watch in pieces alongside Chapters 2 and 3.</li>
+  <li><a href="https://huyenchip.com/2025/01/07/agents.html">Chip Huyen · Agents</a>, from the author of the book <i>AI Engineering</i>, which this chapter's framing follows.</li>
+  <li><a href="https://blog.vllm.ai/2023/06/20/vllm.html">vLLM blog · Easy, fast and cheap LLM serving with PagedAttention</a>. Read the pictures for Part 5.</li>
+  <li><a href="https://platform.openai.com/docs/quickstart">OpenAI quickstart</a> and <a href="https://platform.openai.com/tokenizer">tokenizer playground</a>: paste text and see the tokens.</li>
+ </ul>
+</div></section>
+
+<section class="band" id="quiz"><div class="wrap quiz">
+ <h2>Quick check (reasoning, not recall)</h2>
+ <details><summary>1. A chatbot's system prompt is 800 tokens. Users average 6 turns of 80-token questions and 150-token answers. How many input tokens does the 6th call send?</summary><div>800 + 5 earlier turns × (80 + 150) + the new 80 = 800 + 1,150 + 80 = <b>2,030</b>. The system prompt is resent every time, which is why caching it pays.</div></details>
+ <details><summary>2. Your nightly job summarizes 40,000 reports. Nobody reads them until 9 am. Which two cost levers apply first?</summary><div>A batch API (often about half price, results within hours) and the smallest model that passes your eval. Streaming and latency don't matter here.</div></details>
+ <details><summary>3. The API returns HTTP 400 "context length exceeded". Should your retry wrapper retry?</summary><div>No. 400 means the request itself is wrong; retrying sends the same too-long prompt again. Trim the input or switch to a model with a longer context. Retry only 429, 500, 502, 503, 504 and timeouts.</div></details>
+ <details><summary>4. A GPU costs $2/h and serves 1,000 tokens/s when full. Your traffic needs 50 tokens/s on average. Price per million tokens actually served?</summary><div>You pay $2 for 50 × 3,600 = 180,000 tokens, so $2 ÷ 0.18 M = <b>$11.11 per million</b>. A hosted small model is far cheaper at this load.</div></details>
+ <details><summary>5. Why must the agent loop have MAX_STEPS even if the model "usually" finishes in 3?</summary><div>A confused model can call the same tool forever. Without a cap you get an infinite bill and a hung request. Cap steps, and also cap total tokens and wall-clock time.</div></details>
+</div></section>
+
+<section class="band alt" id="lab"><div class="wrap">
+ <h2>Lab: four pieces of a real LLM backend</h2>
+ <p>Every exercise runs real Python in this page (first run downloads Python, about 10 MB). No API key needed: models are faked so you can test the logic. Do the CORE ones today; STRETCH and BOSS when you have time.</p>
+ {{EX:a1}}
+ {{EX:a2}}
+ {{EX:a3}}
+ {{EX:a4}}
+ <h3>Homework</h3>
+ <ol>
+  <li>With your OpenAI key, make the notebook's call on your laptop, print <code>response.usage</code>, and compute the cost with your <code>call_cost</code> from a1 using today's price.</li>
+  <li>Install Ollama, run a small model (<code>ollama run llama3.2</code>), and send it the same messages. Compare answer quality and speed.</li>
+  <li>Write one paragraph: for your bank-style use case, hosted API or self-hosted? Use numbers.</li>
+ </ol>
+ <div class="foot">git commit -m "genai ch01: cost model, history trimmer, retry with backoff, tiny agent loop"</div>
+ {{FOOTNAV}}
+</div></section>

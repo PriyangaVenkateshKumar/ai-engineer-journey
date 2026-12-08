@@ -1,0 +1,220 @@
+<section class="band">
+ <div class="wrap">
+  <div class="meta"><span>GenAI Foundations · Chapter 2 of 9</span><span>core path about 3.5 hours · everything about 7 hours</span><span>5 tested NumPy exercises</span></div>
+  <h1>How an LLM thinks: tokens, attention and the three stages of training</h1>
+  <p>GPT, Llama, Claude and Gemini are all the same basic machine: a <b>decoder-only transformer</b> that reads a list of tokens and guesses the next one. Then it adds that token to the list and guesses again. This chapter opens the box one layer at a time with real numbers, so "attention", "KV cache" and "RLHF" stop being buzzwords and become things you can compute by hand.</p>
+  <p class="src">Built from <b>GenAI notebook 05 · Modern text and image model architectures</b> (the text half; the vision half is Chapter 7), with worked numbers, a clickable attention grid and NumPy exercises added.</p>
+  <div class="fig" aria-label="Attention heatmap explorer">
+   <div style="padding:14px 14px 0">
+    <p style="margin:0 0 6px">Click a word to see where it "looks". Sentence: <i>The bank raised the interest rate because inflation rose</i></p>
+    <div id="atToks"></div>
+    <div class="ctl" style="grid-template-columns:repeat(auto-fit,minmax(200px,1fr))">
+     <div><label><input type="checkbox" id="atCausal" checked> Causal mask (GPT style: no peeking ahead)</label></div>
+     <div><label for="atScale">Divide scores by √d<sub>k</sub>: <span id="atScaleV"></span></label><input type="range" id="atScale" min="1" max="8" step="1" value="8"></div>
+    </div>
+   </div>
+   <div class="two"><div id="atGrid" style="padding:10px 14px"></div><div class="side" id="atBars"></div></div>
+   <div class="cap">Each row is one word asking "which earlier words matter to me?" Darker = more attention; each row sums to 1. With the causal mask on, the upper-right triangle is empty: a word can't look at words that come after it. Click <b>rate</b>: it attends to <b>interest</b> and <b>bank</b>, which is how the model knows this is a money "bank", not a river bank. Slide the divisor to 1 (no scaling) and watch rows go almost one-hot: that's why the formula divides by √d<sub>k</sub>. These weights are a hand-made toy; Exercise b1 computes real ones.</div>
+  </div>
+ </div>
+</section>
+<div class="tocwrap"><nav class="toc" aria-label="Sections"><a href="#p1">1 · Next-token machine</a><a href="#p2">2 · Tokens</a><a href="#p3">3 · Embeddings and positions</a><a href="#p4">4 · Self-attention</a><a href="#p5">5 · Masks, heads, KV cache</a><a href="#p6">6 · The block</a><a href="#p7">7 · Three training stages</a><a href="#vids">Videos</a><a href="#quiz">Quick check</a><a href="#lab">Lab</a></nav></div>
+
+<section class="band alt" id="p1"><div class="wrap">
+ <h2>1 · The whole model has one job: guess the next token</h2>
+ <div class="kid"><b>Like you're ten</b>Play the game "finish my sentence". I say "Twinkle twinkle little…" and you shout "star!". You didn't look it up; you've heard it so many times that "star" just feels most likely. An LLM is a machine that played this game on trillions of sentences. To write a paragraph, it plays the game once per word: guess, add the guess, guess again.</div>
+ <p>In maths: the model learns <b>P(next token | all tokens so far)</b>, written P(x<sub>t</sub> | x<sub>&lt;t</sub>). Generating text is a loop:</p>
+<pre><code>tokens = tokenize("The capital of France is")
+for _ in range(max_new_tokens):
+    probs = model(tokens)            # a probability for every token in the vocabulary
+    nxt = pick(probs)                # greedy or sampling (Chapter 3)
+    tokens.append(nxt)
+    if nxt == END: break</code></pre>
+ <div class="worked"><h4>Worked example: one step</h4><p>Input "The capital of France is". The model outputs a probability for each of its ~100,000 tokens. Maybe " Paris" 0.92, " a" 0.03, " the" 0.02, " located" 0.01, everything else shares 0.02. Greedy picks " Paris". The next step's input is now "The capital of France is Paris", and " ." might win with 0.6. Every word you've ever seen ChatGPT type came out of this loop, one token at a time. That's why replies stream in word by word.</p></div>
+ <h3>Why "decoder-only" won</h3>
+ <p>The 2017 paper <i>Attention Is All You Need</i> had two halves: an <b>encoder</b> (reads the whole input, both directions) and a <b>decoder</b> (writes output left to right). Three families grew from it:</p>
+ <div class="scroll"><table class="stack"><thead><tr><th>Family</th><th>Examples</th><th>Sees</th><th>Good at</th></tr></thead><tbody>
+  <tr><td>Encoder-only</td><td>BERT (2018)</td><td>Whole sentence, both directions</td><td>Understanding: classification, embeddings (Chapter 5)</td></tr>
+  <tr><td>Encoder-decoder</td><td>T5, BART</td><td>Input both ways, output left to right</td><td>Translation, summarization</td></tr>
+  <tr><td>Decoder-only</td><td>GPT-2/3/4, Llama, Claude, Gemini</td><td>Only the past</td><td>Everything, once big enough</td></tr>
+ </tbody></table></div>
+ <p>The notebook's four reasons decoder-only won: (1) training and use are the same task (predict next token), (2) one simple block repeated scales predictably, (3) abilities like translation and arithmetic <i>emerge</i> at scale without being taught, (4) one interface, prompt in and text out, does every task. GPT-2 (2019) had up to 48 blocks; GPT-3 (2020) had 175 billion parameters trained on 300 billion tokens; Llama 3.1 405B was trained on about 15 trillion tokens.</p>
+ <div class="recap"><h4>Recap</h4><ul><li>An LLM computes a probability for every possible next token; generation is a loop.</li><li>Decoder-only = sees only the past, which is exactly what generation needs.</li><li>Scale (more parameters, more data) is what turned a next-word guesser into a general tool.</li></ul></div>
+</div></section>
+
+<section class="band" id="p2"><div class="wrap">
+ <h2>2 · Tokens: how text becomes numbers</h2>
+ <p>A model can't read letters; it reads integers. A <b>tokenizer</b> splits text into pieces from a fixed list (the <b>vocabulary</b>) and replaces each piece with its ID. GPT-2's vocabulary has <b>50,257</b> tokens; Llama 3 has about <b>128,000</b>, so it needs fewer tokens for the same text, especially in non-English languages.</p>
+ <div class="jb"><b>Jargon buster</b><b>BPE (byte pair encoding)</b>: the recipe for building the vocabulary. Start with single characters; repeatedly find the pair that appears together most often in the training text and glue it into a new token; stop when the vocabulary is big enough.</div>
+ <div class="worked"><h4>Worked example: three BPE merges by hand</h4>
+  <p>Training text word counts: <code>low ×5, lower ×2, newest ×6, widest ×3</code>. Split into characters with an end marker: <code>l o w _</code>, <code>l o w e r _</code>, <code>n e w e s t _</code>, <code>w i d e s t _</code>.</p>
+  <ol>
+   <li>Count every adjacent pair, weighted by word count. <code>e s</code> appears in newest (6) and widest (3) = <b>9</b>. <code>s t</code> also 9. <code>l o</code> = 5 + 2 = 7. <code>t _</code> also 9. Break ties alphabetically: <code>e s</code> wins. Merge: <code>es</code> is now one token.</li>
+   <li>Recount: <code>es t</code> = 9 is now the top pair. Merge → <code>est</code>.</li>
+   <li>Recount: <code>est _</code> = 9. Merge → <code>est_</code>. Now "newest" is <code>n e w est_</code>, four tokens instead of seven.</li>
+  </ol>
+  <p>Repeat 50,000 times on terabytes of text and common words become one token, rare words become several pieces. Exercise b2 builds this.</p></div>
+ <h3>Why tokens matter to an engineer</h3>
+ <ul>
+  <li><b>Money and limits</b>: everything is priced and capped in tokens, not words. English is about 0.75 words per token; Tamil or Hindi can be 3 to 5 times more tokens for the same meaning on older tokenizers, so the same feature costs more.</li>
+  <li><b>Weird failures</b>: "How many r's in strawberry?" is hard because the model sees maybe <code>str</code> <code>aw</code> <code>berry</code>, not letters. Numbers like 1234567 may split as <code>123</code> <code>456</code> <code>7</code>, which is one reason arithmetic is shaky.</li>
+  <li><b>Never count tokens with <code>len(text)/4</code> in billing code</b>: use the model's own tokenizer (<code>tiktoken</code> for OpenAI).</li>
+ </ul>
+ <div class="recap"><h4>Recap</h4><ul><li>Tokenizer: text → list of integer IDs from a fixed vocabulary.</li><li>BPE builds the vocabulary by merging the most frequent pairs.</li><li>Tokens drive cost, context limits and some famous failures.</li></ul></div>
+</div></section>
+
+<section class="band alt" id="p3"><div class="wrap">
+ <h2>3 · Embeddings and positions: from IDs to meaning</h2>
+ <p>Each token ID picks one row from a big table, the <b>embedding matrix</b>. For GPT-2 small that table is 50,257 rows × 768 columns: every token gets a list of 768 numbers, learned during training, so tokens used in similar ways end up with similar lists.</p>
+ <div class="net"><b>.NET bridge</b>It's literally an array lookup: <code>float[][] embedding = new float[50257][]</code>; <code>var x = embedding[tokenId];</code>. The magic is only in how training filled the table.</div>
+ <h3>The order problem</h3>
+ <p>Attention (next part) treats its input as a bag: "dog bites man" and "man bites dog" would look identical. So we add position information.</p>
+ <ul>
+  <li><b>Learned absolute positions</b> (GPT-2): a second table of 1,024 rows × 768. Row 5 is added to whatever token sits at position 5. Downside: the model has never seen position 1,025, so the context is capped at 1,024.</li>
+  <li><b>RoPE, rotary position embeddings</b> (Llama, most modern models): instead of adding, it <b>rotates</b> the query and key vectors by an angle proportional to their position.</li>
+ </ul>
+ <div class="worked"><h4>Worked example: why rotation encodes <i>relative</i> position</h4>
+  <p>Take a 2-number vector q = [1, 0] at position 3 and k = [1, 0] at position 1, and rotate by 30° per position. q is rotated by 90° → [0, 1]. k is rotated by 30° → [0.866, 0.5]. Their dot product = 0×0.866 + 1×0.5 = <b>0.5</b> = cos(60°).</p>
+  <p>Now move both 10 places later: q at 13 (rotated 390° = 30°) → [0.866, 0.5]; k at 11 (330°) → [0.866, −0.5]. Dot = 0.75 − 0.25 = <b>0.5</b>. Same! The score depends only on the gap (2 positions = 60°), not where in the document the pair sits. That's why RoPE models handle long contexts well and can be stretched further with tricks. Exercise b4 proves it in code.</p></div>
+ <div class="recap"><h4>Recap</h4><ul><li>Embedding matrix: one learned vector per token.</li><li>Positions are added (learned table) or applied as rotations (RoPE).</li><li>RoPE makes attention depend on distance between tokens, not absolute place.</li></ul></div>
+</div></section>
+
+<section class="band" id="p4"><div class="wrap">
+ <h2>4 · Self-attention, with every number shown</h2>
+ <div class="kid"><b>Like you're ten</b>You're in a classroom and you hear the word "it". To understand it, you look around the room: who was just talking about something? Each word in a sentence does this. It shouts a question (its <b>query</b>), every other word holds up a name tag (its <b>key</b>), and the better a name tag matches the question, the more that word's information (its <b>value</b>) gets mixed into "it".</div>
+ <p>Each token's vector is multiplied by three learned matrices to make three new vectors: <b>Q</b> (what am I looking for?), <b>K</b> (what do I contain?), <b>V</b> (what do I hand over?). Then:</p>
+ <div class="res">Attention(Q, K, V) = softmax( Q·Kᵀ ÷ √d<sub>k</sub> ) · V</div>
+ <div class="worked"><h4>Worked example: three tokens, two dimensions</h4>
+  <p>To keep it small, let Q = K = V = the token vectors: <b>cat</b> = [1, 0], <b>sat</b> = [0, 1], <b>it</b> = [1, 1]. d<sub>k</sub> = 2, so √d<sub>k</sub> ≈ 1.414. Compute the new vector for <b>it</b>:</p>
+  <ol>
+   <li><b>Scores</b> = it's query · each key: it·cat = 1×1 + 1×0 = 1; it·sat = 0 + 1 = 1; it·it = 1 + 1 = 2.</li>
+   <li><b>Scale</b> ÷ 1.414: 0.707, 0.707, 1.414.</li>
+   <li><b>Softmax</b>: e<sup>0.707</sup> = 2.028, e<sup>0.707</sup> = 2.028, e<sup>1.414</sup> = 4.113. Sum = 8.169. Weights = 0.248, 0.248, 0.503 (they add to 1).</li>
+   <li><b>Mix values</b>: 0.248×[1,0] + 0.248×[0,1] + 0.503×[1,1] = <b>[0.752, 0.752]</b>.</li>
+  </ol>
+  <p>"it" is now a blend: half itself, a quarter "cat", a quarter "sat". In a trained model, the Q and K matrices are learned so that "it" puts most of its weight on the noun it refers to.</p></div>
+ <h3>Why divide by √d<sub>k</sub>?</h3>
+ <p>A dot product adds up d<sub>k</sub> products. With d<sub>k</sub> = 64 (GPT-2), random vectors give scores with spread about √64 = 8. Softmax of numbers like [24, 8, −8] is almost [1, 0, 0]: one word gets everything, and the gradient for the others is near zero, so learning stalls. Dividing by 8 brings scores back to about [3, 1, −1] → softmax [0.87, 0.12, 0.02]. Try the slider in the picture above.</p>
+ <div class="fig"><svg viewBox="0 0 760 190" role="img" aria-label="Attention data flow: token vectors X multiplied by Wq, Wk, Wv give Q, K, V; Q times K transpose gives scores; scale and softmax give weights; weights times V give output">
+  <g font-size="14" text-anchor="middle">
+   <rect x="10" y="70" width="70" height="50" rx="6" fill="var(--pl2)" stroke="var(--line)"/><text x="45" y="100">X</text>
+   <rect x="120" y="10" width="80" height="40" rx="6" fill="var(--pl2)" stroke="var(--line)"/><text x="160" y="35">Q = XW<tspan font-size="10" dy="4">q</tspan></text>
+   <rect x="120" y="75" width="80" height="40" rx="6" fill="var(--pl2)" stroke="var(--line)"/><text x="160" y="100">K = XW<tspan font-size="10" dy="4">k</tspan></text>
+   <rect x="120" y="140" width="80" height="40" rx="6" fill="var(--pl2)" stroke="var(--line)"/><text x="160" y="165">V = XW<tspan font-size="10" dy="4">v</tspan></text>
+   <rect x="250" y="40" width="110" height="46" rx="6" fill="var(--pl2)" stroke="var(--line)"/><text x="305" y="60">Q·Kᵀ</text><text x="305" y="77" font-size="11">n × n scores</text>
+   <rect x="400" y="40" width="120" height="46" rx="6" fill="var(--y)" stroke="var(--yi)"/><text x="460" y="60" style="fill:var(--yi)">÷√d, mask,</text><text x="460" y="77" style="fill:var(--yi)">softmax</text>
+   <rect x="570" y="85" width="90" height="46" rx="6" fill="var(--pl2)" stroke="var(--line)"/><text x="615" y="113">weights · V</text>
+   <rect x="690" y="85" width="60" height="46" rx="6" fill="var(--ink)"/><text x="720" y="113" style="fill:var(--bg)">out</text>
+   <g stroke="var(--mut)" stroke-width="1.8" fill="none"><path d="M80 95 L118 30"/><path d="M80 95 L118 95"/><path d="M80 95 L118 160"/><path d="M200 30 L248 55"/><path d="M200 95 L248 70"/><path d="M360 63 L398 63"/><path d="M520 63 L568 100"/><path d="M200 160 L568 115"/><path d="M660 108 L688 108"/></g>
+  </g></svg><div class="cap">The n × n score grid is why long prompts are expensive: double the prompt, four times the attention work.</div></div>
+ <div class="recap"><h4>Recap</h4><ul><li>Q asks, K answers "how relevant am I", V is the content passed along.</li><li>softmax(QKᵀ/√d)·V = a weighted average of values, weights from query-key match.</li><li>Scaling keeps softmax from going one-hot; the n × n grid makes cost grow with length squared.</li></ul></div>
+</div></section>
+
+<section class="band alt" id="p5"><div class="wrap">
+ <h2>5 · Causal mask, many heads, and the KV cache</h2>
+ <h3>The causal mask</h3>
+ <p>During training the model sees whole sentences, but it must not cheat by looking at the word it's supposed to predict. So before softmax, every score where the key comes <i>after</i> the query is set to −∞. Softmax turns e<sup>−∞</sup> into 0. In code: <code>mask = np.triu(np.ones((n, n)), k=1)</code>, then <code>scores[mask == 1] = -inf</code>. BERT has no mask, which is why it's great at understanding but can't generate.</p>
+ <h3>Multi-head attention</h3>
+ <p>One attention pattern can't track grammar, meaning and position at once. So the 768 numbers are split into <b>12 heads of 64</b>. Each head runs its own attention, the 12 outputs are glued back to 768 and mixed by one more matrix. Different heads learn different jobs: one tracks "which noun does this pronoun mean", another "previous word".</p>
+ <h3>The KV cache: why the second token is faster than the first</h3>
+ <p>When generating token 101, the keys and values of tokens 1 to 100 haven't changed (thanks to the causal mask, old tokens never see new ones). So the server stores them, the <b>KV cache</b>, and only computes Q, K, V for the newest token.</p>
+ <div class="worked"><h4>Worked example: KV cache memory for Llama 3.1 8B</h4>
+  <p>Per token it stores K and V (×2), for 32 layers, 8 KV heads, 128 numbers each, at 2 bytes (fp16): 2 × 32 × 8 × 128 × 2 = <b>131,072 bytes = 128 KB per token</b>. An 8,192-token conversation = 8,192 × 128 KB = <b>1 GB</b> of GPU memory for one user. 40 users at full length = 40 GB, more than the 16 GB the weights themselves need.</p>
+  <p>Without <b>grouped-query attention (GQA)</b>, which lets 4 query heads share one K/V head (32 query heads, 8 KV heads), it would be 4× that: 512 KB per token. GQA is the notebook's "75% reduction". This is why serving engines like vLLM obsess over KV memory (Chapter 1, Part 5).</p></div>
+ <div class="prod"><b>Production lens</b><b>Time to first token</b> is the cost of processing the whole prompt (the "prefill", all n × n attention at once). <b>Time per output token</b> is a cheap step that reads the cache. A 50,000-token RAG prompt makes the first token slow even if the answer is short. Prompt caching at the provider reuses the KV cache of a repeated prefix, which is why it's both cheaper and faster.</div>
+ <div class="recap"><h4>Recap</h4><ul><li>Causal mask: future scores → −∞ → weight 0.</li><li>Multi-head: several smaller attentions in parallel, each learning a different relationship.</li><li>KV cache trades GPU memory for speed; GQA shrinks it.</li></ul></div>
+</div></section>
+
+<section class="band" id="p6"><div class="wrap">
+ <h2>6 · One transformer block, and counting all 124 million parameters</h2>
+<pre><code>def block(x):                       # x: (n_tokens, 768)
+    x = x + attention(layer_norm(x))   # 1. look around (mix information between tokens)
+    x = x + ffn(layer_norm(x))         # 2. think alone (process each token on its own)
+    return x
+# ffn: 768 → 3072 → GELU (Llama: SwiGLU) → 768</code></pre>
+ <ul>
+  <li><b>Residual (the <code>x +</code>)</b>: each block adds a correction instead of replacing x. Gradients flow straight through the additions, which is what makes 32 to 100+ blocks trainable.</li>
+  <li><b>Pre-norm</b>: normalize <i>before</i> each sub-layer (modern models) rather than after (2017 original). Training is more stable.</li>
+  <li><b>FFN</b>: widens to 4 × 768 = 3,072 and back. Most of a model's "knowledge" is thought to live in these weights.</li>
+ </ul>
+ <div class="worked"><h4>Worked example: GPT-2 small = 124,439,808 parameters</h4>
+  <div class="scroll"><table><thead><tr><th>Piece</th><th>Shape</th><th style="text-align:right">Parameters</th></tr></thead><tbody>
+   <tr><td>Token embeddings</td><td>50,257 × 768</td><td style="text-align:right">38,597,376</td></tr>
+   <tr><td>Position embeddings</td><td>1,024 × 768</td><td style="text-align:right">786,432</td></tr>
+   <tr><td>Per block: Q, K, V weights + bias</td><td>768 × 2,304 + 2,304</td><td style="text-align:right">1,771,776</td></tr>
+   <tr><td>Per block: attention output</td><td>768 × 768 + 768</td><td style="text-align:right">590,592</td></tr>
+   <tr><td>Per block: FFN up</td><td>768 × 3,072 + 3,072</td><td style="text-align:right">2,362,368</td></tr>
+   <tr><td>Per block: FFN down</td><td>3,072 × 768 + 768</td><td style="text-align:right">2,360,064</td></tr>
+   <tr><td>Per block: 2 layer norms</td><td>2 × (768 + 768)</td><td style="text-align:right">3,072</td></tr>
+   <tr><td><b>One block</b></td><td></td><td style="text-align:right"><b>7,087,872</b></td></tr>
+   <tr><td>× 12 blocks</td><td></td><td style="text-align:right">85,054,464</td></tr>
+   <tr><td>Final layer norm</td><td>768 + 768</td><td style="text-align:right">1,536</td></tr>
+   <tr><td><b>Total</b> (output layer reuses the token embeddings)</td><td></td><td style="text-align:right"><b>124,439,808</b></td></tr>
+  </tbody></table></div>
+  <p>At 2 bytes per parameter that's about 250 MB. An 8B model is 16 GB, a 70B model 140 GB: that's why big models need several GPUs or quantization (shrinking each number to 4 or 8 bits).</p></div>
+ <div class="recap"><h4>Recap</h4><ul><li>Block = attention (mix across tokens) + FFN (per token), each with residual and pre-norm.</li><li>Parameters = embeddings + 12 × (attention + FFN); you can count them exactly.</li><li>Memory ≈ parameters × bytes per parameter.</li></ul></div>
+</div></section>
+
+<section class="band alt" id="p7"><div class="wrap">
+ <h2>7 · Three stages of training: from autocomplete to assistant</h2>
+ <div class="fig"><svg viewBox="0 0 760 170" role="img" aria-label="Training pipeline: pretraining on trillions of tokens gives a base model; instruction tuning on prompt-answer pairs gives an SFT model; RLHF with human preferences gives the chat assistant">
+  <g font-size="14" text-anchor="middle">
+   <rect x="10" y="40" width="220" height="90" rx="8" fill="var(--pl2)" stroke="var(--line)"/><text x="120" y="66" font-weight="700">1 · Pretraining</text><text x="120" y="88" font-size="12">trillions of web tokens</text><text x="120" y="106" font-size="12">predict next token</text><text x="120" y="124" font-size="12">→ base model</text>
+   <rect x="270" y="40" width="220" height="90" rx="8" fill="var(--pl2)" stroke="var(--line)"/><text x="380" y="66" font-weight="700">2 · Instruction tuning</text><text x="380" y="88" font-size="12">~10k to 1M prompt → answer pairs</text><text x="380" y="106" font-size="12">same loss, curated data</text><text x="380" y="124" font-size="12">→ SFT model</text>
+   <rect x="530" y="40" width="220" height="90" rx="8" fill="var(--y)" stroke="var(--yi)"/><text x="640" y="66" font-weight="700" style="fill:var(--yi)">3 · RLHF / DPO</text><text x="640" y="88" font-size="12" style="fill:var(--yi)">humans rank answers A vs B</text><text x="640" y="106" font-size="12" style="fill:var(--yi)">push toward preferred</text><text x="640" y="124" font-size="12" style="fill:var(--yi)">→ chat assistant</text>
+   <g stroke="var(--mut)" stroke-width="2"><line x1="230" y1="85" x2="268" y2="85"/><line x1="490" y1="85" x2="528" y2="85"/></g>
+   <text x="120" y="25" font-size="12" fill="var(--mut)">months, thousands of GPUs</text><text x="380" y="25" font-size="12" fill="var(--mut)">days</text><text x="640" y="25" font-size="12" fill="var(--mut)">days to weeks</text>
+  </g></svg></div>
+ <div class="worked"><h4>Worked example: the same prompt at each stage</h4>
+  <p>Prompt: <code>What is the capital of France?</code></p>
+  <ul>
+   <li><b>Base model</b> might continue: <code>What is the capital of Germany? What is the capital of Spain?</code> It has seen quiz lists on the web, so it continues the list. It's an autocomplete, not an assistant.</li>
+   <li><b>After instruction tuning (SFT)</b>: <code>The capital of France is Paris.</code> It learned the pattern "instruction → helpful answer" from many examples. The notebook calls this meta-learning: it learns the <i>format</i> of being helpful, and that generalizes to tasks it never saw.</li>
+   <li><b>After RLHF</b>: <code>The capital of France is Paris.</code> plus better judgement: refuses harmful requests, admits uncertainty more often, prefers clear formatting. Humans compared pairs of answers; a reward model learned their taste; the LLM was nudged toward high reward. <b>DPO</b> is a simpler newer method that learns from the same A-vs-B pairs without a separate reward model.</li>
+  </ul></div>
+ <h3>Chat fine-tuning and chat templates</h3>
+ <p>A chat model is instruction-tuned on whole conversations written in a special format with role markers, e.g. <code>&lt;|im_start|&gt;user … &lt;|im_end|&gt;</code>. Each model family has its own template; use the wrong one with an open model and quality drops sharply. Chapter 3 shows the templates side by side.</p>
+ <div class="prod"><b>Production lens</b>As an AI engineer you'll rarely pretrain. You might do stage 2 (fine-tune on a few thousand of your own examples, often with LoRA, which trains small add-on matrices instead of all weights) when prompting can't reach the quality or format you need, or to make a small cheap model behave like a big one on one narrow task. Try prompting and RAG first; they're cheaper to change.</div>
+ <div class="recap"><h4>Recap</h4><ul><li>Pretraining makes a knowledgeable autocomplete (base model).</li><li>Instruction tuning teaches the helpful-answer format (SFT).</li><li>RLHF or DPO aligns with human preferences (chat assistant).</li></ul></div>
+</div></section>
+
+<section class="band" id="vids"><div class="wrap">
+ <h2>Videos, visuals and reading</h2>
+ <ul class="vids">
+  <li><a href="https://www.youtube.com/watch?v=wjZofJX0v4M">3Blue1Brown · Transformers, the tech behind LLMs</a> and <a href="https://www.youtube.com/watch?v=eMlx5fFNoYc">Attention in transformers, step by step</a>. The best animations of embeddings and attention anywhere. Watch both.</li>
+  <li><a href="https://www.youtube.com/watch?v=kCc8FmEb1nY">Andrej Karpathy · Let's build GPT from scratch, in code</a> (2 h). Builds everything in this chapter in PyTorch. Do it over a weekend.</li>
+  <li><a href="https://www.youtube.com/watch?v=zduSFxRajkE">Andrej Karpathy · Let's build the GPT tokenizer</a>. BPE in depth.</li>
+  <li><a href="https://jalammar.github.io/illustrated-gpt2/">Jay Alammar · The Illustrated GPT-2</a>, the notebook's main reference, full of diagrams.</li>
+  <li><a href="https://poloclub.github.io/transformer-explainer/">Transformer Explainer (interactive)</a>: run GPT-2 in your browser and click through every step.</li>
+  <li><a href="https://bbycroft.net/llm">Brendan Bycroft · LLM visualization</a>: a 3D walk through every matrix multiply of a small GPT.</li>
+  <li><a href="https://cameronrwolfe.substack.com/p/decoder-only-transformers-the-workhorse">Cameron Wolfe · Decoder-only transformers</a>, the notebook's second reference.</li>
+ </ul>
+</div></section>
+
+<section class="band alt" id="quiz"><div class="wrap quiz">
+ <h2>Quick check</h2>
+ <details><summary>1. A model has d_k = 256. Raw dot products between random vectors have a spread of about what, and what should you divide by?</summary><div>Spread ≈ √256 = 16; divide by √d_k = 16 so scores land around ±1 to ±3 and softmax stays soft.</div></details>
+ <details><summary>2. Prompt length goes from 2,000 to 16,000 tokens. Roughly how much more attention work during prefill?</summary><div>(16,000 / 2,000)² = 8² = <b>64×</b> for the attention score grid (the FFN part grows only 8×). This is why huge prompts have slow first tokens.</div></details>
+ <details><summary>3. Using the Llama 8B numbers, how much KV cache for 20 users each at 4,000 tokens?</summary><div>128 KB × 4,000 = 512,000 KB ≈ 500 MB per user (exactly 4,000 × 131,072 = 524 MB). × 20 ≈ <b>10.5 GB</b>.</div></details>
+ <details><summary>4. Why does a base model answer a question with more questions?</summary><div>It only learned to continue text like the web. Question lists are common on the web. Instruction tuning teaches it the question → answer format.</div></details>
+ <details><summary>5. In the worked attention example, what would "it" become with no √d scaling?</summary><div>Scores 1, 1, 2 → e¹ = 2.718, 2.718, e² = 7.389, sum 12.825 → weights 0.212, 0.212, 0.576 → [0.788, 0.788]. Sharper toward itself.</div></details>
+ <details><summary>6. Why can GPT-2 not read 2,000 tokens, while RoPE models can often be stretched past their training length?</summary><div>GPT-2's learned position table has only 1,024 rows; there is no vector for position 1,025. RoPE computes rotations from a formula for any position, and since scores depend on relative distance, scaling tricks (like interpolating the angles) extend it.</div></details>
+</div></section>
+
+<section class="band" id="lab"><div class="wrap">
+ <h2>Lab: build the insides of a transformer in NumPy</h2>
+ <p>These run real NumPy in your browser. They mirror the notebook's PyTorch practice cells (self-attention, causal mask, multi-head, positional encoding, decoder block), but you write each one.</p>
+ {{EX:b1}}
+ {{EX:b2}}
+ {{EX:b3}}
+ {{EX:b4}}
+ {{EX:b5}}
+ <h3>Homework</h3>
+ <ol>
+  <li>Open the notebook's PyTorch cells in Colab and compare your NumPy attention to <code>torch.nn.functional.scaled_dot_product_attention</code> on the same random inputs.</li>
+  <li>Use <code>tiktoken</code> to count tokens for the same sentence in English and in Tamil or Hindi. Write down the ratio.</li>
+  <li>Explain-back: in five sentences, explain the KV cache to a backend engineer using the words "cache", "memory" and "per user".</li>
+ </ol>
+ <div class="foot">git commit -m "genai ch02: numpy attention, BPE, multi-head, RoPE proof, param counter"</div>
+ {{FOOTNAV}}
+</div></section>

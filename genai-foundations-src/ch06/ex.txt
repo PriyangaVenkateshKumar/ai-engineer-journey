@@ -1,0 +1,315 @@
+### EX f1 | core | Fixed-size chunks with overlap | 30
+### PROMPT
+<p>Write <code>chunk_words(text, size, overlap)</code>: split on whitespace, then emit windows of <code>size</code> words that start every <code>size − overlap</code> words, stopping once a window reaches the end (no tiny trailing chunk that's entirely inside the previous one). Return a list of dicts <code>{"text": joined words, "start": index of first word, "end": index after last word}</code>. Raise <code>ValueError</code> unless <code>0 ≤ overlap &lt; size</code>. Empty text → empty list.</p>
+<p>Then <code>n_chunks(n_words, size, overlap)</code>: the count by formula, max(1, ceil((n − overlap) ÷ (size − overlap))) for n &gt; 0 (0 for n = 0). Part 3's worked example: 10,000 words, 500, 100 → 25.</p>
+### STARTER
+import math
+
+def chunk_words(text, size, overlap):
+    raise NotImplementedError
+
+def n_chunks(n_words, size, overlap):
+    raise NotImplementedError
+### SOLUTION
+import math
+
+def chunk_words(text, size, overlap):
+    if not 0 <= overlap < size:
+        raise ValueError("need 0 <= overlap < size")
+    w = text.split()
+    out, step, s = [], size - overlap, 0
+    while s < len(w):
+        e = min(len(w), s + size)
+        out.append({"text": " ".join(w[s:e]), "start": s, "end": e})
+        if e == len(w):
+            break
+        s += step
+    return out
+
+def n_chunks(n_words, size, overlap):
+    if n_words == 0:
+        return 0
+    return max(1, math.ceil((n_words - overlap) / (size - overlap)))
+### TESTS
+t = " ".join(f"w{i}" for i in range(10))
+c = chunk_words(t, 4, 1)
+assert [(x["start"], x["end"]) for x in c] == [(0, 4), (3, 7), (6, 10)], c
+assert c[1]["text"] == "w3 w4 w5 w6"
+assert [(x["start"], x["end"]) for x in chunk_words(t, 4, 0)] == [(0, 4), (4, 8), (8, 10)]
+assert chunk_words("", 5, 1) == [] and len(chunk_words("a b", 5, 1)) == 1
+assert n_chunks(10000, 500, 100) == 25 and n_chunks(20000, 800, 200) == 33
+for n in [1, 7, 10, 23, 100]:
+    assert n_chunks(n, 4, 1) == len(chunk_words(" ".join(["x"] * n), 4, 1)), n
+for bad in [(4, 4), (4, -1)]:
+    try:
+        chunk_words(t, *bad); raise AssertionError("should raise")
+    except ValueError:
+        pass
+print("✅ f1 passed")
+
+### EX f2 | core | A recursive splitter | 45
+### PROMPT
+<p>Write <code>recursive_split(text, max_chars, seps=("\n\n", "\n", ". ", " "))</code>, the idea behind LangChain's RecursiveCharacterTextSplitter:</p>
+<ol>
+<li>If <code>len(text) ≤ max_chars</code>, return <code>[text.strip()]</code> (or <code>[]</code> if it's blank).</li>
+<li>Otherwise split on the first separator in <code>seps</code> that occurs in the text, <b>keeping</b> the separator at the end of each piece (except the last), e.g. "A. B. C" on ". " → "A. ", "B. ", "C".</li>
+<li>Greedily merge consecutive pieces while the merged length stays ≤ max_chars.</li>
+<li>Any merged piece still too long is split recursively with the <b>remaining</b> separators. If no separators remain, hard-cut every max_chars characters.</li>
+<li>Strip each final chunk and drop empty ones.</li>
+</ol>
+### STARTER
+def recursive_split(text, max_chars, seps=("\n\n", "\n", ". ", " ")):
+    raise NotImplementedError
+### SOLUTION
+def recursive_split(text, max_chars, seps=("\n\n", "\n", ". ", " ")):
+    if len(text) <= max_chars:
+        return [text.strip()] if text.strip() else []
+    for i, sep in enumerate(seps):
+        if sep in text:
+            parts = text.split(sep)
+            pieces = [p + sep for p in parts[:-1]] + [parts[-1]]
+            rest = seps[i + 1:]
+            break
+    else:
+        return [c.strip() for c in (text[i:i + max_chars] for i in range(0, len(text), max_chars)) if c.strip()]
+    merged, cur = [], ""
+    for p in pieces:
+        if len(cur) + len(p) <= max_chars:
+            cur += p
+        else:
+            if cur:
+                merged.append(cur)
+            cur = p
+    if cur:
+        merged.append(cur)
+    out = []
+    for m in merged:
+        if len(m) <= max_chars:
+            if m.strip():
+                out.append(m.strip())
+        else:
+            out += recursive_split(m, max_chars, rest)
+    return out
+### TESTS
+doc = "Refund policy.\n\nDamaged items: contact us in 14 days. Refunds are paid in 5 days.\n\nGift cards are final."
+out = recursive_split(doc, 60)
+assert out == ["Refund policy.", "Damaged items: contact us in 14 days.", "Refunds are paid in 5 days.", "Gift cards are final."], out
+assert all(len(c) <= 60 for c in out)
+assert recursive_split("short", 100) == ["short"] and recursive_split("   ", 10) == []
+long_word = "x" * 25
+assert recursive_split(long_word, 10) == ["x" * 10, "x" * 10, "x" * 5]
+para = "one two three four five six seven eight nine ten"
+r = recursive_split(para, 15)
+assert all(len(c) <= 15 for c in r) and " ".join(r) == para, r
+print("✅ f2 passed")
+
+### EX f3 | stretch | BM25 from scratch | 45
+### PROMPT
+<p>Write a class <code>BM25(docs, k1=1.5, b=0.75)</code> where docs is a list of strings (tokenize: lower-case, split on non-alphanumerics). Precompute document frequencies, lengths and the average length. <code>idf(term)</code> = ln((N − n + 0.5) ÷ (n + 0.5) + 1). <code>score(query, i)</code> = Σ over query terms of idf × f(k1+1) ÷ (f + k1(1 − b + b·len_i/avgdl)). <code>search(query, k)</code> returns the top k <code>(index, score)</code> with score &gt; 0, best first, ties by index.</p>
+<p>The test reproduces Part 7's single-term example: idf 1.204 and term score 2.049.</p>
+### STARTER
+import math, re
+from collections import Counter
+
+class BM25:
+    def __init__(self, docs, k1=1.5, b=0.75):
+        raise NotImplementedError
+    def idf(self, term):
+        raise NotImplementedError
+    def score(self, query, i):
+        raise NotImplementedError
+    def search(self, query, k):
+        raise NotImplementedError
+### SOLUTION
+import math, re
+from collections import Counter
+
+def tok(s):
+    return [t for t in re.split(r"[^a-z0-9]+", s.lower()) if t]
+
+class BM25:
+    def __init__(self, docs, k1=1.5, b=0.75):
+        self.k1, self.b = k1, b
+        self.tf = [Counter(tok(d)) for d in docs]
+        self.len = [sum(c.values()) for c in self.tf]
+        self.N = len(docs)
+        self.avg = sum(self.len) / self.N if self.N else 0
+        self.df = Counter(t for c in self.tf for t in c)
+    def idf(self, term):
+        n = self.df.get(term, 0)
+        return math.log((self.N - n + 0.5) / (n + 0.5) + 1)
+    def score(self, query, i):
+        s = 0.0
+        for t in tok(query):
+            f = self.tf[i].get(t, 0)
+            if f:
+                s += self.idf(t) * f * (self.k1 + 1) / (f + self.k1 * (1 - self.b + self.b * self.len[i] / self.avg))
+        return s
+    def search(self, query, k):
+        sc = [(i, self.score(query, i)) for i in range(self.N)]
+        sc = [x for x in sc if x[1] > 0]
+        sc.sort(key=lambda x: (-x[1], x[0]))
+        return sc[:k]
+### TESTS
+docs = ["refund refund a b c d e f g h",
+        " ".join(["shipping"] * 20),
+        " ".join(["policy"] * 30),
+        " ".join(["other"] * 20)]
+bm = BM25(docs)
+assert bm.avg == 20
+assert abs(bm.idf("refund") - 1.204) < 1e-3, bm.idf("refund")
+assert abs(bm.score("refund", 0) - 2.049) < 1e-3, bm.score("refund", 0)
+corpus = ["Error E4471 means the card was declined", "General error handling guide",
+          "Card payments and declined transactions", "Holiday opening hours"]
+b2 = BM25(corpus)
+top = b2.search("error E4471", 2)
+assert top[0][0] == 0 and len(top) == 2 and top[1][0] == 1, top
+assert b2.search("unicorn", 3) == []
+print("✅ f3 passed")
+
+### EX f4 | stretch | Hybrid search: RRF fusion with filters and dedup | 40
+### PROMPT
+<p>Write <code>rrf(rankings, k=60, top_n=None)</code>: <code>rankings</code> is a list of ranked id lists (e.g. one from BM25, one from vectors). Score each id by Σ 1 ÷ (k + rank) with rank starting at 1; return <code>[(id, score)]</code> best first (ties by id), cut to <code>top_n</code> if given.</p>
+<p>Then <code>hybrid(rankings, meta, allowed_groups, top_n=5, k=60)</code>: <code>meta[id]</code> is <code>{"group": str, "doc": str}</code>. Drop ids whose group is not in <code>allowed_groups</code> <b>before</b> fusing (permissions first), fuse, then keep at most one chunk per <code>doc</code> (the best one), and return the top_n ids.</p>
+<p>Part 7: A (BM25 rank 1, vector rank 3) = 0.0323; C (vector 1, BM25 5) = 0.0318; B (vector 2 only) = 0.0161.</p>
+### STARTER
+def rrf(rankings, k=60, top_n=None):
+    raise NotImplementedError
+
+def hybrid(rankings, meta, allowed_groups, top_n=5, k=60):
+    raise NotImplementedError
+### SOLUTION
+from collections import defaultdict
+
+def rrf(rankings, k=60, top_n=None):
+    s = defaultdict(float)
+    for r in rankings:
+        for i, d in enumerate(r, 1):
+            s[d] += 1 / (k + i)
+    out = sorted(s.items(), key=lambda kv: (-kv[1], kv[0]))
+    return out[:top_n] if top_n else out
+
+def hybrid(rankings, meta, allowed_groups, top_n=5, k=60):
+    ok = [[d for d in r if meta[d]["group"] in allowed_groups] for r in rankings]
+    seen, out = set(), []
+    for d, _ in rrf(ok, k):
+        doc = meta[d]["doc"]
+        if doc in seen:
+            continue
+        seen.add(doc); out.append(d)
+        if len(out) == top_n:
+            break
+    return out
+### TESTS
+bm25 = ["A", "X", "Y", "Z", "C"]
+vec = ["C", "B", "A"]
+r = dict(rrf([bm25, vec]))
+assert abs(r["A"] - (1/61 + 1/63)) < 1e-12 and abs(r["C"] - (1/61 + 1/65)) < 1e-12 and abs(r["B"] - 1/62) < 1e-12
+assert [d for d, _ in rrf([bm25, vec], top_n=3)] == ["A", "C", "B"], rrf([bm25, vec], top_n=3)
+meta = {"A": {"group": "retail", "doc": "refunds"}, "C": {"group": "retail", "doc": "refunds"},
+        "B": {"group": "hr", "doc": "salaries"}, "X": {"group": "retail", "doc": "shipping"},
+        "Y": {"group": "retail", "doc": "faq"}, "Z": {"group": "hr", "doc": "policy"}}
+assert hybrid([bm25, vec], meta, {"retail"}, top_n=3) == ["A", "X", "Y"], hybrid([bm25, vec], meta, {"retail"}, top_n=3)
+assert "B" not in hybrid([bm25, vec], meta, {"retail"}, top_n=10)
+assert hybrid([bm25, vec], meta, {"retail", "hr"}, top_n=2) == ["A", "B"]  # B and X tie at 1/62; ties go by id
+print("✅ f4 passed")
+
+### EX f5 | boss | End-to-end retriever with an eval loop | 60
+### PROMPT
+<p>Put it together with a fake but deterministic embedder (so it runs offline). Given:</p>
+<ul>
+<li><code>embed(text)</code>: provided, a hashed bag-of-words vector (64 dims, normalized).</li>
+<li><code>documents</code>: dict doc_id → long text. <code>evalset</code>: list of <code>(question, answer_phrase)</code>.</li>
+</ul>
+<p>Write <code>build_index(documents, size, overlap)</code> → list of chunk dicts <code>{"doc", "text", "vec"}</code> using your word chunker idea (title prepended: <code>f"{doc_id}: {chunk_text}"</code> before embedding, but <code>"text"</code> holds the raw chunk). Write <code>retrieve(index, question, k)</code> → top-k chunks by dot product. Write <code>recall_at_k(index, evalset, k)</code>: share of questions where some retrieved chunk's text contains the whole answer phrase (case-insensitive). Finally <code>best_config(documents, evalset, configs, k)</code>: return the <code>(size, overlap)</code> with the highest recall (ties: the smallest size, then smallest overlap) and its recall.</p>
+### STARTER
+import numpy as np, re, zlib
+
+def embed(text, dim=64):
+    v = np.zeros(dim)
+    for w in re.findall(r"[a-z0-9]+", text.lower()):
+        v[zlib.crc32(w.encode()) % dim] += 1
+    n = np.linalg.norm(v)
+    return v / n if n else v
+
+def build_index(documents, size, overlap):
+    raise NotImplementedError
+
+def retrieve(index, question, k):
+    raise NotImplementedError
+
+def recall_at_k(index, evalset, k):
+    raise NotImplementedError
+
+def best_config(documents, evalset, configs, k):
+    raise NotImplementedError
+### SOLUTION
+import numpy as np, re, zlib
+
+def embed(text, dim=64):
+    v = np.zeros(dim)
+    for w in re.findall(r"[a-z0-9]+", text.lower()):
+        v[zlib.crc32(w.encode()) % dim] += 1
+    n = np.linalg.norm(v)
+    return v / n if n else v
+
+def _chunks(text, size, overlap):
+    w = text.split(); s = 0; out = []
+    while s < len(w):
+        e = min(len(w), s + size)
+        out.append(" ".join(w[s:e]))
+        if e == len(w):
+            break
+        s += size - overlap
+    return out
+
+def build_index(documents, size, overlap):
+    idx = []
+    for d, text in documents.items():
+        for c in _chunks(text, size, overlap):
+            idx.append({"doc": d, "text": c, "vec": embed(f"{d}: {c}")})
+    return idx
+
+def retrieve(index, question, k):
+    q = embed(question)
+    scored = sorted(range(len(index)), key=lambda i: (-float(index[i]["vec"] @ q), i))
+    return [index[i] for i in scored[:k]]
+
+def recall_at_k(index, evalset, k):
+    hit = 0
+    for q, ans in evalset:
+        hit += any(ans.lower() in c["text"].lower() for c in retrieve(index, q, k))
+    return hit / len(evalset)
+
+def best_config(documents, evalset, configs, k):
+    res = [((s, o), recall_at_k(build_index(documents, s, o), evalset, k)) for s, o in configs]
+    res.sort(key=lambda r: (-r[1], r[0][0], r[0][1]))
+    return res[0]
+### TESTS
+documents = {
+    "refunds": "Refund policy version 3. If an item arrives damaged contact support within 14 days with a photo. "
+               "Refunds for damaged items are paid within 5 working days of approval. Change of mind refunds take 10 working days. "
+               "Gift cards cannot be refunded. Orders over 500 pounds need manager approval.",
+    "shipping": "Shipping guide. Standard delivery takes 3 to 5 days. Express delivery arrives next day if ordered before 2pm. "
+                "International orders take 7 to 14 days and may pay customs fees. Track your parcel with the link in your email.",
+    "careers": "Careers. We hire engineers designers and support staff. Apply online and expect a reply within 2 weeks. "
+               "Interviews have three stages including a take home task.",
+}
+evalset = [
+    ("how long do refunds for damaged items take", "paid within 5 working days"),
+    ("can gift cards be refunded", "gift cards cannot be refunded"),
+    ("how fast is express delivery", "arrives next day"),
+    ("do international orders pay customs", "may pay customs fees"),
+    ("how long until I hear back after applying", "reply within 2 weeks"),
+]
+idx = build_index(documents, 12, 4)
+assert all(set(c) == {"doc", "text", "vec"} for c in idx) and idx[0]["doc"] == "refunds"
+top = retrieve(idx, "express delivery next day", 1)[0]
+assert top["doc"] == "shipping", top
+r = recall_at_k(idx, evalset, 3)
+assert 0 <= r <= 1
+cfg, rec = best_config(documents, evalset, [(6, 0), (12, 4), (20, 6), (40, 10)], 3)
+assert rec == max(recall_at_k(build_index(documents, s, o), evalset, 3) for s, o in [(6, 0), (12, 4), (20, 6), (40, 10)])
+assert rec >= 0.8, (cfg, rec)
+print("best config:", cfg, "recall@3:", rec)
+print("✅ f5 passed")

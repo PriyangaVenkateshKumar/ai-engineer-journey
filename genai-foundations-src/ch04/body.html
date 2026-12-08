@@ -1,0 +1,217 @@
+<section class="band">
+ <div class="wrap">
+  <div class="meta"><span>GenAI Foundations · Chapter 4 of 9</span><span>core path about 3.5 hours · everything about 7 hours</span><span>5 tested exercises</span></div>
+  <h1>Prompt engineering that works: from zero-shot to ReAct agents</h1>
+  <p>A model's answer depends on three things: its weights (fixed), the decoding settings (Chapter 3), and <b>your prompt</b>. The prompt is the only part you can change in seconds, so it's where most quality wins come from. This chapter turns prompting from guesswork into engineering: a clear anatomy, examples that teach, reasoning that can be checked, agents that act, and templates you can version and test.</p>
+  <p class="src">Built from <b>GenAI notebooks 01, 02, 03 (prompt engineering practice: IPL question, laptop shopping assistant, FinWellGPT advisor) and 09 · Prompt engineering introduction</b>, with worked examples, a ReAct stepper and exercises added.</p>
+  <div class="fig" aria-label="ReAct loop stepper">
+   <div class="stepper">
+    <div class="codecol" id="raLoop">
+     <div>question → prompt</div><div>loop:</div><div>&nbsp;&nbsp;Thought (model)</div><div>&nbsp;&nbsp;Action (model asks)</div><div>&nbsp;&nbsp;Observation (your code)</div><div>Finish[answer]</div>
+    </div>
+    <div style="padding:14px" id="raTrace" aria-live="polite"></div>
+   </div>
+   <div class="btns" style="padding:0 14px"><button class="btn" id="raBack">Back</button><button class="btn pri" id="raNext">Next step</button><button class="btn" id="raAll">Show all</button></div>
+   <div class="cap">The ReAct paper's own example (HotpotQA). The model alternates a <b>Thought</b> (plan in words), an <b>Action</b> (a tool request your code runs) and an <b>Observation</b> (the tool's result pasted back). Watch step 2: the search fails, and the next thought adapts. That recovery is what plain chain-of-thought can't do, because it never sees the real world.</div>
+  </div>
+ </div>
+</section>
+<div class="tocwrap"><nav class="toc" aria-label="Sections"><a href="#p1">1 · Anatomy</a><a href="#p2">2 · Few-shot</a><a href="#p3">3 · Chain of thought</a><a href="#p4">4 · ReAct</a><a href="#p5">5 · RAG prompts and templates</a><a href="#p6">6 · Prompts as code</a><a href="#vids">Videos</a><a href="#quiz">Quick check</a><a href="#lab">Lab</a></nav></div>
+
+<section class="band alt" id="p1"><div class="wrap">
+ <h2>1 · The anatomy of a prompt</h2>
+ <p>The notebook writes the model as <b>P(Y | X, Θ)</b>: the probability of output Y given input X and weights Θ. You can't touch Θ. Prompt engineering is choosing X so the most likely Y is the one you want.</p>
+ <div class="kid"><b>Like you're ten</b>Asking an LLM is like giving instructions to a very fast new classmate who has never met you. "Do the thing" gets a guess. "Write 3 bullet points, under 15 words each, about why the sky is blue, for a 10-year-old" gets exactly what you need.</div>
+ <div class="cards">
+  <div><h5>1 · Task</h5><p>The verb and the goal. "Classify", "Extract", "Summarize for a CFO".</p></div>
+  <div><h5>2 · Context</h5><p>What to work with: the document, the user's data, the rules. Put it between clear delimiters like <code>"""</code> or <code>&lt;doc&gt;</code> tags.</p></div>
+  <div><h5>3 · Output spec</h5><p>Format, length, schema, what to do when unsure ("reply UNKNOWN").</p></div>
+  <div><h5>+ Role and constraints</h5><p>"You are a support agent for a bank. Never give investment advice." Usually in the system message.</p></div>
+ </div>
+ <div class="cmp">
+  <div><h5>Vague</h5><pre><code>Tell me about this laptop.
+Dell XPS 15, i7-13700H, RTX 4050,
+32GB RAM, 1.86 kg, 512GB SSD</code></pre></div>
+  <div><h5>Engineered</h5><pre><code>Task: rate the laptop for a buyer profile.
+Laptop: """Dell XPS 15, i7-13700H, RTX 4050,
+32GB RAM, 1.86 kg, 512GB SSD"""
+Rate each of GPU, Display, Portability,
+Multitasking, Processing as low/medium/high.
+Output: JSON with exactly those 5 keys.</code></pre></div>
+ </div>
+ <p>That second prompt is the notebook's <b>laptop shopping assistant</b> (notebook 02): it turns free-text product descriptions into a fixed set of ratings that ordinary code can then filter and rank. LLM for the fuzzy reading, code for the sorting.</p>
+ <div class="worked"><h4>Worked example: why "who won IPL 2020?" is a trap</h4>
+  <p>The first notebook asks exactly this with no context. The answer (Mumbai Indians) happens to be in the training data. Ask about last week's match and the model will often still answer confidently, but wrongly: it has no data past its training cut-off and no way to know that. Fix: put the facts in the context (RAG, Part 5) or give it a search tool (ReAct, Part 4), and tell it to say "I don't know" when the context doesn't contain the answer.</p></div>
+ <div class="recap"><h4>Recap</h4><ul><li>You control X in P(Y | X, Θ): task, context, output spec, role and constraints.</li><li>Delimit inputs; specify format and the "unsure" behaviour.</li><li>Let the LLM read fuzzy text; let code do sorting, maths and rules.</li></ul></div>
+</div></section>
+
+<section class="band" id="p2"><div class="wrap">
+ <h2>2 · Zero-shot and few-shot: teaching by example</h2>
+ <p><b>Zero-shot</b> = instructions only. <b>Few-shot</b> = instructions plus a handful of solved examples in the prompt. The model learns the pattern on the fly, called <b>in-context learning</b>: no training, no weight change, just a better X.</p>
+ <div class="worked"><h4>Worked example: the notebook's review classifier</h4>
+<pre><code>Classify the sentiment as POSITIVE, NEGATIVE, or NEUTRAL.
+Review: "Absolutely love this product! Best purchase ever."  Sentiment: POSITIVE
+Review: "Terrible experience. Broke after one day."          Sentiment: NEGATIVE
+Review: "It works as expected. Nothing special."             Sentiment: NEUTRAL
+Review: "The battery life is incredible but the camera quality disappointed me."
+Sentiment:</code></pre>
+  <p>Zero-shot, a model might answer "Mixed" or write a paragraph. The examples teach three things at once: the <b>label set</b> (only those three words), the <b>format</b> (one word after "Sentiment:"), and the <b>boundary</b> (what counts as neutral). Here the honest answer is debatable (NEUTRAL or NEGATIVE), which is why you'd add a mixed example if mixed reviews are common.</p></div>
+ <h3>Five rules for choosing examples</h3>
+ <ol>
+  <li><b>Cover every label</b>, roughly balanced. If 4 of 5 examples are POSITIVE, the model leans POSITIVE (majority-label bias).</li>
+  <li><b>Put the most similar examples closest to the question</b>, usually last (recency bias). Better: pick examples by similarity to each new input (dynamic few-shot; Exercise d1).</li>
+  <li><b>Include the hard cases</b>: sarcasm, mixed feelings, the edge of your rules.</li>
+  <li><b>Keep the format identical</b> across examples and the final slot.</li>
+  <li><b>Watch the token cost</b>: 5 examples × 60 tokens = 300 extra tokens on every call. At a million calls that's 300 million tokens; if a short instruction gets the same accuracy on your eval, drop the examples.</li>
+ </ol>
+ <div class="net"><b>.NET bridge</b>Few-shot examples are like the test cases you'd hand a new teammate along with the spec: "here are three inputs and the exact outputs we expect".</div>
+ <div class="recap"><h4>Recap</h4><ul><li>Few-shot = in-context learning: examples set labels, format and boundaries.</li><li>Balance labels, put similar examples last, include hard cases.</li><li>Examples cost tokens on every call; prove they help with an eval.</li></ul></div>
+</div></section>
+
+<section class="band alt" id="p3"><div class="wrap">
+ <h2>3 · Chain of thought: make the model show its working</h2>
+ <p>A model spends the same small amount of computation per token. A hard problem answered in one token gets one token's worth of thinking. Asking it to <b>write out intermediate steps</b> gives it more tokens, and each step's text becomes context for the next. That's chain-of-thought (CoT).</p>
+ <div class="worked"><h4>Worked example: the notebook's apple problem</h4>
+  <p>"Apples cost $2 each. Buy 5 or more and get 20% off the total. How much do 7 apples cost?"</p>
+  <ul>
+   <li><b>Direct answer</b> risk: "$14" (forgot the discount) or "$11.20" (applied it wrongly).</li>
+   <li><b>CoT</b>: Step 1: 7 × $2 = $14. Step 2: 7 ≥ 5, so the discount applies. Step 3: 20% of $14 = $2.80. Step 4: $14 − $2.80 = <b>$11.20</b>.</li>
+  </ul>
+  <p>Each step is easy, and the final answer is checkable step by step. In production you'd also parse the final line and verify the arithmetic in code.</p></div>
+ <h3>Three flavours (from notebook 09)</h3>
+ <div class="cards">
+  <div><h5>Zero-shot CoT</h5><p>Add "Let's think step by step." Cheapest; surprisingly effective on older models.</p></div>
+  <div><h5>Few-shot CoT</h5><p>Examples that include the reasoning, not just the answer. Teaches the style of reasoning for your domain.</p></div>
+  <div><h5>Structured CoT</h5><p>Fixed headings: "Step 1 – facts, Step 2 – rule, Step 3 – decision. Final: …". Easiest to parse and audit. Best for regulated domains.</p></div>
+ </div>
+ <h3>When CoT helps, and when it hurts</h3>
+ <div class="scroll"><table class="stack"><thead><tr><th>Helps</th><th>Hurts or wastes money</th></tr></thead><tbody>
+  <tr><td>Maths, multi-step logic, rule checking, planning, debugging code</td><td>Simple lookups, classification with obvious labels, extraction: you pay for 200 tokens of reasoning to get one word</td></tr>
+  <tr><td>Grading a student's solution step by step (the notebook's direct vs implicit vs explicit comparison)</td><td>Reasoning models: they already think internally; telling them "think step by step" adds little</td></tr>
+ </tbody></table></div>
+ <h3>Self-consistency: ask several times, take the majority</h3>
+ <div class="worked"><h4>Worked example</h4><p>Sample 5 CoT answers at temperature 0.7: $11.20, $11.20, $14.00, $11.20, $12.00. Majority = <b>$11.20</b> (3 of 5). If each sample is right 70% of the time independently, the chance that at least 3 of 5 are right is 0.837 (sum of C(5,k)·0.7<sup>k</sup>·0.3<sup>5−k</sup> for k = 3, 4, 5 = 0.309 + 0.360 + 0.168). Accuracy goes from 70% to about 84%, for 5× the cost. Exercise d2 builds the vote.</p></div>
+ <div class="recap"><h4>Recap</h4><ul><li>CoT = more tokens of thinking, each step visible and checkable.</li><li>Use it for multi-step problems; skip it for simple tasks and reasoning models.</li><li>Self-consistency trades cost for accuracy via majority vote.</li></ul></div>
+</div></section>
+
+<section class="band" id="p4"><div class="wrap">
+ <h2>4 · ReAct: reasoning plus acting</h2>
+ <p>CoT reasons only with what's in its head, so it can reason its way to a wrong fact. <b>ReAct</b> (Yao et al., 2022) interleaves reasoning with <b>actions</b> that fetch real information. The picture at the top of this page steps through the paper's example.</p>
+ <div class="scroll"><table class="stack"><thead><tr><th>Step</th><th>Who writes it</th><th>Example</th></tr></thead><tbody>
+  <tr><td>Thought</td><td>Model</td><td>"I need the exchange rate first."</td></tr>
+  <tr><td>Action</td><td>Model (a request)</td><td><code>Search[GBP to INR rate]</code></td></tr>
+  <tr><td>Observation</td><td>Your code (the result)</td><td>"1 GBP = 112.5 INR"</td></tr>
+  <tr><td>… repeat …</td><td></td><td></td></tr>
+  <tr><td>Finish</td><td>Model</td><td><code>Finish[28,125 INR]</code></td></tr>
+ </tbody></table></div>
+ <h3>The orchestrator (what notebook 09 builds)</h3>
+<pre><code>PROMPT = """Answer the question. You can use these tools:
+  Search[query]   - web search, returns a snippet
+  Calculate[expr] - evaluates arithmetic
+Use this format exactly:
+Thought: ...
+Action: Tool[input]
+(you will then see "Observation: ...")
+When you know the answer: Action: Finish[answer]
+"""
+history = PROMPT + f"Question: {q}\n"
+for step in range(6):
+    out = llm(history, stop=["Observation:"])      # stop so the model can't invent observations
+    tool, arg = parse_action(out)                    # regex on "Action: Name[arg]"
+    if tool == "Finish": return arg
+    obs = TOOLS[tool](arg) if tool in TOOLS else f"Unknown tool {tool}"
+    history += out + f"\nObservation: {obs}\n"</code></pre>
+ <div class="trap"><b>Trap</b>Without <code>stop=["Observation:"]</code> the model happily writes its own fake Observation and continues, hallucinating the tool result. This one line is the difference between an agent and a storyteller.</div>
+ <p>Today, native <b>function calling</b> (Chapter 3) replaces the text parsing: the model returns structured tool calls, and you never regex its output. The loop and the ideas (thought, action, observation, step cap) stay identical; LangGraph and the OpenAI Agents SDK wrap exactly this.</p>
+ <div class="scroll"><table class="stack"><thead><tr><th>Use ReAct when</th><th>It's overkill when</th></tr></thead><tbody>
+  <tr><td>The answer needs fresh or private data, several lookups, or calculations</td><td>Everything needed is already in the prompt (just use CoT or a direct answer)</td></tr>
+  <tr><td>The path isn't known in advance (search, then decide what to search next)</td><td>The steps are always the same (write a fixed pipeline in code instead: cheaper, testable)</td></tr>
+ </tbody></table></div>
+ <div class="recap"><h4>Recap</h4><ul><li>ReAct = Thought → Action → Observation, repeated, then Finish.</li><li>Your code runs the action; stop sequences prevent fake observations.</li><li>Prefer fixed pipelines when the steps are known; agents when they aren't.</li></ul></div>
+</div></section>
+
+<section class="band alt" id="p5"><div class="wrap">
+ <h2>5 · Prompting for RAG, and templates</h2>
+ <p>A RAG prompt has three parts (notebook 09): <b>instructions</b> on how to use the context, the <b>retrieved context</b>, and the <b>question</b>. Five best practices:</p>
+ <ol>
+  <li><b>Enforce grounding</b>: "Answer only from the sources."</li>
+  <li><b>Require citations</b>: number the sources and ask for [1], [2] after each claim, so answers can be checked.</li>
+  <li><b>Handle missing context</b>: "If the sources don't contain the answer, say: I don't know based on the provided documents."</li>
+  <li><b>Respect context limits</b>: fewer, better chunks beat many mediocre ones.</li>
+  <li><b>Structure context clearly</b>: one delimited block per source, with its title.</li>
+ </ol>
+ <div class="cmp">
+  <div><h5>Bad</h5><pre><code>Here is some info: {all_docs}
+{question}</code></pre></div>
+  <div><h5>Good</h5><pre><code>You answer questions about our refund policy.
+Use ONLY the sources below. Cite them like [1].
+If they don't contain the answer, reply exactly:
+"I don't know based on the provided documents."
+
+&lt;source id="1" title="Refunds v3"&gt;...&lt;/source&gt;
+&lt;source id="2" title="Shipping FAQ"&gt;...&lt;/source&gt;
+
+Question: {question}</code></pre></div>
+ </div>
+ <h3>Templates with Jinja2</h3>
+<pre><code>from jinja2 import Template
+RAG = Template("""Use ONLY these sources. Cite like [1].
+{% for d in docs %}&lt;source id="{{ loop.index }}" title="{{ d.title }}"&gt;
+{{ d.text }}
+&lt;/source&gt;
+{% endfor %}Question: {{ question }}""")
+prompt = RAG.render(docs=top_chunks, question=q)</code></pre>
+ <p>Why templates: the prompt becomes a file you can review in a PR, version, and test, instead of f-strings scattered across code. It's the same reason you use Razor views instead of string concatenation for HTML.</p>
+ <div class="recap"><h4>Recap</h4><ul><li>RAG prompt = instructions + delimited numbered sources + question.</li><li>Ground, cite, and define the "I don't know" reply.</li><li>Keep prompts in templates, under version control.</li></ul></div>
+</div></section>
+
+<section class="band" id="p6"><div class="wrap">
+ <h2>6 · Prompts are code: the FinWellGPT case study</h2>
+ <p>Notebook 03 builds <b>FinWellGPT</b>, a financial health advisor for young Indian earners. It fetches live crypto prices, inflation (CPI 6.2%) and currency rates, collects the user's income and spending, builds a prompt, and asks for structured advice. It's a good template for any "data + LLM advice" product, and a good place to see what production adds:</p>
+ <div class="cards">
+  <div><h5>Fallbacks for data</h5><p>The notebook already falls back to static FX values when the API fails. Also say so in the prompt ("rates may be stale as of …") so the model doesn't present old numbers as live.</p></div>
+  <div><h5>Compute, then explain</h5><p>Savings rate = (income − spend) ÷ income is arithmetic. Compute it in Python and pass the number in; ask the LLM only to explain and prioritise.</p></div>
+  <div><h5>Structured output</h5><p>Ask for JSON (<code>{"risk_level", "top_3_actions", "warnings"}</code>), validate with Pydantic, retry once on failure.</p></div>
+  <div><h5>Guardrails</h5><p>Financial advice is regulated: add a system rule and a disclaimer, refuse specific stock tips, never log raw salaries with names.</p></div>
+  <div><h5>Version and evaluate</h5><p>Every prompt change runs against 30 saved user profiles with expected properties before release (Exercise d5).</p></div>
+ </div>
+ <div class="prod"><b>Production lens</b>Store prompts as versioned files, log the prompt version with every call, and run an eval set in CI. A "small wording tweak" can drop accuracy 10 points on one class while improving another, and you only see it if you measure per class.</div>
+ <div class="recap"><h4>Recap</h4><ul><li>Real prompts combine live data, computed facts and clear output contracts.</li><li>Validate outputs; retry on schema failure.</li><li>Version prompts and gate changes with an eval.</li></ul></div>
+</div></section>
+
+<section class="band alt" id="vids"><div class="wrap">
+ <h2>Videos and reading</h2>
+ <ul class="vids">
+  <li><a href="https://www.deeplearning.ai/short-courses/chatgpt-prompt-engineering-for-developers/">Andrew Ng and Isa Fulford · ChatGPT Prompt Engineering for Developers</a> (free short course, about 1.5 h). The teaching style you asked for; do the notebooks.</li>
+  <li><a href="https://www.promptingguide.ai/">Prompt Engineering Guide</a>: every technique in this chapter with examples (CoT, self-consistency, ReAct).</li>
+  <li><a href="https://arxiv.org/abs/2210.03629">ReAct paper</a> (Yao et al.), the notebook's link. Read the figures on page 2.</li>
+  <li><a href="https://arxiv.org/abs/2201.11903">Chain-of-thought paper</a> (Wei et al.) and <a href="https://arxiv.org/abs/2203.11171">self-consistency</a> (Wang et al.).</li>
+  <li><a href="https://platform.openai.com/docs/guides/prompt-engineering">OpenAI prompt engineering guide</a> and <a href="https://docs.anthropic.com/en/docs/build-with-claude/prompt-engineering/overview">Anthropic's</a>.</li>
+ </ul>
+</div></section>
+
+<section class="band" id="quiz"><div class="wrap quiz">
+ <h2>Quick check</h2>
+ <details><summary>1. Your classifier with 6 examples (5 POSITIVE, 1 NEGATIVE) over-predicts POSITIVE. Two fixes?</summary><div>Balance the labels in the examples, and choose examples dynamically by similarity to the input. Then re-measure per class.</div></details>
+ <details><summary>2. Each sample is right 60% of the time. Is majority-of-3 better? By how much?</summary><div>P(at least 2 of 3) = 3·0.6²·0.4 + 0.6³ = 0.432 + 0.216 = <b>0.648</b>, up from 0.60, for 3× cost.</div></details>
+ <details><summary>3. Your ReAct agent sometimes "observes" things no tool returned. What's missing?</summary><div>A stop sequence on "Observation:" (or use native function calling), so the model must hand control back before an observation appears.</div></details>
+ <details><summary>4. Should you add "think step by step" to a sentiment classifier called 2 million times a day?</summary><div>Usually no: it adds maybe 100+ output tokens per call (200 million extra tokens a day) for little gain on a simple task. Measure first.</div></details>
+ <details><summary>5. The RAG answer cites [3] but you only sent 2 sources. What does that tell you and what do you do?</summary><div>A hallucinated citation. Validate citations against the source ids in code (Exercise d4) and retry or flag the answer.</div></details>
+</div></section>
+
+<section class="band alt" id="lab"><div class="wrap">
+ <h2>Lab: the prompt engineer's toolkit</h2>
+ {{EX:d1}}
+ {{EX:d2}}
+ {{EX:d3}}
+ {{EX:d4}}
+ {{EX:d5}}
+ <h3>Homework</h3>
+ <ol>
+  <li>Rebuild the laptop assistant with your key: 10 laptop descriptions → JSON ratings with structured outputs. Compare zero-shot vs 3-shot on 10 hand-labelled rows.</li>
+  <li>Run the apple problem 10 times at temperature 1 with and without "think step by step". Count correct answers.</li>
+  <li>Write the FinWellGPT prompt as a Jinja2 template file, with a version number in its first line.</li>
+ </ol>
+ <div class="foot">git commit -m "genai ch04: dynamic few-shot, self-consistency, ReAct parser, cited RAG prompt, prompt regression gate"</div>
+ {{FOOTNAV}}
+</div></section>

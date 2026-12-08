@@ -1,0 +1,285 @@
+### EX d1 | core | Dynamic few-shot: pick the most similar examples | 35
+### PROMPT
+<p>Write <code>jaccard(a, b)</code>: the word-overlap similarity of two strings (lower-case, split on non-letters, |A∩B| ÷ |A∪B|, 0.0 if both empty). Then <code>build_few_shot(instruction, examples, query, k)</code> where <code>examples</code> is a list of <code>(text, label)</code>:</p>
+<ul>
+<li>Pick the k examples most similar to the query (ties: keep original order).</li>
+<li>Order them from <b>least to most similar</b>, so the closest sits right before the question (recency).</li>
+<li>Return a prompt: the instruction line, then each example as <code>Review: "{text}"\nSentiment: {label}</code>, then <code>Review: "{query}"\nSentiment:</code>, all joined by blank lines (<code>"\n\n"</code>).</li>
+</ul>
+### STARTER
+import re
+
+def jaccard(a, b):
+    raise NotImplementedError
+
+def build_few_shot(instruction, examples, query, k):
+    raise NotImplementedError
+### SOLUTION
+import re
+
+def _words(s):
+    return set(w for w in re.split(r"[^a-z]+", s.lower()) if w)
+
+def jaccard(a, b):
+    A, B = _words(a), _words(b)
+    if not A and not B:
+        return 0.0
+    return len(A & B) / len(A | B)
+
+def build_few_shot(instruction, examples, query, k):
+    scored = [(jaccard(t, query), i, t, l) for i, (t, l) in enumerate(examples)]
+    top = sorted(scored, key=lambda s: (-s[0], s[1]))[:k]
+    top.sort(key=lambda s: (s[0], -s[1]))
+    parts = [instruction] + [f'Review: "{t}"\nSentiment: {l}' for _, _, t, l in top] + [f'Review: "{query}"\nSentiment:']
+    return "\n\n".join(parts)
+### TESTS
+assert jaccard("The battery is great", "great battery life") == 2 / 5
+assert jaccard("", "") == 0.0 and jaccard("a", "") == 0.0
+ex = [
+    ("Absolutely love this product", "POSITIVE"),
+    ("Battery died after one day, terrible", "NEGATIVE"),
+    ("It works as expected", "NEUTRAL"),
+    ("Great battery life and fast", "POSITIVE"),
+]
+p = build_few_shot("Classify as POSITIVE, NEGATIVE or NEUTRAL.", ex, "The battery life is great", 2)
+blocks = p.split("\n\n")
+assert blocks[0] == "Classify as POSITIVE, NEGATIVE or NEUTRAL."
+assert blocks[-1] == 'Review: "The battery life is great"\nSentiment:'
+assert blocks[2] == 'Review: "Great battery life and fast"\nSentiment: POSITIVE', blocks
+assert blocks[1].startswith('Review: "Battery died') and len(blocks) == 4
+print(p)
+print("✅ d1 passed")
+
+### EX d2 | core | Parse messy labels and vote (self-consistency) | 35
+### PROMPT
+<p>Models don't always reply with exactly one word. Write <code>parse_label(text, labels, synonyms=None)</code>: find which label the reply means. Look at the <b>last</b> line that mentions a label or synonym (models often reason first and answer last), match whole words case-insensitively, map synonyms (e.g. <code>{"mixed": "NEUTRAL"}</code>) to labels. If that line mentions two different labels, or nothing matches, return <code>None</code> (the caller retries).</p>
+<p>Then <code>majority_vote(replies, labels, synonyms=None)</code>: parse each reply, ignore <code>None</code>s, return <code>(label, share)</code> where share = votes ÷ parsed replies, ties broken by the label that reached the top count first in reply order. Return <code>(None, 0.0)</code> if nothing parsed.</p>
+### STARTER
+import re
+
+def parse_label(text, labels, synonyms=None):
+    raise NotImplementedError
+
+def majority_vote(replies, labels, synonyms=None):
+    raise NotImplementedError
+### SOLUTION
+import re
+from collections import Counter
+
+def parse_label(text, labels, synonyms=None):
+    vocab = {l.lower(): l for l in labels}
+    for k, v in (synonyms or {}).items():
+        vocab[k.lower()] = v
+    for line in reversed(text.strip().splitlines()):
+        found = {vocab[w] for w in re.findall(r"[a-z]+", line.lower()) if w in vocab}
+        if len(found) == 1:
+            return found.pop()
+        if len(found) > 1:
+            return None
+    return None
+
+def majority_vote(replies, labels, synonyms=None):
+    parsed = [p for p in (parse_label(r, labels, synonyms) for r in replies) if p is not None]
+    if not parsed:
+        return (None, 0.0)
+    c = Counter(parsed)
+    top = max(c.values())
+    seen = Counter()
+    for p in parsed:
+        seen[p] += 1
+        if seen[p] == top:
+            return (p, top / len(parsed))
+### TESTS
+L = ["POSITIVE", "NEGATIVE", "NEUTRAL"]
+assert parse_label("positive", L) == "POSITIVE"
+assert parse_label("The camera is bad but battery good.\nFinal answer: Negative.", L) == "NEGATIVE"
+assert parse_label("It's mixed overall", L, {"mixed": "NEUTRAL"}) == "NEUTRAL"
+assert parse_label("Could be POSITIVE or NEGATIVE", L) is None
+assert parse_label("I cannot decide", L) is None
+assert parse_label("nonnegative vibes", L) is None, "whole words only"
+r = ["Answer: $11.20", "x"]
+votes = ["POSITIVE", "Final: negative", "positive!", "hmm", "NEGATIVE", "Positive"]
+assert majority_vote(votes, L) == ("POSITIVE", 3 / 5), majority_vote(votes, L)
+assert majority_vote(["NEGATIVE", "POSITIVE"], L) == ("NEGATIVE", 0.5)
+assert majority_vote(["??"], L) == (None, 0.0)
+print("✅ d2 passed")
+
+### EX d3 | stretch | A ReAct loop with a text parser | 45
+### PROMPT
+<p>Build the notebook-09 orchestrator. <code>parse_action(text)</code> finds the <b>last</b> line matching <code>Action: Name[argument]</code> and returns <code>(name, argument)</code>, or raises <code>ValueError</code> if there isn't one. Then <code>react(llm, tools, question, max_steps=6)</code>:</p>
+<ul>
+<li><code>history = f"Question: {question}\n"</code>. Each step: <code>out = llm(history)</code> (the fake model returns its Thought + Action text).</li>
+<li>If the action is <code>Finish</code>, return <code>{"answer": arg, "steps": n, "history": history}</code> where n counts tool calls.</li>
+<li>Otherwise run <code>tools[name](arg)</code> (unknown tool → observation <code>"Unknown tool {name}"</code>), then <code>history += out.rstrip() + f"\nObservation: {obs}\n"</code>.</li>
+<li>If the model's output already contains <code>"Observation:"</code>, <b>cut it off</b> at that point before parsing (that's what the stop sequence does for you on a real API).</li>
+<li>After <code>max_steps</code> tool calls, raise <code>RuntimeError</code>.</li>
+</ul>
+### STARTER
+import re
+
+def parse_action(text):
+    raise NotImplementedError
+
+def react(llm, tools, question, max_steps=6):
+    raise NotImplementedError
+### SOLUTION
+import re
+
+ACTION = re.compile(r"^\s*Action:\s*(\w+)\[(.*)\]\s*$")
+
+def parse_action(text):
+    for line in reversed(text.splitlines()):
+        m = ACTION.match(line)
+        if m:
+            return m.group(1), m.group(2)
+    raise ValueError("no Action line")
+
+def react(llm, tools, question, max_steps=6):
+    history = f"Question: {question}\n"
+    calls = 0
+    while True:
+        out = llm(history)
+        out = out.split("Observation:")[0]
+        name, arg = parse_action(out)
+        if name == "Finish":
+            return {"answer": arg, "steps": calls, "history": history}
+        if calls >= max_steps:
+            raise RuntimeError("too many steps")
+        obs = tools[name](arg) if name in tools else f"Unknown tool {name}"
+        calls += 1
+        history += out.rstrip() + f"\nObservation: {obs}\n"
+### TESTS
+WIKI = {"Apple Remote": "originally designed to control the Front Row media center program",
+        "Front Row (software)": "controlled by an Apple Remote or the keyboard function keys"}
+def search(q):
+    return WIKI.get(q, f"Could not find [{q}]. Similar: ['Front Row (software)']")
+script = [
+    "Thought: search Apple Remote\nAction: Search[Apple Remote]\nObservation: I made this up",
+    "Thought: now Front Row\nAction: Search[Front Row]",
+    "Thought: try the software page\nAction: Search[Front Row (software)]",
+    "Thought: done\nAction: Finish[keyboard function keys]",
+]
+seen = []
+def fake(history):
+    seen.append(history)
+    return script[len(seen) - 1]
+r = react(fake, {"Search": search}, "What else controls Front Row?")
+assert r["answer"] == "keyboard function keys" and r["steps"] == 3, r
+assert "I made this up" not in r["history"], "fake observation must be cut"
+assert "Observation: Could not find [Front Row]" in r["history"]
+assert parse_action("Thought: x\nAction: Calculate[2*3]") == ("Calculate", "2*3")
+try:
+    parse_action("no action here"); raise AssertionError("should raise")
+except ValueError:
+    pass
+try:
+    react(lambda h: "Action: Search[again]", {"Search": search}, "q", max_steps=2); raise AssertionError("cap")
+except RuntimeError:
+    pass
+print("✅ d3 passed")
+
+### EX d4 | stretch | A grounded RAG prompt with citation checking | 40
+### PROMPT
+<p>Write <code>rag_prompt(question, docs, max_words=200)</code>: <code>docs</code> is a list of <code>{"title", "text"}</code>, best first. Include docs in order while the total words of their texts stay ≤ <code>max_words</code> (skip a doc that would overflow, keep trying smaller later ones). Number included docs from 1 as <code>&lt;source id="N" title="T"&gt;\ntext\n&lt;/source&gt;</code>. The prompt must contain the exact sentence <code>If the sources do not contain the answer, reply exactly: I don't know based on the provided documents.</code> and end with <code>Question: {question}</code>. Return <code>(prompt, n_sources)</code>.</p>
+<p>Then <code>check_citations(answer, n_sources)</code>: return <code>{"ok": bool, "cited": sorted list of ints, "invalid": sorted list}</code>. Citations look like <code>[2]</code> or <code>[1, 3]</code>. ok is True if there's at least one citation and none are invalid, <b>or</b> the answer is exactly the "I don't know …" sentence.</p>
+### STARTER
+import re
+
+IDK = "I don't know based on the provided documents."
+
+def rag_prompt(question, docs, max_words=200):
+    raise NotImplementedError
+
+def check_citations(answer, n_sources):
+    raise NotImplementedError
+### SOLUTION
+import re
+
+IDK = "I don't know based on the provided documents."
+
+def rag_prompt(question, docs, max_words=200):
+    used, blocks = 0, []
+    for d in docs:
+        w = len(d["text"].split())
+        if used + w > max_words:
+            continue
+        used += w
+        blocks.append(f'<source id="{len(blocks) + 1}" title="{d["title"]}">\n{d["text"]}\n</source>')
+    head = ("Answer using ONLY the sources below and cite them like [1].\n"
+            f"If the sources do not contain the answer, reply exactly: {IDK}\n")
+    return head + "\n".join(blocks) + f"\nQuestion: {question}", len(blocks)
+
+def check_citations(answer, n_sources):
+    if answer.strip() == IDK:
+        return {"ok": True, "cited": [], "invalid": []}
+    nums = set()
+    for grp in re.findall(r"\[([\d,\s]+)\]", answer):
+        nums |= {int(x) for x in grp.split(",") if x.strip()}
+    invalid = sorted(n for n in nums if not 1 <= n <= n_sources)
+    return {"ok": bool(nums) and not invalid, "cited": sorted(nums), "invalid": invalid}
+### TESTS
+docs = [{"title": "Refunds v3", "text": "Refunds are paid within 5 working days. " * 10},
+        {"title": "Huge manual", "text": "word " * 500},
+        {"title": "Shipping FAQ", "text": "Orders ship in 2 days."}]
+p, n = rag_prompt("How fast are refunds?", docs, max_words=100)
+assert n == 2 and '<source id="2" title="Shipping FAQ">' in p and "Huge manual" not in p
+assert "If the sources do not contain the answer, reply exactly: I don't know based on the provided documents." in p
+assert p.endswith("Question: How fast are refunds?")
+assert check_citations("Refunds take 5 days [1].", 2) == {"ok": True, "cited": [1], "invalid": []}
+assert check_citations("Yes [1, 3] and [2]", 2) == {"ok": False, "cited": [1, 2, 3], "invalid": [3]}
+assert check_citations("Refunds take 5 days.", 2)["ok"] is False
+assert check_citations("I don't know based on the provided documents.", 2)["ok"] is True
+print(p[:300])
+print("✅ d4 passed")
+
+### EX d5 | boss | A prompt regression gate | 45
+### PROMPT
+<p>Before shipping a prompt change you compare it with the current one on a labelled set. Write <code>evaluate(prompt_fn, model, dataset)</code>: for each <code>(text, label)</code> call <code>model(prompt_fn(text))</code>, compare the stripped, upper-cased reply with the label. Return <code>{"accuracy": float, "per_class": {label: accuracy for that label}}</code> (rounded to 3).</p>
+<p>Then <code>gate(old, new, max_class_drop=0.05)</code> taking two such results: return <code>(ok, reasons)</code>. Not ok if overall accuracy drops at all, or if <b>any</b> class drops by more than <code>max_class_drop</code> (reasons list the classes, e.g. <code>"NEUTRAL dropped 0.333"</code>). This is how you catch a "better" prompt that quietly breaks one class.</p>
+### STARTER
+def evaluate(prompt_fn, model, dataset):
+    raise NotImplementedError
+
+def gate(old, new, max_class_drop=0.05):
+    raise NotImplementedError
+### SOLUTION
+from collections import defaultdict
+
+def evaluate(prompt_fn, model, dataset):
+    hit, tot = defaultdict(int), defaultdict(int)
+    for text, label in dataset:
+        ok = model(prompt_fn(text)).strip().upper() == label
+        tot[label] += 1; hit[label] += ok
+    acc = sum(hit.values()) / max(1, sum(tot.values()))
+    return {"accuracy": round(acc, 3), "per_class": {l: round(hit[l] / tot[l], 3) for l in tot}}
+
+def gate(old, new, max_class_drop=0.05):
+    reasons = []
+    if new["accuracy"] < old["accuracy"]:
+        reasons.append(f"overall dropped {old['accuracy'] - new['accuracy']:.3f}")
+    for l, a in old["per_class"].items():
+        d = a - new["per_class"].get(l, 0.0)
+        if d > max_class_drop + 1e-12:
+            reasons.append(f"{l} dropped {d:.3f}")
+    return (not reasons, reasons)
+### TESTS
+data = [("love it", "POSITIVE"), ("great", "POSITIVE"), ("awful", "NEGATIVE"), ("broke", "NEGATIVE"),
+        ("it is ok", "NEUTRAL"), ("fine I guess", "NEUTRAL"), ("as expected", "NEUTRAL")]
+def model(prompt):
+    t = prompt.split("TEXT:")[-1]
+    if any(w in t for w in ("love", "great")): return " positive"
+    if any(w in t for w in ("awful", "broke")): return "NEGATIVE\n"
+    if "STRICT" in prompt: return "NEGATIVE"
+    return "neutral"
+old = evaluate(lambda t: f"Classify. TEXT:{t}", model, data)
+new = evaluate(lambda t: f"Classify. STRICT mode. TEXT:{t}", model, data)
+assert old == {"accuracy": 1.0, "per_class": {"POSITIVE": 1.0, "NEGATIVE": 1.0, "NEUTRAL": 1.0}}, old
+assert new["per_class"]["NEUTRAL"] == 0.0 and new["accuracy"] == round(4 / 7, 3)
+ok, why = gate(old, new)
+assert not ok and any(r.startswith("NEUTRAL dropped 1.000") for r in why), why
+assert gate(old, old) == (True, [])
+a = {"accuracy": 0.9, "per_class": {"A": 0.9, "B": 0.9}}
+b = {"accuracy": 0.92, "per_class": {"A": 1.0, "B": 0.86}}
+assert gate(a, b) == (True, []), "4-point drop is within 5"
+assert gate(a, b, max_class_drop=0.03)[0] is False
+print("✅ d5 passed")

@@ -1,0 +1,280 @@
+### EX e1 | core | Four metrics and the normalization identity | 30
+### PROMPT
+<p>Write <code>cosine(a, b)</code>, <code>dot(a, b)</code>, <code>l2(a, b)</code>, <code>l1(a, b)</code> and <code>normalize(v)</code> (unit length; a zero vector stays zero) for NumPy vectors. Then <code>rank(query, docs, metric)</code> where <code>docs</code> is a dict name → vector and metric is one of <code>"cos", "dot", "l2", "l1"</code>: return names best first (highest similarity, or lowest distance). The tests check Part 2's table and the identity ‖â − b̂‖² = 2 − 2·cos.</p>
+### STARTER
+import numpy as np
+
+def cosine(a, b):
+    raise NotImplementedError
+
+def dot(a, b):
+    raise NotImplementedError
+
+def l2(a, b):
+    raise NotImplementedError
+
+def l1(a, b):
+    raise NotImplementedError
+
+def normalize(v):
+    raise NotImplementedError
+
+def rank(query, docs, metric):
+    raise NotImplementedError
+### SOLUTION
+import numpy as np
+
+def cosine(a, b):
+    a, b = np.asarray(a, float), np.asarray(b, float)
+    na, nb = np.linalg.norm(a), np.linalg.norm(b)
+    return 0.0 if na == 0 or nb == 0 else float(a @ b / (na * nb))
+
+def dot(a, b):
+    return float(np.asarray(a, float) @ np.asarray(b, float))
+
+def l2(a, b):
+    return float(np.linalg.norm(np.asarray(a, float) - np.asarray(b, float)))
+
+def l1(a, b):
+    return float(np.abs(np.asarray(a, float) - np.asarray(b, float)).sum())
+
+def normalize(v):
+    v = np.asarray(v, float)
+    n = np.linalg.norm(v)
+    return v if n == 0 else v / n
+
+def rank(query, docs, metric):
+    f = {"cos": cosine, "dot": dot, "l2": l2, "l1": l1}[metric]
+    higher_better = metric in ("cos", "dot")
+    items = sorted(docs.items(), key=lambda kv: (-f(query, kv[1]) if higher_better else f(query, kv[1]), kv[0]))
+    return [k for k, _ in items]
+### TESTS
+a, b, c = [3, 4], [4, 3], [30, 40]
+assert abs(cosine(a, b) - 0.96) < 1e-12 and abs(cosine(a, c) - 1) < 1e-12
+assert dot(a, b) == 24 and dot(a, c) == 250
+assert abs(l2(a, b) - 2 ** 0.5) < 1e-12 and abs(l2(a, c) - 45) < 1e-12
+assert l1(a, b) == 2 and l1(a, c) == 63
+assert np.allclose(normalize([3, 4]), [0.6, 0.8]) and np.allclose(normalize([0, 0]), [0, 0])
+rng = np.random.default_rng(3)
+u, v = normalize(rng.normal(size=50)), normalize(rng.normal(size=50))
+assert abs(l2(u, v) ** 2 - (2 - 2 * cosine(u, v))) < 1e-12
+docs = {"refund": [3, 1], "spam": [6.2, 4.6], "shipping": [0.5, 3]}
+q = [2.2, 0.9]
+assert rank(q, docs, "cos")[0] == "refund" and rank(q, docs, "dot")[0] == "spam", (rank(q, docs, "cos"), rank(q, docs, "dot"))
+nd = {k: normalize(v) for k, v in docs.items()}
+assert rank(normalize(q), nd, "cos") == rank(normalize(q), nd, "dot") == rank(normalize(q), nd, "l2")
+print("✅ e1 passed")
+
+### EX e2 | core | Batched semantic search with one matrix multiply | 30
+### PROMPT
+<p>Looping over documents in Python is slow. Write <code>search(Q, D, k)</code> where Q is (n_queries, dim) and D is (n_docs, dim): normalize rows of both, compute all similarities with <b>one</b> matrix product (n_queries, n_docs), and return <code>(idx, scores)</code>, each of shape (n_queries, k), best first. Use <code>np.argpartition</code> to grab the top k without fully sorting all docs (then sort just those k). Raise <code>ValueError</code> if the dimensions differ (different embedding models!) or k &gt; n_docs.</p>
+### STARTER
+import numpy as np
+
+def search(Q, D, k):
+    raise NotImplementedError
+### SOLUTION
+import numpy as np
+
+def search(Q, D, k):
+    Q, D = np.atleast_2d(np.asarray(Q, float)), np.atleast_2d(np.asarray(D, float))
+    if Q.shape[1] != D.shape[1]:
+        raise ValueError(f"dim mismatch {Q.shape[1]} vs {D.shape[1]}")
+    if k > D.shape[0]:
+        raise ValueError("k larger than number of docs")
+    Qn = Q / np.maximum(np.linalg.norm(Q, axis=1, keepdims=True), 1e-12)
+    Dn = D / np.maximum(np.linalg.norm(D, axis=1, keepdims=True), 1e-12)
+    S = Qn @ Dn.T
+    part = np.argpartition(-S, k - 1, axis=1)[:, :k]
+    ps = np.take_along_axis(S, part, axis=1)
+    order = np.argsort(-ps, axis=1, kind="stable")
+    idx = np.take_along_axis(part, order, axis=1)
+    return idx, np.take_along_axis(S, idx, axis=1)
+### TESTS
+rng = np.random.default_rng(4)
+D = rng.normal(size=(1000, 32)); Q = D[[10, 500]] + 0.01 * rng.normal(size=(2, 32))
+idx, sc = search(Q, D, 5)
+assert idx.shape == (2, 5) and idx[0, 0] == 10 and idx[1, 0] == 500
+assert np.all(np.diff(sc, axis=1) <= 1e-12), "scores must be sorted descending"
+Dn = D / np.linalg.norm(D, axis=1, keepdims=True); qn = Q[0] / np.linalg.norm(Q[0])
+brute = np.argsort(-(Dn @ qn))[:5]
+assert list(idx[0]) == list(brute)
+for bad in [(Q[:, :16], D, 3), (Q, D[:3], 5)]:
+    try:
+        search(*bad); raise AssertionError("should raise")
+    except ValueError:
+        pass
+print("✅ e2 passed")
+
+### EX e3 | stretch | Retrieval metrics: P@k, R@k, Hits@k, MRR, MAP, nDCG | 45
+### PROMPT
+<p>Implement, for one query, with <code>ranked</code> a list of doc ids and <code>relevant</code> a set (or, for nDCG, a dict id → graded relevance):</p>
+<ul>
+<li><code>precision_at_k</code>, <code>recall_at_k</code>, <code>hits_at_k</code> (1 or 0), <code>reciprocal_rank</code> (0 if none found),</li>
+<li><code>average_precision(ranked, relevant)</code>: mean of precision at each rank where a relevant doc appears, divided by the <b>total number of relevant docs</b> (missing ones count as 0),</li>
+<li><code>ndcg_at_k(ranked, gains, k)</code>: DCG = Σ gain/log₂(rank+1) over the top k; divide by the DCG of the ideal ordering of all gains; 0 if no gains.</li>
+<li><code>mean_over(queries, fn)</code>: average a metric over a list of (ranked, relevant) pairs.</li>
+</ul>
+<p>Check with Part 6: ranking B, A, D, C, E with relevant {A, C} → 0.333, 0.5, 1, 0.5, 0.5, 0.651.</p>
+### STARTER
+import math
+
+def precision_at_k(ranked, relevant, k):
+    raise NotImplementedError
+
+def recall_at_k(ranked, relevant, k):
+    raise NotImplementedError
+
+def hits_at_k(ranked, relevant, k):
+    raise NotImplementedError
+
+def reciprocal_rank(ranked, relevant):
+    raise NotImplementedError
+
+def average_precision(ranked, relevant):
+    raise NotImplementedError
+
+def ndcg_at_k(ranked, gains, k):
+    raise NotImplementedError
+
+def mean_over(queries, fn):
+    raise NotImplementedError
+### SOLUTION
+import math
+
+def precision_at_k(ranked, relevant, k):
+    return sum(d in relevant for d in ranked[:k]) / k
+
+def recall_at_k(ranked, relevant, k):
+    return sum(d in relevant for d in ranked[:k]) / len(relevant) if relevant else 0.0
+
+def hits_at_k(ranked, relevant, k):
+    return int(any(d in relevant for d in ranked[:k]))
+
+def reciprocal_rank(ranked, relevant):
+    for i, d in enumerate(ranked, 1):
+        if d in relevant:
+            return 1 / i
+    return 0.0
+
+def average_precision(ranked, relevant):
+    if not relevant:
+        return 0.0
+    hits, total = 0, 0.0
+    for i, d in enumerate(ranked, 1):
+        if d in relevant:
+            hits += 1
+            total += hits / i
+    return total / len(relevant)
+
+def ndcg_at_k(ranked, gains, k):
+    dcg = sum(gains.get(d, 0) / math.log2(i + 1) for i, d in enumerate(ranked[:k], 1))
+    ideal = sorted(gains.values(), reverse=True)[:k]
+    idcg = sum(g / math.log2(i + 1) for i, g in enumerate(ideal, 1))
+    return dcg / idcg if idcg else 0.0
+
+def mean_over(queries, fn):
+    return sum(fn(r, rel) for r, rel in queries) / len(queries)
+### TESTS
+r, rel = ["B", "A", "D", "C", "E"], {"A", "C"}
+assert abs(precision_at_k(r, rel, 3) - 1 / 3) < 1e-12 and recall_at_k(r, rel, 3) == 0.5
+assert hits_at_k(r, rel, 3) == 1 and hits_at_k(r, rel, 1) == 0
+assert reciprocal_rank(r, rel) == 0.5 and reciprocal_rank(r, {"Z"}) == 0.0
+assert average_precision(r, rel) == 0.5
+assert average_precision(["A", "X"], {"A", "C"}) == 0.5, "missing relevant counts as 0"
+assert abs(ndcg_at_k(r, {"A": 1, "C": 1}, 5) - 0.651) < 1e-3, ndcg_at_k(r, {"A": 1, "C": 1}, 5)
+assert ndcg_at_k(["A", "C"], {"A": 1, "C": 1}, 2) == 1.0
+assert ndcg_at_k(["C", "A"], {"A": 2, "C": 1}, 2) < ndcg_at_k(["A", "C"], {"A": 2, "C": 1}, 2)
+qs = [(r, rel), (["X", "Y", "Z"], {"Z"})]
+assert abs(mean_over(qs, reciprocal_rank) - (0.5 + 1 / 3) / 2) < 1e-12
+print("✅ e3 passed")
+
+### EX e4 | stretch | Triplet loss and in-batch negatives (MNRL) | 45
+### PROMPT
+<p><code>triplet_loss(a, p, n, margin)</code>: rows of a, p, n are anchor/positive/negative vectors (batch, dim). Use Euclidean distance; return the <b>mean</b> of max(0, d(a,p) − d(a,n) + margin).</p>
+<p><code>mnrl_loss(q, d, scale=20.0)</code>: q and d are (batch, dim); row i of d is the positive for row i of q and every other row is a negative. Normalize rows, compute S = scale × q̂·d̂ᵀ (batch × batch), and return the mean cross-entropy where the correct class for row i is column i: mean over i of −log softmax(S[i])[i]. Make it numerically stable (log-sum-exp).</p>
+<p>Part 5's worked triplet: distances 0.40 and 0.55, margin 0.30 → 0.15.</p>
+### STARTER
+import numpy as np
+
+def triplet_loss(a, p, n, margin):
+    raise NotImplementedError
+
+def mnrl_loss(q, d, scale=20.0):
+    raise NotImplementedError
+### SOLUTION
+import numpy as np
+
+def triplet_loss(a, p, n, margin):
+    a, p, n = (np.atleast_2d(np.asarray(x, float)) for x in (a, p, n))
+    dp = np.linalg.norm(a - p, axis=1)
+    dn = np.linalg.norm(a - n, axis=1)
+    return float(np.maximum(0, dp - dn + margin).mean())
+
+def mnrl_loss(q, d, scale=20.0):
+    q, d = np.asarray(q, float), np.asarray(d, float)
+    q = q / np.linalg.norm(q, axis=1, keepdims=True)
+    d = d / np.linalg.norm(d, axis=1, keepdims=True)
+    S = scale * q @ d.T
+    m = S.max(axis=1, keepdims=True)
+    lse = m[:, 0] + np.log(np.exp(S - m).sum(axis=1))
+    return float((lse - np.diag(S)).mean())
+### TESTS
+a = [[0.0, 0.0]]; p = [[0.40, 0.0]]; n = [[0.0, 0.55]]
+assert abs(triplet_loss(a, p, n, 0.30) - 0.15) < 1e-12
+assert triplet_loss(a, p, [[0.0, 0.80]], 0.30) == 0.0
+assert abs(triplet_loss([[0, 0], [0, 0]], [[0.4, 0], [0.4, 0]], [[0, 0.55], [0, 0.8]], 0.3) - 0.075) < 1e-12
+rng = np.random.default_rng(5)
+q = rng.normal(size=(8, 16))
+good = mnrl_loss(q, q + 0.01 * rng.normal(size=q.shape))
+bad = mnrl_loss(q, rng.normal(size=(8, 16)))
+assert good < 0.01 and bad > 1.0, (good, bad)
+two = np.array([[1.0, 0.0], [0.0, 1.0]])
+expected = np.log(1 + np.exp(-20.0))
+assert abs(mnrl_loss(two, two) - expected) < 1e-12
+print("MNRL aligned:", round(good, 5), " random:", round(bad, 3))
+print("✅ e4 passed")
+
+### EX e5 | boss | Mine hard negatives without false negatives | 45
+### PROMPT
+<p>Write <code>mine_hard_negatives(Q, D, positives, n_neg=2, max_ratio=0.95, min_sim=0.0)</code>. Q (queries) and D (docs) are embedding matrices; <code>positives[i]</code> is the doc index that answers query i. For each query:</p>
+<ul>
+<li>compute cosine similarity to every doc and the positive's score s⁺;</li>
+<li>candidates = docs that are not the positive, with score ≥ <code>min_sim</code> (not trivially easy) and score ≤ <code>max_ratio × s⁺</code> (too close to the positive = probably an unlabelled positive);</li>
+<li>take the <code>n_neg</code> highest-scoring candidates (ties: lower index first) and emit triplets <code>(i, positives[i], neg)</code>.</li>
+</ul>
+<p>Return the list of triplets in query order, then negative rank order.</p>
+### STARTER
+import numpy as np
+
+def mine_hard_negatives(Q, D, positives, n_neg=2, max_ratio=0.95, min_sim=0.0):
+    raise NotImplementedError
+### SOLUTION
+import numpy as np
+
+def mine_hard_negatives(Q, D, positives, n_neg=2, max_ratio=0.95, min_sim=0.0):
+    Q = np.asarray(Q, float); D = np.asarray(D, float)
+    Qn = Q / np.linalg.norm(Q, axis=1, keepdims=True)
+    Dn = D / np.linalg.norm(D, axis=1, keepdims=True)
+    S = Qn @ Dn.T
+    out = []
+    for i, pos in enumerate(positives):
+        sp = S[i, pos]
+        cands = [j for j in range(D.shape[0]) if j != pos and min_sim <= S[i, j] <= max_ratio * sp]
+        cands.sort(key=lambda j: (-S[i, j], j))
+        out += [(i, pos, j) for j in cands[:n_neg]]
+    return out
+### TESTS
+ang = lambda deg: [np.cos(np.radians(deg)), np.sin(np.radians(deg))]
+D = np.array([ang(0), ang(5), ang(20), ang(30), ang(60), ang(170)])
+Q = np.array([ang(0)])
+t = mine_hard_negatives(Q, D, [0], n_neg=2)
+assert t == [(0, 0, 2), (0, 0, 3)], t   # doc 1 (5 degrees, cos 0.996) is too close: likely a false negative
+t = mine_hard_negatives(Q, D, [0], n_neg=5, min_sim=0.0)
+assert [x[2] for x in t] == [2, 3, 4], t   # doc 5 is below min_sim (cos 170 deg < 0)
+t = mine_hard_negatives(Q, D, [0], n_neg=3, max_ratio=1.0)
+assert [x[2] for x in t] == [1, 2, 3]
+Q2 = np.array([ang(0), ang(60)])
+t = mine_hard_negatives(Q2, D, [0, 4], n_neg=1)
+assert t == [(0, 0, 2), (1, 4, 3)], t
+print("✅ e5 passed")

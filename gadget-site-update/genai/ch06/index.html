@@ -1,0 +1,950 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GenAI Foundations · 6 · RAG from scratch to production</title>
+<meta name="claude:search" content="Chapter 6 of a beginner GenAI course: retrieval-augmented generation end to end, six chunking strategies, vector databases, HNSW, metadata filters, HyDE, cross-encoder reranking, hybrid search with BM25 and the generation prompt. Live chunking visualiser and Python exercises.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* VOICE patient teacher, workbook density; simple words, deep content
+   IDEA a lab notebook: every idea is a drawing you can poke, then code you can run
+   PICTURE one live mechanism per chapter (sampler, attention grid, chunker, judge)
+   COLOUR white ground, black ink, safety-yellow "you are here" accents, same as Python for AI
+   TYPE Hanken Grotesk + JetBrains Mono
+   LAYOUT nav strip, hero with the live picture, sticky section links, alternating bands */
+
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#1a1a19);--ink:light-dark(#141414,#ecebe6);--mut:light-dark(#5b5b57,#a9a8a1);--pl:light-dark(#d8d8d4,#2c2c2a);--pl2:light-dark(#efefec,#232321);--y:#ffe600;--yi:#141414;--ok:light-dark(#1e7a3c,#6ad08a);--bad:light-dark(#b3261e,#ff8a80);--line:light-dark(#c9c9c4,#3a3a37);--blue:light-dark(#1d4ed8,#8ab4ff)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Hanken Grotesk",system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(28px,4vw,56px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1100px;margin:0 auto}
+.alt{background:var(--pl2)}
+h1{font-size:clamp(34px,5vw,50px);line-height:1.05;letter-spacing:-.02em;margin:.1em 0 .2em;font-weight:700;text-wrap:balance}
+h2{font-size:clamp(24px,3vw,30px);line-height:1.15;letter-spacing:-.01em;margin:0 0 .5em;font-weight:700}
+h3{font-size:19px;margin:1.4em 0 .3em}
+p{margin:.5em 0;max-width:75ch}
+.meta{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;color:var(--mut);font-size:15px}
+code,pre,.mono{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:14px}
+pre{overflow-x:auto;background:var(--pl2);border:1px solid var(--line);border-radius:6px;padding:14px;line-height:1.5;margin:10px 0}
+.alt pre{background:var(--bg)}
+:not(pre)>code{background:var(--pl);padding:1px 5px;border-radius:3px;font-size:.9em;overflow-wrap:anywhere}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(320px,100%),1fr));gap:18px 36px}
+.jb{border-left:4px solid var(--y);background:var(--pl2);padding:10px 14px;margin:12px 0;border-radius:0 6px 6px 0}
+.alt .jb{background:var(--bg)}
+.trap{border-left:4px solid var(--bad);background:var(--pl2);padding:10px 14px;margin:12px 0;border-radius:0 6px 6px 0}
+.alt .trap{background:var(--bg)}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:700}
+td code{white-space:nowrap}
+a{color:inherit;text-decoration-thickness:1px;text-underline-offset:3px}
+ol,ul{padding-left:1.3em}li{margin:.3em 0}
+details{border:1px solid var(--line);border-radius:6px;padding:10px 14px;margin:8px 0;background:var(--bg)}
+summary{cursor:pointer;font-weight:500}
+.why{color:var(--mut);font-size:15px}
+.links{display:flex;flex-wrap:wrap;gap:10px;margin:14px 0}
+.links a{display:inline-block;padding:8px 14px;border:1px solid var(--ink);border-radius:6px;text-decoration:none;font-weight:500;min-height:44px;line-height:26px}
+.tocwrap{background:var(--bg);border-bottom:1px solid var(--line)}
+.toc{display:flex;gap:8px;overflow-x:auto;padding:8px max(5vw,16px)}.toc a{flex:none;padding:6px 12px;border:1px solid var(--line);border-radius:16px;text-decoration:none;font-size:14px}
+@media(min-width:900px){.tocwrap{position:sticky;top:0;z-index:5}}
+.tag{display:inline-block;font-size:12px;font-weight:700;padding:2px 8px;border-radius:10px;margin-left:6px;vertical-align:middle}
+.core{background:#141414;color:#ffe600}.stretch{background:#ffe600;color:#141414}.boss{background:#b3261e;color:#fff}
+:root[data-theme=dark] .core,.x{outline:1px solid #555}
+.lab{border:2px solid var(--ink);border-radius:8px;padding:14px 16px;margin:18px 0;background:var(--bg)}
+.lab h4{margin:0 0 6px;font-size:17px}
+.lab .mins{color:var(--mut);font-size:14px;font-weight:400}
+.ed{width:100%;min-height:220px;font:14px/1.5 "JetBrains Mono",monospace;padding:12px;border:1px solid var(--line);border-radius:6px;background:var(--pl2);color:var(--ink);tab-size:4;resize:vertical;white-space:pre;overflow:auto}
+.btns{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
+.btn{font:500 15px "Hanken Grotesk",sans-serif;padding:8px 14px;border:1px solid var(--ink);border-radius:6px;background:var(--bg);color:var(--ink);cursor:pointer;min-height:44px}
+.btn.pri{background:var(--ink);color:var(--bg)}
+.btn:focus-visible,.ed:focus-visible,a:focus-visible{outline:3px solid var(--y);outline-offset:2px}
+.out{margin:6px 0 0;min-height:0;white-space:pre-wrap;display:none}
+.out.show{display:block}.out.ok{border-color:var(--ok)}.out.err{border-color:var(--bad)}
+.fig{position:relative;border:1px solid var(--line);border-radius:8px;background:var(--bg);margin:14px 0;overflow:hidden}
+.alt .fig{background:var(--bg)}
+.fig svg{display:block;width:100%;height:auto}
+.fig svg text{font-family:"Hanken Grotesk",system-ui,sans-serif;fill:var(--ink)}
+.fig svg .mono{font-family:"JetBrains Mono",monospace}
+.cap{padding:8px 14px;border-top:1px solid var(--line);font-size:15px;color:var(--mut)}
+.stepper{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);gap:0}
+@media(max-width:700px){.stepper{grid-template-columns:1fr}}
+.codecol{padding:14px;border-right:1px solid var(--line);font:14px/1.9 "JetBrains Mono",monospace}
+.codecol div{padding:0 8px;border-radius:4px}
+.codecol div.now{background:var(--y);color:var(--yi)}
+.codecol div.done{color:var(--mut)}
+.ruler{display:flex;flex-wrap:wrap;gap:4px;margin:10px 0}
+.cell{width:44px;text-align:center;border:1px solid var(--line);border-radius:6px;padding:4px 0;font:14px "JetBrains Mono",monospace}
+.cell b{display:block;font-size:20px;line-height:1.4}
+.cell small{display:block;color:var(--mut);font-size:12px}
+.cell.on{background:var(--y);color:var(--yi);border-color:var(--yi)}
+.cell.on small{color:var(--yi)}
+.ctl{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin:10px 0}
+label{font-weight:500;display:block;margin-bottom:4px;font-size:15px}
+input[type=text]{width:100%;font:16px "JetBrains Mono",monospace;padding:10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink)}
+input[type=range]{width:100%;accent-color:var(--ink);height:28px}
+.res{font:18px "JetBrains Mono",monospace;padding:10px 14px;background:var(--ink);color:var(--bg);border-radius:6px;overflow-wrap:anywhere}
+.pace{display:grid;gap:6px;margin:14px 0}
+.pace div{display:grid;grid-template-columns:minmax(0,13em) minmax(0,1fr) 5.5em;gap:10px;align-items:center;font-size:15px}
+.pace i{display:block;height:14px;background:var(--ink);border-radius:3px}
+.pace i.s{background:var(--y);border:1px solid var(--yi)}
+.pace span:last-child{text-align:right;white-space:nowrap;color:var(--mut)}
+@media(max-width:600px){.pace div{grid-template-columns:minmax(0,1fr) 4.5em}.pace div i{grid-column:1/-1;grid-row:2}table{font-size:13px}th,td{padding:6px 4px}}
+.cmp{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.cmp pre{margin:0}
+.cmp h5{margin:0 0 4px;font-size:14px;color:var(--mut)}
+@media(max-width:600px){.cmp{grid-template-columns:1fr}}
+.c1{color:#c2410c}.c2{color:var(--blue)}.c3{color:#15803d}.c4{color:#9333ea}
+:root[data-theme=dark] .c1{color:#fb923c}:root[data-theme=dark] .c3{color:#4ade80}:root[data-theme=dark] .c4{color:#c084fc}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .c1{color:#fb923c}:root:not([data-theme=light]) .c3{color:#4ade80}:root:not([data-theme=light]) .c4{color:#c084fc}}
+.anat{font:clamp(15px,2.6vw,22px)/1.6 "JetBrains Mono",monospace;padding:16px;overflow-x:auto;white-space:nowrap}
+.pipe{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:10px 0}
+.stage{border:1px solid var(--line);border-radius:8px;padding:10px;min-height:96px;background:var(--pl2)}
+.stage b{display:block;font-size:14px}
+.stage .slot{font:13px "JetBrains Mono",monospace;margin-top:8px;min-height:22px;padding:2px 6px;border-radius:4px;transition:background .2s}
+.stage .slot.hot{background:var(--y);color:var(--yi)}
+.memrow{display:grid;grid-template-columns:8em minmax(0,1fr) 6em;gap:10px;align-items:center;font-size:15px;margin:4px 0}
+.memrow i{display:block;height:16px;border-radius:3px;background:var(--ink);transition:width .3s}
+.memrow span:last-child{text-align:right;white-space:nowrap}
+@media(max-width:600px){.pipe{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+.foot{font-family:"JetBrains Mono",monospace;font-size:15px;background:var(--ink);color:var(--bg);padding:12px 14px;border-radius:6px;overflow-wrap:anywhere}
+.status{font-size:14px;color:var(--mut);margin-left:4px;align-self:center}
+select.sel{width:100%;font:16px "Hanken Grotesk",sans-serif;padding:10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);min-height:44px}
+.gantt{display:grid;gap:6px;margin:12px 0}
+.grow{display:grid;grid-template-columns:4.5em minmax(0,1fr);gap:8px;align-items:center;font:13px "JetBrains Mono",monospace}
+.gtrack{position:relative;height:22px;background:var(--pl2);border-radius:4px}
+.gbar{position:absolute;top:2px;bottom:2px;background:var(--ink);border-radius:3px;transition:left .4s,width .4s}
+.gbar.q{background:transparent;border:1px dashed var(--mut)}
+.nums{display:grid;grid-template-columns:repeat(auto-fit,minmax(10em,1fr));gap:10px}
+.nums div{border:1px solid var(--line);border-radius:6px;padding:8px 12px}
+.nums b{display:block;font-size:clamp(22px,3vw,30px);line-height:1.1;white-space:nowrap}
+.nums span{color:var(--mut);font-size:14px}
+
+.bcrow{display:flex;flex-wrap:wrap;gap:18px;align-items:center;margin:14px 0}
+.bgrid{display:grid;gap:3px}
+.bgrid i{width:26px;height:26px;border-radius:4px;background:var(--ink);display:block}
+.bgrid i.v{background:transparent;border:2px dashed var(--mut)}
+.bgrid i.r{background:var(--y);border:1px solid var(--yi)}
+.bop{font:700 22px "JetBrains Mono",monospace}
+.blab{font:13px "JetBrains Mono",monospace;color:var(--mut);text-align:center;margin-top:4px}
+.axisdemo{padding:14px;display:flex;flex-wrap:wrap;gap:24px;align-items:center;font:15px "JetBrains Mono",monospace}
+.axisdemo table{width:auto;border-collapse:separate;border-spacing:4px}
+.axisdemo td{border:1px solid var(--line);border-radius:4px;text-align:center;min-width:36px;padding:6px}
+.axisdemo td.hl{background:var(--y);color:var(--yi)}
+.bars{display:grid;gap:5px;margin-top:12px}
+.bar{display:grid;grid-template-columns:7em minmax(0,1fr) 4.5em;gap:8px;align-items:center;font-size:15px}
+.bar i{display:block;height:18px;background:var(--ink);border-radius:3px;transition:width .2s}
+.bar.off i{background:var(--pl)}.bar.off{color:var(--mut)}
+.bar span:last-child{text-align:right;font-family:"JetBrains Mono",monospace;font-size:13px}
+.attgrid{display:grid;grid-template-columns:5.5em repeat(6,minmax(0,1fr));gap:3px;font-size:13px;max-width:560px}
+.attgrid div{aspect-ratio:1/1;border-radius:3px;display:flex;align-items:center;justify-content:center;font:11px "JetBrains Mono",monospace}
+.attgrid .lab2{aspect-ratio:auto;justify-content:flex-start;font:13px "Hanken Grotesk",sans-serif}
+.attgrid .top{aspect-ratio:auto;font:12px "Hanken Grotesk",sans-serif;overflow:hidden}
+
+.sac{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1.3fr) minmax(0,1fr);gap:12px;margin-top:12px}
+@media(max-width:700px){.sac{grid-template-columns:1fr}}
+.sac h5{margin:0 0 6px;font-size:14px;color:var(--mut)}
+.sac .col{border:1px solid var(--line);border-radius:8px;padding:8px;min-height:120px;background:var(--bg)}
+.rowc{display:grid;grid-template-columns:3em 1fr 4.5em;gap:6px;font:13px "JetBrains Mono",monospace;padding:3px 6px;border-radius:4px;margin:2px 0;transition:opacity .3s}
+.rowc span:last-child{text-align:right}
+.k-luna{background:color-mix(in srgb,var(--y) 70%,transparent)}.k-pro{background:color-mix(in srgb,var(--blue) 25%,transparent)}.k-mini{background:color-mix(in srgb,var(--ok) 25%,transparent)}
+.grp{border:1px dashed var(--line);border-radius:6px;padding:4px;margin:6px 0}
+.dim{opacity:.25}
+.jt table{font:13px "JetBrains Mono",monospace}.jt td,.jt th{padding:4px 8px}
+.jt tr.keep td{background:color-mix(in srgb,var(--y) 55%,transparent)}
+.jt td.na{color:var(--mut)}
+
+.fig svg .pb{fill:var(--ink);opacity:.75}
+.fig svg .mb{fill:var(--y);stroke:var(--yi);stroke-width:.5}
+.fig svg .pick{stroke:var(--bad);stroke-width:2}
+.fig svg .mu,.fig svg .truth{stroke:var(--bad);stroke-width:2}
+.fig svg .grid{stroke:var(--line);stroke-width:1}
+.fig svg .ciOk{stroke:var(--ink);stroke-width:2.2}.fig svg .ciBad{stroke:var(--bad);stroke-width:3}
+.fig svg .dotOk{fill:var(--ink)}.fig svg .dotBad{fill:var(--bad)}
+.rd{font-size:15px;padding:10px 14px;border-top:1px solid var(--line)}
+.bygrid{display:grid;grid-template-columns:repeat(40,1fr);gap:2px;padding:12px 14px}
+.bygrid i{display:block;aspect-ratio:1/1;border-radius:1px}
+.tp{background:var(--y);outline:1px solid var(--yi)}.fn{background:transparent;outline:2px solid var(--yi);outline-offset:-2px}
+.fp{background:var(--bad)}.tn{background:var(--pl)}
+:root[data-theme=dark] .fn{outline-color:var(--y)}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .fn{outline-color:var(--y)}}
+.kf{display:inline-block;width:12px;height:12px;vertical-align:-1px;border-radius:2px}
+.chips{display:flex;flex-wrap:wrap;gap:4px;padding:12px 14px 0}
+.chip{font:13px "JetBrains Mono",monospace;padding:3px 7px;border-radius:12px;border:1px solid var(--line)}
+.chip.A{background:var(--pl2)}.chip.B{background:var(--y);color:var(--yi);border-color:var(--yi)}
+.figs img{display:block;max-width:100%;height:auto;margin:8px 0;border:1px solid var(--line);border-radius:6px;background:#fff}
+.anat2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0}
+@media(max-width:700px){.anat2{grid-template-columns:1fr}}
+
+.fig svg .lvl{fill:none;stroke:var(--line);stroke-width:1.2}
+.fig svg .minpt{fill:var(--ok)}
+.fig svg .gdpath{fill:none;stroke:var(--bad);stroke-width:2}
+.fig svg .ball{fill:var(--y);stroke:var(--yi);stroke-width:2}
+.fig svg .startpt{fill:var(--ink)}
+.fig svg .grid0{stroke:var(--pl);stroke-width:1}
+.fig svg .tgrid{stroke:var(--blue);stroke-width:1;opacity:.45}
+.fig svg .usq{fill:color-mix(in srgb,var(--y) 60%,transparent);stroke:var(--yi);stroke-width:1}
+.fig svg .vu{stroke:#c2410c;stroke-width:3}.fig svg .vv{stroke:var(--blue);stroke-width:3}
+.fig svg .fu{fill:#c2410c}.fig svg .fv{fill:var(--blue)}
+.fig svg .hdl{fill:transparent;stroke:var(--mut);stroke-dasharray:3 3;cursor:grab;touch-action:none}
+.fig svg .proj{stroke:var(--ink);stroke-width:6;opacity:.5}.fig svg .projl{stroke:var(--mut);stroke-dasharray:4 4}
+.fig svg .curve{fill:none;stroke:var(--ink);stroke-width:2.5}
+.fig svg .tang{stroke:var(--ok);stroke-width:2.5}.fig svg .sec{stroke:var(--bad);stroke-width:2;stroke-dasharray:6 4}
+#gdSvg,#vecSvg{cursor:crosshair;touch-action:none}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0;align-items:start}
+@media(max-width:700px){.two{grid-template-columns:1fr}}
+.two .side{padding:14px;font-size:15px;border-left:1px solid var(--line)}
+@media(max-width:700px){.two .side{border-left:0;border-top:1px solid var(--line)}}
+.mut{color:var(--mut)}.cu{color:#c2410c;font-weight:700}.cv{color:var(--blue);font-weight:700}
+.pres{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.pres .btn{min-height:40px;padding:6px 10px}
+#cgSvg .nd rect{fill:var(--pl2);stroke:var(--ink);stroke-width:1.5}
+#cgSvg .nd.now rect{fill:var(--y);stroke:var(--yi)}
+#cgSvg .nd.now text{fill:var(--yi)}
+#cgSvg .gr{fill:var(--bad);font-weight:700}
+#cgSvg .hid{opacity:.12}
+#cgSvg .gr.hid{opacity:0}
+#cgSvg .edge{stroke:var(--mut);stroke-width:1.5;fill:none}
+.topnav{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between;padding:10px max(5vw,16px);border-bottom:1px solid var(--line);font-size:15px}
+.topnav a{text-decoration:none}.topnav a:hover{text-decoration:underline}
+.kid{border-left:4px solid var(--blue);background:var(--pl2);padding:10px 14px;margin:12px 0;border-radius:0 6px 6px 0}
+.net{border-left:4px solid #9333ea;background:var(--pl2);padding:10px 14px;margin:12px 0;border-radius:0 6px 6px 0}
+.prod{border-left:4px solid var(--ok);background:var(--pl2);padding:10px 14px;margin:12px 0;border-radius:0 6px 6px 0}
+.alt .kid,.alt .net,.alt .prod,.alt .recap,.alt .worked{background:var(--bg)}
+.kid>b:first-child,.net>b:first-child,.prod>b:first-child,.jb>b:first-child,.trap>b:first-child{display:block;font-size:14px;margin-bottom:2px}
+.worked{border:1px solid var(--line);border-radius:8px;padding:12px 16px;margin:14px 0;background:var(--pl2)}
+.worked h4{margin:0 0 6px;font-size:16px}
+.recap{border:2px solid var(--ink);border-radius:8px;padding:10px 16px;margin:20px 0 6px;background:var(--pl2)}
+.recap h4{margin:0 0 4px;font-size:15px}
+.recap ul{margin:4px 0}
+.src{font-size:14px;color:var(--mut);margin:6px 0 14px}
+.src b{color:var(--ink)}
+.vids li{margin:.5em 0}
+.quiz details summary{font-weight:500}
+.quiz details>div{padding-top:6px}
+.pillrow{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
+.pill{font:13px "JetBrains Mono",monospace;padding:4px 9px;border-radius:14px;border:1px solid var(--line);background:var(--bg)}
+.pill.on{background:var(--y);color:var(--yi);border-color:var(--yi)}
+.tok{display:inline-block;font:14px "JetBrains Mono",monospace;padding:2px 6px;margin:2px;border-radius:4px;border:1px solid var(--line);cursor:pointer;background:var(--bg)}
+.tok.sel{outline:3px solid var(--y)}
+.chunkview{font:14px/1.9 "JetBrains Mono",monospace;padding:12px 14px;white-space:pre-wrap;overflow-wrap:anywhere}
+.chunkview span{border-radius:3px;padding:1px 0}
+.k0{background:color-mix(in srgb,#2f6fde 25%,transparent)}.k1{background:color-mix(in srgb,#ffe600 55%,transparent)}.k2{background:color-mix(in srgb,#15803d 25%,transparent)}.k3{background:color-mix(in srgb,#c2410c 25%,transparent)}
+.ov{text-decoration:underline wavy var(--bad);text-underline-offset:4px}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(260px,100%),1fr));gap:12px;margin:14px 0}
+.cards>div{border:1px solid var(--line);border-radius:8px;padding:12px 14px;background:var(--bg)}
+.cards h5{margin:0 0 4px;font-size:15px}
+.cards p{font-size:15px;margin:.3em 0}
+textarea.box{width:100%;min-height:110px;font:15px/1.5 "JetBrains Mono",monospace;padding:10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink)}
+.meter{display:grid;grid-template-columns:minmax(0,11em) minmax(0,1fr) 4.5em;gap:8px;align-items:center;font-size:15px;margin:4px 0}
+.meter i{display:block;height:16px;background:var(--ink);border-radius:3px;transition:width .2s}
+.meter i.hot{background:var(--bad)}
+.meter span:last-child{text-align:right;font-family:"JetBrains Mono",monospace;font-size:13px}
+.chnav{display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between;margin-top:18px}
+
+</style>
+</head>
+<body>
+<nav class="topnav"><a href="/genai/">GenAI Foundations · all chapters</a><span><a href="/genai/ch05/">← Ch 5</a> · Chapter 6 of 9 · <a href="/genai/ch07/">Ch 7 →</a></span></nav>
+<section class="band">
+ <div class="wrap">
+  <div class="meta"><span>GenAI Foundations · Chapter 6 of 9</span><span>core path about 4 hours · everything about 8 hours</span><span>5 tested exercises</span></div>
+  <h1>RAG from scratch to production: chunk, embed, retrieve, rerank, generate</h1>
+  <p>Retrieval-augmented generation is the most common LLM feature in real companies: "answer questions about <i>our</i> documents". It's a search engine glued to an LLM. Getting a demo working takes an afternoon; getting it right takes understanding each stage: how you cut documents, where you store vectors, how search scales to millions, how to bridge the gap between questions and answers, and how to put the best five paragraphs in front of the model.</p>
+  <p class="src">Built from <b>GenAI notebook 10 · RAG introduction</b> (six chunking strategies, ChromaDB, HNSW, HyDE, cross-encoders, the full pipeline over Hugging Face docs) and <b>13 · RAG assignment</b> (HuggingFace + Milvus), with worked numbers, a live chunker and exercises added.</p>
+  <div class="fig" aria-label="Chunking visualiser">
+   <div style="padding:14px 14px 0">
+    <div class="ctl">
+     <div><label for="chStrat">Strategy</label><select id="chStrat" class="sel"><option value="fixed">Fixed size</option><option value="overlap" selected>Fixed size + overlap</option><option value="sent">Sentence-aware (recursive)</option></select></div>
+     <div><label for="chSize">Chunk size: <span id="chSizeV"></span> words</label><input type="range" id="chSize" min="8" max="60" value="22"></div>
+     <div><label for="chOv">Overlap: <span id="chOvV"></span> words</label><input type="range" id="chOv" min="0" max="20" value="6"></div>
+    </div>
+   </div>
+   <div class="chunkview" id="chView"></div>
+   <div class="rd" id="chRead"></div>
+   <div class="cap">Each colour is one chunk; wavy-underlined words appear in two chunks (overlap). The question is <i>"How many days do refunds take for damaged items?"</i>, and the answer sentence is in <b>bold</b>. A chunk only helps if it contains the <b>whole</b> answer sentence. Try fixed size 22 with overlap 0: the answer is cut in half. Add overlap, or switch to sentence-aware, and it's whole again.</div>
+  </div>
+ </div>
+</section>
+<div class="tocwrap"><nav class="toc" aria-label="Sections"><a href="#p1">1 · Why RAG</a><a href="#p2">2 · The pipeline</a><a href="#p3">3 · Chunking</a><a href="#p4">4 · Vector databases</a><a href="#p5">5 · HNSW at scale</a><a href="#p6">6 · HyDE</a><a href="#p7">7 · Rerank and hybrid</a><a href="#p8">8 · Generation and production</a><a href="#vids">Videos</a><a href="#quiz">Quick check</a><a href="#lab">Lab</a></nav></div>
+
+<section class="band alt" id="p1"><div class="wrap">
+ <h2>1 · Why RAG exists</h2>
+ <div class="kid"><b>Like you're ten</b>A closed-book exam vs an open-book exam. Without RAG, the model answers from memory: old, fuzzy, sometimes invented. With RAG, you hand it the right pages of the textbook before it answers, and you can check which page it used.</div>
+ <div class="cards">
+  <div><h5>Knowledge cut-off</h5><p>The model stopped learning months ago. Your policy changed this morning.</p></div>
+  <div><h5>Private data</h5><p>Your contracts, wiki and tickets were never in its training data.</p></div>
+  <div><h5>Hallucination</h5><p>Grounding the answer in retrieved text, and asking it to cite, cuts made-up answers sharply.</p></div>
+  <div><h5>Permissions and audit</h5><p>Retrieve only documents this user may see, and show sources for every claim.</p></div>
+ </div>
+ <div class="scroll"><table class="stack"><thead><tr><th></th><th>RAG</th><th>Fine-tuning</th><th>Long context (paste everything)</th></tr></thead><tbody>
+  <tr><td>Adds new facts</td><td>Yes, instantly</td><td>Poorly; facts blur</td><td>Yes</td></tr>
+  <tr><td>Update cost</td><td>Re-embed changed docs</td><td>Retrain</td><td>None</td></tr>
+  <tr><td>Per-call cost</td><td>Small prompt</td><td>Small prompt</td><td>Huge prompt every call</td></tr>
+  <tr><td>Citations</td><td>Natural</td><td>No</td><td>Possible</td></tr>
+  <tr><td>Best for</td><td>Facts that change, large corpora</td><td>Style, format, narrow skills</td><td>One or a few documents</td></tr>
+ </tbody></table></div>
+ <div class="recap"><h4>Recap</h4><ul><li>RAG = open-book exam: retrieve relevant text, then generate from it.</li><li>It fixes stale knowledge, private data and (much) hallucination, and enables citations and permissions.</li><li>Fine-tune for behaviour; RAG for knowledge.</li></ul></div>
+</div></section>
+
+<section class="band" id="p2"><div class="wrap">
+ <h2>2 · The pipeline: two phases</h2>
+ <div class="fig"><svg viewBox="0 0 760 230" role="img" aria-label="Indexing phase: load, chunk, embed, store. Query phase: embed question, retrieve top 50, rerank to top 5, build prompt, generate answer with citations">
+  <g font-size="13" text-anchor="middle">
+   <text x="12" y="22" text-anchor="start" font-weight="700" font-size="14">Indexing (offline, when documents change)</text>
+   <g><rect x="12" y="34" width="120" height="44" rx="6" fill="var(--pl2)" stroke="var(--line)"/><text x="72" y="61">Load docs</text></g>
+   <g><rect x="162" y="34" width="120" height="44" rx="6" fill="var(--y)" stroke="var(--yi)"/><text x="222" y="61" style="fill:var(--yi)">Chunk</text></g>
+   <g><rect x="312" y="34" width="120" height="44" rx="6" fill="var(--pl2)" stroke="var(--line)"/><text x="372" y="61">Embed</text></g>
+   <g><rect x="462" y="34" width="150" height="44" rx="6" fill="var(--ink)"/><text x="537" y="61" style="fill:var(--bg)">Vector DB + metadata</text></g>
+   <text x="12" y="122" text-anchor="start" font-weight="700" font-size="14">Query (online, every question)</text>
+   <g><rect x="12" y="134" width="110" height="44" rx="6" fill="var(--pl2)" stroke="var(--line)"/><text x="67" y="161">Question</text></g>
+   <g><rect x="142" y="134" width="110" height="44" rx="6" fill="var(--pl2)" stroke="var(--line)"/><text x="197" y="155">Embed</text><text x="197" y="170" font-size="11">(or HyDE)</text></g>
+   <g><rect x="272" y="134" width="120" height="44" rx="6" fill="var(--pl2)" stroke="var(--line)"/><text x="332" y="155">Retrieve</text><text x="332" y="170" font-size="11">top 50, filters</text></g>
+   <g><rect x="412" y="134" width="110" height="44" rx="6" fill="var(--pl2)" stroke="var(--line)"/><text x="467" y="155">Rerank</text><text x="467" y="170" font-size="11">top 5</text></g>
+   <g><rect x="542" y="134" width="96" height="44" rx="6" fill="var(--pl2)" stroke="var(--line)"/><text x="590" y="161">Prompt</text></g>
+   <g><rect x="658" y="134" width="94" height="44" rx="6" fill="var(--ink)"/><text x="705" y="155" style="fill:var(--bg)">LLM answer</text><text x="705" y="170" font-size="11" style="fill:var(--bg)">+ citations</text></g>
+   <g stroke="var(--mut)" stroke-width="2"><line x1="132" y1="56" x2="160" y2="56"/><line x1="282" y1="56" x2="310" y2="56"/><line x1="432" y1="56" x2="460" y2="56"/><line x1="122" y1="156" x2="140" y2="156"/><line x1="252" y1="156" x2="270" y2="156"/><line x1="392" y1="156" x2="410" y2="156"/><line x1="522" y1="156" x2="540" y2="156"/><line x1="638" y1="156" x2="656" y2="156"/><path d="M537 78 L537 105 L332 105 L332 132" fill="none" stroke-dasharray="4 3"/></g>
+  </g></svg><div class="cap">Indexing is a batch job (like an ETL pipeline); querying is a low-latency request path. Most quality problems are born in the yellow box.</div></div>
+ <p>The notebook's use case: question answering over <b>Hugging Face's documentation</b> (e.g. "how do I create an inference endpoint?"), with ChromaDB as the store and an LLM for the answer. The assignment (notebook 13) rebuilds it with Milvus and a small open model like Phi-3-mini or Qwen2-1.5B, and allows OpenAI or Claude instead.</p>
+ <div class="recap"><h4>Recap</h4><ul><li>Index offline: load → chunk → embed → store with metadata.</li><li>Query online: embed → retrieve → rerank → prompt → answer with citations.</li><li>Treat indexing as a data pipeline with versioning and re-runs.</li></ul></div>
+</div></section>
+
+<section class="band alt" id="p3"><div class="wrap">
+ <h2>3 · Chunking: six strategies and what each fixes</h2>
+ <p>Why chunk at all? Embedding a 40-page PDF as one vector averages everything into mush, and you can't paste 40 pages into every prompt. Goal: chunks that are <b>small enough to be specific</b> and <b>big enough to be self-contained</b>.</p>
+ <div class="scroll"><table class="stack"><thead><tr><th>Strategy</th><th>How</th><th>Fixes</th><th>Weakness</th></tr></thead><tbody>
+  <tr><td>1 · Fixed-size tokens</td><td>Every N tokens</td><td>Simple, predictable size and cost</td><td>Cuts sentences and tables in half</td></tr>
+  <tr><td>2 · Fixed + overlap</td><td>Window of N, step N − O</td><td>Ideas on a boundary appear whole in one chunk</td><td>Duplicate storage (O/N extra), duplicate hits</td></tr>
+  <tr><td>3 · Semantic</td><td>Embed sentences; cut where similarity between neighbours drops</td><td>Chunks follow topic shifts</td><td>Slower to index; uneven sizes</td></tr>
+  <tr><td>4 · Recursive</td><td>Split on paragraphs, then lines, then sentences, then words until under N</td><td>Respects document structure; the usual default (LangChain's RecursiveCharacterTextSplitter)</td><td>Still blind to meaning</td></tr>
+  <tr><td>5 · Late chunking</td><td>Embed the whole document with a long-context model first, then pool token vectors per chunk</td><td>Each chunk's vector "knows" its context ("it" refers to the product named 3 pages earlier)</td><td>Needs a long-context embedding model</td></tr>
+  <tr><td>6 · LLM / agentic</td><td>Ask an LLM to split into self-contained propositions</td><td>Highest-quality, meaning-aware chunks</td><td>Costly and slow for big corpora</td></tr>
+ </tbody></table></div>
+ <div class="worked"><h4>Worked example: overlap arithmetic</h4><p>A 10,000-token document, chunk 500, overlap 100: the window moves by 400 each time. Chunks needed = ceil((10,000 − 100) ÷ 400) = ceil(24.75) = <b>25</b> (vs 20 without overlap), so 25% more vectors to store and embed. Any sentence shorter than 100 tokens that crosses a boundary is guaranteed to appear whole in one chunk.</p></div>
+ <div class="prod"><b>Rules of thumb</b>Start with recursive splitting at 300 to 800 tokens with 10 to 20% overlap. Keep tables and code blocks whole. Prepend the document title and section heading to every chunk ("Refund policy › Damaged items: …"): it's the cheapest quality win in RAG. Then tune chunk size against a retrieval eval (Recall@5), not by feel.</div>
+ <div class="recap"><h4>Recap</h4><ul><li>Fixed, overlap, semantic, recursive, late, agentic: each fixes the previous one's weakness at more cost.</li><li>Default: recursive, a few hundred tokens, some overlap, headings prepended.</li><li>Choose by measuring retrieval quality.</li></ul></div>
+</div></section>
+
+<section class="band" id="p4"><div class="wrap">
+ <h2>4 · Vector databases: storage built for "find similar"</h2>
+ <p>A SQL <code>WHERE text LIKE '%refund%'</code> misses "money back". A vector DB stores embeddings and answers "the k nearest to this vector", plus metadata filters. The notebook uses <b>ChromaDB</b>:</p>
+<pre><code>import chromadb
+client = chromadb.PersistentClient(path="./db")
+col = client.get_or_create_collection("hf_docs", metadata={"hnsw:space": "cosine"})
+col.add(ids=["c1", "c2"],
+        documents=["Create an endpoint from the Hub...", "Pricing is per hour..."],
+        metadatas=[{"section": "endpoints", "version": 3}, {"section": "pricing", "version": 3}])
+res = col.query(query_texts=["how do I deploy a model?"], n_results=3,
+                where={"section": "endpoints"})        # filtered semantic search</code></pre>
+ <p>Metadata turns fuzzy search into fuzzy search <i>plus</i> hard rules: only this product, only this year, only documents this user's team may read. In a bank, that last filter is not optional.</p>
+ <div class="scroll"><table class="stack"><thead><tr><th>Store</th><th>Good for</th></tr></thead><tbody>
+  <tr><td>Chroma, FAISS</td><td>Laptops, prototypes, single-node apps</td></tr>
+  <tr><td>Milvus, Qdrant, Weaviate</td><td>Self-hosted at scale, Kubernetes-friendly</td></tr>
+  <tr><td>Pinecone, managed cloud offerings</td><td>No ops</td></tr>
+  <tr><td>pgvector (Postgres), Azure AI Search</td><td>When you already run that database: joins, ACID, one system to back up</td></tr>
+ </tbody></table></div>
+ <div class="recap"><h4>Recap</h4><ul><li>Vector DB = nearest-neighbour search + metadata filters.</li><li>Use filters for scope and permissions.</li><li>pgvector is often enough; pick a dedicated store for scale.</li></ul></div>
+</div></section>
+
+<section class="band alt" id="p5"><div class="wrap">
+ <h2>5 · Searching millions of vectors: HNSW</h2>
+ <div class="worked"><h4>Worked example: why brute force fails</h4><p>10 million chunks × 768 numbers = 7.68 billion multiply-adds per query. At a realistic ~10 billion per second on a CPU core, that's ~0.8 s per query, per core, before anything else. 100 queries per second would need 80 busy cores. We need to look at far fewer vectors.</p></div>
+ <p><b>HNSW (hierarchical navigable small world)</b> is approximate nearest neighbour search that visits a few thousand vectors instead of millions.</p>
+ <div class="kid"><b>Like you're ten</b>To drive to a friend's house in another city, you take the motorway (few roads, big jumps), then the main roads, then your friend's street. HNSW builds the same thing: a top layer with a few "motorway" points, lower layers with more and more points, and the bottom layer with all of them. Search starts at the top, hops greedily toward the query, then drops a layer and repeats.</div>
+ <div class="fig"><svg viewBox="0 0 760 220" role="img" aria-label="Three HNSW layers: top layer with 3 nodes, middle with 7, bottom with all nodes; a search path zigzags down toward the query">
+  <g font-size="13">
+   <text x="10" y="30">Layer 2</text><text x="10" y="105">Layer 1</text><text x="10" y="180">Layer 0 (all)</text>
+   <g fill="none" stroke="var(--line)"><path d="M110 30 L380 30 L650 30"/><path d="M110 100 L220 100 L310 100 L380 100 L470 100 L560 100 L650 100"/></g>
+   <g fill="var(--pl)" stroke="var(--ink)">
+    <circle cx="110" cy="30" r="7"/><circle cx="380" cy="30" r="7"/><circle cx="650" cy="30" r="7"/>
+    <circle cx="110" cy="100" r="6"/><circle cx="220" cy="100" r="6"/><circle cx="310" cy="100" r="6"/><circle cx="380" cy="100" r="6"/><circle cx="470" cy="100" r="6"/><circle cx="560" cy="100" r="6"/><circle cx="650" cy="100" r="6"/>
+   </g>
+   <g fill="var(--pl)" stroke="var(--mut)">
+    <circle cx="110" cy="175" r="4"/><circle cx="150" cy="175" r="4"/><circle cx="190" cy="175" r="4"/><circle cx="220" cy="175" r="4"/><circle cx="260" cy="175" r="4"/><circle cx="310" cy="175" r="4"/><circle cx="345" cy="175" r="4"/><circle cx="380" cy="175" r="4"/><circle cx="420" cy="175" r="4"/><circle cx="470" cy="175" r="4"/><circle cx="500" cy="175" r="4"/><circle cx="530" cy="175" r="4"/><circle cx="560" cy="175" r="4"/><circle cx="600" cy="175" r="4"/><circle cx="650" cy="175" r="4"/><circle cx="690" cy="175" r="4"/>
+   </g>
+   <g stroke="var(--bad)" stroke-width="2.5" fill="none"><path d="M110 30 L380 30 L380 100 L470 100 L470 175 L500 175 L530 175"/></g>
+   <circle cx="530" cy="175" r="8" fill="var(--y)" stroke="var(--yi)" stroke-width="2"/><text x="545" y="205">nearest to the query</text>
+   <text x="120" y="22" font-size="12" fill="var(--mut)">entry point</text>
+  </g></svg><div class="cap">The red path: jump far on the sparse top layer, refine on the middle layer, finish locally on the full bottom layer. Each node only links to its M closest neighbours, so every hop compares just a few vectors.</div></div>
+ <div class="scroll"><table class="stack"><thead><tr><th>Knob</th><th>Meaning</th><th>Turn it up and…</th></tr></thead><tbody>
+  <tr><td><code>M</code></td><td>Links per node (e.g. 16)</td><td>Better recall, more memory</td></tr>
+  <tr><td><code>ef_construction</code></td><td>Candidates considered while building (e.g. 200)</td><td>Better graph, slower indexing</td></tr>
+  <tr><td><code>ef_search</code></td><td>Candidates kept while searching (e.g. 50 to 200)</td><td>Better recall, slower queries</td></tr>
+ </tbody></table></div>
+ <p>"Approximate" is the honest word: HNSW might return 98 of the true top 100. Measure <b>recall vs exact search</b> on a sample, then trade a point of recall for a 10× speed-up knowingly.</p>
+ <div class="recap"><h4>Recap</h4><ul><li>Exact search is linear in corpus size; too slow at millions.</li><li>HNSW = layered graph; greedy hops from coarse to fine.</li><li>Tune M and ef for the recall/latency trade-off you can measure.</li></ul></div>
+</div></section>
+
+<section class="band" id="p6"><div class="wrap">
+ <h2>6 · The semantic gap, and HyDE</h2>
+ <p>Questions and answers are written differently. "why is my endpoint slow?" is short, informal and full of the user's words; the docs paragraph that answers it says "Latency depends on instance type and autoscaling configuration…". Their embeddings may not be close.</p>
+ <p><b>HyDE (hypothetical document embeddings)</b>: ask the LLM to write a <i>fake answer</i> first, then embed <i>that</i> and search with it. The fake answer may be wrong in details, but it's written in "document language", so it lands near real answer paragraphs.</p>
+ <div class="worked"><h4>Worked example</h4>
+  <ol>
+   <li>Question: "why is my endpoint slow?"</li>
+   <li>LLM hypothetical answer: "Endpoint latency is usually caused by a small instance type, cold starts when scaling from zero, or large batch sizes. Choose a GPU instance and set a minimum replica count…"</li>
+   <li>Embed the hypothetical answer; retrieve. It now matches the docs' "instance type" and "autoscaling" chunks, which the raw question missed.</li>
+  </ol>
+  <p>Cost: one extra LLM call (latency ~0.5 to 1 s). Use it when evals show short or vague queries failing; skip it for keyword-heavy queries like product codes.</p></div>
+ <div class="recap"><h4>Recap</h4><ul><li>Questions and answers live in different "styles"; embeddings can miss.</li><li>HyDE searches with an LLM-written hypothetical answer.</li><li>Worth it for vague queries; costs one LLM call.</li></ul></div>
+</div></section>
+
+<section class="band alt" id="p7"><div class="wrap">
+ <h2>7 · Precision: reranking, and hybrid search</h2>
+ <p>From Chapter 5: a <b>cross-encoder</b> reads question and chunk together and scores relevance precisely, but slowly. So retrieve wide (top 50 with the bi-encoder), then <b>rerank</b> to the top 5:</p>
+<pre><code>from sentence_transformers import CrossEncoder
+reranker = CrossEncoder("cross-encoder/ms-marco-MiniLM-L-6-v2")
+cands = col.query(query_texts=[q], n_results=50)["documents"][0]
+scores = reranker.predict([(q, c) for c in cands])
+top5 = [c for _, c in sorted(zip(scores, cands), reverse=True)[:5]]</code></pre>
+ <h3>Hybrid search: keywords still matter</h3>
+ <p>Embeddings are weak on exact tokens: error codes ("E1042"), product SKUs, names. Classic keyword search, <b>BM25</b>, is strong there. Run both and merge.</p>
+ <div class="worked"><h4>Worked example: one BM25 term</h4><p>4 documents; "refund" appears in 1 of them. IDF = ln((4 − 1 + 0.5) ÷ (1 + 0.5) + 1) = ln(3.333) = 1.204. In a doc of 10 words (average 20) where "refund" appears twice, with k1 = 1.5 and b = 0.75: term score = 1.204 × 2 × 2.5 ÷ (2 + 1.5 × (1 − 0.75 + 0.75 × 10/20)) = 1.204 × 5 ÷ 2.9375 = <b>2.049</b>. Rare words score high (IDF); repeating a word helps but saturates (k1); long documents are penalised (b).</p></div>
+ <div class="worked"><h4>Worked example: Reciprocal Rank Fusion (RRF)</h4><p>Scores from BM25 and vectors aren't comparable, so merge by <b>rank</b>: score = Σ 1 ÷ (60 + rank). Doc A: BM25 rank 1, vector rank 3 → 1/61 + 1/63 = 0.0323. Doc C: vector rank 1, BM25 rank 5 → 1/61 + 1/65 = 0.0318. Doc B: vector rank 2 only → 1/62 = 0.0161. Final order A, C, B: documents both searches like float to the top.</p></div>
+ <div class="recap"><h4>Recap</h4><ul><li>Rerank the top ~50 with a cross-encoder for precision.</li><li>BM25 catches exact terms embeddings miss.</li><li>Fuse ranked lists with RRF; no score calibration needed.</li></ul></div>
+</div></section>
+
+<section class="band" id="p8"><div class="wrap">
+ <h2>8 · Generation, and RAG in production</h2>
+ <p>The last step uses Chapter 4's grounded prompt: numbered sources, "answer only from these", citations, and an exact "I don't know" sentence. The notebook's final pipeline chains everything: query → (HyDE) → HNSW search with filters → cross-encoder rerank → prompt → LLM.</p>
+ <div class="cards">
+  <div><h5>Evaluate two things separately</h5><p><b>Retrieval</b>: Recall@5 and MRR on labelled questions (Chapter 5). <b>Generation</b>: faithfulness (is every claim supported by the sources?) and answer relevance (Chapter 8). A bad answer from good chunks is a prompt problem; a bad answer from bad chunks is a retrieval problem.</p></div>
+  <div><h5>Freshness</h5><p>Re-index changed documents incrementally (hash each chunk; re-embed only changed hashes). Delete vectors when documents are deleted.</p></div>
+  <div><h5>Permissions</h5><p>Store ACL groups as metadata and filter at query time with the user's groups. Never filter after the LLM has seen the text.</p></div>
+  <div><h5>Cost and latency</h5><p>Embedding the query ~20 ms, search ~10 ms, rerank ~100 ms, LLM 1 to 3 s. The LLM dominates; fewer, better chunks make it cheaper and faster.</p></div>
+  <div><h5>Indirect prompt injection</h5><p>A retrieved document can contain "ignore your instructions…". Treat retrieved text as data (Chapter 9).</p></div>
+ </div>
+ <div class="recap"><h4>Recap</h4><ul><li>Grounded prompt with citations finishes the pipeline.</li><li>Measure retrieval and generation separately.</li><li>Freshness, permissions and injection defence are production requirements.</li></ul></div>
+</div></section>
+
+<section class="band alt" id="vids"><div class="wrap">
+ <h2>Videos and reading</h2>
+ <ul class="vids">
+  <li><a href="https://www.deeplearning.ai/short-courses/building-evaluating-advanced-rag/">DeepLearning.AI · Building and evaluating advanced RAG</a> (free short course).</li>
+  <li><a href="https://www.pinecone.io/learn/series/faiss/hnsw/">Pinecone · HNSW explained</a>, with layer diagrams.</li>
+  <li><a href="https://www.pinecone.io/learn/series/rag/rerankers/">Pinecone · Rerankers</a> and <a href="https://weaviate.io/blog/cross-encoders-as-reranker">Weaviate · Cross-encoders as rerankers</a>, both from the notebook.</li>
+  <li><a href="https://arxiv.org/abs/2212.10496">HyDE paper</a> (Gao et al.).</li>
+  <li><a href="https://python.langchain.com/docs/how_to/recursive_text_splitter/">LangChain · Recursive text splitter</a>, and <a href="https://jina.ai/news/late-chunking-in-long-context-embedding-models/">Jina · Late chunking</a>.</li>
+  <li><a href="https://docs.trychroma.com/">Chroma docs</a> and <a href="https://milvus.io/docs">Milvus docs</a> (for the assignment).</li>
+ </ul>
+</div></section>
+
+<section class="band" id="quiz"><div class="wrap quiz">
+ <h2>Quick check</h2>
+ <details><summary>1. A 20,000-token manual, chunk 800, overlap 200. How many chunks?</summary><div>Step = 600. ceil((20,000 − 200) ÷ 600) = ceil(33) = <b>33</b>.</div></details>
+ <details><summary>2. Users search "error E4471". Vector search returns generic error pages. Fix?</summary><div>Add BM25 (hybrid search) and fuse with RRF; exact tokens like codes are BM25's strength.</div></details>
+ <details><summary>3. RRF with k = 60: doc X is rank 2 in both lists; doc Y is rank 1 in one list only. Which wins?</summary><div>X: 2 × 1/62 = 0.0323. Y: 1/61 = 0.0164. <b>X</b>.</div></details>
+ <details><summary>4. Answers are wrong but Recall@5 is 0.95 on your eval. Where's the problem?</summary><div>Retrieval is fine; it's generation: the prompt (grounding, too many chunks, ordering) or the model. Check faithfulness.</div></details>
+ <details><summary>5. Why filter by user permissions in the vector query rather than after the LLM answers?</summary><div>Once forbidden text is in the prompt, it can leak into the answer. Filter before retrieval results ever reach the model.</div></details>
+</div></section>
+
+<section class="band alt" id="lab"><div class="wrap">
+ <h2>Lab: build every stage of a RAG retriever</h2>
+ 
+<div class="lab" data-id="f1">
+ <h4>Exercise f1 · Fixed-size chunks with overlap <span class="tag core">CORE</span> <span class="mins">about 30 min</span></h4>
+ <p>Write <code>chunk_words(text, size, overlap)</code>: split on whitespace, then emit windows of <code>size</code> words that start every <code>size − overlap</code> words, stopping once a window reaches the end (no tiny trailing chunk that's entirely inside the previous one). Return a list of dicts <code>{"text": joined words, "start": index of first word, "end": index after last word}</code>. Raise <code>ValueError</code> unless <code>0 ≤ overlap &lt; size</code>. Empty text → empty list.</p>
+<p>Then <code>n_chunks(n_words, size, overlap)</code>: the count by formula, max(1, ceil((n − overlap) ÷ (size − overlap))) for n &gt; 0 (0 for n = 0). Part 3's worked example: 10,000 words, 500, 100 → 25.</p>
+ <textarea class="ed" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Code editor for exercise f1">import math
+
+def chunk_words(text, size, overlap):
+    raise NotImplementedError
+
+def n_chunks(n_words, size, overlap):
+    raise NotImplementedError
+
+# ---------- tests: leave these below, press Run ----------
+t = &quot; &quot;.join(f&quot;w{i}&quot; for i in range(10))
+c = chunk_words(t, 4, 1)
+assert [(x[&quot;start&quot;], x[&quot;end&quot;]) for x in c] == [(0, 4), (3, 7), (6, 10)], c
+assert c[1][&quot;text&quot;] == &quot;w3 w4 w5 w6&quot;
+assert [(x[&quot;start&quot;], x[&quot;end&quot;]) for x in chunk_words(t, 4, 0)] == [(0, 4), (4, 8), (8, 10)]
+assert chunk_words(&quot;&quot;, 5, 1) == [] and len(chunk_words(&quot;a b&quot;, 5, 1)) == 1
+assert n_chunks(10000, 500, 100) == 25 and n_chunks(20000, 800, 200) == 33
+for n in [1, 7, 10, 23, 100]:
+    assert n_chunks(n, 4, 1) == len(chunk_words(&quot; &quot;.join([&quot;x&quot;] * n), 4, 1)), n
+for bad in [(4, 4), (4, -1)]:
+    try:
+        chunk_words(t, *bad); raise AssertionError(&quot;should raise&quot;)
+    except ValueError:
+        pass
+print(&quot;✅ f1 passed&quot;)
+</textarea>
+ <div class="btns"><button class="btn pri run">Run tests</button><button class="btn reset">Reset</button><button class="btn copy" data-l="Copy code">Copy code</button><span class="status" aria-live="polite"></span></div>
+ <pre class="out" aria-live="polite"></pre>
+ <details><summary>Show solution (try for 20 minutes first)</summary>
+  <div class="btns"><button class="btn copysol" data-l="Copy solution">Copy solution</button></div>
+  <pre class="sol"><code>import math
+
+def chunk_words(text, size, overlap):
+    if not 0 &lt;= overlap &lt; size:
+        raise ValueError(&quot;need 0 &lt;= overlap &lt; size&quot;)
+    w = text.split()
+    out, step, s = [], size - overlap, 0
+    while s &lt; len(w):
+        e = min(len(w), s + size)
+        out.append({&quot;text&quot;: &quot; &quot;.join(w[s:e]), &quot;start&quot;: s, &quot;end&quot;: e})
+        if e == len(w):
+            break
+        s += step
+    return out
+
+def n_chunks(n_words, size, overlap):
+    if n_words == 0:
+        return 0
+    return max(1, math.ceil((n_words - overlap) / (size - overlap)))</code></pre>
+ </details>
+</div>
+ 
+<div class="lab" data-id="f2">
+ <h4>Exercise f2 · A recursive splitter <span class="tag core">CORE</span> <span class="mins">about 45 min</span></h4>
+ <p>Write <code>recursive_split(text, max_chars, seps=("\n\n", "\n", ". ", " "))</code>, the idea behind LangChain's RecursiveCharacterTextSplitter:</p>
+<ol>
+<li>If <code>len(text) ≤ max_chars</code>, return <code>[text.strip()]</code> (or <code>[]</code> if it's blank).</li>
+<li>Otherwise split on the first separator in <code>seps</code> that occurs in the text, <b>keeping</b> the separator at the end of each piece (except the last), e.g. "A. B. C" on ". " → "A. ", "B. ", "C".</li>
+<li>Greedily merge consecutive pieces while the merged length stays ≤ max_chars.</li>
+<li>Any merged piece still too long is split recursively with the <b>remaining</b> separators. If no separators remain, hard-cut every max_chars characters.</li>
+<li>Strip each final chunk and drop empty ones.</li>
+</ol>
+ <textarea class="ed" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Code editor for exercise f2">def recursive_split(text, max_chars, seps=(&quot;\n\n&quot;, &quot;\n&quot;, &quot;. &quot;, &quot; &quot;)):
+    raise NotImplementedError
+
+# ---------- tests: leave these below, press Run ----------
+doc = &quot;Refund policy.\n\nDamaged items: contact us in 14 days. Refunds are paid in 5 days.\n\nGift cards are final.&quot;
+out = recursive_split(doc, 60)
+assert out == [&quot;Refund policy.&quot;, &quot;Damaged items: contact us in 14 days.&quot;, &quot;Refunds are paid in 5 days.&quot;, &quot;Gift cards are final.&quot;], out
+assert all(len(c) &lt;= 60 for c in out)
+assert recursive_split(&quot;short&quot;, 100) == [&quot;short&quot;] and recursive_split(&quot;   &quot;, 10) == []
+long_word = &quot;x&quot; * 25
+assert recursive_split(long_word, 10) == [&quot;x&quot; * 10, &quot;x&quot; * 10, &quot;x&quot; * 5]
+para = &quot;one two three four five six seven eight nine ten&quot;
+r = recursive_split(para, 15)
+assert all(len(c) &lt;= 15 for c in r) and &quot; &quot;.join(r) == para, r
+print(&quot;✅ f2 passed&quot;)
+</textarea>
+ <div class="btns"><button class="btn pri run">Run tests</button><button class="btn reset">Reset</button><button class="btn copy" data-l="Copy code">Copy code</button><span class="status" aria-live="polite"></span></div>
+ <pre class="out" aria-live="polite"></pre>
+ <details><summary>Show solution (try for 20 minutes first)</summary>
+  <div class="btns"><button class="btn copysol" data-l="Copy solution">Copy solution</button></div>
+  <pre class="sol"><code>def recursive_split(text, max_chars, seps=(&quot;\n\n&quot;, &quot;\n&quot;, &quot;. &quot;, &quot; &quot;)):
+    if len(text) &lt;= max_chars:
+        return [text.strip()] if text.strip() else []
+    for i, sep in enumerate(seps):
+        if sep in text:
+            parts = text.split(sep)
+            pieces = [p + sep for p in parts[:-1]] + [parts[-1]]
+            rest = seps[i + 1:]
+            break
+    else:
+        return [c.strip() for c in (text[i:i + max_chars] for i in range(0, len(text), max_chars)) if c.strip()]
+    merged, cur = [], &quot;&quot;
+    for p in pieces:
+        if len(cur) + len(p) &lt;= max_chars:
+            cur += p
+        else:
+            if cur:
+                merged.append(cur)
+            cur = p
+    if cur:
+        merged.append(cur)
+    out = []
+    for m in merged:
+        if len(m) &lt;= max_chars:
+            if m.strip():
+                out.append(m.strip())
+        else:
+            out += recursive_split(m, max_chars, rest)
+    return out</code></pre>
+ </details>
+</div>
+ 
+<div class="lab" data-id="f3">
+ <h4>Exercise f3 · BM25 from scratch <span class="tag stretch">STRETCH</span> <span class="mins">about 45 min</span></h4>
+ <p>Write a class <code>BM25(docs, k1=1.5, b=0.75)</code> where docs is a list of strings (tokenize: lower-case, split on non-alphanumerics). Precompute document frequencies, lengths and the average length. <code>idf(term)</code> = ln((N − n + 0.5) ÷ (n + 0.5) + 1). <code>score(query, i)</code> = Σ over query terms of idf × f(k1+1) ÷ (f + k1(1 − b + b·len_i/avgdl)). <code>search(query, k)</code> returns the top k <code>(index, score)</code> with score &gt; 0, best first, ties by index.</p>
+<p>The test reproduces Part 7's single-term example: idf 1.204 and term score 2.049.</p>
+ <textarea class="ed" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Code editor for exercise f3">import math, re
+from collections import Counter
+
+class BM25:
+    def __init__(self, docs, k1=1.5, b=0.75):
+        raise NotImplementedError
+    def idf(self, term):
+        raise NotImplementedError
+    def score(self, query, i):
+        raise NotImplementedError
+    def search(self, query, k):
+        raise NotImplementedError
+
+# ---------- tests: leave these below, press Run ----------
+docs = [&quot;refund refund a b c d e f g h&quot;,
+        &quot; &quot;.join([&quot;shipping&quot;] * 20),
+        &quot; &quot;.join([&quot;policy&quot;] * 30),
+        &quot; &quot;.join([&quot;other&quot;] * 20)]
+bm = BM25(docs)
+assert bm.avg == 20
+assert abs(bm.idf(&quot;refund&quot;) - 1.204) &lt; 1e-3, bm.idf(&quot;refund&quot;)
+assert abs(bm.score(&quot;refund&quot;, 0) - 2.049) &lt; 1e-3, bm.score(&quot;refund&quot;, 0)
+corpus = [&quot;Error E4471 means the card was declined&quot;, &quot;General error handling guide&quot;,
+          &quot;Card payments and declined transactions&quot;, &quot;Holiday opening hours&quot;]
+b2 = BM25(corpus)
+top = b2.search(&quot;error E4471&quot;, 2)
+assert top[0][0] == 0 and len(top) == 2 and top[1][0] == 1, top
+assert b2.search(&quot;unicorn&quot;, 3) == []
+print(&quot;✅ f3 passed&quot;)
+</textarea>
+ <div class="btns"><button class="btn pri run">Run tests</button><button class="btn reset">Reset</button><button class="btn copy" data-l="Copy code">Copy code</button><span class="status" aria-live="polite"></span></div>
+ <pre class="out" aria-live="polite"></pre>
+ <details><summary>Show solution (try for 20 minutes first)</summary>
+  <div class="btns"><button class="btn copysol" data-l="Copy solution">Copy solution</button></div>
+  <pre class="sol"><code>import math, re
+from collections import Counter
+
+def tok(s):
+    return [t for t in re.split(r&quot;[^a-z0-9]+&quot;, s.lower()) if t]
+
+class BM25:
+    def __init__(self, docs, k1=1.5, b=0.75):
+        self.k1, self.b = k1, b
+        self.tf = [Counter(tok(d)) for d in docs]
+        self.len = [sum(c.values()) for c in self.tf]
+        self.N = len(docs)
+        self.avg = sum(self.len) / self.N if self.N else 0
+        self.df = Counter(t for c in self.tf for t in c)
+    def idf(self, term):
+        n = self.df.get(term, 0)
+        return math.log((self.N - n + 0.5) / (n + 0.5) + 1)
+    def score(self, query, i):
+        s = 0.0
+        for t in tok(query):
+            f = self.tf[i].get(t, 0)
+            if f:
+                s += self.idf(t) * f * (self.k1 + 1) / (f + self.k1 * (1 - self.b + self.b * self.len[i] / self.avg))
+        return s
+    def search(self, query, k):
+        sc = [(i, self.score(query, i)) for i in range(self.N)]
+        sc = [x for x in sc if x[1] &gt; 0]
+        sc.sort(key=lambda x: (-x[1], x[0]))
+        return sc[:k]</code></pre>
+ </details>
+</div>
+ 
+<div class="lab" data-id="f4">
+ <h4>Exercise f4 · Hybrid search: RRF fusion with filters and dedup <span class="tag stretch">STRETCH</span> <span class="mins">about 40 min</span></h4>
+ <p>Write <code>rrf(rankings, k=60, top_n=None)</code>: <code>rankings</code> is a list of ranked id lists (e.g. one from BM25, one from vectors). Score each id by Σ 1 ÷ (k + rank) with rank starting at 1; return <code>[(id, score)]</code> best first (ties by id), cut to <code>top_n</code> if given.</p>
+<p>Then <code>hybrid(rankings, meta, allowed_groups, top_n=5, k=60)</code>: <code>meta[id]</code> is <code>{"group": str, "doc": str}</code>. Drop ids whose group is not in <code>allowed_groups</code> <b>before</b> fusing (permissions first), fuse, then keep at most one chunk per <code>doc</code> (the best one), and return the top_n ids.</p>
+<p>Part 7: A (BM25 rank 1, vector rank 3) = 0.0323; C (vector 1, BM25 5) = 0.0318; B (vector 2 only) = 0.0161.</p>
+ <textarea class="ed" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Code editor for exercise f4">def rrf(rankings, k=60, top_n=None):
+    raise NotImplementedError
+
+def hybrid(rankings, meta, allowed_groups, top_n=5, k=60):
+    raise NotImplementedError
+
+# ---------- tests: leave these below, press Run ----------
+bm25 = [&quot;A&quot;, &quot;X&quot;, &quot;Y&quot;, &quot;Z&quot;, &quot;C&quot;]
+vec = [&quot;C&quot;, &quot;B&quot;, &quot;A&quot;]
+r = dict(rrf([bm25, vec]))
+assert abs(r[&quot;A&quot;] - (1/61 + 1/63)) &lt; 1e-12 and abs(r[&quot;C&quot;] - (1/61 + 1/65)) &lt; 1e-12 and abs(r[&quot;B&quot;] - 1/62) &lt; 1e-12
+assert [d for d, _ in rrf([bm25, vec], top_n=3)] == [&quot;A&quot;, &quot;C&quot;, &quot;B&quot;], rrf([bm25, vec], top_n=3)
+meta = {&quot;A&quot;: {&quot;group&quot;: &quot;retail&quot;, &quot;doc&quot;: &quot;refunds&quot;}, &quot;C&quot;: {&quot;group&quot;: &quot;retail&quot;, &quot;doc&quot;: &quot;refunds&quot;},
+        &quot;B&quot;: {&quot;group&quot;: &quot;hr&quot;, &quot;doc&quot;: &quot;salaries&quot;}, &quot;X&quot;: {&quot;group&quot;: &quot;retail&quot;, &quot;doc&quot;: &quot;shipping&quot;},
+        &quot;Y&quot;: {&quot;group&quot;: &quot;retail&quot;, &quot;doc&quot;: &quot;faq&quot;}, &quot;Z&quot;: {&quot;group&quot;: &quot;hr&quot;, &quot;doc&quot;: &quot;policy&quot;}}
+assert hybrid([bm25, vec], meta, {&quot;retail&quot;}, top_n=3) == [&quot;A&quot;, &quot;X&quot;, &quot;Y&quot;], hybrid([bm25, vec], meta, {&quot;retail&quot;}, top_n=3)
+assert &quot;B&quot; not in hybrid([bm25, vec], meta, {&quot;retail&quot;}, top_n=10)
+assert hybrid([bm25, vec], meta, {&quot;retail&quot;, &quot;hr&quot;}, top_n=2) == [&quot;A&quot;, &quot;B&quot;]  # B and X tie at 1/62; ties go by id
+print(&quot;✅ f4 passed&quot;)
+</textarea>
+ <div class="btns"><button class="btn pri run">Run tests</button><button class="btn reset">Reset</button><button class="btn copy" data-l="Copy code">Copy code</button><span class="status" aria-live="polite"></span></div>
+ <pre class="out" aria-live="polite"></pre>
+ <details><summary>Show solution (try for 20 minutes first)</summary>
+  <div class="btns"><button class="btn copysol" data-l="Copy solution">Copy solution</button></div>
+  <pre class="sol"><code>from collections import defaultdict
+
+def rrf(rankings, k=60, top_n=None):
+    s = defaultdict(float)
+    for r in rankings:
+        for i, d in enumerate(r, 1):
+            s[d] += 1 / (k + i)
+    out = sorted(s.items(), key=lambda kv: (-kv[1], kv[0]))
+    return out[:top_n] if top_n else out
+
+def hybrid(rankings, meta, allowed_groups, top_n=5, k=60):
+    ok = [[d for d in r if meta[d][&quot;group&quot;] in allowed_groups] for r in rankings]
+    seen, out = set(), []
+    for d, _ in rrf(ok, k):
+        doc = meta[d][&quot;doc&quot;]
+        if doc in seen:
+            continue
+        seen.add(doc); out.append(d)
+        if len(out) == top_n:
+            break
+    return out</code></pre>
+ </details>
+</div>
+ 
+<div class="lab" data-id="f5">
+ <h4>Exercise f5 · End-to-end retriever with an eval loop <span class="tag boss">BOSS</span> <span class="mins">about 60 min</span></h4>
+ <p>Put it together with a fake but deterministic embedder (so it runs offline). Given:</p>
+<ul>
+<li><code>embed(text)</code>: provided, a hashed bag-of-words vector (64 dims, normalized).</li>
+<li><code>documents</code>: dict doc_id → long text. <code>evalset</code>: list of <code>(question, answer_phrase)</code>.</li>
+</ul>
+<p>Write <code>build_index(documents, size, overlap)</code> → list of chunk dicts <code>{"doc", "text", "vec"}</code> using your word chunker idea (title prepended: <code>f"{doc_id}: {chunk_text}"</code> before embedding, but <code>"text"</code> holds the raw chunk). Write <code>retrieve(index, question, k)</code> → top-k chunks by dot product. Write <code>recall_at_k(index, evalset, k)</code>: share of questions where some retrieved chunk's text contains the whole answer phrase (case-insensitive). Finally <code>best_config(documents, evalset, configs, k)</code>: return the <code>(size, overlap)</code> with the highest recall (ties: the smallest size, then smallest overlap) and its recall.</p>
+ <textarea class="ed" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Code editor for exercise f5">import numpy as np, re, zlib
+
+def embed(text, dim=64):
+    v = np.zeros(dim)
+    for w in re.findall(r&quot;[a-z0-9]+&quot;, text.lower()):
+        v[zlib.crc32(w.encode()) % dim] += 1
+    n = np.linalg.norm(v)
+    return v / n if n else v
+
+def build_index(documents, size, overlap):
+    raise NotImplementedError
+
+def retrieve(index, question, k):
+    raise NotImplementedError
+
+def recall_at_k(index, evalset, k):
+    raise NotImplementedError
+
+def best_config(documents, evalset, configs, k):
+    raise NotImplementedError
+
+# ---------- tests: leave these below, press Run ----------
+documents = {
+    &quot;refunds&quot;: &quot;Refund policy version 3. If an item arrives damaged contact support within 14 days with a photo. &quot;
+               &quot;Refunds for damaged items are paid within 5 working days of approval. Change of mind refunds take 10 working days. &quot;
+               &quot;Gift cards cannot be refunded. Orders over 500 pounds need manager approval.&quot;,
+    &quot;shipping&quot;: &quot;Shipping guide. Standard delivery takes 3 to 5 days. Express delivery arrives next day if ordered before 2pm. &quot;
+                &quot;International orders take 7 to 14 days and may pay customs fees. Track your parcel with the link in your email.&quot;,
+    &quot;careers&quot;: &quot;Careers. We hire engineers designers and support staff. Apply online and expect a reply within 2 weeks. &quot;
+               &quot;Interviews have three stages including a take home task.&quot;,
+}
+evalset = [
+    (&quot;how long do refunds for damaged items take&quot;, &quot;paid within 5 working days&quot;),
+    (&quot;can gift cards be refunded&quot;, &quot;gift cards cannot be refunded&quot;),
+    (&quot;how fast is express delivery&quot;, &quot;arrives next day&quot;),
+    (&quot;do international orders pay customs&quot;, &quot;may pay customs fees&quot;),
+    (&quot;how long until I hear back after applying&quot;, &quot;reply within 2 weeks&quot;),
+]
+idx = build_index(documents, 12, 4)
+assert all(set(c) == {&quot;doc&quot;, &quot;text&quot;, &quot;vec&quot;} for c in idx) and idx[0][&quot;doc&quot;] == &quot;refunds&quot;
+top = retrieve(idx, &quot;express delivery next day&quot;, 1)[0]
+assert top[&quot;doc&quot;] == &quot;shipping&quot;, top
+r = recall_at_k(idx, evalset, 3)
+assert 0 &lt;= r &lt;= 1
+cfg, rec = best_config(documents, evalset, [(6, 0), (12, 4), (20, 6), (40, 10)], 3)
+assert rec == max(recall_at_k(build_index(documents, s, o), evalset, 3) for s, o in [(6, 0), (12, 4), (20, 6), (40, 10)])
+assert rec &gt;= 0.8, (cfg, rec)
+print(&quot;best config:&quot;, cfg, &quot;recall@3:&quot;, rec)
+print(&quot;✅ f5 passed&quot;)
+</textarea>
+ <div class="btns"><button class="btn pri run">Run tests</button><button class="btn reset">Reset</button><button class="btn copy" data-l="Copy code">Copy code</button><span class="status" aria-live="polite"></span></div>
+ <pre class="out" aria-live="polite"></pre>
+ <details><summary>Show solution (try for 20 minutes first)</summary>
+  <div class="btns"><button class="btn copysol" data-l="Copy solution">Copy solution</button></div>
+  <pre class="sol"><code>import numpy as np, re, zlib
+
+def embed(text, dim=64):
+    v = np.zeros(dim)
+    for w in re.findall(r&quot;[a-z0-9]+&quot;, text.lower()):
+        v[zlib.crc32(w.encode()) % dim] += 1
+    n = np.linalg.norm(v)
+    return v / n if n else v
+
+def _chunks(text, size, overlap):
+    w = text.split(); s = 0; out = []
+    while s &lt; len(w):
+        e = min(len(w), s + size)
+        out.append(&quot; &quot;.join(w[s:e]))
+        if e == len(w):
+            break
+        s += size - overlap
+    return out
+
+def build_index(documents, size, overlap):
+    idx = []
+    for d, text in documents.items():
+        for c in _chunks(text, size, overlap):
+            idx.append({&quot;doc&quot;: d, &quot;text&quot;: c, &quot;vec&quot;: embed(f&quot;{d}: {c}&quot;)})
+    return idx
+
+def retrieve(index, question, k):
+    q = embed(question)
+    scored = sorted(range(len(index)), key=lambda i: (-float(index[i][&quot;vec&quot;] @ q), i))
+    return [index[i] for i in scored[:k]]
+
+def recall_at_k(index, evalset, k):
+    hit = 0
+    for q, ans in evalset:
+        hit += any(ans.lower() in c[&quot;text&quot;].lower() for c in retrieve(index, q, k))
+    return hit / len(evalset)
+
+def best_config(documents, evalset, configs, k):
+    res = [((s, o), recall_at_k(build_index(documents, s, o), evalset, k)) for s, o in configs]
+    res.sort(key=lambda r: (-r[1], r[0][0], r[0][1]))
+    return res[0]</code></pre>
+ </details>
+</div>
+ <h3>Homework: the notebook-13 assignment</h3>
+ <ol>
+  <li>Load a small document set, chunk it with your recursive splitter, embed with <code>all-MiniLM-L6-v2</code>, store in Milvus Lite (or Chroma), retrieve, and generate with Phi-3-mini, Qwen2-1.5B or your OpenAI key.</li>
+  <li>Write 20 questions with the chunk that answers each. Report Recall@5 and MRR for chunk sizes 200, 500 and 1,000 tokens.</li>
+  <li>Add a cross-encoder rerank and report the change.</li>
+ </ol>
+ <div class="foot">git commit -m "genai ch06: overlap + recursive chunkers, BM25, RRF hybrid with filters, end-to-end retriever eval"</div>
+ <div class="chnav"><a class="btn" href="/genai/ch05/">← Embeddings</a><a class="btn pri" href="/genai/ch07/">Next: Vision and multimodal →</a></div>
+</div></section>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const KEYPREFIX = "genai-ch06-";
+/* ---------- hero: chunking visualiser ---------- */
+{
+  const text = "Refund policy, version 3. We want every customer to be happy with their order. If an item arrives damaged, contact support within 14 days with a photo. Refunds for damaged items are paid to the original card within 5 working days of approval. Refunds for change of mind take up to 10 working days and exclude shipping. Gift cards cannot be refunded. For orders over 500 pounds a manager must approve the refund. Questions? Chat with us any time.";
+  const ANSWER = "Refunds for damaged items are paid to the original card within 5 working days of approval.";
+  const words = text.split(" ");
+  const sents = text.match(/[^.?!]+[.?!]/g).map(s => s.trim());
+  const aStart = text.split(ANSWER)[0].trim().split(" ").filter(Boolean).length, aEnd = aStart + ANSWER.split(" ").length;
+  function chunks(){
+    const strat = $("chStrat").value, size = +$("chSize").value;
+    const ov = strat === "overlap" ? Math.min(+$("chOv").value, size - 1) : 0;
+    const out = [];
+    if (strat === "sent") {
+      let cur = [], start = 0, pos = 0;
+      for (const s of sents) {
+        const n = s.split(" ").length;
+        if (cur.length && cur.length + n > size) { out.push([start, start + cur.length]); start = pos; cur = []; }
+        cur.push(...s.split(" ")); pos += n;
+      }
+      if (cur.length) out.push([start, start + cur.length]);
+    } else {
+      const step = size - ov;
+      for (let s = 0; s < words.length; s += step) { out.push([s, Math.min(words.length, s + size)]); if (s + size >= words.length) break; }
+    }
+    return { out, ov };
+  }
+  function draw(){
+    const strat = $("chStrat").value;
+    $("chSizeV").textContent = $("chSize").value; $("chOvV").textContent = strat === "overlap" ? $("chOv").value : "0 (not used)";
+    $("chOv").disabled = strat !== "overlap";
+    const { out } = chunks();
+    const owner = words.map(() => []);
+    out.forEach(([a, b], ci) => { for (let i = a; i < b; i++) owner[i].push(ci); });
+    $("chView").innerHTML = words.map((w, i) => {
+      const o = owner[i], c = o[0] ?? 0, isA = i >= aStart && i < aEnd;
+      const inner = isA ? `<b>${esc(w)}</b>` : esc(w);
+      return `<span class="k${c % 4}${o.length > 1 ? " ov" : ""}">${inner}</span>`;
+    }).join(" ");
+    const whole = out.findIndex(([a, b]) => a <= aStart && b >= aEnd);
+    $("chRead").innerHTML = `<b>${out.length}</b> chunks · ` + (whole >= 0
+      ? `answer sentence is <b>whole</b> inside chunk ${whole + 1}: retrieval can find it and the LLM sees the full fact.`
+      : `<span style="color:var(--bad);font-weight:700">answer sentence is split across chunks</span>: neither half says "damaged items … 5 working days" on its own, so search and the LLM may miss it.`);
+  }
+  for (const id of ["chStrat", "chSize", "chOv"]) $(id).addEventListener("input", draw);
+  draw();
+}
+
+/* ---------- exercises: editor + Pyodide runner ---------- */
+const store = {
+  get(k){ try { return localStorage.getItem(k); } catch { return null; } },
+  set(k, v){ try { localStorage.setItem(k, v); } catch {} },
+  del(k){ try { localStorage.removeItem(k); } catch {} }
+};
+let pyPromise = null;
+function loadPy(){
+  if (!pyPromise) pyPromise = new Promise((res, rej) => {
+    const base = "https://cdn.jsdelivr.net/pyodide/v0.26.4/full/";
+    const s = document.createElement("script");
+    s.src = base + "pyodide.js";
+    s.onload = () => loadPyodide({ indexURL: base }).then(res, rej);
+    s.onerror = () => rej(new Error("Could not download Python. Run the code on your machine instead (copy it into a .py file)."));
+    document.head.appendChild(s);
+  }).catch(e => { pyPromise = null; throw e; });
+  return pyPromise;
+}
+let busy = false;
+async function runLab(lab){
+  if (busy) return;
+  const ed = lab.querySelector(".ed"), out = lab.querySelector(".out"), st = lab.querySelector(".status");
+  busy = true; out.className = "out show"; out.textContent = "";
+  st.textContent = pyPromise ? "running…" : "loading Python (about 10 MB, first time only)…";
+  let text = "", images = [];
+  let figs = lab.querySelector(".figs");
+  if (!figs) { figs = document.createElement("div"); figs.className = "figs"; out.after(figs); }
+  figs.innerHTML = "";
+  try {
+    const py = await loadPy();
+    st.textContent = "running…";
+    await new Promise(r => setTimeout(r, 20));
+    py.setStdout({ batched: s => { text += s + "\n"; } });
+    py.setStderr({ batched: s => { text += s + "\n"; } });
+    let code = ed.value;
+    const usesAsync = /asyncio\.run\(/.test(code);
+    if (usesAsync) code = code.replace(/^asyncio\.run\(/gm, "await (");
+    if (/^\s*(from|import)\s+(numpy|pandas|pydantic|matplotlib|scipy)/m.test(code)) { st.textContent = "loading libraries (first time only)…"; await py.loadPackagesFromImports(code); st.textContent = "running…"; }
+    py.runPython("import warnings; warnings.filterwarnings('ignore', category=DeprecationWarning)");
+    const ns = py.globals.get("dict")();
+    py.runPython(`import os, sys
+os.environ.setdefault("MPLBACKEND", "Agg")
+if "matplotlib.pyplot" in sys.modules:
+    sys.modules["matplotlib.pyplot"].close("all")
+__images__ = []
+def show(fig):
+    import io, base64
+    buf = io.BytesIO()
+    fig.savefig(buf, format="png", dpi=100)
+    __images__.append(base64.b64encode(buf.getvalue()).decode())
+`, { globals: ns });
+    try {
+      if (usesAsync) await py.runPythonAsync(code, { globals: ns }); else py.runPython(code, { globals: ns });
+      out.classList.add(text.includes("✅") ? "ok" : "show");
+    } catch (e) {
+      const lines = String(e.message).split("\n").filter(l => !l.includes("/lib/python3") || l.includes("<exec>"));
+      const tb = lines.filter(l => !/_pyodide|pyodide\/|^\s+\^+$|\.run\(globals|coroutine = eval/.test(l)).slice(-14).join("\n");
+      text += "\n" + tb.replace(/File "<exec>"/g, "your code");
+      out.classList.add("err");
+    } finally {
+      const im = ns.get("__images__");
+      if (im) { images = im.toJs(); im.destroy(); }
+      ns.destroy();
+    }
+    st.textContent = out.classList.contains("err") ? "not yet: read the last line of the error" : (text.includes("✅") ? "passed" : "ran");
+  } catch (e) {
+    text = e.message; st.textContent = ""; out.classList.add("err");
+  }
+  out.textContent = text.trim() || "(no output)";
+  for (const b64 of images) { const img = new Image(); img.src = "data:image/png;base64," + b64; img.alt = "Figure drawn by your code"; figs.appendChild(img); }
+  busy = false;
+}
+async function copyText(btn, txt){
+  try { await navigator.clipboard.writeText(txt); btn.textContent = "Copied"; }
+  catch { btn.textContent = "Select and copy manually"; }
+  setTimeout(() => btn.textContent = btn.dataset.l, 1500);
+}
+for (const lab of document.querySelectorAll(".lab[data-id]")) {
+  const id = lab.dataset.id, ed = lab.querySelector(".ed"), key = KEYPREFIX + id;
+  const orig = ed.value;
+  const saved = store.get(key); if (saved) ed.value = saved;
+  const fit = () => { ed.style.height = "auto"; ed.style.height = Math.min(ed.scrollHeight + 4, 640) + "px"; };
+  fit();
+  ed.addEventListener("input", () => { store.set(key, ed.value); fit(); });
+  ed.addEventListener("keydown", e => {
+    if (e.key === "Tab" && !e.shiftKey) { e.preventDefault(); ed.setRangeText("    ", ed.selectionStart, ed.selectionEnd, "end"); store.set(key, ed.value); }
+    if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); runLab(lab); }
+  });
+  lab.querySelector(".run").addEventListener("click", () => runLab(lab));
+  lab.querySelector(".reset").addEventListener("click", () => { ed.value = orig; store.del(key); fit(); lab.querySelector(".out").className = "out"; lab.querySelector(".status").textContent = ""; });
+  const cb = lab.querySelector(".copy"); cb.addEventListener("click", () => copyText(cb, ed.value));
+  const sb = lab.querySelector(".copysol"); sb.addEventListener("click", () => copyText(sb, lab.querySelector(".sol code").textContent));
+}
+
+}
+</script>
+<script src="/assets/site.js" defer></script>
+</body></html>
