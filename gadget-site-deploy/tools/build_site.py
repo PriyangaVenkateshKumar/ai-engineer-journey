@@ -17,9 +17,6 @@ import json
 import sys
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-from mindmap import CSS as MINDMAP_CSS, mindmap_hrefs, render_mindmap  # noqa: E402
-
 ROOT = Path(__file__).resolve().parent.parent
 PUBLIC = ROOT / "public"
 NAV_TAG = '<script src="/assets/site.js" defer></script>'
@@ -119,11 +116,10 @@ def build_hub(site: dict) -> str:
         '<div class="kicker">AI engineering · learning in public</div>\n'
         f"<h1>{esc(site['site_title'])}</h1>\n"
         f'<p class="lead">{esc(site["tagline"])}</p>\n'
-        + render_mindmap(site)
-        + f'<section class="grid">\n' + "\n".join(cards) + "\n</section>\n"
+        f'<section class="grid">\n' + "\n".join(cards) + "\n</section>\n"
         "<footer>New lessons are added here as I learn them.</footer>"
     )
-    return page(site["site_title"], body, redirect + f"<style>\n{MINDMAP_CSS}\n</style>\n")
+    return page(site["site_title"], body, redirect)
 
 
 def build_lessons(site: dict) -> str:
@@ -195,7 +191,6 @@ def main() -> int:
     hrefs += [i["href"] for c in site["courses"] for i in c.get("items", [])]
     hrefs += [lesson_href(l) for l in site["ai_lessons"]["lessons"]]
     hrefs += [r["href"] for r in site["ai_lessons"].get("resources", [])]
-    hrefs += mindmap_hrefs(site)
     missing = [h for h in hrefs if h.startswith("/") and not target_exists(h)]
 
     print(f"Built public/index.html and public/ai-lessons/index.html ({len(site['ai_lessons']['lessons'])} lessons).")
