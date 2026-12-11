@@ -1,0 +1,1264 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Agentic AI · 15 · Low-code agent builders: Langflow from canvas to API</title>
+<meta name="claude:search" content="Chapter 15 of a beginner agentic AI course: Langflow low-code agent builder, components, typed ports, topological execution, flow JSON with load_from_db variables, Tool Mode, custom components, Langflow security, lfx validate, requirements, run and serve with x-api-key, Bitext customer support intent evaluation and when to graduate to code. Flow canvas stepper and Python exercises.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* VOICE patient teacher, workbook density; simple words, deep content
+   IDEA a lab notebook: every idea is a drawing you can poke, then code you can run
+   PICTURE one live mechanism per chapter (agent loop stepper, router, memory scorer, supervisor)
+   COLOUR white ground, black ink, safety-yellow "you are here" accents, same as Python for AI
+   TYPE Hanken Grotesk + JetBrains Mono
+   LAYOUT nav strip, hero with the live picture, sticky section links, alternating bands */
+
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#1a1a19);--ink:light-dark(#141414,#ecebe6);--mut:light-dark(#5b5b57,#a9a8a1);--pl:light-dark(#d8d8d4,#2c2c2a);--pl2:light-dark(#efefec,#232321);--y:#ffe600;--yi:#141414;--ok:light-dark(#1e7a3c,#6ad08a);--bad:light-dark(#b3261e,#ff8a80);--line:light-dark(#c9c9c4,#3a3a37);--blue:light-dark(#1d4ed8,#8ab4ff)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Hanken Grotesk",system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(28px,4vw,56px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1100px;margin:0 auto}
+.alt{background:var(--pl2)}
+h1{font-size:clamp(34px,5vw,50px);line-height:1.05;letter-spacing:-.02em;margin:.1em 0 .2em;font-weight:700;text-wrap:balance}
+h2{font-size:clamp(24px,3vw,30px);line-height:1.15;letter-spacing:-.01em;margin:0 0 .5em;font-weight:700}
+h3{font-size:19px;margin:1.4em 0 .3em}
+p{margin:.5em 0;max-width:75ch}
+.meta{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;color:var(--mut);font-size:15px}
+code,pre,.mono{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:14px}
+pre{overflow-x:auto;background:var(--pl2);border:1px solid var(--line);border-radius:6px;padding:14px;line-height:1.5;margin:10px 0}
+.alt pre{background:var(--bg)}
+:not(pre)>code{background:var(--pl);padding:1px 5px;border-radius:3px;font-size:.9em;overflow-wrap:anywhere}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(320px,100%),1fr));gap:18px 36px}
+.jb{border-left:4px solid var(--y);background:var(--pl2);padding:10px 14px;margin:12px 0;border-radius:0 6px 6px 0}
+.alt .jb{background:var(--bg)}
+.trap{border-left:4px solid var(--bad);background:var(--pl2);padding:10px 14px;margin:12px 0;border-radius:0 6px 6px 0}
+.alt .trap{background:var(--bg)}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:700}
+td code{white-space:nowrap}
+a{color:inherit;text-decoration-thickness:1px;text-underline-offset:3px}
+ol,ul{padding-left:1.3em}li{margin:.3em 0}
+details{border:1px solid var(--line);border-radius:6px;padding:10px 14px;margin:8px 0;background:var(--bg)}
+summary{cursor:pointer;font-weight:500}
+.why{color:var(--mut);font-size:15px}
+.links{display:flex;flex-wrap:wrap;gap:10px;margin:14px 0}
+.links a{display:inline-block;padding:8px 14px;border:1px solid var(--ink);border-radius:6px;text-decoration:none;font-weight:500;min-height:44px;line-height:26px}
+.tocwrap{background:var(--bg);border-bottom:1px solid var(--line)}
+.toc{display:flex;gap:8px;overflow-x:auto;padding:8px max(5vw,16px)}.toc a{flex:none;padding:6px 12px;border:1px solid var(--line);border-radius:16px;text-decoration:none;font-size:14px}
+@media(min-width:900px){.tocwrap{position:sticky;top:0;z-index:5}}
+.tag{display:inline-block;font-size:12px;font-weight:700;padding:2px 8px;border-radius:10px;margin-left:6px;vertical-align:middle}
+.core{background:#141414;color:#ffe600}.stretch{background:#ffe600;color:#141414}.boss{background:#b3261e;color:#fff}
+:root[data-theme=dark] .core,.x{outline:1px solid #555}
+.lab{border:2px solid var(--ink);border-radius:8px;padding:14px 16px;margin:18px 0;background:var(--bg)}
+.lab h4{margin:0 0 6px;font-size:17px}
+.lab .mins{color:var(--mut);font-size:14px;font-weight:400}
+.ed{width:100%;min-height:220px;font:14px/1.5 "JetBrains Mono",monospace;padding:12px;border:1px solid var(--line);border-radius:6px;background:var(--pl2);color:var(--ink);tab-size:4;resize:vertical;white-space:pre;overflow:auto}
+.btns{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
+.btn{font:500 15px "Hanken Grotesk",sans-serif;padding:8px 14px;border:1px solid var(--ink);border-radius:6px;background:var(--bg);color:var(--ink);cursor:pointer;min-height:44px}
+.btn.pri{background:var(--ink);color:var(--bg)}
+.btn:focus-visible,.ed:focus-visible,a:focus-visible{outline:3px solid var(--y);outline-offset:2px}
+.out{margin:6px 0 0;min-height:0;white-space:pre-wrap;display:none}
+.out.show{display:block}.out.ok{border-color:var(--ok)}.out.err{border-color:var(--bad)}
+.fig{position:relative;border:1px solid var(--line);border-radius:8px;background:var(--bg);margin:14px 0;overflow:hidden}
+.alt .fig{background:var(--bg)}
+.fig svg{display:block;width:100%;height:auto}
+.fig svg text{font-family:"Hanken Grotesk",system-ui,sans-serif;fill:var(--ink)}
+.fig svg .mono{font-family:"JetBrains Mono",monospace}
+.cap{padding:8px 14px;border-top:1px solid var(--line);font-size:15px;color:var(--mut)}
+.stepper{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);gap:0}
+@media(max-width:700px){.stepper{grid-template-columns:1fr}}
+.codecol{padding:14px;border-right:1px solid var(--line);font:14px/1.9 "JetBrains Mono",monospace}
+.codecol div{padding:0 8px;border-radius:4px}
+.codecol div.now{background:var(--y);color:var(--yi)}
+.codecol div.done{color:var(--mut)}
+.ruler{display:flex;flex-wrap:wrap;gap:4px;margin:10px 0}
+.cell{width:44px;text-align:center;border:1px solid var(--line);border-radius:6px;padding:4px 0;font:14px "JetBrains Mono",monospace}
+.cell b{display:block;font-size:20px;line-height:1.4}
+.cell small{display:block;color:var(--mut);font-size:12px}
+.cell.on{background:var(--y);color:var(--yi);border-color:var(--yi)}
+.cell.on small{color:var(--yi)}
+.ctl{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin:10px 0}
+label{font-weight:500;display:block;margin-bottom:4px;font-size:15px}
+input[type=text]{width:100%;font:16px "JetBrains Mono",monospace;padding:10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink)}
+input[type=range]{width:100%;accent-color:var(--ink);height:28px}
+.res{font:18px "JetBrains Mono",monospace;padding:10px 14px;background:var(--ink);color:var(--bg);border-radius:6px;overflow-wrap:anywhere}
+.pace{display:grid;gap:6px;margin:14px 0}
+.pace div{display:grid;grid-template-columns:minmax(0,13em) minmax(0,1fr) 5.5em;gap:10px;align-items:center;font-size:15px}
+.pace i{display:block;height:14px;background:var(--ink);border-radius:3px}
+.pace i.s{background:var(--y);border:1px solid var(--yi)}
+.pace span:last-child{text-align:right;white-space:nowrap;color:var(--mut)}
+@media(max-width:600px){.pace div{grid-template-columns:minmax(0,1fr) 4.5em}.pace div i{grid-column:1/-1;grid-row:2}table{font-size:13px}th,td{padding:6px 4px}}
+.cmp{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.cmp pre{margin:0}
+.cmp h5{margin:0 0 4px;font-size:14px;color:var(--mut)}
+@media(max-width:600px){.cmp{grid-template-columns:1fr}}
+.c1{color:#c2410c}.c2{color:var(--blue)}.c3{color:#15803d}.c4{color:#9333ea}
+:root[data-theme=dark] .c1{color:#fb923c}:root[data-theme=dark] .c3{color:#4ade80}:root[data-theme=dark] .c4{color:#c084fc}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .c1{color:#fb923c}:root:not([data-theme=light]) .c3{color:#4ade80}:root:not([data-theme=light]) .c4{color:#c084fc}}
+.anat{font:clamp(15px,2.6vw,22px)/1.6 "JetBrains Mono",monospace;padding:16px;overflow-x:auto;white-space:nowrap}
+.pipe{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:10px 0}
+.stage{border:1px solid var(--line);border-radius:8px;padding:10px;min-height:96px;background:var(--pl2)}
+.stage b{display:block;font-size:14px}
+.stage .slot{font:13px "JetBrains Mono",monospace;margin-top:8px;min-height:22px;padding:2px 6px;border-radius:4px;transition:background .2s}
+.stage .slot.hot{background:var(--y);color:var(--yi)}
+.memrow{display:grid;grid-template-columns:8em minmax(0,1fr) 6em;gap:10px;align-items:center;font-size:15px;margin:4px 0}
+.memrow i{display:block;height:16px;border-radius:3px;background:var(--ink);transition:width .3s}
+.memrow span:last-child{text-align:right;white-space:nowrap}
+@media(max-width:600px){.pipe{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+.foot{font-family:"JetBrains Mono",monospace;font-size:15px;background:var(--ink);color:var(--bg);padding:12px 14px;border-radius:6px;overflow-wrap:anywhere}
+.status{font-size:14px;color:var(--mut);margin-left:4px;align-self:center}
+select.sel{width:100%;font:16px "Hanken Grotesk",sans-serif;padding:10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);min-height:44px}
+.gantt{display:grid;gap:6px;margin:12px 0}
+.grow{display:grid;grid-template-columns:4.5em minmax(0,1fr);gap:8px;align-items:center;font:13px "JetBrains Mono",monospace}
+.gtrack{position:relative;height:22px;background:var(--pl2);border-radius:4px}
+.gbar{position:absolute;top:2px;bottom:2px;background:var(--ink);border-radius:3px;transition:left .4s,width .4s}
+.gbar.q{background:transparent;border:1px dashed var(--mut)}
+.nums{display:grid;grid-template-columns:repeat(auto-fit,minmax(10em,1fr));gap:10px}
+.nums div{border:1px solid var(--line);border-radius:6px;padding:8px 12px}
+.nums b{display:block;font-size:clamp(22px,3vw,30px);line-height:1.1;white-space:nowrap}
+.nums span{color:var(--mut);font-size:14px}
+
+.bcrow{display:flex;flex-wrap:wrap;gap:18px;align-items:center;margin:14px 0}
+.bgrid{display:grid;gap:3px}
+.bgrid i{width:26px;height:26px;border-radius:4px;background:var(--ink);display:block}
+.bgrid i.v{background:transparent;border:2px dashed var(--mut)}
+.bgrid i.r{background:var(--y);border:1px solid var(--yi)}
+.bop{font:700 22px "JetBrains Mono",monospace}
+.blab{font:13px "JetBrains Mono",monospace;color:var(--mut);text-align:center;margin-top:4px}
+.axisdemo{padding:14px;display:flex;flex-wrap:wrap;gap:24px;align-items:center;font:15px "JetBrains Mono",monospace}
+.axisdemo table{width:auto;border-collapse:separate;border-spacing:4px}
+.axisdemo td{border:1px solid var(--line);border-radius:4px;text-align:center;min-width:36px;padding:6px}
+.axisdemo td.hl{background:var(--y);color:var(--yi)}
+.bars{display:grid;gap:5px;margin-top:12px}
+.bar{display:grid;grid-template-columns:7em minmax(0,1fr) 4.5em;gap:8px;align-items:center;font-size:15px}
+.bar i{display:block;height:18px;background:var(--ink);border-radius:3px;transition:width .2s}
+.bar.off i{background:var(--pl)}.bar.off{color:var(--mut)}
+.bar span:last-child{text-align:right;font-family:"JetBrains Mono",monospace;font-size:13px}
+.attgrid{display:grid;grid-template-columns:5.5em repeat(6,minmax(0,1fr));gap:3px;font-size:13px;max-width:560px}
+.attgrid div{aspect-ratio:1/1;border-radius:3px;display:flex;align-items:center;justify-content:center;font:11px "JetBrains Mono",monospace}
+.attgrid .lab2{aspect-ratio:auto;justify-content:flex-start;font:13px "Hanken Grotesk",sans-serif}
+.attgrid .top{aspect-ratio:auto;font:12px "Hanken Grotesk",sans-serif;overflow:hidden}
+
+.sac{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1.3fr) minmax(0,1fr);gap:12px;margin-top:12px}
+@media(max-width:700px){.sac{grid-template-columns:1fr}}
+.sac h5{margin:0 0 6px;font-size:14px;color:var(--mut)}
+.sac .col{border:1px solid var(--line);border-radius:8px;padding:8px;min-height:120px;background:var(--bg)}
+.rowc{display:grid;grid-template-columns:3em 1fr 4.5em;gap:6px;font:13px "JetBrains Mono",monospace;padding:3px 6px;border-radius:4px;margin:2px 0;transition:opacity .3s}
+.rowc span:last-child{text-align:right}
+.k-luna{background:color-mix(in srgb,var(--y) 70%,transparent)}.k-pro{background:color-mix(in srgb,var(--blue) 25%,transparent)}.k-mini{background:color-mix(in srgb,var(--ok) 25%,transparent)}
+.grp{border:1px dashed var(--line);border-radius:6px;padding:4px;margin:6px 0}
+.dim{opacity:.25}
+.jt table{font:13px "JetBrains Mono",monospace}.jt td,.jt th{padding:4px 8px}
+.jt tr.keep td{background:color-mix(in srgb,var(--y) 55%,transparent)}
+.jt td.na{color:var(--mut)}
+
+.fig svg .pb{fill:var(--ink);opacity:.75}
+.fig svg .mb{fill:var(--y);stroke:var(--yi);stroke-width:.5}
+.fig svg .pick{stroke:var(--bad);stroke-width:2}
+.fig svg .mu,.fig svg .truth{stroke:var(--bad);stroke-width:2}
+.fig svg .grid{stroke:var(--line);stroke-width:1}
+.fig svg .ciOk{stroke:var(--ink);stroke-width:2.2}.fig svg .ciBad{stroke:var(--bad);stroke-width:3}
+.fig svg .dotOk{fill:var(--ink)}.fig svg .dotBad{fill:var(--bad)}
+.rd{font-size:15px;padding:10px 14px;border-top:1px solid var(--line)}
+.bygrid{display:grid;grid-template-columns:repeat(40,1fr);gap:2px;padding:12px 14px}
+.bygrid i{display:block;aspect-ratio:1/1;border-radius:1px}
+.tp{background:var(--y);outline:1px solid var(--yi)}.fn{background:transparent;outline:2px solid var(--yi);outline-offset:-2px}
+.fp{background:var(--bad)}.tn{background:var(--pl)}
+:root[data-theme=dark] .fn{outline-color:var(--y)}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .fn{outline-color:var(--y)}}
+.kf{display:inline-block;width:12px;height:12px;vertical-align:-1px;border-radius:2px}
+.chips{display:flex;flex-wrap:wrap;gap:4px;padding:12px 14px 0}
+.chip{font:13px "JetBrains Mono",monospace;padding:3px 7px;border-radius:12px;border:1px solid var(--line)}
+.chip.A{background:var(--pl2)}.chip.B{background:var(--y);color:var(--yi);border-color:var(--yi)}
+.figs img{display:block;max-width:100%;height:auto;margin:8px 0;border:1px solid var(--line);border-radius:6px;background:#fff}
+.anat2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0}
+@media(max-width:700px){.anat2{grid-template-columns:1fr}}
+
+.fig svg .lvl{fill:none;stroke:var(--line);stroke-width:1.2}
+.fig svg .minpt{fill:var(--ok)}
+.fig svg .gdpath{fill:none;stroke:var(--bad);stroke-width:2}
+.fig svg .ball{fill:var(--y);stroke:var(--yi);stroke-width:2}
+.fig svg .startpt{fill:var(--ink)}
+.fig svg .grid0{stroke:var(--pl);stroke-width:1}
+.fig svg .tgrid{stroke:var(--blue);stroke-width:1;opacity:.45}
+.fig svg .usq{fill:color-mix(in srgb,var(--y) 60%,transparent);stroke:var(--yi);stroke-width:1}
+.fig svg .vu{stroke:#c2410c;stroke-width:3}.fig svg .vv{stroke:var(--blue);stroke-width:3}
+.fig svg .fu{fill:#c2410c}.fig svg .fv{fill:var(--blue)}
+.fig svg .hdl{fill:transparent;stroke:var(--mut);stroke-dasharray:3 3;cursor:grab;touch-action:none}
+.fig svg .proj{stroke:var(--ink);stroke-width:6;opacity:.5}.fig svg .projl{stroke:var(--mut);stroke-dasharray:4 4}
+.fig svg .curve{fill:none;stroke:var(--ink);stroke-width:2.5}
+.fig svg .tang{stroke:var(--ok);stroke-width:2.5}.fig svg .sec{stroke:var(--bad);stroke-width:2;stroke-dasharray:6 4}
+#gdSvg,#vecSvg{cursor:crosshair;touch-action:none}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0;align-items:start}
+@media(max-width:700px){.two{grid-template-columns:1fr}}
+.two .side{padding:14px;font-size:15px;border-left:1px solid var(--line)}
+@media(max-width:700px){.two .side{border-left:0;border-top:1px solid var(--line)}}
+.mut{color:var(--mut)}.cu{color:#c2410c;font-weight:700}.cv{color:var(--blue);font-weight:700}
+.pres{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.pres .btn{min-height:40px;padding:6px 10px}
+#cgSvg .nd rect{fill:var(--pl2);stroke:var(--ink);stroke-width:1.5}
+#cgSvg .nd.now rect{fill:var(--y);stroke:var(--yi)}
+#cgSvg .nd.now text{fill:var(--yi)}
+#cgSvg .gr{fill:var(--bad);font-weight:700}
+#cgSvg .hid{opacity:.12}
+#cgSvg .gr.hid{opacity:0}
+#cgSvg .edge{stroke:var(--mut);stroke-width:1.5;fill:none}
+.topnav{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between;padding:10px max(5vw,16px);border-bottom:1px solid var(--line);font-size:15px}
+.topnav a{text-decoration:none}.topnav a:hover{text-decoration:underline}
+.kid{border-left:4px solid var(--blue);background:var(--pl2);padding:10px 14px;margin:12px 0;border-radius:0 6px 6px 0}
+.net{border-left:4px solid #9333ea;background:var(--pl2);padding:10px 14px;margin:12px 0;border-radius:0 6px 6px 0}
+.prod{border-left:4px solid var(--ok);background:var(--pl2);padding:10px 14px;margin:12px 0;border-radius:0 6px 6px 0}
+.alt .kid,.alt .net,.alt .prod,.alt .recap,.alt .worked{background:var(--bg)}
+.kid>b:first-child,.net>b:first-child,.prod>b:first-child,.jb>b:first-child,.trap>b:first-child{display:block;font-size:14px;margin-bottom:2px}
+.worked{border:1px solid var(--line);border-radius:8px;padding:12px 16px;margin:14px 0;background:var(--pl2)}
+.worked h4{margin:0 0 6px;font-size:16px}
+.recap{border:2px solid var(--ink);border-radius:8px;padding:10px 16px;margin:20px 0 6px;background:var(--pl2)}
+.recap h4{margin:0 0 4px;font-size:15px}
+.recap ul{margin:4px 0}
+.src{font-size:14px;color:var(--mut);margin:6px 0 14px}
+.src b{color:var(--ink)}
+.vids li{margin:.5em 0}
+.quiz details summary{font-weight:500}
+.quiz details>div{padding-top:6px}
+.pillrow{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
+.pill{font:13px "JetBrains Mono",monospace;padding:4px 9px;border-radius:14px;border:1px solid var(--line);background:var(--bg)}
+.pill.on{background:var(--y);color:var(--yi);border-color:var(--yi)}
+.tok{display:inline-block;font:14px "JetBrains Mono",monospace;padding:2px 6px;margin:2px;border-radius:4px;border:1px solid var(--line);cursor:pointer;background:var(--bg)}
+.tok.sel{outline:3px solid var(--y)}
+.chunkview{font:14px/1.9 "JetBrains Mono",monospace;padding:12px 14px;white-space:pre-wrap;overflow-wrap:anywhere}
+.chunkview span{border-radius:3px;padding:1px 0}
+.k0{background:color-mix(in srgb,#2f6fde 25%,transparent)}.k1{background:color-mix(in srgb,#ffe600 55%,transparent)}.k2{background:color-mix(in srgb,#15803d 25%,transparent)}.k3{background:color-mix(in srgb,#c2410c 25%,transparent)}
+.ov{text-decoration:underline wavy var(--bad);text-underline-offset:4px}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(260px,100%),1fr));gap:12px;margin:14px 0}
+.cards>div{border:1px solid var(--line);border-radius:8px;padding:12px 14px;background:var(--bg)}
+.cards h5{margin:0 0 4px;font-size:15px}
+.cards p{font-size:15px;margin:.3em 0}
+textarea.box{width:100%;min-height:110px;font:15px/1.5 "JetBrains Mono",monospace;padding:10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink)}
+.meter{display:grid;grid-template-columns:minmax(0,11em) minmax(0,1fr) 4.5em;gap:8px;align-items:center;font-size:15px;margin:4px 0}
+.meter i{display:block;height:16px;background:var(--ink);border-radius:3px;transition:width .2s}
+.meter i.hot{background:var(--bad)}
+.meter span:last-child{text-align:right;font-family:"JetBrains Mono",monospace;font-size:13px}
+.chnav{display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between;margin-top:18px}
+.trace{font:14px/1.6 "JetBrains Mono",monospace;padding:12px 14px;max-height:360px;overflow:auto}
+.trace div{padding:3px 8px;border-radius:4px;margin:2px 0;border-left:4px solid var(--line);white-space:pre-wrap;overflow-wrap:anywhere}
+.trace .t-th{border-left-color:var(--blue)}.trace .t-act{border-left-color:#9333ea}.trace .t-obs{border-left-color:var(--ok)}.trace .t-ans{border-left-color:var(--ink);font-weight:700}.trace .t-err{border-left-color:var(--bad);color:var(--bad)}.trace .t-sys{border-left-color:var(--y)}
+.trace div.now{background:var(--y);color:var(--yi)}
+.kv{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;padding:10px 14px}
+.kv div{border:1px solid var(--line);border-radius:6px;padding:8px 10px;background:var(--pl2)}
+.kv b{display:block;font:700 20px "JetBrains Mono",monospace}
+.kv small{color:var(--mut);font-size:13px}
+.kv .bad b{color:var(--bad)}.kv .good b{color:var(--ok)}
+.flow{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:12px 14px}
+.flow span{font:13px "JetBrains Mono",monospace;padding:6px 10px;border:1px solid var(--line);border-radius:6px;background:var(--pl2)}
+.flow span.hot{background:var(--y);color:var(--yi);border-color:var(--yi)}
+.flow span.dead{opacity:.45;text-decoration:line-through}
+.flow i{font-style:normal;color:var(--mut)}
+.btnrow{display:flex;flex-wrap:wrap;gap:8px;padding:10px 14px}
+
+</style>
+</head>
+<body>
+<nav class="topnav"><a href="/agentic-ai/">Agentic AI and Advanced Agents · all chapters</a><span><a href="/agentic-ai/ch14/">← Ch 14</a> · Chapter 15 of 15</span></nav>
+<section class="band">
+ <div class="wrap">
+  <div class="meta"><span>Agentic AI and Advanced Agents · Chapter 15 of 15</span><span>core path about 3 hours · everything about 6 hours</span><span>5 tested exercises</span></div>
+  <h1>Low-code agent builders: Langflow from canvas to API</h1>
+  <p>So far you wrote every agent in Python. Many teams start somewhere else: a visual canvas where you drag a chat input, a prompt, a model, a retriever and a tool onto a page, wire them up, and press Play. This chapter takes the most popular open-source canvas, <b>Langflow</b>, and does what a senior engineer does with any tool that looks like magic: opens the file it saves, reads it, finds where the secrets and the code live, runs it without the UI, serves it behind an API key, tests it in CI, and decides when to leave it for plain code.</p>
+  <p class="src">Built from <b>Agentic AI 24 · Live class: rapid prototyping with low-code tools (Langflow)</b>: Langflow 1.11.1 and the <code>lfx</code> Flow DevOps Toolkit, the Solstice orders service, the Bitext customer-support dataset (26,872 utterances, 27 intents, 11 categories), three flows (t1 chat, t2 retrieval, t3 agent with an orders tool), reading flow JSON, <code>lfx validate</code>, <code>lfx requirements</code>, <code>lfx run</code>, running an exported flow as a Python script, and <code>lfx serve</code> with an <code>x-api-key</code>. Extra material added: how the canvas executes a graph, port types, Tool Mode, global variables, the 2025 Langflow security incident, CI gates and a graduation checklist.</p>
+  <div class="fig" aria-label="Flow canvas stepper">
+   <div style="padding:14px 14px 0"><div class="ctl">
+    <div><label for="lfQ">Customer message</label><select id="lfQ" class="sel"><option value="0" selected>where is my order SOL-581586?</option><option value="1">what is the cancellation fee?</option><option value="2">I want to talk to a human</option></select></div>
+    <div><label><input type="checkbox" id="lfT" checked> Orders API in Tool Mode</label></div>
+    <div><label><input type="checkbox" id="lfS"> paste the real key into the Agent's api_key</label></div>
+    <div><button class="btn pri" id="lfStep">Step</button> <button class="btn" id="lfAll">Run all</button> <button class="btn" id="lfR">Reset</button></div>
+   </div></div>
+   <div id="lfSvg" style="padding:6px 14px"></div>
+   <div class="trace" id="lfTrace" style="max-height:200px"></div>
+   <pre class="out" id="lfJson" style="margin:0 14px;max-height:220px;overflow:auto;display:block"></pre>
+   <div class="rd" id="lfRead"></div>
+   <div class="cap">The t3 flow from the notebook: Chat Input feeds an Agent that has two tools (the Solstice orders API and a policy retriever) and writes to Chat Output. Press Step to run one component at a time in topological order; the box below shows that node as it is stored in the flow JSON. Untick Tool Mode or paste a key, then Step again, and watch the validator complain.</div>
+  </div>
+ </div>
+</section>
+<div class="tocwrap"><nav class="toc" aria-label="Sections"><a href="#p1">1 · Why low-code</a><a href="#p2">2 · The canvas</a><a href="#p3">3 · A flow is JSON</a><a href="#p4">4 · Secrets and variables</a><a href="#p5">5 · Tool Mode</a><a href="#p6">6 · The Juniper case</a><a href="#p7">7 · The code inside</a><a href="#p8">8 · Canvas to API</a><a href="#p9">9 · Test and graduate</a><a href="#vids">Videos</a><a href="#quiz">Quick check</a><a href="#lab">Lab</a></nav></div>
+
+<section class="band alt" id="p1"><div class="wrap">
+ <h2>1 · Why teams prototype agents on a canvas</h2>
+ <p>Picture a Monday meeting at an online shop. Support is drowning. The head of support asks: "Could a bot answer 'where is my order?' by Friday?" You could write a LangGraph agent, a FastAPI service, tests and a Dockerfile. Or you could open a canvas, drop five boxes on it, wire them, paste a system prompt, and let the head of support type real customer messages into the Playground <b>that afternoon</b>. That is the whole pitch of low-code: the time from idea to "people are poking it" drops from days to hours.</p>
+ <div class="kid"><b>Like you're ten</b>Writing an agent in Python is like building a toy car from metal parts with a screwdriver. A canvas is LEGO: the parts already click together, you can see the whole car while you build it, and your friend can move a piece without knowing how to use a screwdriver. LEGO is great for finding out what car you want. For a car that has to drive 100,000 km, you eventually go back to metal.</div>
+ <h3>Who uses the canvas, and for what</h3>
+ <div class="scroll"><table class="stack"><thead><tr><th>Person</th><th>What they do on the canvas</th><th>What they need from you</th></tr></thead><tbody>
+  <tr><td>Product manager or support lead</td><td>Edits the system prompt, tries real questions in the Playground, shows it to the boss</td><td>A flow that already has the right tools, so they only change words</td></tr>
+  <tr><td>AI engineer (you)</td><td>Builds the first version fast, writes custom components, wires tools to real services</td><td>A way to version, test and deploy what's on the canvas: sections 3, 7 and 8</td></tr>
+  <tr><td>Platform team</td><td>Hosts the Langflow server, manages keys, watches costs</td><td>Secrets out of the JSON, an API key on every endpoint, telemetry off: sections 4 and 8</td></tr>
+ </tbody></table></div>
+ <h3>When the canvas is the right tool, and when it isn't</h3>
+ <div class="scroll"><table class="stack"><thead><tr><th>Good fit</th><th>Poor fit</th></tr></thead><tbody>
+  <tr><td>Proving an idea with real users in days</td><td>Complex control flow: loops with custom stop rules, retries per tool, compensation steps (Chapters 3 and 4)</td></tr>
+  <tr><td>Linear pipelines: input → retrieve → prompt → model → output</td><td>Strict latency budgets: every component adds serialisation and logging overhead</td></tr>
+  <tr><td>Letting non-engineers tune prompts safely</td><td>Code review culture: a 300 KB JSON diff is hard to review (section 3 shows how to cope)</td></tr>
+  <tr><td>Internal tools with a few hundred users</td><td>Multi-tenant products with per-customer data isolation (Chapter 11)</td></tr>
+ </tbody></table></div>
+ <div class="net"><b>.NET bridge</b>You have seen this before. SSIS packages, Logic Apps, Power Automate and Windows Workflow Foundation all let you draw a pipeline on a designer surface, and all of them save it to a file (.dtsx XML, Logic Apps JSON, XAML). The lesson from those tools carries over exactly: the designer is for building, the <b>file</b> is what you version, review, test and deploy.</div>
+ <div class="recap"><h4>Recap</h4><ul><li>Low-code shrinks the time to the first real user from days to hours.</li><li>The canvas fits linear flows and prompt tuning; complex control flow and strict latency belong in code.</li><li>Whatever the canvas, the saved file is the real artifact.</li></ul></div>
+</div></section>
+
+<section class="band" id="p2"><div class="wrap">
+ <h2>2 · The canvas: components, ports, wires and the Playground</h2>
+ <p>Langflow is an open-source (MIT licence) visual builder written in Python, with a React canvas on top. It is backed by DataStax, which IBM bought in 2025. You start it with <code>langflow run</code> and it serves the canvas and an API on port <b>7860</b>. Four ideas explain everything on screen.</p>
+ <h3>1. Components</h3>
+ <p>A <b>component</b> is one box: Chat Input, Prompt Template, OpenAI model, Agent, Chroma vector store, API Request, Chat Output, and hundreds more. Each one is a small Python class (section 7) with <b>inputs</b> (the fields you fill in on the box) and <b>outputs</b> (the little circles on its right edge).</p>
+ <h3>2. Ports and their types</h3>
+ <p>Every input and output circle has a <b>type</b>. You can only wire an output to an input that accepts the same type. The ones you'll meet in agent flows:</p>
+ <div class="scroll"><table class="stack"><thead><tr><th>Type</th><th>What it carries</th><th>Example</th></tr></thead><tbody>
+  <tr><td><code>Message</code></td><td>Chat text plus who sent it, the session id and timestamps</td><td>Chat Input → Agent; Agent → Chat Output</td></tr>
+  <tr><td><code>Data</code></td><td>One record: a dict with a <code>text</code> field and anything else</td><td>An API Request's JSON response</td></tr>
+  <tr><td><code>DataFrame</code></td><td>A table of records</td><td>Search results from a vector store</td></tr>
+  <tr><td><code>Embeddings</code></td><td>An embedding model object</td><td>OpenAI Embeddings → Chroma</td></tr>
+  <tr><td><code>LanguageModel</code></td><td>A chat model object, not text</td><td>An OpenAI model box → an Agent's model input</td></tr>
+  <tr><td><code>Tool</code></td><td>A callable the agent may choose to use</td><td>Any component in Tool Mode → the Agent's <code>tools</code> input</td></tr>
+ </tbody></table></div>
+ <div class="jb"><b>Jargon buster</b><b>Port</b>: an input or output circle on a component. <b>Edge</b> (or wire): a line from one component's output port to another's input port. <b>Flow</b>: the whole graph, saved as one JSON file. <b>Playground</b>: the chat panel where you talk to the flow you are building.</div>
+ <h3>3. How a flow runs: a topological sort</h3>
+ <p>When you press Play, Langflow turns the canvas into a graph and runs each component only after <b>every</b> component wired into it has finished. That ordering has a name: a <b>topological sort</b>.</p>
+ <div class="worked"><h4>Worked example: the order for a RAG flow</h4>
+ <p>Wires: ChatInput → Retriever, ChatInput → Prompt, Retriever → Prompt, Prompt → Model, Model → ChatOutput.</p>
+ <ol>
+  <li>Count incoming wires for each box: ChatInput 0, Retriever 1, Prompt 2, Model 1, ChatOutput 1.</li>
+  <li>Boxes with 0 incoming are ready: ChatInput. Run it. Remove its wires: Retriever drops to 0, Prompt to 1.</li>
+  <li>Ready now: Retriever. Run it. Prompt drops to 0.</li>
+  <li>Ready: Prompt, then Model, then ChatOutput. Final order: ChatInput, Retriever, Prompt, Model, ChatOutput.</li>
+  <li>If counts never reach 0 for some boxes, there is a <b>cycle</b> (A waits for B, B waits for A) and the flow can't run. You implement exactly this in Exercise f2.</li>
+ </ol>
+ <p>Boxes that become ready at the same moment don't depend on each other, so a runtime may run them in parallel. That's why a flow with two independent retrievers can be faster than you'd expect.</p></div>
+ <h3>4. The Playground and sessions</h3>
+ <p>The Playground sends your typed message into Chat Input and shows whatever Chat Output emits. Each conversation has a <b>session id</b>; components that keep chat memory (Chapter 6) store messages under it, so two testers don't see each other's history. When you call the flow by API (section 8) you can pass your own <code>session_id</code> to keep a user's conversation together.</p>
+ <div class="recap"><h4>Recap</h4><ul><li>Components are Python classes with typed input and output ports.</li><li>Wires must connect compatible types; Message, Data, DataFrame and Tool are the common ones.</li><li>A run is a topological sort of the graph; independent boxes can run in parallel.</li></ul></div>
+</div></section>
+
+<section class="band alt" id="p3"><div class="wrap">
+ <h2>3 · A flow is a JSON file: read it like code</h2>
+ <p>The notebook's most useful move is the least glamorous one: it opens <code>live_flows/t3.json</code> with <code>json.loads</code> and prints what's inside. Do this with every flow you inherit.</p>
+ <div class="worked"><h4>Worked example: dissecting t3.json</h4>
+ <pre class="sol"><code>t3 = json.loads(Path("live_flows/t3.json").read_text())
+graph = t3["data"]
+print(len(graph["nodes"]), "nodes,", len(graph["edges"]), "edges")
+for n in graph["nodes"]:
+    d = n["data"]
+    print(d["type"], d["id"], "[TOOL MODE]" if d["node"].get("tool_mode") else "")</code></pre>
+ <p>The shape, simplified:</p>
+ <pre class="sol"><code>{
+  "name": "Juniper · orders agent",
+  "data": {
+    "nodes": [
+      {"id": "Agent-b2", "data": {
+         "id": "Agent-b2", "type": "Agent",
+         "node": {
+           "tool_mode": false,
+           "template": {
+             "model":         {"value": "gpt-4.1-mini"},
+             "api_key":       {"value": "OPENAI_API_KEY", "load_from_db": true},
+             "system_prompt": {"value": "You are Juniper, Solstice's support agent..."},
+             "code":          {"value": "class AgentComponent(ToolCallingAgentComponent): ... (thousands of chars)"}
+           }}}},
+      ...
+    ],
+    "edges": [
+      {"source": "ChatInput-a1", "target": "Agent-b2",
+       "sourceHandle": "{...output name and types...}", "targetHandle": "{...field name and types...}"}
+    ]
+  }
+}</code></pre>
+ <p>Read it line by line:</p>
+ <ul>
+  <li><b>nodes</b>: one per box. <code>type</code> says which component; <code>id</code> is the type plus a random suffix, so two Prompt boxes don't clash.</li>
+  <li><b>template</b>: one entry per field you see on the box. Each has a <code>value</code>. That's where the model name and the system prompt live.</li>
+  <li><b>api_key</b> has <code>value: "OPENAI_API_KEY"</code> and <code>load_from_db: true</code>. That value is a <b>name</b>, not a secret. At run time Langflow looks up a global variable with that name (section 4).</li>
+  <li><b>code</b>: the full Python source of the component, stored inside the flow. The notebook prints its length: thousands of characters per node. Section 7 explains why this matters for security.</li>
+  <li><b>edges</b>: the wires. The handles are JSON strings that also record the port names and types, which is how a validator can type-check a file without the canvas.</li>
+ </ul></div>
+ <h3>Reviewing flow changes in a pull request</h3>
+ <p>Export from the canvas and the whole file changes: node positions move, ids change, the code fields are huge. A raw <code>git diff</code> is unreadable. Teams cope in three ways:</p>
+ <ol>
+  <li><b>Normalise before committing</b>: sort keys, drop <code>position</code> and UI-only fields, and pretty-print, so the diff shows only real changes.</li>
+  <li><b>Review a summary</b>: a script (Exercise f1) prints node types, models, prompts, tool-mode nodes, variable names and any pasted secret, and that summary goes in the PR description.</li>
+  <li><b>Validate in CI</b>: <code>lfx validate</code> (section 8) fails the build on a broken file before a human even looks.</li>
+ </ol>
+ <div class="trap"><b>Trap</b>Never hand-edit a node's <code>code</code> field to "fix" a component. The next export from the canvas overwrites it, and the change is invisible in review. Write a custom component instead (section 7) and keep its source in a normal <code>.py</code> file.</div>
+ <div class="recap"><h4>Recap</h4><ul><li>A flow file holds nodes (with template fields and component code) and edges (with typed handles).</li><li><code>load_from_db: true</code> means the value is a variable name, resolved at run time.</li><li>Normalise, summarise and validate flow files, or reviews become rubber stamps.</li></ul></div>
+</div></section>
+
+<section class="band" id="p4"><div class="wrap">
+ <h2>4 · Secrets, global variables and the environment</h2>
+ <p>The most common real-world Langflow mistake is a flow JSON with a live OpenAI key pasted into a field, exported, and committed to GitHub. Langflow has a proper mechanism to prevent it, and the notebook sets it up with environment variables.</p>
+ <h3>Global variables</h3>
+ <p>In Settings you create <b>global variables</b>: a name, a value, and a type (<i>Credential</i> values are encrypted and never shown again; <i>Generic</i> values are plain settings). In a field you pick the variable by name instead of typing a value. The flow then stores only the name with <code>load_from_db: true</code>.</p>
+ <div class="worked"><h4>Worked example: where the key actually comes from</h4>
+ <ol>
+  <li>The terminal that starts Langflow has <code>OPENAI_API_KEY=sk-...</code> in its environment (the notebook loads it from a <code>.env</code> file).</li>
+  <li>It also sets <code>LANGFLOW_VARIABLES_TO_GET_FROM_ENVIRONMENT=OPENAI_API_KEY</code>. On start-up Langflow copies that environment variable into a global variable with the same name, stored encrypted in its database.</li>
+  <li>The Agent's <code>api_key</code> field holds just <code>"OPENAI_API_KEY"</code> with <code>load_from_db: true</code>.</li>
+  <li>At run time Langflow resolves the name to the real key. The JSON file never contains it, so exporting or committing the flow is safe.</li>
+ </ol></div>
+ <h3>The environment variables the notebook sets, and why</h3>
+ <div class="scroll"><table class="stack"><thead><tr><th>Variable</th><th>Value in the notebook</th><th>Why</th></tr></thead><tbody>
+  <tr><td><code>LANGFLOW_CONFIG_DIR</code></td><td>a <code>.langflow</code> folder next to the notebook</td><td>Keeps the database, logs and cache inside the project instead of your home folder</td></tr>
+  <tr><td><code>LANGFLOW_SAVE_DB_IN_CONFIG_DIR</code></td><td><code>true</code></td><td>Puts the SQLite database in that folder too. The notebook needs the CLI and the server to see the <b>same</b> database (for example to mint an API key)</td></tr>
+  <tr><td><code>LANGFLOW_VARIABLES_TO_GET_FROM_ENVIRONMENT</code></td><td><code>OPENAI_API_KEY</code></td><td>Turns the environment variable into a global variable (above)</td></tr>
+  <tr><td><code>LANGFLOW_SSRF_ALLOWED_HOSTS</code></td><td><code>127.0.0.1,localhost</code></td><td>The API Request component blocks calls to private addresses by default, to stop <b>SSRF</b>. The orders service runs on localhost, so it must be allowed explicitly</td></tr>
+  <tr><td><code>DO_NOT_TRACK</code></td><td><code>true</code></td><td>Turns off anonymous usage telemetry</td></tr>
+  <tr><td><code>LANGFLOW_API_KEY</code></td><td><code>solstice-serve-key</code> (for <code>lfx serve</code>)</td><td>The shared secret every API caller must send in <code>x-api-key</code>. <code>lfx serve</code> refuses to start without it</td></tr>
+ </tbody></table></div>
+ <div class="jb"><b>Jargon buster</b><b>SSRF</b> (server-side request forgery): tricking a server into calling an address the attacker can't reach directly, such as an internal admin API or the cloud metadata endpoint <code>169.254.169.254</code> that hands out credentials. An agent with an "call any URL" tool is an SSRF machine unless the allowed hosts are locked down.</div>
+ <div class="prod"><b>Production lens</b>Treat the Langflow server like any app that holds credentials. Give it its own OpenAI project key with a spending limit, rotate it, keep Credential variables for every secret, and turn on authentication (<code>LANGFLOW_AUTO_LOGIN=false</code> with a superuser) before anyone else can reach the canvas. A canvas open on the network is an "edit the bot and read its keys" button.</div>
+ <div class="recap"><h4>Recap</h4><ul><li>Fields pick global variables by name; the flow stores the name with <code>load_from_db: true</code>.</li><li>Environment variables seed those globals, place the database, allow localhost calls, switch off telemetry and set the API key.</li><li>Allow-list hosts for API-calling tools to block SSRF.</li></ul></div>
+</div></section>
+
+<section class="band alt" id="p5"><div class="wrap">
+ <h2>5 · Tool Mode: turning any component into a tool</h2>
+ <p>In Chapter 2 you wrote a tool by hand: a Python function, a JSON Schema for its arguments, a name and a description the model reads. Langflow does the same thing with a switch. Flip <b>Tool Mode</b> on a component and its normal output port is replaced by a <code>Tool</code> port you wire into the Agent's <code>tools</code> input.</p>
+ <div class="worked"><h4>Worked example: the orders API as a tool</h4>
+ <ol>
+  <li>Drop an <b>API Request</b> component. Set its URL to <code>http://127.0.0.1:8011/orders/{order_id}</code> and method GET.</li>
+  <li>Switch on Tool Mode. Langflow builds a tool from the component: the <b>name</b> and <b>description</b> come from the component (you can edit both in its actions list), and the <b>arguments</b> are the inputs you leave open for the model to fill, here <code>order_id</code>.</li>
+  <li>Wire its Tool output into the Agent's <code>tools</code> input. When a customer writes "where is SOL-581586?", the model returns a tool call <code>{"name": "get_order", "arguments": {"order_id": "SOL-581586"}}</code>, Langflow runs the request, and the JSON goes back to the model as the observation: the same ReAct loop as Chapter 3.</li>
+ </ol>
+ <p>The response the model sees, from the notebook: <code>{"order_id": "SOL-581586", "status": ..., "carrier": ..., "eta": ..., "order_total": ...}</code> plus the list of items.</p></div>
+ <div class="trap"><b>Trap</b>The description is the prompt. "API Request" tells the model nothing. Rename it to <code>get_order</code> with the description "Look up one Solstice order by its id (format SOL-123456). Returns status, carrier, ETA and items. Use for any where-is-my-order question." Tool choice accuracy depends on this text far more than on the model.</div>
+ <div class="kid"><b>Like you're ten</b>Tool Mode is like giving a helper a labelled button. Without a label the helper never presses it, or presses it at the wrong time. The label (name and description) is how the helper knows what the button does.</div>
+ <div class="prod"><b>Production lens</b>Anything in Tool Mode is something the model can trigger with text a customer typed. Apply Chapter 11: read-only tools first, allow-listed hosts, per-call timeouts, and a human approval step for anything that changes money or data. A "cancel order" tool should not be one switch away from a public chat box.</div>
+ <div class="recap"><h4>Recap</h4><ul><li>Tool Mode turns a component's open inputs into the tool's arguments.</li><li>Name and description decide whether the agent picks it correctly.</li><li>Tools reachable from a public chat need the safety rules of Chapter 11.</li></ul></div>
+</div></section>
+
+<section class="band" id="p6"><div class="wrap">
+ <h2>6 · The case study: Juniper, Solstice's support agent</h2>
+ <p>The notebook builds a support agent called <b>Juniper</b> for a fictional online gift shop, <b>Solstice</b>, against things that look like a real company's systems.</p>
+ <h3>The pieces</h3>
+ <div class="scroll"><table class="stack"><thead><tr><th>Piece</th><th>What it is</th><th>Role in the story</th></tr></thead><tbody>
+  <tr><td>Bitext customer-support dataset</td><td>26,872 customer utterances, typos and frustration included, labelled with 27 intents in 11 categories (orders, refunds, payments, accounts...). Licence <code>cdla-sharing-1.0</code></td><td>"Last week's queue": the messages Juniper must survive</td></tr>
+  <tr><td><code>orders.db</code> (SQLite)</td><td>Tables <code>invoices</code>, <code>line_items</code>, <code>products</code>. The ids such as 581586 look like the public UCI Online Retail data (a UK gift retailer's real 2010–2011 sales), hence the teapots and glasses</td><td>The shop's order history</td></tr>
+  <tr><td>Solstice orders service</td><td>A FastAPI app on port 8011: <code>GET /health</code>, <code>GET /orders/SOL-581586</code> returning status, carrier, ETA, total and items</td><td>"The existing production system" Juniper must call, not copy</td></tr>
+  <tr><td>Langflow server</td><td>Started from a terminal script on port 7860; the notebook waits on <code>/health_check</code> and reads <code>/api/v1/version</code></td><td>Where the flows are built</td></tr>
+ </tbody></table></div>
+ <h3>Three flows, each adding one idea</h3>
+ <div class="flow"><span>t1 · Chat Input → Prompt (shop persona) → model → Chat Output</span><i>→</i><span>t2 · + retrieval over shop policies (embeddings + vector store)</span><i>→</i><span class="hot">t3 · Agent with tools: orders API in Tool Mode + policy retriever</span></div>
+ <ul>
+  <li><b>t1</b> answers "do you sell teapots? and glasses?" from the prompt alone. Fine for small talk; it will invent an answer about an order.</li>
+  <li><b>t2</b> answers "what is the cancellation fee?" from retrieved policy text (Chapter 6 of GenAI Foundations and Chapter 10 here).</li>
+  <li><b>t3</b> can look up a real order. Asked about <code>SOL-12345</code>, which doesn't exist, it must say so instead of inventing a status. That one test catches most hallucination bugs in order bots.</li>
+ </ul>
+ <div class="worked"><h4>Worked example: why the service runs in its own process</h4>
+ <p>The notebook frees ports 8011, 8012 and 8013 before starting, and pointedly does <b>not</b> touch 7860, because that server "belongs to your terminal". It starts the orders service with <code>subprocess.Popen</code> and polls <code>/health</code> up to 30 times, 0.5 s apart (at most 15 seconds), before using it. Three habits worth copying:</p>
+ <ol>
+  <li>Each process owns its port; scripts only kill what they started.</li>
+  <li>Never call a service until its health check passes; start-up order bugs look like random failures otherwise.</li>
+  <li>Use <code>lsof -sTCP:LISTEN</code> when finding the process on a port, or you also match client sockets connected to it and kill the wrong thing.</li>
+ </ol></div>
+ <div class="prod"><b>Real cases</b>Klarna said in 2024 that its assistant handled two-thirds of customer-service chats in its first month, the work of about 700 agents; in 2025 it said it was hiring humans again because quality mattered more than cost. The lesson for Juniper: measure resolution quality and escalation, not just deflection (section 9).</div>
+ <div class="recap"><h4>Recap</h4><ul><li>Juniper = Bitext tickets + an orders database + a real HTTP service + Langflow.</li><li>t1 prompt only, t2 adds retrieval, t3 adds tools.</li><li>Test with an order id that doesn't exist.</li></ul></div>
+</div></section>
+
+<section class="band alt" id="p7"><div class="wrap">
+ <h2>7 · The code inside every box</h2>
+ <p>Every component is a Python class. When the notebook prints "each node also carries its own <code>code</code> field", that's the class source. A minimal custom component looks like this:</p>
+ <pre class="sol"><code>from lfx.custom import Component          # older versions: from langflow.custom import Component
+from lfx.io import MessageTextInput, Output
+from lfx.schema import Data
+
+class OrderStatus(Component):
+    display_name = "Order status"
+    description = "Look up one Solstice order by id (SOL-123456)."
+    inputs = [MessageTextInput(name="order_id", display_name="Order id", tool_mode=True)]
+    outputs = [Output(name="order", display_name="Order", method="lookup")]
+
+    def lookup(self) -&gt; Data:
+        r = httpx.get(f"{ORDERS_URL}/orders/{self.order_id}", timeout=5)
+        if r.status_code == 404:
+            return Data(data={"error": "order not found"})
+        r.raise_for_status()
+        return Data(data=r.json())</code></pre>
+ <ul>
+  <li><code>inputs</code> become the fields on the box; <code>tool_mode=True</code> on an input makes it an argument the agent fills.</li>
+  <li><code>outputs</code> become the ports; <code>method</code> names the function that produces each one.</li>
+  <li>Returning a clear "order not found" instead of raising lets the agent tell the customer, exactly as in Chapter 2's "errors the model can read".</li>
+ </ul>
+ <div class="net"><b>.NET bridge</b>A component is like a custom SSIS task or a Logic Apps custom connector: a class with declared inputs and outputs that the designer reflects over to draw a box. The import paths differ between Langflow versions (<code>langflow.*</code> in older ones, <code>lfx.*</code> from the 1.6 era on), the same way namespaces moved between .NET Framework and .NET Core.</div>
+ <h3>Why "the flow contains code" is a security fact</h3>
+ <p>Loading a flow means running the Python in its <code>code</code> fields. So a flow file from a stranger is a program from a stranger. And the server must never run code from people who aren't logged in.</p>
+ <div class="prod"><b>Real incident</b>In 2025 Langflow had a critical bug, <b>CVE-2025-3248</b>: an endpoint that checks custom component code (<code>/api/v1/validate/code</code>) could be called without logging in, and checking the code executed it. Anyone who could reach a Langflow server before version 1.3.0 could run commands on it. The US agency CISA added it to its list of vulnerabilities being actively exploited, and botnets were seen using it. The fix was an upgrade, but the deeper lesson is architectural: a server that runs user-supplied code must sit behind authentication and should not be on the public internet at all.</div>
+ <div class="recap"><h4>Recap</h4><ul><li>Components are classes: inputs become fields, outputs become ports.</li><li>Custom components live in .py files under review, not hand-edited JSON.</li><li>Importing a flow runs its code: authenticate the server, keep it private, patch it.</li></ul></div>
+</div></section>
+
+<section class="band" id="p8"><div class="wrap">
+ <h2>8 · From canvas to API: lfx and the Langflow server</h2>
+ <p>The notebook's second half never opens the canvas. It uses <code>lfx</code>, a small command-line toolkit that runs and serves flow files without the full Langflow platform. Four commands take a flow from "works on my canvas" to "deployed behind an API key".</p>
+ <div class="scroll"><table class="stack"><thead><tr><th>Command</th><th>What it does</th><th>.NET equivalent</th></tr></thead><tbody>
+  <tr><td><code>lfx validate live_flows/*.json</code></td><td>Checks each file's structure, components and wiring without running it. Non-zero exit code on errors, so CI can block a merge</td><td><code>dotnet build</code> as a gate</td></tr>
+  <tr><td><code>lfx requirements live_flows/t2.json</code></td><td>Prints the minimal Python packages that <b>one</b> flow needs, not the whole platform</td><td>Trimming a publish to the referenced assemblies</td></tr>
+  <tr><td><code>lfx run live_flows/t1.json "do you sell teapots?" --format text</code></td><td>Runs the flow once from the terminal. No server; just <code>OPENAI_API_KEY</code> in the environment</td><td><code>dotnet run</code></td></tr>
+  <tr><td><code>lfx serve live_flows/t3.json --port 8012</code></td><td>Starts a small HTTP API for the flow, protected by <code>LANGFLOW_API_KEY</code></td><td>A minimal API in Kestrel</td></tr>
+ </tbody></table></div>
+ <div class="worked"><h4>Worked example: calling a served flow</h4>
+ <pre class="sol"><code>H = {"x-api-key": "solstice-serve-key"}
+flows = requests.get("http://127.0.0.1:8012/flows", headers=H).json()      # list what's served
+fid = flows[0]["id"]
+r = requests.post(f"http://127.0.0.1:8012/flows/{fid}/run", headers=H,
+                  json={"input_value": "one warm sentence: do you deliver to Canada?"}, timeout=300)
+print(r.json()["result"])</code></pre>
+ <ol>
+  <li>Without the header every call fails. That's the point of making <code>serve</code> refuse to start without a key.</li>
+  <li><code>GET /flows</code> returns the served flows with their ids. The notebook once picked <code>served[3]</code> by position; in production look the flow up by name, because positions change.</li>
+  <li>The body is <code>{"input_value": ...}</code>; the answer comes back in <code>result</code>.</li>
+  <li><code>timeout=300</code>: agent flows with tools can take tens of seconds. Set client timeouts on purpose (Chapter 13).</li>
+ </ol></div>
+ <p>The full Langflow server has its own API too: <code>POST /api/v1/run/{flow_id}</code> with the same <code>x-api-key</code> header and a body like <code>{"input_value": "...", "input_type": "chat", "output_type": "chat", "session_id": "user-42"}</code>. The canvas's "API" button shows ready-made curl, Python and JavaScript snippets for each flow.</p>
+ <h3>Exporting to plain Python</h3>
+ <p>The notebook also runs <code>scripts/run_exported.py "what is the cancellation fee?"</code> with the Langflow virtual environment's own Python. A flow can be loaded and run from a script, which is the bridge to code: once the flow works, you can wrap it in your own FastAPI service, add the logging and auth you want, and test it like any other function.</p>
+ <h3>A CI pipeline for flows</h3>
+ <div class="flow"><span>export + normalise JSON</span><i>→</i><span>lfx validate (structure)</span><i>→</i><span>secret scan (Exercise f1)</span><i>→</i><span>lfx requirements → build image</span><i>→</i><span class="hot">eval gate on 270 tickets (Exercise f5)</span><i>→</i><span>lfx serve in a container behind the gateway</span></div>
+ <div class="prod"><b>Production lens</b>Run <code>lfx serve</code> in a container with only the packages from <code>lfx requirements</code>, put it behind your API gateway (Chapter 13) for rate limits and per-client keys, and keep the shared <code>LANGFLOW_API_KEY</code> between the gateway and the container only. Log every run's input, tool calls and output with a request id, with PII redacted (Chapter 11).</div>
+ <div class="recap"><h4>Recap</h4><ul><li>validate → requirements → run → serve takes a flow file to an API.</li><li>Every served endpoint needs <code>x-api-key</code>; look flows up by name, not position.</li><li>Flows belong in a normal CI pipeline with validation, secret scanning and an eval gate.</li></ul></div>
+</div></section>
+
+<section class="band alt" id="p9"><div class="wrap">
+ <h2>9 · Test it with real tickets, then decide whether to graduate</h2>
+ <h3>The eval set comes free with the dataset</h3>
+ <p>Bitext labels every utterance with an intent, so you can measure Juniper's routing before any customer sees it (Chapter 12's ideas, applied).</p>
+ <div class="worked"><h4>Worked example: sizing a stratified sample</h4>
+ <ol>
+  <li>27 intents. Taking 10 per intent gives 270 tickets. Taking a random 270 instead would give rare intents maybe 3 or 4 examples: too few to tell 50% from 100%.</li>
+  <li>At $0.0005 per agent run (a small model, about 1,500 tokens), 270 tickets cost about $0.14 per eval run. Cheap enough to run on every pull request.</li>
+  <li>Score accuracy overall, but also <b>recall per intent</b>: of the 10 "contact_human_agent" tickets, how many did Juniper hand to a person?</li>
+  <li>Gate: overall accuracy ≥ 0.85 <b>and</b> recall ≥ 0.95 on the intents that must never be missed (<code>contact_human_agent</code>, <code>payment_issue</code>). One bad recall blocks the release even if the average looks great. You build this in Exercise f5.</li>
+ </ol></div>
+ <div class="worked"><h4>Worked example: why the average hides the problem</h4>
+ <p>A keyword router gets 10/10 on track_order, 7/10 on cancel_order, 10/10 on get_refund and 6/10 on contact_human_agent. Accuracy = 33 / 40 = 0.825, which sounds fine. But 4 in 10 people who asked for a human were told about their order status instead. That's the number the gate must catch.</p></div>
+ <h3>When to graduate from the canvas to code</h3>
+ <div class="scroll"><table class="stack"><thead><tr><th>Signal</th><th>What it means</th></tr></thead><tbody>
+  <tr><td>You keep writing custom components for control flow (loops, retries, branching on tool results)</td><td>The logic wants to be LangGraph or plain Python (Chapters 3, 4 and 7)</td></tr>
+  <tr><td>Reviewers can't tell what changed between versions</td><td>The JSON is now your source code without the tools source code deserves</td></tr>
+  <tr><td>Latency budget under about a second, or very high traffic</td><td>Per-component overhead and a general-purpose runtime start to cost real money</td></tr>
+  <tr><td>Per-tenant data, auth and audit requirements</td><td>You need the control of your own service (Chapter 11)</td></tr>
+  <tr><td>Only prompts change; the shape is stable and traffic is modest</td><td>Stay on the canvas. Graduation has a cost too</td></tr>
+ </tbody></table></div>
+ <p>Other tools in the same space work the same way: Flowise (also a visual LangChain-style builder), Dify (an LLM app platform with workflows and RAG built in), n8n (general automation with AI nodes), and the cloud vendors' studios such as Microsoft Copilot Studio and Azure AI Foundry's flow tools. The questions in this chapter apply to all of them: where is the file, where are the secrets, what code runs, how do I test and serve it without the UI?</p>
+ <div class="recap"><h4>Recap</h4><ul><li>Use a stratified sample per intent and gate on critical-intent recall, not just accuracy.</li><li>Graduate to code when control flow, review, latency or tenancy demand it.</li><li>The same four questions work for every low-code agent tool.</li></ul></div>
+</div></section>
+
+<section class="band" id="vids"><div class="wrap">
+ <h2>Videos and reading</h2>
+ <ul class="vids">
+  <li><a href="https://docs.langflow.org/">Langflow documentation</a>: start with the quickstart, then "Components", "Global variables", "Agents and tools" and "API".</li>
+  <li><a href="https://github.com/langflow-ai/langflow">Langflow on GitHub</a>: read one component's source in <code>src/</code> and compare it with a node's <code>code</code> field.</li>
+  <li><a href="https://www.youtube.com/@Langflow">Langflow YouTube channel</a>: short build-along videos for agents with tools.</li>
+  <li><a href="https://huggingface.co/datasets/bitext/Bitext-customer-support-llm-chatbot-training-dataset">Bitext customer-support dataset on Hugging Face</a>, the ticket set used in the notebook.</li>
+  <li><a href="https://nvd.nist.gov/vuln/detail/CVE-2025-3248">NVD entry for CVE-2025-3248</a>: read it as a case study in "the server runs user code".</li>
+  <li><a href="https://owasp.org/www-community/attacks/Server_Side_Request_Forgery">OWASP · Server-side request forgery</a>, why <code>LANGFLOW_SSRF_ALLOWED_HOSTS</code> exists.</li>
+ </ul>
+</div></section>
+
+<section class="band alt" id="quiz"><div class="wrap quiz">
+ <h2>Quick check</h2>
+ <details><summary>1. A flow's api_key field shows value "OPENAI_API_KEY" with load_from_db true. Is the key in the file?</summary><div>No. That's the name of a global variable, resolved at run time. The file is safe to commit as long as no field has a pasted secret with load_from_db false.</div></details>
+ <details><summary>2. Wires: A → C, B → C, C → D. Give a valid run order and say what could run in parallel.</summary><div>A, B, C, D (or B, A, C, D). A and B have no incoming wires, so they're ready together and can run in parallel.</div></details>
+ <details><summary>3. Why did the notebook need LANGFLOW_SSRF_ALLOWED_HOSTS=127.0.0.1,localhost?</summary><div>The API Request component blocks private addresses by default to prevent SSRF. The orders service runs on localhost, so it has to be allowed explicitly.</div></details>
+ <details><summary>4. Your Agent ignores the orders tool. What do you check first?</summary><div>That the component is in Tool Mode and wired to the Agent's tools input, then its name and description: a vague description is the most common reason a model doesn't pick a tool.</div></details>
+ <details><summary>5. Why must a Langflow server never be reachable without login?</summary><div>Flows contain Python that the server executes. CVE-2025-3248 showed an unauthenticated endpoint that ran submitted code, which gave attackers full control of exposed servers.</div></details>
+ <details><summary>6. 27 intents, 10 per intent, $0.0005 per run. Eval cost?</summary><div>270 × $0.0005 = $0.135 per run.</div></details>
+ <details><summary>7. Accuracy is 0.9 but contact_human_agent recall is 0.6. Ship?</summary><div>No. Four in ten customers who asked for a person don't get one. Gate on critical-intent recall separately.</div></details>
+</div></section>
+
+<section class="band" id="lab"><div class="wrap">
+ <h2>Lab: review, order, validate, serve and gate a flow</h2>
+ 
+<div class="lab" data-id="f1">
+ <h4>Exercise f1 · Read a flow file like a reviewer: nodes, tools, secrets and variables <span class="tag core">CORE</span> <span class="mins">about 35 min</span></h4>
+ <p>A Langflow flow is a JSON file: <code>{"name": ..., "data": {"nodes": [...], "edges": [...]}}</code>. Each node has <code>node["data"]["type"]</code>, <code>node["data"]["id"]</code> and <code>node["data"]["node"]</code>, which holds <code>template</code> (one entry per field, each with a <code>value</code> and sometimes <code>load_from_db</code>) and an optional <code>tool_mode</code> flag. Write the checks a reviewer does before a flow is merged.</p>
+<ol>
+<li><code>summary(flow)</code>: return <code>{"name": ..., "nodes": n, "edges": m, "types": sorted list of distinct node types}</code>.</li>
+<li><code>tool_nodes(flow)</code>: sorted ids of nodes whose <code>node.get("tool_mode")</code> is true.</li>
+<li><code>variables_needed(flow)</code>: the sorted, distinct <code>value</code>s of every template field that has <code>load_from_db: True</code>. These are global-variable <b>names</b> the server must provide (for example <code>OPENAI_API_KEY</code>), not secrets.</li>
+<li><code>leaked_secrets(flow)</code>: a sorted list of <code>"node_id.field"</code> for every template field whose name contains <code>key</code>, <code>token</code>, <code>secret</code> or <code>password</code> (case-insensitive), whose <code>load_from_db</code> is not true, and whose <code>value</code> is a non-empty string. Those are pasted secrets that would ship inside the JSON.</li>
+<li><code>code_size(flow)</code>: total characters of every node's <code>template["code"]["value"]</code> (skip nodes without one). It reminds you that a flow file carries Python source.</li>
+</ol>
+ <textarea class="ed" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Code editor for exercise f1">def summary(flow):
+    return {}
+
+def tool_nodes(flow):
+    return []
+
+def variables_needed(flow):
+    return []
+
+def leaked_secrets(flow):
+    return []
+
+def code_size(flow):
+    return 0
+
+# ---------- tests: leave these below, press Run ----------
+def node(nid, typ, template, tool=False):
+    return {&quot;id&quot;: nid, &quot;data&quot;: {&quot;id&quot;: nid, &quot;type&quot;: typ, &quot;node&quot;: {&quot;template&quot;: template, &quot;tool_mode&quot;: tool}}}
+
+flow = {&quot;name&quot;: &quot;Juniper support agent&quot;, &quot;data&quot;: {&quot;nodes&quot;: [
+    node(&quot;ChatInput-a1&quot;, &quot;ChatInput&quot;, {&quot;code&quot;: {&quot;value&quot;: &quot;class ChatInput(Component): ...&quot;}}),
+    node(&quot;Agent-b2&quot;, &quot;Agent&quot;, {&quot;model&quot;: {&quot;value&quot;: &quot;gpt-4.1-mini&quot;},
+                               &quot;api_key&quot;: {&quot;value&quot;: &quot;OPENAI_API_KEY&quot;, &quot;load_from_db&quot;: True},
+                               &quot;system_prompt&quot;: {&quot;value&quot;: &quot;You are Juniper, Solstice&#x27;s support agent.&quot;},
+                               &quot;code&quot;: {&quot;value&quot;: &quot;x&quot; * 1200}}),
+    node(&quot;APIRequest-c3&quot;, &quot;APIRequest&quot;, {&quot;url_input&quot;: {&quot;value&quot;: &quot;http://127.0.0.1:8011/orders/{order_id}&quot;},
+                                         &quot;headers_token&quot;: {&quot;value&quot;: &quot;sk-live-123&quot;, &quot;load_from_db&quot;: False},
+                                         &quot;code&quot;: {&quot;value&quot;: &quot;y&quot; * 300}}, tool=True),
+    node(&quot;Retriever-d4&quot;, &quot;Chroma&quot;, {&quot;collection_name&quot;: {&quot;value&quot;: &quot;policies&quot;},
+                                    &quot;Secret_Store&quot;: {&quot;value&quot;: &quot;&quot;},
+                                    &quot;embed_api_key&quot;: {&quot;value&quot;: &quot;OPENAI_API_KEY&quot;, &quot;load_from_db&quot;: True}}, tool=True),
+    node(&quot;ChatOutput-e5&quot;, &quot;ChatOutput&quot;, {}),
+], &quot;edges&quot;: [{}, {}, {}, {}]}}
+s = summary(flow)
+assert s == {&quot;name&quot;: &quot;Juniper support agent&quot;, &quot;nodes&quot;: 5, &quot;edges&quot;: 4,
+             &quot;types&quot;: [&quot;APIRequest&quot;, &quot;Agent&quot;, &quot;ChatInput&quot;, &quot;ChatOutput&quot;, &quot;Chroma&quot;]}, s
+assert tool_nodes(flow) == [&quot;APIRequest-c3&quot;, &quot;Retriever-d4&quot;], tool_nodes(flow)
+assert variables_needed(flow) == [&quot;OPENAI_API_KEY&quot;], variables_needed(flow)
+assert leaked_secrets(flow) == [&quot;APIRequest-c3.headers_token&quot;], leaked_secrets(flow)
+assert code_size(flow) == len(&quot;class ChatInput(Component): ...&quot;) + 1500, code_size(flow)
+print(s, &quot;| tools:&quot;, tool_nodes(flow), &quot;| leaks:&quot;, leaked_secrets(flow))
+print(&quot;✅ f1 passed&quot;)
+</textarea>
+ <div class="btns"><button class="btn pri run">Run tests</button><button class="btn reset">Reset</button><button class="btn copy" data-l="Copy code">Copy code</button><span class="status" aria-live="polite"></span></div>
+ <pre class="out" aria-live="polite"></pre>
+ <details><summary>Show solution (try for 20 minutes first)</summary>
+  <div class="btns"><button class="btn copysol" data-l="Copy solution">Copy solution</button></div>
+  <pre class="sol"><code>WORDS = (&quot;key&quot;, &quot;token&quot;, &quot;secret&quot;, &quot;password&quot;)
+
+def _nodes(flow):
+    return flow[&quot;data&quot;][&quot;nodes&quot;]
+
+def summary(flow):
+    ns = _nodes(flow)
+    return {&quot;name&quot;: flow[&quot;name&quot;], &quot;nodes&quot;: len(ns), &quot;edges&quot;: len(flow[&quot;data&quot;][&quot;edges&quot;]),
+            &quot;types&quot;: sorted({n[&quot;data&quot;][&quot;type&quot;] for n in ns})}
+
+def tool_nodes(flow):
+    return sorted(n[&quot;data&quot;][&quot;id&quot;] for n in _nodes(flow) if n[&quot;data&quot;][&quot;node&quot;].get(&quot;tool_mode&quot;))
+
+def _fields(flow):
+    for n in _nodes(flow):
+        for name, f in n[&quot;data&quot;][&quot;node&quot;].get(&quot;template&quot;, {}).items():
+            if isinstance(f, dict):
+                yield n[&quot;data&quot;][&quot;id&quot;], name, f
+
+def variables_needed(flow):
+    return sorted({f[&quot;value&quot;] for _, _, f in _fields(flow) if f.get(&quot;load_from_db&quot;) and f.get(&quot;value&quot;)})
+
+def leaked_secrets(flow):
+    out = []
+    for nid, name, f in _fields(flow):
+        if any(w in name.lower() for w in WORDS) and not f.get(&quot;load_from_db&quot;) \
+                and isinstance(f.get(&quot;value&quot;), str) and f[&quot;value&quot;].strip():
+            out.append(f&quot;{nid}.{name}&quot;)
+    return sorted(out)
+
+def code_size(flow):
+    total = 0
+    for n in _nodes(flow):
+        c = n[&quot;data&quot;][&quot;node&quot;].get(&quot;template&quot;, {}).get(&quot;code&quot;)
+        if isinstance(c, dict):
+            total += len(c.get(&quot;value&quot;) or &quot;&quot;)
+    return total</code></pre>
+ </details>
+</div>
+ 
+<div class="lab" data-id="f2">
+ <h4>Exercise f2 · Run order: topological sort, cycles and unconnected inputs <span class="tag core">CORE</span> <span class="mins">about 35 min</span></h4>
+ <p>When you press Play, Langflow builds the graph: it runs each component only after every component feeding it has finished. That is a <b>topological sort</b>. Edges look like <code>{"source": "A", "target": "B", "targetField": "input_value"}</code>.</p>
+<ol>
+<li><code>run_order(nodes, edges)</code>: <code>nodes</code> is a list of ids. Return the ids in an order where every edge's source comes before its target (Kahn's algorithm). When several nodes are ready at once, take them in alphabetical order so the answer is deterministic. If there is a cycle, raise <code>ValueError("cycle")</code>.</li>
+<li><code>layers(nodes, edges)</code>: group nodes by "wave": wave 0 has no incoming edges; a node's wave is 1 + the largest wave of its sources. Return a list of sorted lists. Nodes in the same wave could run in parallel.</li>
+<li><code>missing_inputs(required, edges, values)</code>: <code>required</code> maps node id → list of required field names. A field is satisfied if an edge targets <code>(node, field)</code> or <code>values.get((node, field))</code> is a non-empty string. Return sorted <code>"node.field"</code> strings that are not satisfied. This is the "required input is empty" error you see before a run.</li>
+</ol>
+ <textarea class="ed" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Code editor for exercise f2">def run_order(nodes, edges):
+    return list(nodes)
+
+def layers(nodes, edges):
+    return [sorted(nodes)]
+
+def missing_inputs(required, edges, values):
+    return []
+
+# ---------- tests: leave these below, press Run ----------
+nodes = [&quot;ChatInput&quot;, &quot;Prompt&quot;, &quot;Retriever&quot;, &quot;Agent&quot;, &quot;OrdersAPI&quot;, &quot;ChatOutput&quot;]
+edges = [
+    {&quot;source&quot;: &quot;ChatInput&quot;, &quot;target&quot;: &quot;Prompt&quot;, &quot;targetField&quot;: &quot;question&quot;},
+    {&quot;source&quot;: &quot;ChatInput&quot;, &quot;target&quot;: &quot;Retriever&quot;, &quot;targetField&quot;: &quot;search_query&quot;},
+    {&quot;source&quot;: &quot;Retriever&quot;, &quot;target&quot;: &quot;Prompt&quot;, &quot;targetField&quot;: &quot;context&quot;},
+    {&quot;source&quot;: &quot;Prompt&quot;, &quot;target&quot;: &quot;Agent&quot;, &quot;targetField&quot;: &quot;input_value&quot;},
+    {&quot;source&quot;: &quot;OrdersAPI&quot;, &quot;target&quot;: &quot;Agent&quot;, &quot;targetField&quot;: &quot;tools&quot;},
+    {&quot;source&quot;: &quot;Agent&quot;, &quot;target&quot;: &quot;ChatOutput&quot;, &quot;targetField&quot;: &quot;input_value&quot;},
+]
+order = run_order(nodes, edges)
+assert order == [&quot;ChatInput&quot;, &quot;OrdersAPI&quot;, &quot;Retriever&quot;, &quot;Prompt&quot;, &quot;Agent&quot;, &quot;ChatOutput&quot;], order
+for e in edges:
+    assert order.index(e[&quot;source&quot;]) &lt; order.index(e[&quot;target&quot;]), e
+assert layers(nodes, edges) == [[&quot;ChatInput&quot;, &quot;OrdersAPI&quot;], [&quot;Retriever&quot;], [&quot;Prompt&quot;], [&quot;Agent&quot;], [&quot;ChatOutput&quot;]], layers(nodes, edges)
+try:
+    run_order([&quot;A&quot;, &quot;B&quot;], [{&quot;source&quot;: &quot;A&quot;, &quot;target&quot;: &quot;B&quot;}, {&quot;source&quot;: &quot;B&quot;, &quot;target&quot;: &quot;A&quot;}])
+    raise AssertionError(&quot;a cycle must raise&quot;)
+except ValueError as ex:
+    assert str(ex) == &quot;cycle&quot;
+req = {&quot;Agent&quot;: [&quot;input_value&quot;, &quot;api_key&quot;, &quot;system_prompt&quot;], &quot;OrdersAPI&quot;: [&quot;url_input&quot;]}
+vals = {(&quot;Agent&quot;, &quot;api_key&quot;): &quot;OPENAI_API_KEY&quot;, (&quot;Agent&quot;, &quot;system_prompt&quot;): &quot;   &quot;, (&quot;OrdersAPI&quot;, &quot;url_input&quot;): &quot;http://127.0.0.1:8011/orders/{order_id}&quot;}
+assert missing_inputs(req, edges, vals) == [&quot;Agent.system_prompt&quot;], missing_inputs(req, edges, vals)
+print(&quot;run order:&quot;, order)
+print(&quot;✅ f2 passed&quot;)
+</textarea>
+ <div class="btns"><button class="btn pri run">Run tests</button><button class="btn reset">Reset</button><button class="btn copy" data-l="Copy code">Copy code</button><span class="status" aria-live="polite"></span></div>
+ <pre class="out" aria-live="polite"></pre>
+ <details><summary>Show solution (try for 20 minutes first)</summary>
+  <div class="btns"><button class="btn copysol" data-l="Copy solution">Copy solution</button></div>
+  <pre class="sol"><code>def run_order(nodes, edges):
+    indeg = {n: 0 for n in nodes}
+    out = {n: [] for n in nodes}
+    for e in edges:
+        out[e[&quot;source&quot;]].append(e[&quot;target&quot;])
+        indeg[e[&quot;target&quot;]] += 1
+    ready = sorted(n for n in nodes if indeg[n] == 0)
+    order = []
+    while ready:
+        n = ready.pop(0)
+        order.append(n)
+        for t in out[n]:
+            indeg[t] -= 1
+            if indeg[t] == 0:
+                ready.append(t)
+        ready.sort()
+    if len(order) != len(nodes):
+        raise ValueError(&quot;cycle&quot;)
+    return order
+
+def layers(nodes, edges):
+    wave = {}
+    srcs = {n: [e[&quot;source&quot;] for e in edges if e[&quot;target&quot;] == n] for n in nodes}
+    for n in run_order(nodes, edges):
+        wave[n] = 1 + max((wave[s] for s in srcs[n]), default=-1)
+    out = [[] for _ in range(max(wave.values()) + 1)] if wave else []
+    for n, w in wave.items():
+        out[w].append(n)
+    return [sorted(x) for x in out]
+
+def missing_inputs(required, edges, values):
+    wired = {(e[&quot;target&quot;], e[&quot;targetField&quot;]) for e in edges}
+    bad = []
+    for n, fields in required.items():
+        for f in fields:
+            v = values.get((n, f))
+            if (n, f) not in wired and not (isinstance(v, str) and v.strip()):
+                bad.append(f&quot;{n}.{f}&quot;)
+    return sorted(bad)</code></pre>
+ </details>
+</div>
+ 
+<div class="lab" data-id="f3">
+ <h4>Exercise f3 · Type-check the wires: what lfx validate catches <span class="tag core">CORE</span> <span class="mins">about 35 min</span></h4>
+ <p>Every port in Langflow has a type: <code>Message</code> (chat text with sender and session), <code>Data</code> (one record), <code>DataFrame</code> (a table), <code>Embeddings</code>, <code>LanguageModel</code> and <code>Tool</code>. The canvas refuses to draw a wire between incompatible ports, but a hand-edited or generated JSON file can contain anything. Write a small validator.</p>
+<ol>
+<li><code>compatible(out_types, in_types)</code>: both are lists of type names. True if they share at least one type, <b>or</b> the input accepts <code>"Message"</code> and the output is <code>"Data"</code> (Langflow converts a Data's text to a Message). </li>
+<li><code>validate(flow, ports)</code>: <code>flow</code> is <code>{"nodes": [ids], "edges": [{"source", "sourceField", "target", "targetField"}]}</code>, <code>ports</code> maps <code>(node, field)</code> to a list of types. Return a sorted list of error strings:
+<ul><li><code>"unknown node X"</code> for an edge touching a node that is not in <code>nodes</code> (report each distinct id once),</li>
+<li><code>"type mismatch A.f -> B.g"</code> for a wire whose ports aren't compatible (only check edges where both ports are in <code>ports</code>),</li>
+<li><code>"tool wire without tool_mode: A"</code> when an edge into a field named <code>tools</code> comes from a node in <code>flow.get("tool_mode_off", [])</code>.</li></ul></li>
+<li><code>exit_code(errors)</code>: 0 if no errors, else 1. CI fails the build on a non-zero exit code, which is how <code>lfx validate</code> gates a pull request.</li>
+</ol>
+ <textarea class="ed" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Code editor for exercise f3">def compatible(out_types, in_types):
+    return True
+
+def validate(flow, ports):
+    return []
+
+def exit_code(errors):
+    return 0
+
+# ---------- tests: leave these below, press Run ----------
+assert compatible([&quot;Message&quot;], [&quot;Message&quot;]) and compatible([&quot;Data&quot;], [&quot;Message&quot;])
+assert not compatible([&quot;Message&quot;], [&quot;Data&quot;]) and not compatible([&quot;DataFrame&quot;], [&quot;Tool&quot;])
+assert compatible([&quot;Data&quot;, &quot;DataFrame&quot;], [&quot;DataFrame&quot;])
+ports = {
+    (&quot;ChatInput&quot;, &quot;message&quot;): [&quot;Message&quot;], (&quot;Agent&quot;, &quot;input_value&quot;): [&quot;Message&quot;],
+    (&quot;Retriever&quot;, &quot;search_results&quot;): [&quot;DataFrame&quot;], (&quot;Prompt&quot;, &quot;context&quot;): [&quot;Message&quot;],
+    (&quot;OrdersAPI&quot;, &quot;component_as_tool&quot;): [&quot;Tool&quot;], (&quot;Agent&quot;, &quot;tools&quot;): [&quot;Tool&quot;],
+    (&quot;Agent&quot;, &quot;response&quot;): [&quot;Message&quot;], (&quot;ChatOutput&quot;, &quot;input_value&quot;): [&quot;Data&quot;, &quot;DataFrame&quot;, &quot;Message&quot;],
+    (&quot;Embed&quot;, &quot;embeddings&quot;): [&quot;Embeddings&quot;],
+}
+good = {&quot;nodes&quot;: [&quot;ChatInput&quot;, &quot;Agent&quot;, &quot;OrdersAPI&quot;, &quot;ChatOutput&quot;], &quot;edges&quot;: [
+    {&quot;source&quot;: &quot;ChatInput&quot;, &quot;sourceField&quot;: &quot;message&quot;, &quot;target&quot;: &quot;Agent&quot;, &quot;targetField&quot;: &quot;input_value&quot;},
+    {&quot;source&quot;: &quot;OrdersAPI&quot;, &quot;sourceField&quot;: &quot;component_as_tool&quot;, &quot;target&quot;: &quot;Agent&quot;, &quot;targetField&quot;: &quot;tools&quot;},
+    {&quot;source&quot;: &quot;Agent&quot;, &quot;sourceField&quot;: &quot;response&quot;, &quot;target&quot;: &quot;ChatOutput&quot;, &quot;targetField&quot;: &quot;input_value&quot;}]}
+assert validate(good, ports) == [] and exit_code([]) == 0
+bad = {&quot;nodes&quot;: [&quot;ChatInput&quot;, &quot;Agent&quot;, &quot;OrdersAPI&quot;, &quot;Retriever&quot;, &quot;Prompt&quot;], &quot;tool_mode_off&quot;: [&quot;OrdersAPI&quot;], &quot;edges&quot;: [
+    {&quot;source&quot;: &quot;Retriever&quot;, &quot;sourceField&quot;: &quot;search_results&quot;, &quot;target&quot;: &quot;Prompt&quot;, &quot;targetField&quot;: &quot;context&quot;},
+    {&quot;source&quot;: &quot;OrdersAPI&quot;, &quot;sourceField&quot;: &quot;component_as_tool&quot;, &quot;target&quot;: &quot;Agent&quot;, &quot;targetField&quot;: &quot;tools&quot;},
+    {&quot;source&quot;: &quot;Embed&quot;, &quot;sourceField&quot;: &quot;embeddings&quot;, &quot;target&quot;: &quot;Agent&quot;, &quot;targetField&quot;: &quot;input_value&quot;},
+    {&quot;source&quot;: &quot;Ghost&quot;, &quot;sourceField&quot;: &quot;x&quot;, &quot;target&quot;: &quot;Agent&quot;, &quot;targetField&quot;: &quot;input_value&quot;},
+    {&quot;source&quot;: &quot;Ghost&quot;, &quot;sourceField&quot;: &quot;y&quot;, &quot;target&quot;: &quot;Prompt&quot;, &quot;targetField&quot;: &quot;context&quot;}]}
+errs = validate(bad, ports)
+assert errs == [&quot;tool wire without tool_mode: OrdersAPI&quot;, &quot;type mismatch Embed.embeddings -&gt; Agent.input_value&quot;,
+                &quot;type mismatch Retriever.search_results -&gt; Prompt.context&quot;, &quot;unknown node Embed&quot;, &quot;unknown node Ghost&quot;], errs
+assert exit_code(errs) == 1
+print(&quot;\n&quot;.join(errs))
+print(&quot;✅ f3 passed&quot;)
+</textarea>
+ <div class="btns"><button class="btn pri run">Run tests</button><button class="btn reset">Reset</button><button class="btn copy" data-l="Copy code">Copy code</button><span class="status" aria-live="polite"></span></div>
+ <pre class="out" aria-live="polite"></pre>
+ <details><summary>Show solution (try for 20 minutes first)</summary>
+  <div class="btns"><button class="btn copysol" data-l="Copy solution">Copy solution</button></div>
+  <pre class="sol"><code>def compatible(out_types, in_types):
+    if set(out_types) &amp; set(in_types):
+        return True
+    return &quot;Message&quot; in in_types and &quot;Data&quot; in out_types
+
+def validate(flow, ports):
+    known = set(flow[&quot;nodes&quot;])
+    errs = set()
+    off = set(flow.get(&quot;tool_mode_off&quot;, []))
+    for e in flow[&quot;edges&quot;]:
+        for n in (e[&quot;source&quot;], e[&quot;target&quot;]):
+            if n not in known:
+                errs.add(f&quot;unknown node {n}&quot;)
+        a, b = (e[&quot;source&quot;], e[&quot;sourceField&quot;]), (e[&quot;target&quot;], e[&quot;targetField&quot;])
+        if a in ports and b in ports and not compatible(ports[a], ports[b]):
+            errs.add(f&quot;type mismatch {a[0]}.{a[1]} -&gt; {b[0]}.{b[1]}&quot;)
+        if e[&quot;targetField&quot;] == &quot;tools&quot; and e[&quot;source&quot;] in off:
+            errs.add(f&quot;tool wire without tool_mode: {e[&#x27;source&#x27;]}&quot;)
+    return sorted(errs)
+
+def exit_code(errors):
+    return 1 if errors else 0</code></pre>
+ </details>
+</div>
+ 
+<div class="lab" data-id="f4">
+ <h4>Exercise f4 · A tiny flow engine and the lfx serve contract <span class="tag stretch">STRETCH</span> <span class="mins">about 50 min</span></h4>
+ <p>Build a 40-line version of what happens when a flow is served: run the components in order, pass each output along its wire, and wrap it in an HTTP-like handler with an API key, exactly like <code>lfx serve</code> (<code>GET /flows</code>, <code>POST /flows/{id}/run</code> with header <code>x-api-key</code>).</p>
+<ol>
+<li><code>execute(flow, registry, input_value)</code>: <code>flow</code> has <code>nodes</code> (list of <code>{"id", "type", "params"}</code>), <code>edges</code> (<code>{"source", "target", "targetField"}</code>), and the nodes are already in a valid run order. <code>registry[type]</code> is a function <code>f(inputs, params) -> output</code>, where <code>inputs</code> is a dict of <code>targetField → upstream output</code>. A node of type <code>"ChatInput"</code> gets <code>{"input_value": input_value}</code>. Return the output of the node of type <code>"ChatOutput"</code>.</li>
+<li><code>make_server(flows, api_key)</code>: <code>flows</code> maps flow id → (flow, registry). Return a function <code>handle(method, path, headers, body)</code> that returns <code>(status, payload)</code>:
+<ul><li>wrong or missing <code>x-api-key</code> header → <code>(401, {"detail": "invalid api key"})</code>, checked first, on every route;</li>
+<li><code>GET /flows</code> → <code>(200, [{"id": fid, "name": flow["name"]}, ...])</code> sorted by id;</li>
+<li><code>POST /flows/&lt;id&gt;/run</code> with body <code>{"input_value": str}</code> → <code>(200, {"result": output})</code>; unknown id → <code>(404, {"detail": "flow not found"})</code>; missing or non-string input_value → <code>(422, {"detail": "input_value required"})</code>;</li>
+<li>any other route → <code>(404, {"detail": "not found"})</code>.</li></ul></li>
+</ol>
+<p>Compare keys with <code>hmac.compare_digest</code> so the check takes the same time whether the first character is wrong or the last.</p>
+ <textarea class="ed" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Code editor for exercise f4">import hmac
+
+def execute(flow, registry, input_value):
+    return input_value
+
+def make_server(flows, api_key):
+    def handle(method, path, headers, body):
+        return (200, {})
+    return handle
+
+# ---------- tests: leave these below, press Run ----------
+ORDERS = {&quot;SOL-581586&quot;: {&quot;status&quot;: &quot;shipped&quot;, &quot;carrier&quot;: &quot;DHL&quot;, &quot;eta&quot;: &quot;2026-12-11&quot;}}
+registry = {
+    &quot;ChatInput&quot;: lambda i, p: i[&quot;input_value&quot;],
+    &quot;Prompt&quot;: lambda i, p: p[&quot;template&quot;].format(**i),
+    &quot;OrderLookup&quot;: lambda i, p: ORDERS.get(next((w.strip(&quot;?.!,&quot;) for w in i[&quot;question&quot;].split() if w.startswith(&quot;SOL-&quot;)), &quot;&quot;), {}),
+    &quot;FakeLLM&quot;: lambda i, p: (f&quot;Your order is {i[&#x27;input_value&#x27;][&#x27;status&#x27;]} with {i[&#x27;input_value&#x27;][&#x27;carrier&#x27;]}, arriving {i[&#x27;input_value&#x27;][&#x27;eta&#x27;]}.&quot;
+                             if i[&quot;input_value&quot;] else &quot;I couldn&#x27;t find that order. Can you check the id?&quot;),
+    &quot;ChatOutput&quot;: lambda i, p: i[&quot;input_value&quot;],
+}
+flow = {&quot;name&quot;: &quot;t3 orders agent&quot;, &quot;nodes&quot;: [
+    {&quot;id&quot;: &quot;in&quot;, &quot;type&quot;: &quot;ChatInput&quot;},
+    {&quot;id&quot;: &quot;lookup&quot;, &quot;type&quot;: &quot;OrderLookup&quot;},
+    {&quot;id&quot;: &quot;llm&quot;, &quot;type&quot;: &quot;FakeLLM&quot;},
+    {&quot;id&quot;: &quot;out&quot;, &quot;type&quot;: &quot;ChatOutput&quot;}],
+  &quot;edges&quot;: [{&quot;source&quot;: &quot;in&quot;, &quot;target&quot;: &quot;lookup&quot;, &quot;targetField&quot;: &quot;question&quot;},
+            {&quot;source&quot;: &quot;lookup&quot;, &quot;target&quot;: &quot;llm&quot;, &quot;targetField&quot;: &quot;input_value&quot;},
+            {&quot;source&quot;: &quot;llm&quot;, &quot;target&quot;: &quot;out&quot;, &quot;targetField&quot;: &quot;input_value&quot;}]}
+r = execute(flow, registry, &quot;where is SOL-581586?&quot;)
+assert r == &quot;Your order is shipped with DHL, arriving 2026-12-11.&quot;, r
+faq = {&quot;name&quot;: &quot;t1 faq&quot;, &quot;nodes&quot;: [{&quot;id&quot;: &quot;i&quot;, &quot;type&quot;: &quot;ChatInput&quot;}, {&quot;id&quot;: &quot;p&quot;, &quot;type&quot;: &quot;Prompt&quot;, &quot;params&quot;: {&quot;template&quot;: &quot;Q: {q}&quot;}}, {&quot;id&quot;: &quot;o&quot;, &quot;type&quot;: &quot;ChatOutput&quot;}],
+       &quot;edges&quot;: [{&quot;source&quot;: &quot;i&quot;, &quot;target&quot;: &quot;p&quot;, &quot;targetField&quot;: &quot;q&quot;}, {&quot;source&quot;: &quot;p&quot;, &quot;target&quot;: &quot;o&quot;, &quot;targetField&quot;: &quot;input_value&quot;}]}
+assert execute(faq, registry, &quot;do you sell teapots?&quot;) == &quot;Q: do you sell teapots?&quot;
+h = make_server({&quot;t3&quot;: (flow, registry), &quot;t1&quot;: (faq, registry)}, &quot;solstice-serve-key&quot;)
+K = {&quot;x-api-key&quot;: &quot;solstice-serve-key&quot;}
+assert h(&quot;GET&quot;, &quot;/flows&quot;, {}, None) == (401, {&quot;detail&quot;: &quot;invalid api key&quot;})
+assert h(&quot;GET&quot;, &quot;/flows&quot;, {&quot;x-api-key&quot;: &quot;solstice-serve-kez&quot;}, None)[0] == 401
+assert h(&quot;GET&quot;, &quot;/flows&quot;, K, None) == (200, [{&quot;id&quot;: &quot;t1&quot;, &quot;name&quot;: &quot;t1 faq&quot;}, {&quot;id&quot;: &quot;t3&quot;, &quot;name&quot;: &quot;t3 orders agent&quot;}])
+assert h(&quot;POST&quot;, &quot;/flows/t3/run&quot;, K, {&quot;input_value&quot;: &quot;status of SOL-999?&quot;}) == (200, {&quot;result&quot;: &quot;I couldn&#x27;t find that order. Can you check the id?&quot;})
+assert h(&quot;POST&quot;, &quot;/flows/t9/run&quot;, K, {&quot;input_value&quot;: &quot;x&quot;}) == (404, {&quot;detail&quot;: &quot;flow not found&quot;})
+assert h(&quot;POST&quot;, &quot;/flows/t1/run&quot;, K, {&quot;message&quot;: &quot;x&quot;}) == (422, {&quot;detail&quot;: &quot;input_value required&quot;})
+assert h(&quot;DELETE&quot;, &quot;/flows/t1&quot;, K, None) == (404, {&quot;detail&quot;: &quot;not found&quot;})
+print(h(&quot;POST&quot;, &quot;/flows/t3/run&quot;, K, {&quot;input_value&quot;: &quot;where is SOL-581586?&quot;}))
+print(&quot;✅ f4 passed&quot;)
+</textarea>
+ <div class="btns"><button class="btn pri run">Run tests</button><button class="btn reset">Reset</button><button class="btn copy" data-l="Copy code">Copy code</button><span class="status" aria-live="polite"></span></div>
+ <pre class="out" aria-live="polite"></pre>
+ <details><summary>Show solution (try for 20 minutes first)</summary>
+  <div class="btns"><button class="btn copysol" data-l="Copy solution">Copy solution</button></div>
+  <pre class="sol"><code>import hmac
+
+def execute(flow, registry, input_value):
+    outputs = {}
+    final = None
+    for n in flow[&quot;nodes&quot;]:
+        if n[&quot;type&quot;] == &quot;ChatInput&quot;:
+            inputs = {&quot;input_value&quot;: input_value}
+        else:
+            inputs = {e[&quot;targetField&quot;]: outputs[e[&quot;source&quot;]] for e in flow[&quot;edges&quot;] if e[&quot;target&quot;] == n[&quot;id&quot;]}
+        outputs[n[&quot;id&quot;]] = registry[n[&quot;type&quot;]](inputs, n.get(&quot;params&quot;, {}))
+        if n[&quot;type&quot;] == &quot;ChatOutput&quot;:
+            final = outputs[n[&quot;id&quot;]]
+    return final
+
+def make_server(flows, api_key):
+    def handle(method, path, headers, body):
+        got = (headers or {}).get(&quot;x-api-key&quot;, &quot;&quot;)
+        if not hmac.compare_digest(str(got).encode(), api_key.encode()):
+            return (401, {&quot;detail&quot;: &quot;invalid api key&quot;})
+        parts = [p for p in path.split(&quot;/&quot;) if p]
+        if method == &quot;GET&quot; and parts == [&quot;flows&quot;]:
+            return (200, [{&quot;id&quot;: fid, &quot;name&quot;: flows[fid][0][&quot;name&quot;]} for fid in sorted(flows)])
+        if method == &quot;POST&quot; and len(parts) == 3 and parts[0] == &quot;flows&quot; and parts[2] == &quot;run&quot;:
+            if parts[1] not in flows:
+                return (404, {&quot;detail&quot;: &quot;flow not found&quot;})
+            iv = (body or {}).get(&quot;input_value&quot;)
+            if not isinstance(iv, str):
+                return (422, {&quot;detail&quot;: &quot;input_value required&quot;})
+            flow, reg = flows[parts[1]]
+            return (200, {&quot;result&quot;: execute(flow, reg, iv)})
+        return (404, {&quot;detail&quot;: &quot;not found&quot;})
+    return handle</code></pre>
+ </details>
+</div>
+ 
+<div class="lab" data-id="f5">
+ <h4>Exercise f5 · Gate the flow with an intent eval on Bitext-style tickets <span class="tag boss">BOSS</span> <span class="mins">about 60 min</span></h4>
+ <p>The notebook uses the Bitext customer-support dataset (26,872 utterances, 27 intents, 11 categories) as "last week's queue". Before Juniper goes live, you score its routing on a stratified sample and refuse to ship if a critical intent is weak. Rows are dicts <code>{"text", "intent", "category"}</code>.</p>
+<ol>
+<li><code>stratified(rows, per_intent, seed)</code>: for each intent (in sorted order), take <code>per_intent</code> rows (or all if fewer) using <code>random.Random(seed).sample</code> on that intent's rows in their original order. Use <b>one</b> Random object for the whole call. Return the concatenated list.</li>
+<li><code>score(rows, predict)</code>: run <code>predict(text)</code> on every row. Return <code>{"accuracy": a, "recall": {intent: r}, "confusions": [(true, pred, count), ...]}</code>. Round accuracy and recalls to 3. Confusions are wrong pairs only, sorted by count descending then by (true, pred), top 3.</li>
+<li><code>gate(report, critical, min_acc, min_critical)</code>: return a list of reasons to block (empty list = ship): <code>"accuracy 0.xxx < min"</code> formatted as <code>f"accuracy {acc} < {min_acc}"</code>, and <code>f"recall {intent} {r} < {min_critical}"</code> for each critical intent below the bar (in the order given).</li>
+</ol>
+<p>Why recall for <code>contact_human_agent</code> matters more than accuracy: a customer who asks for a person and is sent a refund policy instead is the complaint that reaches the CEO.</p>
+ <textarea class="ed" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Code editor for exercise f5">import random
+
+def stratified(rows, per_intent, seed):
+    return rows[:per_intent]
+
+def score(rows, predict):
+    return {&quot;accuracy&quot;: 1.0, &quot;recall&quot;: {}, &quot;confusions&quot;: []}
+
+def gate(report, critical, min_acc, min_critical):
+    return []
+
+# ---------- tests: leave these below, press Run ----------
+import random as _r
+T = {
+ &quot;track_order&quot;: [&quot;where is my order {n}&quot;, &quot;can u tell me where my package is&quot;, &quot;track order {n} pls&quot;, &quot;i want to know my order status&quot;],
+ &quot;cancel_order&quot;: [&quot;cancel order {n}&quot;, &quot;i dont want order {n} anymore&quot;, &quot;how do i cancel my purchase&quot;, &quot;need to cancel what i bought&quot;],
+ &quot;get_refund&quot;: [&quot;i want my money back for {n}&quot;, &quot;refund please&quot;, &quot;how do i get a refund&quot;, &quot;get refund for order {n}&quot;],
+ &quot;contact_human_agent&quot;: [&quot;let me talk to a person&quot;, &quot;i need a real human&quot;, &quot;agent please this bot is useless&quot;, &quot;can i speak with someone&quot;],
+}
+rows = []
+for intent, pats in T.items():
+    for k in range(10):
+        rows.append({&quot;text&quot;: pats[k % 4].format(n=f&quot;SOL-{580000 + k}&quot;), &quot;intent&quot;: intent,
+                     &quot;category&quot;: {&quot;track_order&quot;: &quot;ORDER&quot;, &quot;cancel_order&quot;: &quot;ORDER&quot;, &quot;get_refund&quot;: &quot;REFUND&quot;, &quot;contact_human_agent&quot;: &quot;CONTACT&quot;}[intent]})
+s = stratified(rows, 3, 7)
+assert len(s) == 12 and [r[&quot;intent&quot;] for r in s] == [&quot;cancel_order&quot;] * 3 + [&quot;contact_human_agent&quot;] * 3 + [&quot;get_refund&quot;] * 3 + [&quot;track_order&quot;] * 3
+assert stratified(rows, 3, 7) == s and stratified(rows, 3, 8) != s, &quot;same seed, same sample&quot;
+assert len(stratified(rows, 50, 1)) == 40
+def keyword_router(text):
+    t = text.lower()
+    if &quot;cancel&quot; in t: return &quot;cancel_order&quot;
+    if &quot;refund&quot; in t or &quot;money back&quot; in t: return &quot;get_refund&quot;
+    if &quot;human&quot; in t or &quot;person&quot; in t: return &quot;contact_human_agent&quot;
+    return &quot;track_order&quot;
+rep = score(rows, keyword_router)
+assert rep[&quot;recall&quot;] == {&quot;track_order&quot;: 1.0, &quot;cancel_order&quot;: 0.7, &quot;get_refund&quot;: 1.0, &quot;contact_human_agent&quot;: 0.6}, rep[&quot;recall&quot;]
+assert rep[&quot;accuracy&quot;] == 0.825, rep[&quot;accuracy&quot;]
+assert rep[&quot;confusions&quot;] == [(&quot;contact_human_agent&quot;, &quot;track_order&quot;, 4), (&quot;cancel_order&quot;, &quot;track_order&quot;, 3)], rep[&quot;confusions&quot;]
+assert gate(rep, [&quot;contact_human_agent&quot;], 0.7, 0.95) == [&quot;recall contact_human_agent 0.6 &lt; 0.95&quot;]
+assert gate(rep, [&quot;contact_human_agent&quot;, &quot;get_refund&quot;], 0.85, 0.5) == [&quot;accuracy 0.825 &lt; 0.85&quot;]
+assert gate(score(rows, lambda t: &quot;track_order&quot;), [], 0.2, 0.9) == []
+print(rep)
+print(&quot;✅ f5 passed&quot;)
+</textarea>
+ <div class="btns"><button class="btn pri run">Run tests</button><button class="btn reset">Reset</button><button class="btn copy" data-l="Copy code">Copy code</button><span class="status" aria-live="polite"></span></div>
+ <pre class="out" aria-live="polite"></pre>
+ <details><summary>Show solution (try for 20 minutes first)</summary>
+  <div class="btns"><button class="btn copysol" data-l="Copy solution">Copy solution</button></div>
+  <pre class="sol"><code>import random
+from collections import Counter, defaultdict
+
+def stratified(rows, per_intent, seed):
+    rng = random.Random(seed)
+    by = defaultdict(list)
+    for r in rows:
+        by[r[&quot;intent&quot;]].append(r)
+    out = []
+    for intent in sorted(by):
+        xs = by[intent]
+        out += rng.sample(xs, min(per_intent, len(xs)))
+    return out
+
+def score(rows, predict):
+    tot, ok = Counter(), Counter()
+    wrong = Counter()
+    for r in rows:
+        p = predict(r[&quot;text&quot;])
+        tot[r[&quot;intent&quot;]] += 1
+        if p == r[&quot;intent&quot;]:
+            ok[r[&quot;intent&quot;]] += 1
+        else:
+            wrong[(r[&quot;intent&quot;], p)] += 1
+    acc = round(sum(ok.values()) / len(rows), 3) if rows else 0.0
+    rec = {i: round(ok[i] / tot[i], 3) for i in tot}
+    conf = sorted(((t, p, c) for (t, p), c in wrong.items()), key=lambda x: (-x[2], x[0], x[1]))[:3]
+    return {&quot;accuracy&quot;: acc, &quot;recall&quot;: rec, &quot;confusions&quot;: conf}
+
+def gate(report, critical, min_acc, min_critical):
+    out = []
+    if report[&quot;accuracy&quot;] &lt; min_acc:
+        out.append(f&quot;accuracy {report[&#x27;accuracy&#x27;]} &lt; {min_acc}&quot;)
+    for i in critical:
+        r = report[&quot;recall&quot;].get(i, 0.0)
+        if r &lt; min_critical:
+            out.append(f&quot;recall {i} {r} &lt; {min_critical}&quot;)
+    return out</code></pre>
+ </details>
+</div>
+ <h3>Homework (your laptop, no GPU)</h3>
+ <ol>
+  <li><code>pip install langflow</code> in a fresh virtual environment, start it with <code>DO_NOT_TRACK=true langflow run</code>, and rebuild t1 and t3 on the canvas with a small FastAPI orders service of your own.</li>
+  <li>Export t3, then run your f1 and f3 code over the real JSON. Which fields hold variable names? How many characters of component code does it carry?</li>
+  <li>Install <code>lfx</code>, then run <code>lfx validate</code>, <code>lfx run</code> and <code>lfx serve</code> on your flow. Call it with and without <code>x-api-key</code>.</li>
+  <li>Download 10 Bitext tickets per intent and gate your flow with f5. Then rebuild the same agent in 60 lines of plain Python (Chapter 3) and compare latency and accuracy.</li>
+ </ol>
+ <div class="foot">git commit -m "agentic ch15: flow JSON reviewer, topological run order, port type validator, mini flow engine with x-api-key server, Bitext intent eval gate"</div>
+ <div class="chnav"><a class="btn" href="/agentic-ai/ch14/">← Fine-tuning and quantization</a><a class="btn pri" href="/agentic-ai/">Back to all chapters</a></div>
+ <p style="margin-top:1.5em"><b>You finished the course.</b> From "what is an agent?" to serving it on GPUs, reshaping the model itself, and shipping a canvas prototype like real software: that's the whole stack an AI engineer is expected to reason about.</p>
+</div></section>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const KEYPREFIX = "agentic-ch15-";
+/* ---------- hero: flow canvas stepper ---------- */
+{
+  const NODES = [
+    {id: "ChatInput-a1", type: "ChatInput", x: 20, y: 90},
+    {id: "OrdersAPI-c3", type: "APIRequest", x: 190, y: 20},
+    {id: "Policies-d4", type: "Chroma", x: 190, y: 160},
+    {id: "Agent-b2", type: "Agent", x: 360, y: 90},
+    {id: "ChatOutput-e5", type: "ChatOutput", x: 520, y: 90}
+  ];
+  const EDGES = [
+    ["ChatInput-a1", "Agent-b2", "input_value", "Message"],
+    ["OrdersAPI-c3", "Agent-b2", "tools", "Tool"],
+    ["Policies-d4", "Agent-b2", "tools", "Tool"],
+    ["Agent-b2", "ChatOutput-e5", "input_value", "Message"]
+  ];
+  const Q = [
+    {text: "where is my order SOL-581586?", tool: "OrdersAPI-c3",
+     call: '{"name": "get_order", "arguments": {"order_id": "SOL-581586"}}',
+     obs: '{"order_id": "SOL-581586", "status": "shipped", "carrier": "DHL", "eta": "2026-12-11"}',
+     ans: "Good news: order SOL-581586 has shipped with DHL and should arrive on 11 December."},
+    {text: "what is the cancellation fee?", tool: "Policies-d4",
+     call: '{"name": "search_policies", "arguments": {"query": "cancellation fee"}}',
+     obs: '[{"text": "Orders can be cancelled free of charge before dispatch. After dispatch...", "score": 0.83}]',
+     ans: "There's no fee if you cancel before we dispatch the order. After that, it's handled as a return."},
+    {text: "I want to talk to a human", tool: null,
+     call: null, obs: null,
+     ans: "Of course. I'm handing you to a member of the team now; they'll see this conversation."}
+  ];
+  let step = 0, trace = [];
+  const W = 640, H = 230, BW = 110, BH = 44;
+  const pos = id => NODES.find(n => n.id === id);
+  function order(){
+    // Kahn's algorithm, alphabetical tie-break: same as Exercise f2
+    const indeg = {}, out = {};
+    NODES.forEach(n => { indeg[n.id] = 0; out[n.id] = []; });
+    EDGES.forEach(([s, t]) => { out[s].push(t); indeg[t]++; });
+    let ready = NODES.filter(n => !indeg[n.id]).map(n => n.id).sort(), res = [];
+    while (ready.length) { const n = ready.shift(); res.push(n); out[n].forEach(t => { if (!--indeg[t]) ready.push(t); }); ready.sort(); }
+    return res;
+  }
+  function problems(){
+    const p = [];
+    if (!$("lfT").checked) p.push("type mismatch OrdersAPI-c3.data (Data) -> Agent-b2.tools (Tool): switch on Tool Mode");
+    if ($("lfS").checked) p.push("leaked secret: Agent-b2.api_key has a pasted value with load_from_db false");
+    return p;
+  }
+  function nodeJson(id){
+    const n = pos(id), tool = id === "OrdersAPI-c3" ? $("lfT").checked : id === "Policies-d4";
+    const t = {};
+    if (n.type === "Agent") {
+      t.model = {value: "gpt-4.1-mini"};
+      t.api_key = $("lfS").checked ? {value: "sk-proj-9f3...REAL...KEY", load_from_db: false} : {value: "OPENAI_API_KEY", load_from_db: true};
+      t.system_prompt = {value: "You are Juniper, Solstice's support agent. Use get_order for order questions..."};
+    } else if (n.type === "APIRequest") {
+      t.url_input = {value: "http://127.0.0.1:8011/orders/{order_id}"}; t.method = {value: "GET"};
+    } else if (n.type === "Chroma") {
+      t.collection_name = {value: "solstice_policies"}; t.number_of_results = {value: 3};
+    } else if (n.type === "ChatInput") {
+      t.input_value = {value: Q[+$("lfQ").value].text}; t.sender = {value: "User"};
+    } else { t.sender = {value: "Machine"}; t.sender_name = {value: "Juniper"}; }
+    t.code = {value: `class ${n.type}Component(Component): ...  (${({Agent: 9214, APIRequest: 14873, Chroma: 6120, ChatInput: 2411, ChatOutput: 3507})[n.type].toLocaleString()} chars)`};
+    return JSON.stringify({id, data: {id, type: n.type, node: {tool_mode: tool, template: t}}}, null, 2);
+  }
+  function draw(){
+    const ord = order(), done = ord.slice(0, step), cur = ord[step - 1], q = Q[+$("lfQ").value];
+    const bad = problems();
+    let s = `<svg viewBox="0 0 ${W} ${H}" style="width:100%;max-width:${W}px;display:block;margin:auto" role="img" aria-label="flow graph">`;
+    EDGES.forEach(([a, b, f, ty]) => {
+      const A = pos(a), B = pos(b);
+      const broken = a === "OrdersAPI-c3" && !$("lfT").checked;
+      const used = done.includes(b) && (ty !== "Tool" || a === q.tool);
+      s += `<path d="M${A.x + BW} ${A.y + BH / 2} C ${A.x + BW + 50} ${A.y + BH / 2}, ${B.x - 50} ${B.y + BH / 2}, ${B.x} ${B.y + BH / 2}" fill="none" stroke="${broken ? "var(--bad)" : used ? "var(--ink)" : "var(--line)"}" stroke-width="${used ? 3 : 2}" ${broken || ty === "Tool" ? 'stroke-dasharray="5 4"' : ""}/>`;
+      s += `<text x="${(A.x + BW + B.x) / 2}" y="${(A.y + B.y) / 2 + BH / 2 - 4}" font-size="10" text-anchor="middle" fill="var(--mut)">${ty}</text>`;
+    });
+    NODES.forEach(n => {
+      const on = n.id === cur, fin = done.includes(n.id), tool = n.id === "OrdersAPI-c3" ? $("lfT").checked : n.id === "Policies-d4";
+      s += `<g><rect x="${n.x}" y="${n.y}" width="${BW}" height="${BH}" rx="8" fill="${on ? "var(--y)" : fin ? "var(--pl2)" : "var(--bg)"}" stroke="${on ? "var(--yi)" : "var(--ink)"}" stroke-width="${on ? 2.5 : 1.2}"/>`;
+      s += `<text x="${n.x + BW / 2}" y="${n.y + 19}" text-anchor="middle" font-size="12" font-weight="700" fill="var(--ink)">${n.type}</text>`;
+      s += `<text x="${n.x + BW / 2}" y="${n.y + 34}" text-anchor="middle" font-size="10" fill="var(--mut)">${tool ? "🔧 Tool Mode" : n.id.split("-")[1]}${fin ? " ✓" : ""}</text></g>`;
+    });
+    s += "</svg>";
+    $("lfSvg").innerHTML = s;
+    $("lfTrace").innerHTML = trace.map((t, i) => `<div class="${t[0]}${i === trace.length - 1 ? " now" : ""}">${t[1].replace(/</g, "&lt;")}</div>`).join("") || '<div class="t-sys">Press Step. Run order (topological sort): ' + ord.join(" → ") + "</div>";
+    $("lfTrace").scrollTop = 1e6;
+    $("lfJson").textContent = nodeJson(step >= ord.length || !cur ? "Agent-b2" : cur);
+    $("lfRead").innerHTML = bad.length
+      ? "<b>lfx validate would fail:</b> " + bad.map(b => b.replace(/</g, "&lt;")).join("; ") + ". CI blocks the merge."
+      : step >= ord.length ? "<b>Run complete.</b> Five components, one agent loop inside the Agent box. The JSON panel shows the Agent node: its api_key field holds a variable <i>name</i>, not a secret."
+      : "Validator: no problems. " + (cur ? "Just ran <b>" + cur + "</b>." : "");
+  }
+  function advance(){
+    const ord = order(), q = Q[+$("lfQ").value];
+    if (step >= ord.length) return;
+    if (problems().length && step === 0) { trace.push(["t-err", "Build refused: " + problems().join("; ")]); draw(); return; }
+    const id = ord[step++];
+    if (id === "ChatInput-a1") trace.push(["t-sys", `ChatInput → Message("${q.text}", sender=User, session=pg-7)`]);
+    else if (id === "OrdersAPI-c3" || id === "Policies-d4") trace.push(["t-th", `${id} built as a tool (its open inputs become arguments)`]);
+    else if (id === "Agent-b2") {
+      if (q.call) {
+        trace.push(["t-act", "model → tool call " + q.call]);
+        trace.push(["t-obs", "observation ← " + q.obs]);
+      } else trace.push(["t-th", "model: the customer asked for a person; no tool needed, escalate"]);
+      trace.push(["t-th", "model → final answer"]);
+    } else trace.push(["t-ans", "ChatOutput (Juniper): " + q.ans]);
+    draw();
+  }
+  $("lfStep").onclick = advance;
+  $("lfAll").onclick = () => { for (let i = 0; i < 8; i++) advance(); };
+  $("lfR").onclick = () => { step = 0; trace = []; draw(); };
+  ["lfQ", "lfT", "lfS"].forEach(k => $(k).onchange = () => { step = 0; trace = []; draw(); });
+  draw();
+}
+
+/* ---------- exercises: editor + Pyodide runner ---------- */
+const store = {
+  get(k){ try { return localStorage.getItem(k); } catch { return null; } },
+  set(k, v){ try { localStorage.setItem(k, v); } catch {} },
+  del(k){ try { localStorage.removeItem(k); } catch {} }
+};
+let pyPromise = null;
+function loadPy(){
+  if (!pyPromise) pyPromise = new Promise((res, rej) => {
+    const base = "https://cdn.jsdelivr.net/pyodide/v0.26.4/full/";
+    const s = document.createElement("script");
+    s.src = base + "pyodide.js";
+    s.onload = () => loadPyodide({ indexURL: base }).then(res, rej);
+    s.onerror = () => rej(new Error("Could not download Python. Run the code on your machine instead (copy it into a .py file)."));
+    document.head.appendChild(s);
+  }).catch(e => { pyPromise = null; throw e; });
+  return pyPromise;
+}
+let busy = false;
+async function runLab(lab){
+  if (busy) return;
+  const ed = lab.querySelector(".ed"), out = lab.querySelector(".out"), st = lab.querySelector(".status");
+  busy = true; out.className = "out show"; out.textContent = "";
+  st.textContent = pyPromise ? "running…" : "loading Python (about 10 MB, first time only)…";
+  let text = "", images = [];
+  let figs = lab.querySelector(".figs");
+  if (!figs) { figs = document.createElement("div"); figs.className = "figs"; out.after(figs); }
+  figs.innerHTML = "";
+  try {
+    const py = await loadPy();
+    st.textContent = "running…";
+    await new Promise(r => setTimeout(r, 20));
+    py.setStdout({ batched: s => { text += s + "\n"; } });
+    py.setStderr({ batched: s => { text += s + "\n"; } });
+    let code = ed.value;
+    const usesAsync = /asyncio\.run\(/.test(code);
+    if (usesAsync) code = code.replace(/^asyncio\.run\(/gm, "await (");
+    if (/^\s*(from|import)\s+(numpy|pandas|pydantic|matplotlib|scipy)/m.test(code)) { st.textContent = "loading libraries (first time only)…"; await py.loadPackagesFromImports(code); st.textContent = "running…"; }
+    py.runPython("import warnings; warnings.filterwarnings('ignore', category=DeprecationWarning)");
+    const ns = py.globals.get("dict")();
+    py.runPython(`import os, sys
+os.environ.setdefault("MPLBACKEND", "Agg")
+if "matplotlib.pyplot" in sys.modules:
+    sys.modules["matplotlib.pyplot"].close("all")
+__images__ = []
+def show(fig):
+    import io, base64
+    buf = io.BytesIO()
+    fig.savefig(buf, format="png", dpi=100)
+    __images__.append(base64.b64encode(buf.getvalue()).decode())
+`, { globals: ns });
+    try {
+      if (usesAsync) await py.runPythonAsync(code, { globals: ns }); else py.runPython(code, { globals: ns });
+      out.classList.add(text.includes("✅") ? "ok" : "show");
+    } catch (e) {
+      const lines = String(e.message).split("\n").filter(l => !l.includes("/lib/python3") || l.includes("<exec>"));
+      const tb = lines.filter(l => !/_pyodide|pyodide\/|^\s+\^+$|\.run\(globals|coroutine = eval/.test(l)).slice(-14).join("\n");
+      text += "\n" + tb.replace(/File "<exec>"/g, "your code");
+      out.classList.add("err");
+    } finally {
+      const im = ns.get("__images__");
+      if (im) { images = im.toJs(); im.destroy(); }
+      ns.destroy();
+    }
+    st.textContent = out.classList.contains("err") ? "not yet: read the last line of the error" : (text.includes("✅") ? "passed" : "ran");
+  } catch (e) {
+    text = e.message; st.textContent = ""; out.classList.add("err");
+  }
+  out.textContent = text.trim() || "(no output)";
+  for (const b64 of images) { const img = new Image(); img.src = "data:image/png;base64," + b64; img.alt = "Figure drawn by your code"; figs.appendChild(img); }
+  busy = false;
+}
+async function copyText(btn, txt){
+  try { await navigator.clipboard.writeText(txt); btn.textContent = "Copied"; }
+  catch { btn.textContent = "Select and copy manually"; }
+  setTimeout(() => btn.textContent = btn.dataset.l, 1500);
+}
+for (const lab of document.querySelectorAll(".lab[data-id]")) {
+  const id = lab.dataset.id, ed = lab.querySelector(".ed"), key = KEYPREFIX + id;
+  const orig = ed.value;
+  const saved = store.get(key); if (saved) ed.value = saved;
+  const fit = () => { ed.style.height = "auto"; ed.style.height = Math.min(ed.scrollHeight + 4, 640) + "px"; };
+  fit();
+  ed.addEventListener("input", () => { store.set(key, ed.value); fit(); });
+  ed.addEventListener("keydown", e => {
+    if (e.key === "Tab" && !e.shiftKey) { e.preventDefault(); ed.setRangeText("    ", ed.selectionStart, ed.selectionEnd, "end"); store.set(key, ed.value); }
+    if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); runLab(lab); }
+  });
+  lab.querySelector(".run").addEventListener("click", () => runLab(lab));
+  lab.querySelector(".reset").addEventListener("click", () => { ed.value = orig; store.del(key); fit(); lab.querySelector(".out").className = "out"; lab.querySelector(".status").textContent = ""; });
+  const cb = lab.querySelector(".copy"); cb.addEventListener("click", () => copyText(cb, ed.value));
+  const sb = lab.querySelector(".copysol"); sb.addEventListener("click", () => copyText(sb, lab.querySelector(".sol code").textContent));
+}
+
+}
+</script>
+<script src="/assets/site.js" defer></script>
+</body></html>

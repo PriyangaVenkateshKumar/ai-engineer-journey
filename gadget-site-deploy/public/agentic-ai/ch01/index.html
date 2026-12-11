@@ -1,0 +1,1066 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Agentic AI · 1 · What an agent really is</title>
+<meta name="claude:search" content="Chapter 1 of a beginner agentic AI course: what an AI agent is, deterministic workflows vs agents, the autonomy ladder, persona, LLM planner, prompting strategy and tools, when not to use agents, and how per-step accuracy compounds. Interactive reliability calculator and Python exercises.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* VOICE patient teacher, workbook density; simple words, deep content
+   IDEA a lab notebook: every idea is a drawing you can poke, then code you can run
+   PICTURE one live mechanism per chapter (agent loop stepper, router, memory scorer, supervisor)
+   COLOUR white ground, black ink, safety-yellow "you are here" accents, same as Python for AI
+   TYPE Hanken Grotesk + JetBrains Mono
+   LAYOUT nav strip, hero with the live picture, sticky section links, alternating bands */
+
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#1a1a19);--ink:light-dark(#141414,#ecebe6);--mut:light-dark(#5b5b57,#a9a8a1);--pl:light-dark(#d8d8d4,#2c2c2a);--pl2:light-dark(#efefec,#232321);--y:#ffe600;--yi:#141414;--ok:light-dark(#1e7a3c,#6ad08a);--bad:light-dark(#b3261e,#ff8a80);--line:light-dark(#c9c9c4,#3a3a37);--blue:light-dark(#1d4ed8,#8ab4ff)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Hanken Grotesk",system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(28px,4vw,56px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1100px;margin:0 auto}
+.alt{background:var(--pl2)}
+h1{font-size:clamp(34px,5vw,50px);line-height:1.05;letter-spacing:-.02em;margin:.1em 0 .2em;font-weight:700;text-wrap:balance}
+h2{font-size:clamp(24px,3vw,30px);line-height:1.15;letter-spacing:-.01em;margin:0 0 .5em;font-weight:700}
+h3{font-size:19px;margin:1.4em 0 .3em}
+p{margin:.5em 0;max-width:75ch}
+.meta{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;color:var(--mut);font-size:15px}
+code,pre,.mono{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:14px}
+pre{overflow-x:auto;background:var(--pl2);border:1px solid var(--line);border-radius:6px;padding:14px;line-height:1.5;margin:10px 0}
+.alt pre{background:var(--bg)}
+:not(pre)>code{background:var(--pl);padding:1px 5px;border-radius:3px;font-size:.9em;overflow-wrap:anywhere}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(320px,100%),1fr));gap:18px 36px}
+.jb{border-left:4px solid var(--y);background:var(--pl2);padding:10px 14px;margin:12px 0;border-radius:0 6px 6px 0}
+.alt .jb{background:var(--bg)}
+.trap{border-left:4px solid var(--bad);background:var(--pl2);padding:10px 14px;margin:12px 0;border-radius:0 6px 6px 0}
+.alt .trap{background:var(--bg)}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:700}
+td code{white-space:nowrap}
+a{color:inherit;text-decoration-thickness:1px;text-underline-offset:3px}
+ol,ul{padding-left:1.3em}li{margin:.3em 0}
+details{border:1px solid var(--line);border-radius:6px;padding:10px 14px;margin:8px 0;background:var(--bg)}
+summary{cursor:pointer;font-weight:500}
+.why{color:var(--mut);font-size:15px}
+.links{display:flex;flex-wrap:wrap;gap:10px;margin:14px 0}
+.links a{display:inline-block;padding:8px 14px;border:1px solid var(--ink);border-radius:6px;text-decoration:none;font-weight:500;min-height:44px;line-height:26px}
+.tocwrap{background:var(--bg);border-bottom:1px solid var(--line)}
+.toc{display:flex;gap:8px;overflow-x:auto;padding:8px max(5vw,16px)}.toc a{flex:none;padding:6px 12px;border:1px solid var(--line);border-radius:16px;text-decoration:none;font-size:14px}
+@media(min-width:900px){.tocwrap{position:sticky;top:0;z-index:5}}
+.tag{display:inline-block;font-size:12px;font-weight:700;padding:2px 8px;border-radius:10px;margin-left:6px;vertical-align:middle}
+.core{background:#141414;color:#ffe600}.stretch{background:#ffe600;color:#141414}.boss{background:#b3261e;color:#fff}
+:root[data-theme=dark] .core,.x{outline:1px solid #555}
+.lab{border:2px solid var(--ink);border-radius:8px;padding:14px 16px;margin:18px 0;background:var(--bg)}
+.lab h4{margin:0 0 6px;font-size:17px}
+.lab .mins{color:var(--mut);font-size:14px;font-weight:400}
+.ed{width:100%;min-height:220px;font:14px/1.5 "JetBrains Mono",monospace;padding:12px;border:1px solid var(--line);border-radius:6px;background:var(--pl2);color:var(--ink);tab-size:4;resize:vertical;white-space:pre;overflow:auto}
+.btns{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
+.btn{font:500 15px "Hanken Grotesk",sans-serif;padding:8px 14px;border:1px solid var(--ink);border-radius:6px;background:var(--bg);color:var(--ink);cursor:pointer;min-height:44px}
+.btn.pri{background:var(--ink);color:var(--bg)}
+.btn:focus-visible,.ed:focus-visible,a:focus-visible{outline:3px solid var(--y);outline-offset:2px}
+.out{margin:6px 0 0;min-height:0;white-space:pre-wrap;display:none}
+.out.show{display:block}.out.ok{border-color:var(--ok)}.out.err{border-color:var(--bad)}
+.fig{position:relative;border:1px solid var(--line);border-radius:8px;background:var(--bg);margin:14px 0;overflow:hidden}
+.alt .fig{background:var(--bg)}
+.fig svg{display:block;width:100%;height:auto}
+.fig svg text{font-family:"Hanken Grotesk",system-ui,sans-serif;fill:var(--ink)}
+.fig svg .mono{font-family:"JetBrains Mono",monospace}
+.cap{padding:8px 14px;border-top:1px solid var(--line);font-size:15px;color:var(--mut)}
+.stepper{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);gap:0}
+@media(max-width:700px){.stepper{grid-template-columns:1fr}}
+.codecol{padding:14px;border-right:1px solid var(--line);font:14px/1.9 "JetBrains Mono",monospace}
+.codecol div{padding:0 8px;border-radius:4px}
+.codecol div.now{background:var(--y);color:var(--yi)}
+.codecol div.done{color:var(--mut)}
+.ruler{display:flex;flex-wrap:wrap;gap:4px;margin:10px 0}
+.cell{width:44px;text-align:center;border:1px solid var(--line);border-radius:6px;padding:4px 0;font:14px "JetBrains Mono",monospace}
+.cell b{display:block;font-size:20px;line-height:1.4}
+.cell small{display:block;color:var(--mut);font-size:12px}
+.cell.on{background:var(--y);color:var(--yi);border-color:var(--yi)}
+.cell.on small{color:var(--yi)}
+.ctl{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin:10px 0}
+label{font-weight:500;display:block;margin-bottom:4px;font-size:15px}
+input[type=text]{width:100%;font:16px "JetBrains Mono",monospace;padding:10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink)}
+input[type=range]{width:100%;accent-color:var(--ink);height:28px}
+.res{font:18px "JetBrains Mono",monospace;padding:10px 14px;background:var(--ink);color:var(--bg);border-radius:6px;overflow-wrap:anywhere}
+.pace{display:grid;gap:6px;margin:14px 0}
+.pace div{display:grid;grid-template-columns:minmax(0,13em) minmax(0,1fr) 5.5em;gap:10px;align-items:center;font-size:15px}
+.pace i{display:block;height:14px;background:var(--ink);border-radius:3px}
+.pace i.s{background:var(--y);border:1px solid var(--yi)}
+.pace span:last-child{text-align:right;white-space:nowrap;color:var(--mut)}
+@media(max-width:600px){.pace div{grid-template-columns:minmax(0,1fr) 4.5em}.pace div i{grid-column:1/-1;grid-row:2}table{font-size:13px}th,td{padding:6px 4px}}
+.cmp{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.cmp pre{margin:0}
+.cmp h5{margin:0 0 4px;font-size:14px;color:var(--mut)}
+@media(max-width:600px){.cmp{grid-template-columns:1fr}}
+.c1{color:#c2410c}.c2{color:var(--blue)}.c3{color:#15803d}.c4{color:#9333ea}
+:root[data-theme=dark] .c1{color:#fb923c}:root[data-theme=dark] .c3{color:#4ade80}:root[data-theme=dark] .c4{color:#c084fc}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .c1{color:#fb923c}:root:not([data-theme=light]) .c3{color:#4ade80}:root:not([data-theme=light]) .c4{color:#c084fc}}
+.anat{font:clamp(15px,2.6vw,22px)/1.6 "JetBrains Mono",monospace;padding:16px;overflow-x:auto;white-space:nowrap}
+.pipe{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:10px 0}
+.stage{border:1px solid var(--line);border-radius:8px;padding:10px;min-height:96px;background:var(--pl2)}
+.stage b{display:block;font-size:14px}
+.stage .slot{font:13px "JetBrains Mono",monospace;margin-top:8px;min-height:22px;padding:2px 6px;border-radius:4px;transition:background .2s}
+.stage .slot.hot{background:var(--y);color:var(--yi)}
+.memrow{display:grid;grid-template-columns:8em minmax(0,1fr) 6em;gap:10px;align-items:center;font-size:15px;margin:4px 0}
+.memrow i{display:block;height:16px;border-radius:3px;background:var(--ink);transition:width .3s}
+.memrow span:last-child{text-align:right;white-space:nowrap}
+@media(max-width:600px){.pipe{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+.foot{font-family:"JetBrains Mono",monospace;font-size:15px;background:var(--ink);color:var(--bg);padding:12px 14px;border-radius:6px;overflow-wrap:anywhere}
+.status{font-size:14px;color:var(--mut);margin-left:4px;align-self:center}
+select.sel{width:100%;font:16px "Hanken Grotesk",sans-serif;padding:10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);min-height:44px}
+.gantt{display:grid;gap:6px;margin:12px 0}
+.grow{display:grid;grid-template-columns:4.5em minmax(0,1fr);gap:8px;align-items:center;font:13px "JetBrains Mono",monospace}
+.gtrack{position:relative;height:22px;background:var(--pl2);border-radius:4px}
+.gbar{position:absolute;top:2px;bottom:2px;background:var(--ink);border-radius:3px;transition:left .4s,width .4s}
+.gbar.q{background:transparent;border:1px dashed var(--mut)}
+.nums{display:grid;grid-template-columns:repeat(auto-fit,minmax(10em,1fr));gap:10px}
+.nums div{border:1px solid var(--line);border-radius:6px;padding:8px 12px}
+.nums b{display:block;font-size:clamp(22px,3vw,30px);line-height:1.1;white-space:nowrap}
+.nums span{color:var(--mut);font-size:14px}
+
+.bcrow{display:flex;flex-wrap:wrap;gap:18px;align-items:center;margin:14px 0}
+.bgrid{display:grid;gap:3px}
+.bgrid i{width:26px;height:26px;border-radius:4px;background:var(--ink);display:block}
+.bgrid i.v{background:transparent;border:2px dashed var(--mut)}
+.bgrid i.r{background:var(--y);border:1px solid var(--yi)}
+.bop{font:700 22px "JetBrains Mono",monospace}
+.blab{font:13px "JetBrains Mono",monospace;color:var(--mut);text-align:center;margin-top:4px}
+.axisdemo{padding:14px;display:flex;flex-wrap:wrap;gap:24px;align-items:center;font:15px "JetBrains Mono",monospace}
+.axisdemo table{width:auto;border-collapse:separate;border-spacing:4px}
+.axisdemo td{border:1px solid var(--line);border-radius:4px;text-align:center;min-width:36px;padding:6px}
+.axisdemo td.hl{background:var(--y);color:var(--yi)}
+.bars{display:grid;gap:5px;margin-top:12px}
+.bar{display:grid;grid-template-columns:7em minmax(0,1fr) 4.5em;gap:8px;align-items:center;font-size:15px}
+.bar i{display:block;height:18px;background:var(--ink);border-radius:3px;transition:width .2s}
+.bar.off i{background:var(--pl)}.bar.off{color:var(--mut)}
+.bar span:last-child{text-align:right;font-family:"JetBrains Mono",monospace;font-size:13px}
+.attgrid{display:grid;grid-template-columns:5.5em repeat(6,minmax(0,1fr));gap:3px;font-size:13px;max-width:560px}
+.attgrid div{aspect-ratio:1/1;border-radius:3px;display:flex;align-items:center;justify-content:center;font:11px "JetBrains Mono",monospace}
+.attgrid .lab2{aspect-ratio:auto;justify-content:flex-start;font:13px "Hanken Grotesk",sans-serif}
+.attgrid .top{aspect-ratio:auto;font:12px "Hanken Grotesk",sans-serif;overflow:hidden}
+
+.sac{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1.3fr) minmax(0,1fr);gap:12px;margin-top:12px}
+@media(max-width:700px){.sac{grid-template-columns:1fr}}
+.sac h5{margin:0 0 6px;font-size:14px;color:var(--mut)}
+.sac .col{border:1px solid var(--line);border-radius:8px;padding:8px;min-height:120px;background:var(--bg)}
+.rowc{display:grid;grid-template-columns:3em 1fr 4.5em;gap:6px;font:13px "JetBrains Mono",monospace;padding:3px 6px;border-radius:4px;margin:2px 0;transition:opacity .3s}
+.rowc span:last-child{text-align:right}
+.k-luna{background:color-mix(in srgb,var(--y) 70%,transparent)}.k-pro{background:color-mix(in srgb,var(--blue) 25%,transparent)}.k-mini{background:color-mix(in srgb,var(--ok) 25%,transparent)}
+.grp{border:1px dashed var(--line);border-radius:6px;padding:4px;margin:6px 0}
+.dim{opacity:.25}
+.jt table{font:13px "JetBrains Mono",monospace}.jt td,.jt th{padding:4px 8px}
+.jt tr.keep td{background:color-mix(in srgb,var(--y) 55%,transparent)}
+.jt td.na{color:var(--mut)}
+
+.fig svg .pb{fill:var(--ink);opacity:.75}
+.fig svg .mb{fill:var(--y);stroke:var(--yi);stroke-width:.5}
+.fig svg .pick{stroke:var(--bad);stroke-width:2}
+.fig svg .mu,.fig svg .truth{stroke:var(--bad);stroke-width:2}
+.fig svg .grid{stroke:var(--line);stroke-width:1}
+.fig svg .ciOk{stroke:var(--ink);stroke-width:2.2}.fig svg .ciBad{stroke:var(--bad);stroke-width:3}
+.fig svg .dotOk{fill:var(--ink)}.fig svg .dotBad{fill:var(--bad)}
+.rd{font-size:15px;padding:10px 14px;border-top:1px solid var(--line)}
+.bygrid{display:grid;grid-template-columns:repeat(40,1fr);gap:2px;padding:12px 14px}
+.bygrid i{display:block;aspect-ratio:1/1;border-radius:1px}
+.tp{background:var(--y);outline:1px solid var(--yi)}.fn{background:transparent;outline:2px solid var(--yi);outline-offset:-2px}
+.fp{background:var(--bad)}.tn{background:var(--pl)}
+:root[data-theme=dark] .fn{outline-color:var(--y)}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .fn{outline-color:var(--y)}}
+.kf{display:inline-block;width:12px;height:12px;vertical-align:-1px;border-radius:2px}
+.chips{display:flex;flex-wrap:wrap;gap:4px;padding:12px 14px 0}
+.chip{font:13px "JetBrains Mono",monospace;padding:3px 7px;border-radius:12px;border:1px solid var(--line)}
+.chip.A{background:var(--pl2)}.chip.B{background:var(--y);color:var(--yi);border-color:var(--yi)}
+.figs img{display:block;max-width:100%;height:auto;margin:8px 0;border:1px solid var(--line);border-radius:6px;background:#fff}
+.anat2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0}
+@media(max-width:700px){.anat2{grid-template-columns:1fr}}
+
+.fig svg .lvl{fill:none;stroke:var(--line);stroke-width:1.2}
+.fig svg .minpt{fill:var(--ok)}
+.fig svg .gdpath{fill:none;stroke:var(--bad);stroke-width:2}
+.fig svg .ball{fill:var(--y);stroke:var(--yi);stroke-width:2}
+.fig svg .startpt{fill:var(--ink)}
+.fig svg .grid0{stroke:var(--pl);stroke-width:1}
+.fig svg .tgrid{stroke:var(--blue);stroke-width:1;opacity:.45}
+.fig svg .usq{fill:color-mix(in srgb,var(--y) 60%,transparent);stroke:var(--yi);stroke-width:1}
+.fig svg .vu{stroke:#c2410c;stroke-width:3}.fig svg .vv{stroke:var(--blue);stroke-width:3}
+.fig svg .fu{fill:#c2410c}.fig svg .fv{fill:var(--blue)}
+.fig svg .hdl{fill:transparent;stroke:var(--mut);stroke-dasharray:3 3;cursor:grab;touch-action:none}
+.fig svg .proj{stroke:var(--ink);stroke-width:6;opacity:.5}.fig svg .projl{stroke:var(--mut);stroke-dasharray:4 4}
+.fig svg .curve{fill:none;stroke:var(--ink);stroke-width:2.5}
+.fig svg .tang{stroke:var(--ok);stroke-width:2.5}.fig svg .sec{stroke:var(--bad);stroke-width:2;stroke-dasharray:6 4}
+#gdSvg,#vecSvg{cursor:crosshair;touch-action:none}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0;align-items:start}
+@media(max-width:700px){.two{grid-template-columns:1fr}}
+.two .side{padding:14px;font-size:15px;border-left:1px solid var(--line)}
+@media(max-width:700px){.two .side{border-left:0;border-top:1px solid var(--line)}}
+.mut{color:var(--mut)}.cu{color:#c2410c;font-weight:700}.cv{color:var(--blue);font-weight:700}
+.pres{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.pres .btn{min-height:40px;padding:6px 10px}
+#cgSvg .nd rect{fill:var(--pl2);stroke:var(--ink);stroke-width:1.5}
+#cgSvg .nd.now rect{fill:var(--y);stroke:var(--yi)}
+#cgSvg .nd.now text{fill:var(--yi)}
+#cgSvg .gr{fill:var(--bad);font-weight:700}
+#cgSvg .hid{opacity:.12}
+#cgSvg .gr.hid{opacity:0}
+#cgSvg .edge{stroke:var(--mut);stroke-width:1.5;fill:none}
+.topnav{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between;padding:10px max(5vw,16px);border-bottom:1px solid var(--line);font-size:15px}
+.topnav a{text-decoration:none}.topnav a:hover{text-decoration:underline}
+.kid{border-left:4px solid var(--blue);background:var(--pl2);padding:10px 14px;margin:12px 0;border-radius:0 6px 6px 0}
+.net{border-left:4px solid #9333ea;background:var(--pl2);padding:10px 14px;margin:12px 0;border-radius:0 6px 6px 0}
+.prod{border-left:4px solid var(--ok);background:var(--pl2);padding:10px 14px;margin:12px 0;border-radius:0 6px 6px 0}
+.alt .kid,.alt .net,.alt .prod,.alt .recap,.alt .worked{background:var(--bg)}
+.kid>b:first-child,.net>b:first-child,.prod>b:first-child,.jb>b:first-child,.trap>b:first-child{display:block;font-size:14px;margin-bottom:2px}
+.worked{border:1px solid var(--line);border-radius:8px;padding:12px 16px;margin:14px 0;background:var(--pl2)}
+.worked h4{margin:0 0 6px;font-size:16px}
+.recap{border:2px solid var(--ink);border-radius:8px;padding:10px 16px;margin:20px 0 6px;background:var(--pl2)}
+.recap h4{margin:0 0 4px;font-size:15px}
+.recap ul{margin:4px 0}
+.src{font-size:14px;color:var(--mut);margin:6px 0 14px}
+.src b{color:var(--ink)}
+.vids li{margin:.5em 0}
+.quiz details summary{font-weight:500}
+.quiz details>div{padding-top:6px}
+.pillrow{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
+.pill{font:13px "JetBrains Mono",monospace;padding:4px 9px;border-radius:14px;border:1px solid var(--line);background:var(--bg)}
+.pill.on{background:var(--y);color:var(--yi);border-color:var(--yi)}
+.tok{display:inline-block;font:14px "JetBrains Mono",monospace;padding:2px 6px;margin:2px;border-radius:4px;border:1px solid var(--line);cursor:pointer;background:var(--bg)}
+.tok.sel{outline:3px solid var(--y)}
+.chunkview{font:14px/1.9 "JetBrains Mono",monospace;padding:12px 14px;white-space:pre-wrap;overflow-wrap:anywhere}
+.chunkview span{border-radius:3px;padding:1px 0}
+.k0{background:color-mix(in srgb,#2f6fde 25%,transparent)}.k1{background:color-mix(in srgb,#ffe600 55%,transparent)}.k2{background:color-mix(in srgb,#15803d 25%,transparent)}.k3{background:color-mix(in srgb,#c2410c 25%,transparent)}
+.ov{text-decoration:underline wavy var(--bad);text-underline-offset:4px}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(260px,100%),1fr));gap:12px;margin:14px 0}
+.cards>div{border:1px solid var(--line);border-radius:8px;padding:12px 14px;background:var(--bg)}
+.cards h5{margin:0 0 4px;font-size:15px}
+.cards p{font-size:15px;margin:.3em 0}
+textarea.box{width:100%;min-height:110px;font:15px/1.5 "JetBrains Mono",monospace;padding:10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink)}
+.meter{display:grid;grid-template-columns:minmax(0,11em) minmax(0,1fr) 4.5em;gap:8px;align-items:center;font-size:15px;margin:4px 0}
+.meter i{display:block;height:16px;background:var(--ink);border-radius:3px;transition:width .2s}
+.meter i.hot{background:var(--bad)}
+.meter span:last-child{text-align:right;font-family:"JetBrains Mono",monospace;font-size:13px}
+.chnav{display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between;margin-top:18px}
+.trace{font:14px/1.6 "JetBrains Mono",monospace;padding:12px 14px;max-height:360px;overflow:auto}
+.trace div{padding:3px 8px;border-radius:4px;margin:2px 0;border-left:4px solid var(--line);white-space:pre-wrap;overflow-wrap:anywhere}
+.trace .t-th{border-left-color:var(--blue)}.trace .t-act{border-left-color:#9333ea}.trace .t-obs{border-left-color:var(--ok)}.trace .t-ans{border-left-color:var(--ink);font-weight:700}.trace .t-err{border-left-color:var(--bad);color:var(--bad)}.trace .t-sys{border-left-color:var(--y)}
+.trace div.now{background:var(--y);color:var(--yi)}
+.kv{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;padding:10px 14px}
+.kv div{border:1px solid var(--line);border-radius:6px;padding:8px 10px;background:var(--pl2)}
+.kv b{display:block;font:700 20px "JetBrains Mono",monospace}
+.kv small{color:var(--mut);font-size:13px}
+.kv .bad b{color:var(--bad)}.kv .good b{color:var(--ok)}
+.flow{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:12px 14px}
+.flow span{font:13px "JetBrains Mono",monospace;padding:6px 10px;border:1px solid var(--line);border-radius:6px;background:var(--pl2)}
+.flow span.hot{background:var(--y);color:var(--yi);border-color:var(--yi)}
+.flow span.dead{opacity:.45;text-decoration:line-through}
+.flow i{font-style:normal;color:var(--mut)}
+.btnrow{display:flex;flex-wrap:wrap;gap:8px;padding:10px 14px}
+
+</style>
+</head>
+<body>
+<nav class="topnav"><a href="/agentic-ai/">Agentic AI and Advanced Agents · all chapters</a><span>Chapter 1 of 15 · <a href="/agentic-ai/ch02/">Ch 2 →</a></span></nav>
+<section class="band">
+ <div class="wrap">
+  <div class="meta"><span>Agentic AI and Advanced Agents · Chapter 1 of 15</span><span>core path about 3 hours · everything about 6 hours</span><span>5 tested exercises</span></div>
+  <h1>What an agent really is: a loop, a brain, some hands and a rulebook</h1>
+  <p>"Agent" is the most over-used word in AI right now. Some people call a single prompt an agent. Others mean a system that plans, uses ten tools and runs for an hour. This chapter gives you one clear definition, shows the four parts every agent has, and, most importantly, teaches you when <b>not</b> to build one. You will finish with numbers you can use in a design meeting: how reliability drops with every step, how cost grows with every step, and how to decide between a single call, a fixed workflow and a real agent.</p>
+  <p class="src">Built from <b>Advanced Agents notebook 01 · Agents foundations and planning</b> (definitions, real company agents, workflows vs agents, persona, LLM planner, prompting strategy, tools, the Text2SQL agent over the BIRD database), with worked numbers, a live calculator, .NET bridges and exercises added.</p>
+  <div class="fig" aria-label="Agent reliability and cost calculator">
+   <div style="padding:14px 14px 0">
+    <div class="ctl">
+     <div><label for="rSteps">Steps in the task: <span id="rStepsV"></span></label><input type="range" id="rSteps" min="1" max="30" value="10"></div>
+     <div><label for="rP">Chance each step is right: <span id="rPV"></span></label><input type="range" id="rP" min="80" max="100" step="0.5" value="95"></div>
+     <div><label for="rRetry">Retries per step if a check catches the error: <span id="rRetryV"></span></label><input type="range" id="rRetry" min="0" max="3" value="0"></div>
+     <div><label for="rTok">Tokens added to the context per step: <span id="rTokV"></span></label><input type="range" id="rTok" min="100" max="3000" step="100" value="800"></div>
+    </div>
+   </div>
+   <div class="kv" id="rOut"></div>
+   <div class="pace" id="rBars" style="padding:0 14px"></div>
+   <div class="cap">Every extra step is one more chance to be wrong, and one more time the whole growing conversation is re-sent. Start at 10 steps and 95%: only about 6 runs in 10 succeed. Add one retry (which needs a <i>check</i> that notices the error) and watch it jump. Then push the steps to 30 and see the input tokens explode. Prices assume a small model at $0.15 per million input tokens and a 2,000-token system prompt.</div>
+  </div>
+ </div>
+</section>
+<div class="tocwrap"><nav class="toc" aria-label="Sections"><a href="#p1">1 · A definition</a><a href="#p2">2 · Workflow or agent?</a><a href="#p3">3 · Real agents</a><a href="#p4">4 · The four parts</a><a href="#p5">5 · Persona</a><a href="#p6">6 · LLM as planner</a><a href="#p7">7 · Tools</a><a href="#p8">8 · The maths of many steps</a><a href="#p9">9 · How to build one</a><a href="#vids">Videos</a><a href="#quiz">Quick check</a><a href="#lab">Lab</a></nav></div>
+
+<section class="band alt" id="p1"><div class="wrap">
+ <h2>1 · A definition you can defend</h2>
+ <div class="kid"><b>Like you're ten</b>A calculator does one thing when you press a button. A chatbot is a friend who answers a question. An <b>agent</b> is a friend you send to the shop with a goal ("get what we need for pancakes"). They look in the fridge, decide what's missing, walk to the shop, notice eggs are sold out, pick another shop, and come back. The goal is fixed; the steps are decided on the way.</div>
+ <p>The notebook collects three industry definitions. Read them side by side, because each stresses a different part:</p>
+ <div class="cards">
+  <div><h5>LangChain (Harrison Chase)</h5><p>"A system that uses an LLM to decide the <b>control flow</b> of an application." The key word is control flow: who decides what runs next.</p></div>
+  <div><h5>IBM</h5><p>"Capable of autonomously performing tasks … by <b>designing its workflow</b> and utilizing available tools." Stresses planning plus tools.</p></div>
+  <div><h5>Google Cloud</h5><p>"Show <b>reasoning, planning, and memory</b> and have a level of autonomy." Stresses the mental abilities.</p></div>
+ </div>
+ <p>The definition this course uses, because it is testable: <b>an agent is a program where an LLM, running in a loop, chooses the next action (usually a tool call) based on what it has observed so far, until it decides the goal is met or a limit stops it.</b> If you can point at the loop, the choice and the stop rule, it's an agent. If the steps are fixed in your code, it's a workflow, however many LLM calls it makes.</p>
+ <div class="net"><b>.NET bridge</b>A workflow is like an ASP.NET middleware pipeline or a Durable Functions orchestration you wrote: the order of steps is in your code. An agent is like handing the orchestrator's <code>switch</code> statement to the model: your code becomes <code>while (!done) { var action = await llm.DecideAsync(history); history.Add(await tools[action.Name].RunAsync(action.Args)); }</code>. You still own the tools, the loop and the limits; the model owns the order.</div>
+ <p>Five characteristics the notebook lists, each with the question it answers:</p>
+ <div class="scroll"><table class="stack"><thead><tr><th>Characteristic</th><th>Question it answers</th><th>Example in a Text2SQL agent</th></tr></thead><tbody>
+  <tr><td>LLM-driven control flow</td><td>Who picks the next step?</td><td>The model decides to call <code>get_schema("customers")</code> before writing SQL.</td></tr>
+  <tr><td>Tool use</td><td>How does it touch the world?</td><td><code>list_tables</code>, <code>get_schema</code>, <code>execute_sql</code>.</td></tr>
+  <tr><td>Autonomy and goal-directedness</td><td>How much does a human steer?</td><td>"How many customers pay in EUR?" is the only input; no step-by-step help.</td></tr>
+  <tr><td>Iterative loop</td><td>What happens after a mistake?</td><td>SQL errors with "unknown column"; the agent re-reads the schema and retries.</td></tr>
+  <tr><td>Memory</td><td>What does it carry forward?</td><td>It remembers the <code>Currency</code> column it found two steps ago.</td></tr>
+ </tbody></table></div>
+ <div class="jb"><b>Jargon buster</b><b>Control flow</b>: the order in which code runs (ifs, loops, calls). <b>Tool</b>: a function your code exposes to the model with a name, a description and typed arguments. <b>Autonomy</b>: how many decisions happen without a human. <b>Trajectory</b>: the full list of thoughts, tool calls and observations in one run.</div>
+ <div class="recap"><h4>Recap</h4><ul><li>An agent = LLM in a loop choosing actions from observations, with a stop rule.</li><li>The test: who decides the next step, your code (workflow) or the model (agent)?</li><li>Five traits: model-driven control flow, tools, autonomy, iteration, memory.</li></ul></div>
+</div></section>
+
+<section class="band" id="p2"><div class="wrap">
+ <h2>2 · Workflow or agent? The most important design decision</h2>
+ <p>Anthropic's <i>Building effective agents</i> (Schluntz and Zhang, December 2024), which the notebook quotes, makes one point again and again: <b>start with the simplest thing that works</b>. A single well-crafted call with retrieval and a few examples solves a surprising number of problems. Only add steps when they measurably help.</p>
+ <div class="fig"><svg viewBox="0 0 760 250" role="img" aria-label="Three columns: single call, workflow with fixed steps chosen by code, agent loop where the model chooses steps; arrows show who controls the path">
+  <g font-size="13" text-anchor="middle">
+   <text x="120" y="22" font-weight="700" font-size="15">Single LLM call</text>
+   <rect x="40" y="40" width="160" height="40" rx="6" fill="var(--pl2)" stroke="var(--line)"/><text x="120" y="65">prompt + context</text>
+   <rect x="40" y="110" width="160" height="40" rx="6" fill="var(--ink)"/><text x="120" y="135" style="fill:var(--bg)">LLM</text>
+   <rect x="40" y="180" width="160" height="40" rx="6" fill="var(--pl2)" stroke="var(--line)"/><text x="120" y="205">answer</text>
+   <g stroke="var(--mut)" stroke-width="2"><line x1="120" y1="80" x2="120" y2="108"/><line x1="120" y1="150" x2="120" y2="178"/></g>
+   <text x="380" y="22" font-weight="700" font-size="15">Workflow (code decides)</text>
+   <rect x="290" y="40" width="180" height="34" rx="6" fill="var(--pl2)" stroke="var(--line)"/><text x="380" y="62">step 1: LLM classify</text>
+   <rect x="290" y="92" width="180" height="34" rx="6" fill="var(--y)" stroke="var(--yi)"/><text x="380" y="114" style="fill:var(--yi)">if/else in YOUR code</text>
+   <rect x="290" y="144" width="180" height="34" rx="6" fill="var(--pl2)" stroke="var(--line)"/><text x="380" y="166">step 2: LLM draft</text>
+   <rect x="290" y="196" width="180" height="34" rx="6" fill="var(--pl2)" stroke="var(--line)"/><text x="380" y="218">step 3: tool send</text>
+   <g stroke="var(--mut)" stroke-width="2"><line x1="380" y1="74" x2="380" y2="90"/><line x1="380" y1="126" x2="380" y2="142"/><line x1="380" y1="178" x2="380" y2="194"/></g>
+   <text x="640" y="22" font-weight="700" font-size="15">Agent (model decides)</text>
+   <rect x="560" y="40" width="160" height="40" rx="6" fill="var(--ink)"/><text x="640" y="65" style="fill:var(--bg)">LLM picks action</text>
+   <rect x="560" y="120" width="160" height="40" rx="6" fill="var(--pl2)" stroke="var(--line)"/><text x="640" y="145">run tool</text>
+   <rect x="560" y="196" width="160" height="34" rx="6" fill="var(--pl2)" stroke="var(--line)"/><text x="640" y="218">done? answer</text>
+   <g stroke="var(--mut)" stroke-width="2" fill="none"><line x1="640" y1="80" x2="640" y2="118"/><path d="M720 140 Q750 100 720 60"/><path d="M560 60 Q535 130 600 196" stroke-dasharray="4 3"/></g>
+   <text x="752" y="104" font-size="11" text-anchor="end">observe</text>
+  </g></svg><div class="cap">Left: one shot. Middle: several LLM calls, but the yellow box is an <code>if</code> you wrote, so the path is predictable and testable. Right: a loop; the model picks the next action from what it observed, so the path is different on every run.</div></div>
+ <h3>The e-mail drip campaign: a workflow in disguise</h3>
+ <p>The notebook's example of something that is <b>not</b> agentic: a drip campaign. Day 0 send welcome; if opened, day 3 send tips; if not, day 2 resend with a new subject; day 7 send an offer. Even if an LLM writes each e-mail, the branching was decided by a marketer at design time. There's no planning, no runtime tool choice and no reflection. That's good: it's predictable, cheap and easy to audit.</p>
+ <h3>A coding agent or a Text2SQL agent: really agentic</h3>
+ <p>"What's the ratio of customers paying in EUR to those paying in CZK?" There's no fixed path: the agent must find which table holds customers, discover that the column is called <code>Currency</code>, write SQL, notice a typo error, fix it, and decide when the number is final. The developer couldn't have written that path in advance for every possible question.</p>
+ <div class="worked"><h4>Worked example: one feature, three designs</h4>
+ <p>Feature: "summarise a customer's last 5 support tickets for the agent who picks up the phone."</p>
+ <ol>
+  <li><b>Single call</b>: your code fetches the 5 tickets with SQL (you know the query), pastes them into one prompt, gets a summary. 1 call, about 2,500 input tokens, about 1 second. Reliability is the model's summary quality only.</li>
+  <li><b>Workflow</b>: call 1 summarises, call 2 checks the summary against the tickets for invented facts, your code retries once if the check fails. 2 or 3 calls, about 2 seconds. Better faithfulness, still fully predictable.</li>
+  <li><b>Agent</b>: give the model tools <code>search_tickets</code>, <code>get_ticket</code>, <code>get_customer</code> and let it decide. It might fetch 9 tickets, read the customer profile, and take 6 steps, 15,000 input tokens and 8 seconds. It adds nothing here, because the data needed was known up front.</li>
+ </ol>
+ <p><b>Verdict:</b> design 1 or 2. Use an agent only when <i>what to fetch next depends on what you just saw</i>.</p></div>
+ <div class="scroll"><table class="stack"><thead><tr><th>Signal in the task</th><th>Points to</th></tr></thead><tbody>
+  <tr><td>Steps are known and the same every time</td><td>Single call or workflow</td></tr>
+  <tr><td>Inputs needed are known before you start</td><td>Fetch them in code, then one call</td></tr>
+  <tr><td>Next step depends on the result of the previous one, in ways you can't list</td><td>Agent</td></tr>
+  <tr><td>Open-ended goal ("investigate", "fix", "research")</td><td>Agent</td></tr>
+  <tr><td>Wrong action is costly and can't be undone</td><td>Workflow, or agent with human approval (Chapter 11)</td></tr>
+  <tr><td>Strict latency budget (under 1 second)</td><td>Single call; agents take many round trips</td></tr>
+ </tbody></table></div>
+ <div class="trap"><b>Trap</b>"We'll make it an agent so it can handle anything." Agents handle the unknown by trying things, which costs tokens, time and occasional nonsense. If 90% of requests follow three known paths, build a router to three workflows (Chapter 4) and send only the odd 10% to an agent.</div>
+ <div class="recap"><h4>Recap</h4><ul><li>Workflow: the developer controls the path. Agent: the model controls the path.</li><li>Simplicity first; add an agent only when the next step genuinely depends on what was observed.</li><li>Mixed designs (router + workflows + an agent for the rest) are normal in production.</li></ul></div>
+</div></section>
+
+<section class="band alt" id="p3"><div class="wrap">
+ <h2>3 · Real agents at real companies</h2>
+ <p>The notebook lists five production agents. For each, notice <i>which</i> part is agentic and which part is plain engineering.</p>
+ <div class="cards">
+  <div><h5>OpenAI · contract data agent</h5><p>The finance team's agent ingests contracts (even scanned or handwritten), uses retrieval to parse them into structured fields and flags non-standard terms with reasoning and references. Agentic part: deciding which clauses need a closer look. Plain part: the output schema and the review queue.</p></div>
+  <div><h5>Salesforce · Horizon Agent</h5><p>A text-to-SQL agent in Slack: non-technical staff ask data questions in plain English. It combines business context with schema discovery. Agentic part: finding the right tables and fixing failing SQL.</p></div>
+  <div><h5>Uber · Finch</h5><p>Finance analysts ask "What was GB value in US&amp;C in Q4 2024?" in Slack. A supervisor agent routes to a SQL-writer agent over curated data marts. Agentic part: routing and SQL repair. Plain part: the curated marts and access control.</p></div>
+  <div><h5>LinkedIn · Hiring Assistant</h5><p>LinkedIn's first production agent: a supervisor with sub-agents and a central skill registry. It drafts job descriptions, sources and ranks candidates and handles recruiter chores.</p></div>
+  <div><h5>Anthropic · Research</h5><p>A lead agent plans the research and spawns parallel sub-agents that search, evaluate and compress findings. Anthropic reported that agents use roughly 4 times the tokens of a chat, and multi-agent systems roughly 15 times: powerful, and expensive (Chapter 8).</p></div>
+ </div>
+ <div class="prod"><b>Production lens</b>Every one of these lives inside a narrow domain with curated data, typed outputs, logging and a human who can review. None is "an AI that does anything". The agent is the small, clever middle; the reliable edges are ordinary software.</div>
+ <div class="recap"><h4>Recap</h4><ul><li>Popular production pattern: text-to-SQL or document extraction, inside a chat tool like Slack.</li><li>Supervisor plus specialists is common at scale (Uber, LinkedIn, Anthropic).</li><li>Narrow scope, curated data and review are what make them work.</li></ul></div>
+</div></section>
+
+<section class="band" id="p4"><div class="wrap">
+ <h2>4 · The four parts of every agent</h2>
+ <p>The notebook breaks an agent into four components. We'll use its running example, a <b>Text2SQL agent</b> over the BIRD benchmark database (a public set of real-world databases, loaded into MySQL), throughout.</p>
+ <div class="fig"><svg viewBox="0 0 760 210" role="img" aria-label="Four components: persona, LLM planner, prompting strategy, tools, around a central loop">
+  <g font-size="13" text-anchor="middle">
+   <rect x="300" y="75" width="160" height="60" rx="30" fill="var(--ink)"/><text x="380" y="101" style="fill:var(--bg)" font-weight="700">the loop</text><text x="380" y="119" style="fill:var(--bg)" font-size="12">reason → act → observe</text>
+   <rect x="20" y="20" width="220" height="70" rx="8" fill="var(--pl2)" stroke="var(--line)"/><text x="130" y="44" font-weight="700">1 · Persona</text><text x="130" y="64">who it is, rules, output format</text><text x="130" y="80" font-size="12">(the system prompt)</text>
+   <rect x="520" y="20" width="220" height="70" rx="8" fill="var(--pl2)" stroke="var(--line)"/><text x="630" y="44" font-weight="700">2 · LLM planner</text><text x="630" y="64">knowledge + choosing steps</text><text x="630" y="80" font-size="12">(gpt-4o-mini, temperature 0)</text>
+   <rect x="20" y="120" width="220" height="70" rx="8" fill="var(--pl2)" stroke="var(--line)"/><text x="130" y="144" font-weight="700">3 · Prompting strategy</text><text x="130" y="164">how each call is assembled</text><text x="130" y="180" font-size="12">(CoT inside ReAct)</text>
+   <rect x="520" y="120" width="220" height="70" rx="8" fill="var(--y)" stroke="var(--yi)"/><text x="630" y="144" font-weight="700" style="fill:var(--yi)">4 · Tools</text><text x="630" y="164" style="fill:var(--yi)">list_tables · get_schema</text><text x="630" y="180" font-size="12" style="fill:var(--yi)">execute_sql (read-only)</text>
+   <g stroke="var(--mut)" stroke-width="2"><line x1="240" y1="60" x2="300" y2="90"/><line x1="520" y1="60" x2="460" y2="90"/><line x1="240" y1="150" x2="300" y2="120"/><line x1="520" y1="150" x2="460" y2="120"/></g>
+  </g></svg><div class="cap">Persona says who. The LLM decides what. The prompting strategy decides how each call is laid out. Tools are the hands. Memory (Chapter 6) is what the loop carries between turns.</div></div>
+ <div class="recap"><h4>Recap</h4><ul><li>Persona, LLM planner, prompting strategy, tools, all turning one loop.</li><li>Memory is the fifth ingredient: what the loop carries forward.</li></ul></div>
+</div></section>
+
+<section class="band alt" id="p5"><div class="wrap">
+ <h2>5 · Component 1: the persona (it's just the system prompt, done well)</h2>
+ <p>Without a persona, the model behaves like a generic chatbot: ask a database question and you may get a Wikipedia-style essay. With one, it knows its role, what it may do and what shape its answer must take. The notebook designs it with four pillars:</p>
+ <div class="scroll"><table class="stack"><thead><tr><th>Pillar</th><th>Text2SQL agent</th><th>Why it matters</th></tr></thead><tbody>
+  <tr><td>Role</td><td>Senior SQL developer and data analyst</td><td>Pulls the model toward precise, technical behaviour</td></tr>
+  <tr><td>Tone</td><td>Precise, technical, concise, no speculation</td><td>Fewer padded answers, fewer guesses</td></tr>
+  <tr><td>Boundaries</td><td>Can list tables, read schemas, run SELECT. Cannot DELETE, DROP, UPDATE, INSERT, answer off-topic, or guess names</td><td>What it must <i>not</i> do is as important as what it can</td></tr>
+  <tr><td>Output format</td><td>(1) the SQL, (2) the result, (3) a one-line plain-English summary</td><td>Your code and your users can rely on the shape</td></tr>
+ </tbody></table></div>
+ <pre><code>persona = {
+    "role": "Senior SQL Developer and Data Analyst",
+    "instructions": "Follow this workflow: 1. list tables 2. get schema 3. write a MySQL SELECT 4. execute it",
+    "rules": ["ONLY use table and column names confirmed by the schema tool.",
+              "NEVER run DELETE, DROP, UPDATE, INSERT.",
+              "If a query fails, analyse the error and retry."],
+    "output_format": "SQL, then result, then a short summary",
+}
+def build_system_prompt(p):
+    rules = "\n".join(f"  - {r}" for r in p["rules"])
+    return f"You are a {p['role']}.\n\nINSTRUCTIONS:\n{p['instructions']}\nRULES:\n{rules}\n\nOUTPUT FORMAT:\n{p['output_format']}"</code></pre>
+ <p>The notebook also sets <code>temperature=0.0</code> as a persona-level choice: SQL needs precision, not creativity.</p>
+ <div class="trap"><b>Trap: a rule in the prompt is a request, not a guarantee</b>"NEVER run DELETE" in the persona reduces how often the model tries. It does not stop it. A prompt injection or an unlucky sample can still produce <code>DELETE</code>. The real guarantee lives in code: a read-only database user plus a SQL checker in the tool (you'll build one in Exercise a5). Think of the persona as the employee handbook and the tool checks as the door locks.</div>
+ <div class="net"><b>.NET bridge</b>The persona is configuration, so treat it like <code>appsettings.json</code> bound to a typed options class: keep it in a dict or Pydantic model, build the prompt string with one function, version it, and unit-test the builder. Don't scatter prompt strings through your code.</div>
+ <div class="recap"><h4>Recap</h4><ul><li>Persona = role, tone, boundaries, output format, assembled into the system prompt.</li><li>Boundaries in prompts guide; boundaries in code enforce.</li><li>Keep it as versioned, tested configuration.</li></ul></div>
+</div></section>
+
+<section class="band" id="p6"><div class="wrap">
+ <h2>6 · Component 2: the LLM as knowledge brain and planner</h2>
+ <p>The model brings knowledge from four places. Only two of them change while the agent runs:</p>
+ <div class="scroll"><table class="stack"><thead><tr><th>Source</th><th>Static or live?</th><th>Text2SQL example</th></tr></thead><tbody>
+  <tr><td>Foundational training</td><td>Static (frozen)</td><td>Knows SQL syntax, JOINs, GROUP BY</td></tr>
+  <tr><td>Fine-tuning</td><td>Static (frozen)</td><td>Better at text-to-SQL benchmarks (Chapter 14 shows how)</td></tr>
+  <tr><td>External tools</td><td>Live</td><td>Discovers the real table names and columns right now</td></tr>
+  <tr><td>Memory</td><td>Live (session)</td><td>Remembers that <code>customers</code> has a <code>Currency</code> column from step 2</td></tr>
+ </tbody></table></div>
+ <p>The notebook's <code>generate_plan()</code> asks the model, before any action, to write a numbered plan naming the tool for each step. For "How many customers pay in EUR?" a good plan is: 1 <code>list_tables</code>; 2 <code>get_schema("customers")</code>; 3 <code>execute_sql("SELECT COUNT(*) FROM customers WHERE Currency = 'EUR'")</code>; 4 report. For "Show me everything about the database", the persona's boundaries should push the model to state assumptions and narrow the request.</p>
+ <div class="worked"><h4>Worked example: why plans must be revisable</h4>
+ <p>Plan step 3 says <code>WHERE Currency = 'EUR'</code>. The schema tool, run in step 2, shows the column is actually <code>currency_code</code>. A rigid plan would run the wrong query and fail. An agent re-plans: step 3 becomes <code>WHERE currency_code = 'EUR'</code>. That revision, triggered by an observation, is exactly what makes it an agent and not a workflow. Chapter 5 covers planners that write the whole plan first (plan-and-solve, ReWOO) and when that's better.</p></div>
+ <div class="kid"><b>Like you're ten</b>The model is a very well-read new employee on day one. It knows how SQL works in general (training) but has never seen <i>your</i> database. Tools are how it walks over and reads the labels on the filing cabinets.</div>
+ <div class="recap"><h4>Recap</h4><ul><li>Training and fine-tuning are frozen; tools and memory are live.</li><li>A plan is a hypothesis; observations should be allowed to change it.</li></ul></div>
+</div></section>
+
+<section class="band alt" id="p7"><div class="wrap">
+ <h2>7 · Components 3 and 4: prompting strategy and tools</h2>
+ <h3>Prompting strategy: how every call is laid out</h3>
+ <p>The prompting strategy is the architecture of every LLM call: where the persona goes, where the user question goes, where previous tool results go, and what reasoning style is asked for. Two paradigms matter:</p>
+ <div class="scroll"><table class="stack"><thead><tr><th></th><th>Chain of thought (CoT)</th><th>ReAct</th></tr></thead><tbody>
+  <tr><td>What it does</td><td>Reason step by step, then answer</td><td>Alternate reasoning and tool calls</td></tr>
+  <tr><td>Tools</td><td>None</td><td>Central</td></tr>
+  <tr><td>In the SQL agent</td><td>Inside one step: "a ratio needs two counts, so a CASE WHEN"</td><td>The whole loop: list → schema → query → execute</td></tr>
+ </tbody></table></div>
+ <p>They combine: CoT happens inside each ReAct step. Chapter 3 builds ReAct from scratch.</p>
+ <h3>Tools: giving the brain hands</h3>
+ <p>Two facts from the notebook that beginners often miss:</p>
+ <ol>
+  <li><b>Not every LLM can call tools.</b> A base model (trained only to predict the next token) just writes text. Tool calling is a skill added by fine-tuning; models like gpt-4o-mini, Gemini and Claude have it.</li>
+  <li><b>The model never runs the function.</b> It outputs a JSON request like <code>{"name": "execute_sql", "arguments": {"query": "SELECT …"}}</code>. Your code runs it and sends the result back. Six steps: send prompt + tool definitions → model decides → model emits JSON arguments → your app executes → result goes back → model answers (or asks for another tool).</li>
+ </ol>
+ <pre><code>tool_schema = {
+  "name": "execute_sql",
+  "description": "Run ONE read-only SQL SELECT on the BIRD MySQL database. Returns up to 50 rows as JSON.",
+  "parameters": {"type": "object",
+                 "properties": {"query": {"type": "string", "description": "A single MySQL SELECT statement"}},
+                 "required": ["query"]}}</code></pre>
+ <p>The <code>description</code> fields are what the model reads to decide when and how to call a tool. "Does stuff with data" confuses it; "Run ONE read-only SELECT … returns up to 50 rows" guides it. Chapter 2 goes deep on schemas, validation and errors.</p>
+ <div class="net"><b>.NET bridge</b>A tool definition is an OpenAPI operation for a client that reads only the docs. Your <code>summary</code> and parameter <code>description</code> attributes are the whole contract. And just like a public Web API, you validate every input on the server (your tool), because the caller (the model) can send anything.</div>
+ <div class="recap"><h4>Recap</h4><ul><li>Prompting strategy = the layout of every call; ReAct with CoT inside is the common agent setup.</li><li>Tool calling needs a model trained for it, and your code always executes the tool.</li><li>Descriptions are the API docs the model reads; write them carefully.</li></ul></div>
+</div></section>
+
+<section class="band" id="p8"><div class="wrap">
+ <h2>8 · The maths of many steps: reliability and cost</h2>
+ <p>Two calculations that should be in every agent design review. Both come straight from the loop.</p>
+ <h3>Reliability compounds (badly)</h3>
+ <p>If each step is right with probability p and steps fail independently, a task needing all n steps to be right succeeds with probability <b>p<sup>n</sup></b>.</p>
+ <div class="worked"><h4>Worked example: 95% per step, 10 steps</h4>
+ <ol>
+  <li>0.95 × 0.95 = 0.9025 (two steps).</li>
+  <li>Keep multiplying: 0.95<sup>4</sup> = 0.8145, 0.95<sup>8</sup> = 0.8145 × 0.8145 = 0.6634.</li>
+  <li>0.95<sup>10</sup> = 0.6634 × 0.9025 = <b>0.5987</b>. About 6 runs in 10 succeed.</li>
+  <li>At 99% per step: 0.99<sup>10</sup> = 0.904. At 99% with 30 steps: 0.99<sup>30</sup> = 0.740.</li>
+ </ol>
+ <p>Lesson: a step that is "pretty good" in isolation becomes a coin flip in a long chain. Fewer steps, and better steps, beat clever prompts.</p></div>
+ <h3>Retries help only if you can detect the failure</h3>
+ <p>If a check (a test, a schema validation, a SQL error) catches a bad step and the agent retries up to r times, the step succeeds unless all r + 1 tries fail: <b>1 − (1 − p)<sup>r+1</sup></b>.</p>
+ <div class="worked"><h4>Worked example: one retry</h4>
+ <ol><li>p = 0.95, r = 1: chance both tries fail = 0.05 × 0.05 = 0.0025, so the step succeeds with 0.9975.</li>
+ <li>Over 10 steps: 0.9975<sup>10</sup> = 0.9753. From 60% to 97.5%, only because a check exists.</li>
+ <li>Without a check, a retry does nothing: the agent doesn't know it was wrong. That's why SQL errors, unit tests and schema validation are so valuable to agents. Errors the agent can <i>see</i> are cheap; silent wrong answers are expensive.</li></ol></div>
+ <h3>Cost grows faster than the step count</h3>
+ <p>Each call re-sends the whole conversation so far. If the system prompt is S tokens and each step adds t tokens (the model's tool call plus the tool's result), the input of step k is S + (k − 1)·t. Total input over n steps:</p>
+ <p style="text-align:center"><b>n·S + t·(0 + 1 + … + (n−1)) = n·S + t·n(n−1)/2</b></p>
+ <div class="worked"><h4>Worked example: 10 steps, S = 2,000, t = 800</h4>
+ <ol><li>n·S = 10 × 2,000 = 20,000.</li><li>n(n−1)/2 = 10 × 9 ÷ 2 = 45, so t × 45 = 36,000.</li><li>Total input = <b>56,000 tokens</b> for one task. At $0.15 per million: 56,000 × 0.15 ÷ 1,000,000 = $0.0084.</li><li>Now 30 steps: 30 × 2,000 + 800 × 435 = 60,000 + 348,000 = 408,000 tokens. Three times the steps, more than seven times the tokens. The t·n² term wins. Chapter 6 shows how summarising old steps flattens it; Chapter 13 shows prompt caching.</li></ol></div>
+ <div class="prod"><b>Production lens</b>Put three numbers in every agent design doc: expected steps (median and P95), per-step success on your eval set, and tokens per task. Then set hard limits in code: max steps, max tokens, max wall time and max cost per task. Chapter 3 builds these limits into the loop.</div>
+ <div class="recap"><h4>Recap</h4><ul><li>Success ≈ p<sup>n</sup>: long chains of "good" steps fail often.</li><li>Retries turn p into 1 − (1 − p)<sup>r+1</sup>, but only with a check that detects errors.</li><li>Input tokens grow like n²; limit steps and compress history.</li></ul></div>
+</div></section>
+
+<section class="band alt" id="p9"><div class="wrap">
+ <h2>9 · How to build an agent: the six-step method</h2>
+ <p>The notebook follows LangChain's <i>How to build an agent</i> (July 2025). Its core rule: prove the reasoning works on paper before you write a framework.</p>
+ <ol>
+  <li><b>Define the job with 5 to 10 concrete examples.</b> Real questions with the right answers. If you can't write them, the job is too vague.</li>
+  <li><b>Write a standard operating procedure (SOP).</b> How would a skilled human do it, step by step? This reveals the tools, data and decisions needed.</li>
+  <li><b>Build a narrow MVP with prompts only.</b> Test the single hardest reasoning step (for SQL: picking the right table and column) with hand-fed context before adding tools.</li>
+  <li><b>Connect real tools and orchestrate.</b> Swap the hand-fed context for live tool calls.</li>
+  <li><b>Test and iterate.</b> Manually first, then automated with traces and success metrics (Chapter 12).</li>
+  <li><b>Deploy, then keep refining.</b> Production traffic shows failure modes your examples missed.</li>
+ </ol>
+ <div class="kid"><b>Like you're ten</b>Before you build a robot to make sandwiches, write down how <i>you</i> make one, and check the robot can spread butter (the hard part) before you give it a kitchen.</div>
+ <div class="prod"><b>Production lens</b>The commonest reason agents fail, per that guide, is that the model can't reason well enough about the task. So step 3 is the cheapest place to find out. If the hard step fails with perfect context, no framework will save it: change the model, simplify the task, or add structure.</div>
+ <div class="recap"><h4>Recap</h4><ul><li>Examples → SOP → prompt-only MVP of the hardest step → tools → tests → deploy and refine.</li><li>Test reasoning before plumbing.</li></ul></div>
+</div></section>
+
+<section class="band" id="vids"><div class="wrap">
+ <h2>Videos and reading</h2>
+ <ul class="vids">
+  <li><a href="https://www.anthropic.com/engineering/building-effective-agents">Anthropic · Building effective agents</a> (December 2024). The single most useful article on this topic; read it twice.</li>
+  <li><a href="https://www.youtube.com/watch?v=sal78ACtGTc">Andrew Ng · What's next for AI agentic workflows</a> (Sequoia talk, about 13 minutes): reflection, tools, planning, multi-agent.</li>
+  <li><a href="https://cdn.openai.com/business-guides-and-resources/a-practical-guide-to-building-agents.pdf">OpenAI · A practical guide to building agents</a> (PDF).</li>
+  <li><a href="https://blog.langchain.com/what-is-an-agent/">LangChain · What is an agent?</a> and <a href="https://blog.langchain.com/how-to-build-an-agent/">How to build an agent</a>.</li>
+  <li><a href="https://www.anthropic.com/engineering/multi-agent-research-system">Anthropic · How we built our multi-agent research system</a>.</li>
+  <li><a href="https://www.deeplearning.ai/short-courses/ai-agents-in-langgraph/">DeepLearning.AI · AI agents in LangGraph</a> (free short course, builds an agent from scratch first).</li>
+ </ul>
+</div></section>
+
+<section class="band alt" id="quiz"><div class="wrap quiz">
+ <h2>Quick check</h2>
+ <details><summary>1. A pipeline makes 4 LLM calls in a fixed order and branches on the output of call 1 with an if statement. Agent or workflow?</summary><div>Workflow. Several LLM calls, but your code decides the path. It becomes an agent only when the model chooses the next action.</div></details>
+ <details><summary>2. Each step is 97% right. How many steps can you chain before success drops below 50%?</summary><div>Solve 0.97<sup>n</sup> &lt; 0.5: n &gt; ln 0.5 ÷ ln 0.97 = 0.693 ÷ 0.0305 = 22.8, so <b>23 steps</b>. 0.97<sup>22</sup> = 0.512, 0.97<sup>23</sup> = 0.496.</div></details>
+ <details><summary>3. Your persona says "never DELETE". Is the database safe?</summary><div>No. Prompts guide, they don't enforce. Use a read-only DB user and a checker inside <code>execute_sql</code> that rejects anything but a single SELECT.</div></details>
+ <details><summary>4. System prompt 1,500 tokens, 8 steps, 500 tokens added per step. Total input tokens?</summary><div>8 × 1,500 + 500 × (8 × 7 ÷ 2) = 12,000 + 500 × 28 = 12,000 + 14,000 = <b>26,000</b>.</div></details>
+ <details><summary>5. A retry loop around a step with no error check. What does it change?</summary><div>Nothing for correctness: without a signal, the agent can't tell it was wrong, so it never retries the bad cases. Retries need detectors (errors, tests, validators, judges).</div></details>
+ <details><summary>6. Uber's Finch uses curated data marts rather than the raw warehouse. Why does that help an agent?</summary><div>Fewer, cleaner, well-named tables shrink the search space: fewer steps, fewer wrong-table errors, higher p per step, and easier permissions.</div></details>
+</div></section>
+
+<section class="band" id="lab"><div class="wrap">
+ <h2>Lab: the numbers and the safety net behind every agent</h2>
+ <p>Five exercises, plain Python, no API key needed. They build pieces you'll reuse: a persona builder, reliability and cost calculators, an architecture chooser and a read-only SQL guard that Chapter 3's Text2SQL agent depends on.</p>
+ 
+<div class="lab" data-id="a1">
+ <h4>Exercise a1 · Persona builder with validation <span class="tag core">CORE</span> <span class="mins">about 25 min</span></h4>
+ <p>Write <code>build_system_prompt(persona)</code> that turns a persona dict (keys <code>role</code>, <code>instructions</code>, <code>rules</code>, <code>output_format</code>, optional <code>tone</code>) into a system prompt, exactly in this layout:</p>
+<pre>You are a {role}.
+Tone: {tone}                      &lt;- only if tone is given and not empty
+
+INSTRUCTIONS:
+{instructions}
+
+RULES:
+1. {rule 1}
+2. {rule 2}
+
+OUTPUT FORMAT:
+{output_format}</pre>
+<p>Rules: strip leading and trailing whitespace from every text value; number the rules from 1; drop empty rules after stripping; remove exact duplicate rules (keep the first). Raise <code>ValueError</code> if <code>role</code>, <code>instructions</code> or <code>output_format</code> is missing or empty, or if no rules remain. Why test a string builder? Because when an agent misbehaves, the first question is "what exactly did the model see?", and the answer must be deterministic.</p>
+ <textarea class="ed" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Code editor for exercise a1">def build_system_prompt(persona):
+    raise NotImplementedError
+
+# ---------- tests: leave these below, press Run ----------
+p = {&quot;role&quot;: &quot; Senior SQL Developer &quot;, &quot;instructions&quot;: &quot;List tables, read schema, write SELECT, run it.&quot;,
+     &quot;rules&quot;: [&quot;Only use confirmed names.&quot;, &quot;&quot;, &quot;Never run DELETE.&quot;, &quot;Only use confirmed names.&quot;, &quot;  Retry on errors. &quot;],
+     &quot;output_format&quot;: &quot;SQL, result, summary&quot;, &quot;tone&quot;: &quot;precise&quot;}
+out = build_system_prompt(p)
+expected = &quot;&quot;&quot;You are a Senior SQL Developer.
+Tone: precise
+
+INSTRUCTIONS:
+List tables, read schema, write SELECT, run it.
+
+RULES:
+1. Only use confirmed names.
+2. Never run DELETE.
+3. Retry on errors.
+
+OUTPUT FORMAT:
+SQL, result, summary&quot;&quot;&quot;
+assert out == expected, &quot;\n&quot; + out
+p2 = dict(p); p2.pop(&quot;tone&quot;)
+assert &quot;Tone:&quot; not in build_system_prompt(p2)
+assert build_system_prompt(p2).startswith(&quot;You are a Senior SQL Developer.\n\nINSTRUCTIONS:&quot;)
+for bad in [dict(p, role=&quot;  &quot;), dict(p, rules=[&quot;&quot;, &quot;  &quot;]), {k: v for k, v in p.items() if k != &quot;output_format&quot;}]:
+    try:
+        build_system_prompt(bad); raise AssertionError(&quot;should raise ValueError&quot;)
+    except ValueError:
+        pass
+print(out)
+print(&quot;✅ a1 passed&quot;)
+</textarea>
+ <div class="btns"><button class="btn pri run">Run tests</button><button class="btn reset">Reset</button><button class="btn copy" data-l="Copy code">Copy code</button><span class="status" aria-live="polite"></span></div>
+ <pre class="out" aria-live="polite"></pre>
+ <details><summary>Show solution (try for 20 minutes first)</summary>
+  <div class="btns"><button class="btn copysol" data-l="Copy solution">Copy solution</button></div>
+  <pre class="sol"><code>def build_system_prompt(persona):
+    def req(key):
+        v = persona.get(key)
+        if not isinstance(v, str) or not v.strip():
+            raise ValueError(f&quot;persona needs a non-empty &#x27;{key}&#x27;&quot;)
+        return v.strip()
+    role, instr, fmt = req(&quot;role&quot;), req(&quot;instructions&quot;), req(&quot;output_format&quot;)
+    rules, seen = [], set()
+    for r in persona.get(&quot;rules&quot;) or []:
+        r = str(r).strip()
+        if r and r not in seen:
+            seen.add(r); rules.append(r)
+    if not rules:
+        raise ValueError(&quot;persona needs at least one rule&quot;)
+    lines = [f&quot;You are a {role}.&quot;]
+    tone = (persona.get(&quot;tone&quot;) or &quot;&quot;).strip()
+    if tone:
+        lines.append(f&quot;Tone: {tone}&quot;)
+    lines += [&quot;&quot;, &quot;INSTRUCTIONS:&quot;, instr, &quot;&quot;, &quot;RULES:&quot;]
+    lines += [f&quot;{i}. {r}&quot; for i, r in enumerate(rules, 1)]
+    lines += [&quot;&quot;, &quot;OUTPUT FORMAT:&quot;, fmt]
+    return &quot;\n&quot;.join(lines)</code></pre>
+ </details>
+</div>
+ 
+<div class="lab" data-id="a2">
+ <h4>Exercise a2 · Reliability calculator: chains, retries and budgets <span class="tag core">CORE</span> <span class="mins">about 30 min</span></h4>
+ <p>Turn Part 8's maths into functions:</p>
+<ul>
+<li><code>chain_success(ps)</code>: probability that every step in a list of per-step probabilities succeeds (product). Empty list → 1.0.</li>
+<li><code>step_with_retries(p, retries)</code>: 1 − (1 − p)<sup>retries+1</sup>.</li>
+<li><code>max_steps(p, target)</code>: the largest n with p<sup>n</sup> ≥ target (use a loop, not logs, so floats don't fool you; if p == 1 return <code>None</code> meaning unlimited).</li>
+<li><code>needed_step_accuracy(n, target)</code>: the smallest p (rounded UP to 4 decimals) such that p<sup>n</sup> ≥ target.</li>
+</ul>
+<p>Raise <code>ValueError</code> for probabilities outside [0, 1] or negative retries.</p>
+ <textarea class="ed" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Code editor for exercise a2">def chain_success(ps):
+    raise NotImplementedError
+
+def step_with_retries(p, retries):
+    raise NotImplementedError
+
+def max_steps(p, target):
+    raise NotImplementedError
+
+def needed_step_accuracy(n, target):
+    raise NotImplementedError
+
+# ---------- tests: leave these below, press Run ----------
+assert abs(chain_success([0.95] * 10) - 0.598737) &lt; 1e-6
+assert chain_success([]) == 1.0
+assert abs(step_with_retries(0.95, 1) - 0.9975) &lt; 1e-12
+assert abs(chain_success([step_with_retries(0.95, 1)] * 10) - 0.97528) &lt; 1e-5
+assert max_steps(0.97, 0.5) == 22
+assert max_steps(0.99, 0.9) == 10
+assert max_steps(1.0, 0.5) is None
+assert max_steps(0.5, 0.9) == 0
+q = needed_step_accuracy(10, 0.9)
+assert q == 0.9896, q
+assert q ** 10 &gt;= 0.9 and (q - 0.0001) ** 10 &lt; 0.9
+for f, args in [(chain_success, ([1.2],)), (step_with_retries, (0.9, -1)), (step_with_retries, (-0.1, 1))]:
+    try:
+        f(*args); raise AssertionError(&quot;should raise&quot;)
+    except ValueError:
+        pass
+print(&quot;10 steps at 95%:&quot;, round(chain_success([0.95] * 10), 4), &quot;| with 1 retry:&quot;, round(chain_success([step_with_retries(0.95, 1)] * 10), 4))
+print(&quot;✅ a2 passed&quot;)
+</textarea>
+ <div class="btns"><button class="btn pri run">Run tests</button><button class="btn reset">Reset</button><button class="btn copy" data-l="Copy code">Copy code</button><span class="status" aria-live="polite"></span></div>
+ <pre class="out" aria-live="polite"></pre>
+ <details><summary>Show solution (try for 20 minutes first)</summary>
+  <div class="btns"><button class="btn copysol" data-l="Copy solution">Copy solution</button></div>
+  <pre class="sol"><code>import math
+
+def _check(p):
+    if not 0 &lt;= p &lt;= 1:
+        raise ValueError(f&quot;probability out of range: {p}&quot;)
+
+def chain_success(ps):
+    out = 1.0
+    for p in ps:
+        _check(p); out *= p
+    return out
+
+def step_with_retries(p, retries):
+    _check(p)
+    if retries &lt; 0:
+        raise ValueError(&quot;retries must be &gt;= 0&quot;)
+    return 1 - (1 - p) ** (retries + 1)
+
+def max_steps(p, target):
+    _check(p); _check(target)
+    if p == 1:
+        return None
+    n, acc = 0, 1.0
+    while acc * p &gt;= target:
+        acc *= p; n += 1
+    return n
+
+def needed_step_accuracy(n, target):
+    _check(target)
+    p = target ** (1 / n)
+    return math.ceil(p * 10000 - 1e-9) / 10000</code></pre>
+ </details>
+</div>
+ 
+<div class="lab" data-id="a3">
+ <h4>Exercise a3 · Token and cost model of an agent run <span class="tag core">CORE</span> <span class="mins">about 30 min</span></h4>
+ <p>Each call re-sends everything so far. Write <code>run_tokens(system, user, steps)</code> where <code>system</code> and <code>user</code> are token counts and <code>steps</code> is a list of <code>(output_tokens, observation_tokens)</code>: what the model wrote at that step (its tool call or final answer) and the tool result that came back (0 for the final answer).</p>
+<p>Call k's input = system + user + everything written and observed in calls 1 … k−1. Return a dict <code>{"calls": [input_k, ...], "input": total_input, "output": total_output}</code>.</p>
+<p>Then <code>run_cost(tokens, price_in, price_out)</code> with prices per million tokens, rounded to 6 decimals, and <code>closed_form(n, S, t)</code> for the formula n·S + t·n(n−1)/2 (all steps add the same t). Check your loop agrees with the formula.</p>
+ <textarea class="ed" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Code editor for exercise a3">def run_tokens(system, user, steps):
+    raise NotImplementedError
+
+def run_cost(tokens, price_in, price_out):
+    raise NotImplementedError
+
+def closed_form(n, S, t):
+    raise NotImplementedError
+
+# ---------- tests: leave these below, press Run ----------
+r = run_tokens(1800, 200, [(50, 750), (50, 750), (60, 0)])
+assert r[&quot;calls&quot;] == [2000, 2800, 3600], r
+assert r[&quot;input&quot;] == 8400 and r[&quot;output&quot;] == 160
+assert run_cost(r, 0.15, 0.60) == round((8400 * 0.15 + 160 * 0.6) / 1e6, 6)
+steps = [(100, 700)] * 10
+r10 = run_tokens(1900, 100, steps)
+assert r10[&quot;input&quot;] == closed_form(10, 2000, 800) == 56000
+r30 = run_tokens(1900, 100, [(100, 700)] * 30)
+assert r30[&quot;input&quot;] == closed_form(30, 2000, 800) == 408000
+ratio = r30[&quot;input&quot;] / r10[&quot;input&quot;]
+assert 7 &lt; ratio &lt; 7.4, ratio
+print(&quot;10 steps:&quot;, r10[&quot;input&quot;], &quot;tokens; 30 steps:&quot;, r30[&quot;input&quot;], f&quot;tokens ({ratio:.2f}x for 3x the steps)&quot;)
+print(&quot;✅ a3 passed&quot;)
+</textarea>
+ <div class="btns"><button class="btn pri run">Run tests</button><button class="btn reset">Reset</button><button class="btn copy" data-l="Copy code">Copy code</button><span class="status" aria-live="polite"></span></div>
+ <pre class="out" aria-live="polite"></pre>
+ <details><summary>Show solution (try for 20 minutes first)</summary>
+  <div class="btns"><button class="btn copysol" data-l="Copy solution">Copy solution</button></div>
+  <pre class="sol"><code>def run_tokens(system, user, steps):
+    calls, history, out_total = [], 0, 0
+    for out_tok, obs_tok in steps:
+        calls.append(system + user + history)
+        history += out_tok + obs_tok
+        out_total += out_tok
+    return {&quot;calls&quot;: calls, &quot;input&quot;: sum(calls), &quot;output&quot;: out_total}
+
+def run_cost(tokens, price_in, price_out):
+    return round((tokens[&quot;input&quot;] * price_in + tokens[&quot;output&quot;] * price_out) / 1_000_000, 6)
+
+def closed_form(n, S, t):
+    return n * S + t * n * (n - 1) // 2</code></pre>
+ </details>
+</div>
+ 
+<div class="lab" data-id="a4">
+ <h4>Exercise a4 · Architecture chooser: single call, workflow or agent? <span class="tag stretch">STRETCH</span> <span class="mins">about 35 min</span></h4>
+ <p>Encode Part 2's decision table as a function your team can argue about in code review. <code>choose_architecture(task)</code> gets a dict of booleans and numbers and returns <code>(choice, reasons)</code> where choice is one of <code>"single_call"</code>, <code>"workflow"</code>, <code>"agent"</code>, <code>"agent_with_approval"</code>, and reasons is a list of short strings explaining the choice.</p>
+<p>Fields: <code>inputs_known</code> (all needed data can be fetched before the LLM runs), <code>steps_fixed</code> (the same steps every time), <code>next_depends_on_result</code>, <code>open_ended</code>, <code>irreversible_actions</code>, <code>latency_budget_s</code>, <code>expected_steps</code>, <code>step_accuracy</code>.</p>
+<p>Rules, applied in order:</p>
+<ol>
+<li>If <code>inputs_known</code> and <code>steps_fixed</code>: <code>"single_call"</code> when expected_steps ≤ 1, else <code>"workflow"</code>.</li>
+<li>If not (<code>next_depends_on_result</code> or <code>open_ended</code>): <code>"workflow"</code>.</li>
+<li>If <code>latency_budget_s</code> &lt; 2 × expected_steps (each agent step takes about 2 s): <code>"workflow"</code> with a reason containing <code>"latency"</code>.</li>
+<li>If step_accuracy ** expected_steps &lt; 0.5: <code>"workflow"</code> with a reason containing <code>"reliability"</code> (too unreliable to hand control to the model; add structure first).</li>
+<li>Otherwise <code>"agent_with_approval"</code> if <code>irreversible_actions</code> else <code>"agent"</code>.</li>
+</ol>
+<p>Every return must include at least one reason.</p>
+ <textarea class="ed" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Code editor for exercise a4">def choose_architecture(task):
+    raise NotImplementedError
+
+# ---------- tests: leave these below, press Run ----------
+c, r = choose_architecture({&quot;inputs_known&quot;: True, &quot;steps_fixed&quot;: True, &quot;expected_steps&quot;: 1})
+assert c == &quot;single_call&quot; and r
+c, r = choose_architecture({&quot;inputs_known&quot;: True, &quot;steps_fixed&quot;: True, &quot;expected_steps&quot;: 3})
+assert c == &quot;workflow&quot;
+c, r = choose_architecture({&quot;inputs_known&quot;: False, &quot;steps_fixed&quot;: False, &quot;next_depends_on_result&quot;: False, &quot;open_ended&quot;: False, &quot;expected_steps&quot;: 3})
+assert c == &quot;workflow&quot;
+sql = {&quot;inputs_known&quot;: False, &quot;steps_fixed&quot;: False, &quot;next_depends_on_result&quot;: True, &quot;open_ended&quot;: False,
+       &quot;irreversible_actions&quot;: False, &quot;latency_budget_s&quot;: 30, &quot;expected_steps&quot;: 5, &quot;step_accuracy&quot;: 0.95}
+assert choose_architecture(sql)[0] == &quot;agent&quot;
+c, r = choose_architecture(dict(sql, latency_budget_s=3))
+assert c == &quot;workflow&quot; and any(&quot;latency&quot; in x for x in r), r
+c, r = choose_architecture(dict(sql, expected_steps=10, step_accuracy=0.9))
+assert c == &quot;workflow&quot; and any(&quot;reliability&quot; in x for x in r), r
+c, r = choose_architecture(dict(sql, irreversible_actions=True))
+assert c == &quot;agent_with_approval&quot; and len(r) &gt;= 2
+print(choose_architecture(sql))
+print(&quot;✅ a4 passed&quot;)
+</textarea>
+ <div class="btns"><button class="btn pri run">Run tests</button><button class="btn reset">Reset</button><button class="btn copy" data-l="Copy code">Copy code</button><span class="status" aria-live="polite"></span></div>
+ <pre class="out" aria-live="polite"></pre>
+ <details><summary>Show solution (try for 20 minutes first)</summary>
+  <div class="btns"><button class="btn copysol" data-l="Copy solution">Copy solution</button></div>
+  <pre class="sol"><code>def choose_architecture(task):
+    g = task.get
+    steps = g(&quot;expected_steps&quot;, 1)
+    if g(&quot;inputs_known&quot;) and g(&quot;steps_fixed&quot;):
+        if steps &lt;= 1:
+            return &quot;single_call&quot;, [&quot;inputs known and steps fixed: fetch data in code, call once&quot;]
+        return &quot;workflow&quot;, [&quot;steps are fixed: code should own the order&quot;]
+    if not (g(&quot;next_depends_on_result&quot;) or g(&quot;open_ended&quot;)):
+        return &quot;workflow&quot;, [&quot;no step depends on earlier results: no need for model-driven control&quot;]
+    if g(&quot;latency_budget_s&quot;, 1e9) &lt; 2 * steps:
+        return &quot;workflow&quot;, [f&quot;latency: {steps} agent steps need about {2 * steps}s, budget {g(&#x27;latency_budget_s&#x27;)}s&quot;]
+    p = g(&quot;step_accuracy&quot;, 1.0) ** steps
+    if p &lt; 0.5:
+        return &quot;workflow&quot;, [f&quot;reliability: {g(&#x27;step_accuracy&#x27;)}^{steps} = {p:.2f} &lt; 0.5&quot;]
+    reasons = [&quot;next step depends on what was observed&quot;, f&quot;expected success {p:.2f}&quot;]
+    if g(&quot;irreversible_actions&quot;):
+        return &quot;agent_with_approval&quot;, reasons + [&quot;irreversible actions need a human approval gate&quot;]
+    return &quot;agent&quot;, reasons</code></pre>
+ </details>
+</div>
+ 
+<div class="lab" data-id="a5">
+ <h4>Exercise a5 · Read-only SQL guard for the Text2SQL agent <span class="tag boss">BOSS</span> <span class="mins">about 50 min</span></h4>
+ <p>The persona says "never modify data", but only code can enforce it. Write <code>check_sql(sql)</code> that returns the cleaned single statement if it is a safe read-only query, and raises <code>ValueError</code> with a helpful message otherwise. Your <code>execute_sql</code> tool will call it before touching the database, and the error message goes back to the model so it can fix its query.</p>
+<p>Requirements:</p>
+<ol>
+<li>Remove comments first: <code>-- to end of line</code> and <code>/* … */</code> (attackers hide keywords in them, and they can hide a second statement).</li>
+<li>Ignore text inside single-quoted strings when looking for keywords and semicolons (<code>WHERE note = 'drop; me'</code> is fine). Handle doubled quotes <code>''</code> inside a string.</li>
+<li>Allow one trailing semicolon; reject more than one statement.</li>
+<li>The statement must start with <code>SELECT</code> or <code>WITH</code> (case-insensitive).</li>
+<li>Reject if any of these words appear as whole words outside strings: INSERT, UPDATE, DELETE, DROP, ALTER, CREATE, TRUNCATE, REPLACE, GRANT, REVOKE, MERGE, CALL, EXEC, LOAD, HANDLER, LOCK, RENAME, SET. Also reject <code>INTO OUTFILE</code>/<code>INTO DUMPFILE</code> (writes files) and <code>SLEEP(</code>/<code>BENCHMARK(</code> (denial of service).</li>
+<li>Return the statement stripped, without the trailing semicolon, comments removed.</li>
+</ol>
+<p>Hint: write a tiny scanner that walks the string character by character, tracking "inside a quote", and builds a copy with string contents replaced by spaces. Then run your keyword checks on that copy.</p>
+<div class="trap"><b>Defence in depth</b>Even a perfect checker is the second lock. The first is a database user with SELECT-only permissions. Do both.</div>
+ <textarea class="ed" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Code editor for exercise a5">def check_sql(sql):
+    raise NotImplementedError
+
+# ---------- tests: leave these below, press Run ----------
+ok = [
+  (&quot;SELECT COUNT(*) FROM customers WHERE Currency = &#x27;EUR&#x27;;&quot;, &quot;SELECT COUNT(*) FROM customers WHERE Currency = &#x27;EUR&#x27;&quot;),
+  (&quot;  select name from t where note = &#x27;drop; me&#x27;  &quot;, &quot;select name from t where note = &#x27;drop; me&#x27;&quot;),
+  (&quot;WITH x AS (SELECT 1 AS a) SELECT a FROM x&quot;, &quot;WITH x AS (SELECT 1 AS a) SELECT a FROM x&quot;),
+  (&quot;SELECT &#x27;it&#x27;&#x27;s; DELETE&#x27; AS s&quot;, &quot;SELECT &#x27;it&#x27;&#x27;s; DELETE&#x27; AS s&quot;),
+  (&quot;SELECT a -- trailing note\nFROM t&quot;, &quot;SELECT a \nFROM t&quot;),
+  (&quot;SELECT updated_at, created_by FROM t&quot;, &quot;SELECT updated_at, created_by FROM t&quot;),
+]
+for q, want in ok:
+    got = check_sql(q)
+    assert got == want, (q, got)
+bad = [
+  &quot;DELETE FROM customers&quot;,
+  &quot;SELECT 1; DROP TABLE customers&quot;,
+  &quot;SELECT 1; SELECT 2&quot;,
+  &quot;SELECT * FROM t /* ; */ ; DELETE FROM t&quot;,
+  &quot;SELECT * INTO OUTFILE &#x27;/tmp/x&#x27; FROM t&quot;,
+  &quot;SELECT SLEEP(10)&quot;,
+  &quot;select * from t where id = 1 /* hide */ ; update t set a = 1&quot;,
+  &quot;UPDATE t SET a = 1 -- SELECT&quot;,
+  &quot;SELECT &#x27;unclosed&quot;,
+  &quot;WITH d AS (DELETE FROM t RETURNING *) SELECT * FROM d&quot;,
+  &quot;&quot;,
+  &quot;SHOW TABLES&quot;,
+]
+for q in bad:
+    try:
+        check_sql(q); raise AssertionError(f&quot;should reject: {q!r}&quot;)
+    except ValueError as e:
+        assert str(e), q
+try:
+    check_sql(&quot;DROP TABLE x&quot;)
+except ValueError as e:
+    print(&quot;message the model will read:&quot;, e)
+print(&quot;✅ a5 passed&quot;)
+</textarea>
+ <div class="btns"><button class="btn pri run">Run tests</button><button class="btn reset">Reset</button><button class="btn copy" data-l="Copy code">Copy code</button><span class="status" aria-live="polite"></span></div>
+ <pre class="out" aria-live="polite"></pre>
+ <details><summary>Show solution (try for 20 minutes first)</summary>
+  <div class="btns"><button class="btn copysol" data-l="Copy solution">Copy solution</button></div>
+  <pre class="sol"><code>import re
+
+BANNED = [&quot;INSERT&quot;, &quot;UPDATE&quot;, &quot;DELETE&quot;, &quot;DROP&quot;, &quot;ALTER&quot;, &quot;CREATE&quot;, &quot;TRUNCATE&quot;, &quot;REPLACE&quot;, &quot;GRANT&quot;, &quot;REVOKE&quot;,
+          &quot;MERGE&quot;, &quot;CALL&quot;, &quot;EXEC&quot;, &quot;LOAD&quot;, &quot;HANDLER&quot;, &quot;LOCK&quot;, &quot;RENAME&quot;, &quot;SET&quot;]
+
+def _strip_comments(s):
+    out, i, q = [], 0, False
+    while i &lt; len(s):
+        c = s[i]
+        if q:
+            out.append(c)
+            if c == &quot;&#x27;&quot;:
+                if i + 1 &lt; len(s) and s[i + 1] == &quot;&#x27;&quot;:
+                    out.append(&quot;&#x27;&quot;); i += 2; continue
+                q = False
+            i += 1; continue
+        if c == &quot;&#x27;&quot;:
+            q = True; out.append(c); i += 1; continue
+        if s.startswith(&quot;--&quot;, i):
+            j = s.find(&quot;\n&quot;, i); i = len(s) if j &lt; 0 else j; continue
+        if s.startswith(&quot;/*&quot;, i):
+            j = s.find(&quot;*/&quot;, i + 2)
+            if j &lt; 0:
+                raise ValueError(&quot;unclosed /* comment&quot;)
+            out.append(&quot; &quot;); i = j + 2; continue
+        out.append(c); i += 1
+    if q:
+        raise ValueError(&quot;unclosed string literal&quot;)
+    return &quot;&quot;.join(out)
+
+def _mask_strings(s):
+    out, i, q = [], 0, False
+    while i &lt; len(s):
+        c = s[i]
+        if q:
+            if c == &quot;&#x27;&quot; and i + 1 &lt; len(s) and s[i + 1] == &quot;&#x27;&quot;:
+                out.append(&quot;  &quot;); i += 2; continue
+            if c == &quot;&#x27;&quot;:
+                q = False; out.append(&quot;&#x27;&quot;)
+            else:
+                out.append(&quot; &quot;)
+            i += 1; continue
+        if c == &quot;&#x27;&quot;:
+            q = True
+        out.append(c); i += 1
+    return &quot;&quot;.join(out)
+
+def check_sql(sql):
+    if not isinstance(sql, str) or not sql.strip():
+        raise ValueError(&quot;empty query&quot;)
+    clean = _strip_comments(sql).strip()
+    masked = _mask_strings(clean)
+    semis = [m.start() for m in re.finditer(&quot;;&quot;, masked)]
+    if semis:
+        if len(semis) &gt; 1 or masked[semis[0] + 1:].strip():
+            raise ValueError(&quot;only one SQL statement is allowed&quot;)
+        clean, masked = clean[:semis[0]].strip(), masked[:semis[0]].strip()
+    up = masked.upper()
+    if not re.match(r&quot;^(SELECT|WITH)\b&quot;, up):
+        raise ValueError(&quot;only SELECT (or WITH ... SELECT) queries are allowed&quot;)
+    for w in BANNED:
+        if re.search(rf&quot;\b{w}\b&quot;, up):
+            raise ValueError(f&quot;forbidden keyword {w}: this tool is read-only&quot;)
+    if re.search(r&quot;\bINTO\s+(OUTFILE|DUMPFILE)\b&quot;, up):
+        raise ValueError(&quot;writing files is not allowed&quot;)
+    if re.search(r&quot;\b(SLEEP|BENCHMARK)\s*\(&quot;, up):
+        raise ValueError(&quot;SLEEP/BENCHMARK are not allowed&quot;)
+    return clean</code></pre>
+ </details>
+</div>
+ <h3>Homework (with your OpenAI key)</h3>
+ <ol>
+  <li>Write 8 realistic questions for a database you know (your work schema with fake data, or SQLite's Chinook sample) with the correct SQL for each.</li>
+  <li>Write the SOP a human analyst would follow. Turn it into a persona with your <code>build_system_prompt</code> from a1.</li>
+  <li>Prompt-only MVP: give gpt-4o-mini the schema pasted in the prompt and ask for SQL for each question. Score how many are right. That's your "hard step" accuracy.</li>
+  <li>Use a2 to predict the success of a 5-step agent at that accuracy, with and without one retry.</li>
+ </ol>
+ <div class="foot">git commit -m "agentic ch01: persona builder, reliability + cost maths, architecture chooser, read-only SQL guard"</div>
+ <div class="chnav"><span></span><a class="btn pri" href="/agentic-ai/ch02/">Next: Tool calling and typed contracts →</a></div>
+</div></section>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const KEYPREFIX = "agentic-ch01-";
+/* ---------- hero: reliability and cost calculator ---------- */
+{
+  const S = 2000, PRICE = 0.15;
+  const fmt = n => n.toLocaleString("en-US");
+  function draw(){
+    const n = +$("rSteps").value, p = +$("rP").value / 100, r = +$("rRetry").value, t = +$("rTok").value;
+    $("rStepsV").textContent = n; $("rPV").textContent = (p * 100).toFixed(1) + "%"; $("rRetryV").textContent = r; $("rTokV").textContent = fmt(t);
+    const step = 1 - Math.pow(1 - p, r + 1);
+    const succ = Math.pow(step, n);
+    const plain = Math.pow(p, n);
+    const tokens = n * S + t * n * (n - 1) / 2;
+    const cost = tokens * PRICE / 1e6;
+    $("rOut").innerHTML =
+      `<div class="${succ < 0.7 ? "bad" : succ > 0.9 ? "good" : ""}"><b>${(succ * 100).toFixed(1)}%</b><small>tasks fully right</small></div>` +
+      `<div><b>${(plain * 100).toFixed(1)}%</b><small>without retries (p<sup>n</sup>)</small></div>` +
+      `<div><b>${fmt(Math.round(tokens))}</b><small>input tokens per task</small></div>` +
+      `<div><b>$${cost.toFixed(4)}</b><small>per task · $${fmt(Math.round(cost * 100000))} per 100k tasks</small></div>`;
+    let bars = "";
+    const maxTok = S + (n - 1) * t;
+    for (let k = 1; k <= Math.min(n, 12); k++) {
+      const inp = S + (k - 1) * t;
+      bars += `<div><span>step ${k} input</span><i style="width:${(inp / maxTok * 100).toFixed(1)}%"${k === n ? ' class="s"' : ""}></i><span>${fmt(inp)}</span></div>`;
+    }
+    if (n > 12) bars += `<div><span>… step ${n} input</span><i class="s" style="width:100%"></i><span>${fmt(maxTok)}</span></div>`;
+    $("rBars").innerHTML = bars;
+  }
+  for (const id of ["rSteps", "rP", "rRetry", "rTok"]) $(id).addEventListener("input", draw);
+  draw();
+}
+
+/* ---------- exercises: editor + Pyodide runner ---------- */
+const store = {
+  get(k){ try { return localStorage.getItem(k); } catch { return null; } },
+  set(k, v){ try { localStorage.setItem(k, v); } catch {} },
+  del(k){ try { localStorage.removeItem(k); } catch {} }
+};
+let pyPromise = null;
+function loadPy(){
+  if (!pyPromise) pyPromise = new Promise((res, rej) => {
+    const base = "https://cdn.jsdelivr.net/pyodide/v0.26.4/full/";
+    const s = document.createElement("script");
+    s.src = base + "pyodide.js";
+    s.onload = () => loadPyodide({ indexURL: base }).then(res, rej);
+    s.onerror = () => rej(new Error("Could not download Python. Run the code on your machine instead (copy it into a .py file)."));
+    document.head.appendChild(s);
+  }).catch(e => { pyPromise = null; throw e; });
+  return pyPromise;
+}
+let busy = false;
+async function runLab(lab){
+  if (busy) return;
+  const ed = lab.querySelector(".ed"), out = lab.querySelector(".out"), st = lab.querySelector(".status");
+  busy = true; out.className = "out show"; out.textContent = "";
+  st.textContent = pyPromise ? "running…" : "loading Python (about 10 MB, first time only)…";
+  let text = "", images = [];
+  let figs = lab.querySelector(".figs");
+  if (!figs) { figs = document.createElement("div"); figs.className = "figs"; out.after(figs); }
+  figs.innerHTML = "";
+  try {
+    const py = await loadPy();
+    st.textContent = "running…";
+    await new Promise(r => setTimeout(r, 20));
+    py.setStdout({ batched: s => { text += s + "\n"; } });
+    py.setStderr({ batched: s => { text += s + "\n"; } });
+    let code = ed.value;
+    const usesAsync = /asyncio\.run\(/.test(code);
+    if (usesAsync) code = code.replace(/^asyncio\.run\(/gm, "await (");
+    if (/^\s*(from|import)\s+(numpy|pandas|pydantic|matplotlib|scipy)/m.test(code)) { st.textContent = "loading libraries (first time only)…"; await py.loadPackagesFromImports(code); st.textContent = "running…"; }
+    py.runPython("import warnings; warnings.filterwarnings('ignore', category=DeprecationWarning)");
+    const ns = py.globals.get("dict")();
+    py.runPython(`import os, sys
+os.environ.setdefault("MPLBACKEND", "Agg")
+if "matplotlib.pyplot" in sys.modules:
+    sys.modules["matplotlib.pyplot"].close("all")
+__images__ = []
+def show(fig):
+    import io, base64
+    buf = io.BytesIO()
+    fig.savefig(buf, format="png", dpi=100)
+    __images__.append(base64.b64encode(buf.getvalue()).decode())
+`, { globals: ns });
+    try {
+      if (usesAsync) await py.runPythonAsync(code, { globals: ns }); else py.runPython(code, { globals: ns });
+      out.classList.add(text.includes("✅") ? "ok" : "show");
+    } catch (e) {
+      const lines = String(e.message).split("\n").filter(l => !l.includes("/lib/python3") || l.includes("<exec>"));
+      const tb = lines.filter(l => !/_pyodide|pyodide\/|^\s+\^+$|\.run\(globals|coroutine = eval/.test(l)).slice(-14).join("\n");
+      text += "\n" + tb.replace(/File "<exec>"/g, "your code");
+      out.classList.add("err");
+    } finally {
+      const im = ns.get("__images__");
+      if (im) { images = im.toJs(); im.destroy(); }
+      ns.destroy();
+    }
+    st.textContent = out.classList.contains("err") ? "not yet: read the last line of the error" : (text.includes("✅") ? "passed" : "ran");
+  } catch (e) {
+    text = e.message; st.textContent = ""; out.classList.add("err");
+  }
+  out.textContent = text.trim() || "(no output)";
+  for (const b64 of images) { const img = new Image(); img.src = "data:image/png;base64," + b64; img.alt = "Figure drawn by your code"; figs.appendChild(img); }
+  busy = false;
+}
+async function copyText(btn, txt){
+  try { await navigator.clipboard.writeText(txt); btn.textContent = "Copied"; }
+  catch { btn.textContent = "Select and copy manually"; }
+  setTimeout(() => btn.textContent = btn.dataset.l, 1500);
+}
+for (const lab of document.querySelectorAll(".lab[data-id]")) {
+  const id = lab.dataset.id, ed = lab.querySelector(".ed"), key = KEYPREFIX + id;
+  const orig = ed.value;
+  const saved = store.get(key); if (saved) ed.value = saved;
+  const fit = () => { ed.style.height = "auto"; ed.style.height = Math.min(ed.scrollHeight + 4, 640) + "px"; };
+  fit();
+  ed.addEventListener("input", () => { store.set(key, ed.value); fit(); });
+  ed.addEventListener("keydown", e => {
+    if (e.key === "Tab" && !e.shiftKey) { e.preventDefault(); ed.setRangeText("    ", ed.selectionStart, ed.selectionEnd, "end"); store.set(key, ed.value); }
+    if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); runLab(lab); }
+  });
+  lab.querySelector(".run").addEventListener("click", () => runLab(lab));
+  lab.querySelector(".reset").addEventListener("click", () => { ed.value = orig; store.del(key); fit(); lab.querySelector(".out").className = "out"; lab.querySelector(".status").textContent = ""; });
+  const cb = lab.querySelector(".copy"); cb.addEventListener("click", () => copyText(cb, ed.value));
+  const sb = lab.querySelector(".copysol"); sb.addEventListener("click", () => copyText(sb, lab.querySelector(".sol code").textContent));
+}
+
+}
+</script>
+<script src="/assets/site.js" defer></script>
+</body></html>

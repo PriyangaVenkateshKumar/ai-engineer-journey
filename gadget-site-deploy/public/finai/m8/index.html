@@ -1,0 +1,1703 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FinAI Lab · 8 · Ship and scale: one platform for all projects</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* VOICE a trading-desk workbook: calm, exact, a lot to do
+   IDEA every class is a station on the road from chatbot to a shipped agent
+   COLOUR stone ground, black ink, white panels, deep teal accents
+   TYPE Schibsted Grotesk 500/700, JetBrains Mono for code */
+:root{color-scheme:light dark;--bg:light-dark(#e7e4df,#171513);--pn:light-dark(#ffffff,#211f1c);--ink:light-dark(#141414,#ecebe6);--mut:light-dark(#57534e,#a8a29e);--line:light-dark(#cfcac2,#3a3632);--br:light-dark(#0b6e5f,#4cc7a8);--bri:light-dark(#ffffff,#08201b);--ok:light-dark(#1e7a3c,#6ad08a);--soft:light-dark(#f4f2ee,#1c1a18)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16.5px/1.6 "Schibsted Grotesk",system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(28px,4vw,56px) max(5vw,16px)}
+.alt{background:var(--soft)}
+.wrap{max-width:1180px;margin:0 auto}
+h1{font-size:clamp(34px,5vw,52px);line-height:1.05;letter-spacing:-.02em;margin:.1em 0 .25em;text-wrap:balance}
+h2{font-size:clamp(25px,3.2vw,34px);line-height:1.12;letter-spacing:-.01em;margin:.2em 0 .5em;text-wrap:balance}
+h3{font-size:20px;margin:1.5em 0 .35em}
+p,li{max-width:78ch}
+p{margin:.55em 0}
+a{color:inherit;text-decoration-thickness:1px;text-underline-offset:3px}
+a:hover{color:var(--br)}
+code,pre,.mono{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:14px}
+:not(pre)>code{background:var(--pn);border:1px solid var(--line);padding:0 5px;border-radius:4px;font-size:.88em;overflow-wrap:anywhere}
+pre{overflow-x:auto;background:var(--pn);border:1px solid var(--line);border-radius:8px;padding:14px;line-height:1.5;margin:10px 0;tab-size:4}
+pre.small{font-size:13px;white-space:pre-wrap}
+ol,ul{padding-left:1.35em}li{margin:.3em 0}
+.meta,.pmeta{display:flex;flex-wrap:wrap;gap:6px 18px;align-items:center;color:var(--mut);font-size:15px}
+.pid{background:var(--br);color:var(--bri);font-weight:700;padding:2px 10px;border-radius:4px}
+.done{display:inline-flex;gap:6px;align-items:center;font-weight:500;color:var(--ink);cursor:pointer;min-height:44px}
+.done input{width:20px;height:20px;accent-color:var(--br)}
+.jb{border-left:4px solid var(--br);background:var(--pn);padding:10px 14px;margin:14px 0;border-radius:0 8px 8px 0}
+.trap{border:1px solid var(--br);background:var(--pn);padding:10px 14px;margin:14px 0;border-radius:8px}
+.why{color:var(--mut);font-size:15px}
+.links{display:flex;gap:10px;flex-wrap:wrap;margin:14px 0}.links a.btn{text-decoration:none;display:inline-flex;align-items:center}
+details{border:1px solid var(--line);border-radius:8px;padding:10px 14px;margin:8px 0;background:var(--pn)}
+summary{cursor:pointer;font-weight:500;min-height:28px}
+details.sol{border:2px solid var(--ink)}
+details.sol>summary{font-weight:700}
+.fig{border:1px solid var(--line);border-radius:10px;background:var(--pn);margin:16px 0;overflow:hidden}
+.fig svg{display:block;width:100%;height:auto}
+.fig svg text{font-family:"Schibsted Grotesk",system-ui,sans-serif;fill:var(--ink);font-size:15px}
+.fig svg .sm{font-size:13px;fill:var(--mut)}
+.fig svg .b{font-weight:700}
+.fig svg .mono{font-family:"JetBrains Mono",monospace;font-size:13px}
+.fig svg .fb{fill:var(--soft);stroke:var(--line)}
+.fig svg .fy{fill:var(--br)}
+.fig svg .fbk{fill:var(--ink)}
+.fig svg .yi{fill:var(--bri)}
+.fig svg .lt,.fig svg .lt.sm{fill:var(--bg)}
+.fig svg rect.last,.tbody .fig svg rect.last{fill:var(--ink);stroke:none}
+.fig svg rect.first,.tbody .fig svg rect.first{fill:var(--soft);stroke:var(--ink)}
+.fig svg .ft.lt{fill:var(--pn)}
+.fig svg .fa{stroke:var(--mut);stroke-width:1.6;fill:none}
+.fig svg .ahd{fill:var(--mut)}
+.fig svg .cut{stroke:var(--br);stroke-width:2.5;stroke-dasharray:6 4}
+.fig svg .wv{fill:var(--mut)}
+.fig .pad{padding:14px}
+.cap{padding:9px 14px;border-top:1px solid var(--line);font-size:15px;color:var(--mut)}
+.cmp{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;margin:12px 0}
+.cmp h5{margin:0 0 4px;font-size:14px;color:var(--mut)}
+.cmp pre{margin:0}
+@media(max-width:700px){.cmp{grid-template-columns:1fr}}
+.ctl{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(190px,100%),1fr));gap:12px;margin:0 0 12px}
+label{font-weight:500;font-size:15px}
+.ctl label{display:block;margin-bottom:4px}
+.inl{display:inline-flex;gap:6px;align-items:center;min-height:44px}
+input[type=range]{width:100%;accent-color:var(--br);height:28px}
+select.sel{width:100%;font:16px "Schibsted Grotesk",sans-serif;padding:9px;border:1px solid var(--line);border-radius:6px;background:var(--pn);color:var(--ink);min-height:44px}
+.btns{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
+.btn{font:500 15px "Schibsted Grotesk",sans-serif;padding:8px 14px;border:1px solid var(--ink);border-radius:6px;background:var(--pn);color:var(--ink);cursor:pointer;min-height:44px}
+.btn.pri{background:var(--ink);color:var(--pn)}
+.btn.sm{min-height:34px;padding:4px 10px;font-size:14px}
+.btn:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible,summary:focus-visible{outline:3px solid var(--br);outline-offset:2px}
+.file{margin:12px 0}
+.fh{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;background:var(--ink);color:var(--pn);padding:5px 6px 5px 12px;border-radius:8px 8px 0 0}
+.fh .btn{background:var(--pn);color:var(--ink);border-color:var(--pn)}
+.file pre{margin:0;border-radius:0 0 8px 8px;max-height:560px}
+.file.s .fh{background:var(--br)}
+.tocwrap{background:var(--bg);border-bottom:1px solid var(--line)}
+.toc{display:flex;gap:8px;overflow-x:auto;padding:8px max(5vw,16px)}
+.toc a{flex:none;padding:7px 13px;border:1px solid var(--line);border-radius:18px;text-decoration:none;font-size:14px;background:var(--pn)}
+.toc a.ok{border-color:var(--ok);color:var(--ok)}
+@media(min-width:900px){.tocwrap{position:sticky;top:0;z-index:5}}
+.reads li{margin:.5em 0}
+table{border-collapse:collapse;width:100%;font-size:15px;background:var(--pn)}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:700}
+td.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.scroll{overflow-x:auto}
+.bars{display:grid;gap:6px}
+.bar{display:grid;grid-template-columns:8.5em minmax(0,1fr) 6.5em;gap:10px;align-items:center;font-size:15px}
+.bar i{display:block;height:18px;background:var(--ink);border-radius:3px;transition:width .25s;min-width:2px}
+.bar.hl i{background:var(--br)}
+.bar span:last-child{text-align:right;font:13px "JetBrains Mono",monospace;white-space:nowrap}
+.fcrow{display:grid;grid-template-columns:7.5em minmax(0,1fr);gap:10px;margin:5px 0;font-size:15px}
+.chview{font-size:14px;line-height:1.7;max-height:330px;overflow:auto;border:1px solid var(--line);border-radius:6px;padding:10px;background:var(--bg)}
+.chview span{border-radius:3px;padding:1px 0}
+.chview .c0{background:color-mix(in srgb,var(--ink) 9%,transparent)}
+.chview .c1{background:color-mix(in srgb,var(--ink) 20%,transparent)}
+.chview .ov{background:var(--br);color:var(--bri)}
+.chview .brk{display:inline-block;width:2px;height:1.1em;background:var(--ink);vertical-align:-2px;margin:0 3px}
+.mrstage{display:grid;gap:10px;min-height:170px}
+.mrrow{display:flex;flex-wrap:wrap;gap:6px;justify-content:center}
+.mrrow i{display:block;width:44px;height:26px;border-radius:4px;background:var(--soft);border:1px solid var(--line);transition:background .3s,transform .3s}
+.mrrow i.y{background:var(--br);border-color:var(--br)}
+.mrrow i.k{background:var(--ink);width:120px}
+.mrrow i.hide{opacity:.15}
+/* theory chapters */
+details.theory{border:2px solid var(--ink);border-radius:12px;padding:0;margin:26px 0;background:var(--pn)}
+details.theory>summary{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;padding:14px clamp(14px,2.5vw,26px);font-size:clamp(19px,2.2vw,23px);font-weight:700;list-style:none}
+details.theory>summary::-webkit-details-marker{display:none}
+details.theory>summary::after{content:"Hide chapter";margin-left:auto;font:500 14px "Schibsted Grotesk",sans-serif;border:1px solid var(--ink);border-radius:6px;padding:4px 10px}
+details.theory:not([open])>summary::after{content:"Open chapter"}
+.tpill{background:var(--ink);color:var(--pn);font-size:13px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;padding:3px 10px;border-radius:4px}
+.tbody{padding:0 clamp(14px,2.5vw,26px) 18px;border-top:1px solid var(--line)}
+.tnav{display:flex;flex-wrap:wrap;gap:6px;margin:14px 0 4px}
+.tnav a{font-size:14px;padding:5px 11px;border:1px solid var(--line);border-radius:16px;text-decoration:none;background:var(--soft)}
+.tbody h4{font-size:19px;margin:1.6em 0 .4em;padding-top:.9em;border-top:1px dashed var(--line)}
+.tbody h4 .tn{color:var(--br);margin-right:.4em}
+.tbody h5{font-size:16px;margin:1.1em 0 .3em}
+.tbody .fig{background:var(--bg)}
+.tbody .fig svg .fb{fill:var(--pn)}
+dl.jarg{display:grid;grid-template-columns:minmax(8em,max-content) minmax(0,1fr);gap:6px 14px;margin:12px 0;padding:12px 14px;background:var(--soft);border-radius:8px}
+dl.jarg dt{font-weight:700}dl.jarg dd{margin:0}
+@media(max-width:600px){dl.jarg{grid-template-columns:1fr}dl.jarg dd{margin-bottom:6px}}
+.kid{border-left:4px solid var(--ok);background:var(--soft);padding:10px 14px;margin:14px 0;border-radius:0 8px 8px 0}
+.cases{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(320px,100%),1fr));gap:12px;margin:12px 0}
+.case{border:1px solid var(--line);border-radius:10px;padding:12px 16px;background:var(--soft)}
+.case .tag{display:block;color:var(--br);font-size:12.5px;font-weight:700;letter-spacing:.05em;text-transform:uppercase}
+.case b.who{display:block;font-size:17px;margin:2px 0 4px}
+.case p{font-size:15.5px}
+.case .lesson{border-top:1px solid var(--line);margin-top:8px;padding-top:6px;font-size:15px}
+.math{font-family:"JetBrains Mono",monospace;font-size:14px;background:var(--soft);border:1px solid var(--line);border-radius:8px;padding:10px 14px;margin:10px 0;white-space:pre-wrap;line-height:1.65;overflow-x:auto}
+.tq li{margin:.55em 0}
+@media(max-width:700px){.tbody .fig{overflow-x:auto}.tbody .fig svg{min-width:720px}.tbody .fig .cap{position:sticky;left:0;max-width:calc(100vw - 80px)}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+.map{position:relative}
+.mapin{overflow-x:auto}.mapin svg{min-width:760px}
+.map svg .st{cursor:pointer}
+.map svg .st rect{fill:var(--pn);stroke:var(--ink);stroke-width:1.2;transition:fill .2s}
+.map svg .st:hover rect,.map svg .st:focus rect{fill:var(--soft);stroke:var(--br);stroke-width:2.5}
+.map svg .st.fut rect{stroke-dasharray:5 4;stroke:var(--mut)}
+.map svg .st.ok rect{stroke:var(--ok);stroke-width:2.5}
+.map svg .st text.num{font-weight:700;fill:var(--br)}
+.map svg .lane{fill:none;stroke:var(--line);stroke-width:10;stroke-linecap:round}
+.map svg .lanet{font-size:13px;fill:var(--mut);font-weight:700;letter-spacing:.02em}
+.nums{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(11em,100%),1fr));gap:10px;margin:14px 0}
+.nums div{border:1px solid var(--line);border-radius:8px;padding:10px 14px;background:var(--pn)}
+.nums b{display:block;font-size:clamp(24px,3vw,32px);line-height:1.1;white-space:nowrap}
+.nums span{color:var(--mut);font-size:14px}
+.steps{counter-reset:s;list-style:none;padding:0}
+.steps li{counter-increment:s;position:relative;padding-left:2.6em;margin:.7em 0}
+.steps li::before{content:counter(s);position:absolute;left:0;top:0;width:1.8em;height:1.8em;border-radius:50%;background:var(--ink);color:var(--pn);display:flex;align-items:center;justify-content:center;font-weight:700;font-size:14px}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mut)}.stack td:empty{display:none}.bar{grid-template-columns:6.5em minmax(0,1fr) 5.5em}}
+</style><script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script></head><body>
+<section class="band"><div class="wrap">
+<div class="meta"><a href="../">FinAI Lab</a><span>Class 8 of 10</span><span>5 labs · about 16 hours of labs + the theory chapter</span><span>20 offline tests</span></div>
+<h1>Ship and scale: one platform for all projects</h1>
+<p class="lead" style="font-size:19px">Production API, model routing, caching, background workers, Azure Container Apps and AKS, load tests, SLOs and cost per user.</p>
+<div class="jb"><b>Why this domain.</b> Every earlier project becomes a tenant of one platform, which is how real companies run many AI features.</div>
+<h3>Read first (already in your other courses)</h3><ul class="reads"><li><a href="https://my-useful-gadget.web.app/agentic-ai/ch13/">Agentic AI · Ch 13: Shipping and scaling</a> <span class="why">latency maths and serving</span></li><li><a href="https://my-useful-gadget.web.app/sumlab/part3/">SumLab · P17-P21</a> <span class="why">API, Docker, observability, batch</span></li></ul>
+<div class="links"><span id="dlWrap"><button class="btn pri" id="dlBtn" data-zip="finai-m8.zip" data-href="../finai-m8.zip">Download finai-m8.zip</button> <span class="why" id="dlMsg"></span></span>
+<a class="btn" href="../m7/">← Evals and safety</a>
+<a class="btn" href="../m9/">Fine-tuning →</a></div>
+<p class="why">Unzip it into your <code>finai</code> folder (it adds this class's lab folders next to the ones you already have). First time? Follow the setup in Class 0.</p>
+</div></section><div class="tocwrap"><nav class="toc scroll"><a href="#theory">Theory</a><a href="#m8l1">8.1 Production API for the platform</a><a href="#m8l2">8.2 Model router + semantic cache</a><a href="#m8l3">8.3 Background jobs for ingestion</a><a href="#m8l4">8.4 Docker → Azure Container Apps + Key Vault</a><a href="#m8l5">8.5 Load test, SLOs, cost per user</a><a href="#wrap">Wrap-up</a></nav></div><section class="band alt" id="theory"><div class="wrap"><details class="theory" open><summary><span class="tpill">Theory chapter</span>Latency, cost and scale in production</summary><div class="tbody"><nav class="tnav"><a href="#t8-one">One platform</a><a href="#t8-lat">Latency budgets</a><a href="#t8-cache">Caching</a><a href="#t8-route">Routing and fallbacks</a><a href="#t8-jobs">Background work</a><a href="#t8-tenant">Tenants, limits, budgets</a><a href="#t8-sec">Secrets and identity</a><a href="#t8-run">Containers: ACA vs AKS</a><a href="#t8-slo">SLOs and error budgets</a><a href="#t8-money">Unit economics</a><a href="#t8-prod">Production lens</a><a href="#t8-quiz">Test yourself</a></nav>
+
+<p>Until now each project ran on its own. A company runs them as <b>one platform</b>: one front door, one way to authenticate, limit and bill tenants, one model gateway with caching and fallbacks, one queue for slow work, one deployment pipeline, one set of SLOs. You already know most of this from backend work. This chapter is about what's different when the most expensive, slowest and least predictable dependency is a model.</p>
+
+<dl class="jarg">
+<dt>TTFT</dt><dd>Time to first token: how long until the user sees the first word.</dd>
+<dt>Tokens per second</dt><dd>How fast the rest of the answer streams.</dd>
+<dt>Semantic cache</dt><dd>A cache looked up by meaning (embedding similarity).</dd>
+<dt>Cascade</dt><dd>Try a cheap model first; escalate to a strong one when needed.</dd>
+<dt>Tenant</dt><dd>One customer of the platform, with its own keys, limits and budget.</dd>
+<dt>Managed identity</dt><dd>An identity Azure gives your app, so no password is stored.</dd>
+<dt>SLO</dt><dd>A target for a measured number, like "P95 latency ≤ 4 s over 30 days".</dd>
+<dt>Error budget</dt><dd>The failure an SLO allows; spending it is a signal to slow down.</dd>
+<dt>Unit economics</dt><dd>Cost and revenue per user (or per request), the numbers that decide pricing.</dd>
+</dl>
+
+<h4 id="t8-one"><span class="tn">8.1</span>One platform, many apps</h4>
+<div class="fig"><svg viewBox="0 0 1000 240" role="img" aria-label="Apps call one front door, which uses a router, cache, queue and workers; models and data behind">
+<defs><marker id="m8a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" class="ahd"/></marker></defs>
+<rect x="20" y="30" width="140" height="34" rx="8" class="fb first"/><text x="90" y="52" text-anchor="middle">SkyHelp UI</text>
+<rect x="20" y="80" width="140" height="34" rx="8" class="fb first"/><text x="90" y="102" text-anchor="middle">MarketMind UI</text>
+<rect x="20" y="130" width="140" height="34" rx="8" class="fb first"/><text x="90" y="152" text-anchor="middle">Partner API</text>
+<rect x="220" y="60" width="180" height="90" rx="8" class="fb last"/><text x="310" y="88" text-anchor="middle" class="lt b">Front door</text><text x="310" y="108" text-anchor="middle" class="lt sm">keys · limits · budgets</text><text x="310" y="126" text-anchor="middle" class="lt sm">request ids · logs</text>
+<rect x="460" y="30" width="170" height="40" rx="8" class="fb"/><text x="545" y="55" text-anchor="middle">cache + router</text>
+<rect x="460" y="90" width="170" height="40" rx="8" class="fb"/><text x="545" y="115" text-anchor="middle">job queue → workers</text>
+<rect x="460" y="150" width="170" height="40" rx="8" class="fb"/><text x="545" y="175" text-anchor="middle">tools · RAG · agents</text>
+<rect x="700" y="30" width="270" height="40" rx="8" class="fb"/><text x="835" y="55" text-anchor="middle">mini model · large model · fallback</text>
+<rect x="700" y="90" width="270" height="40" rx="8" class="fb"/><text x="835" y="115" text-anchor="middle">Postgres + pgvector · Redis</text>
+<rect x="700" y="150" width="270" height="40" rx="8" class="fb"/><text x="835" y="175" text-anchor="middle">Key Vault · traces · evals in CI</text>
+<line x1="162" y1="47" x2="218" y2="85" class="fa" marker-end="url(#m8a)"/><line x1="162" y1="97" x2="218" y2="105" class="fa" marker-end="url(#m8a)"/><line x1="162" y1="147" x2="218" y2="125" class="fa" marker-end="url(#m8a)"/>
+<line x1="402" y1="90" x2="458" y2="52" class="fa" marker-end="url(#m8a)"/><line x1="402" y1="105" x2="458" y2="110" class="fa" marker-end="url(#m8a)"/><line x1="402" y1="120" x2="458" y2="168" class="fa" marker-end="url(#m8a)"/>
+<line x1="632" y1="50" x2="698" y2="50" class="fa" marker-end="url(#m8a)"/><line x1="632" y1="110" x2="698" y2="110" class="fa" marker-end="url(#m8a)"/><line x1="632" y1="170" x2="698" y2="170" class="fa" marker-end="url(#m8a)"/>
+</svg><div class="cap">Each app becomes a route. Cross-cutting concerns live once, at the front door and in the gateway.</div></div>
+<div class="kid"><b>The food court.</b> Ten food stalls share one entrance with a guard, one billing counter, one kitchen store and one cleaning crew. Each stall cooks its own dishes. Nobody builds a separate entrance per stall.</div>
+
+<h4 id="t8-lat"><span class="tn">8.2</span>Latency budgets: what users actually wait for</h4>
+<p>A model answer has two speeds: <b>TTFT</b> (how long until the first word) and <b>tokens per second</b> (how fast the rest flows). Users judge mostly by TTFT, which is why streaming (Class 1) matters so much. For a pipeline, write a <b>latency budget</b> like a money budget:</p>
+<div class="math">target: first word ≤ 1.5 s, full answer P95 ≤ 4 s
+auth + limits 10 ms · cache lookup 20 ms · retrieval 150 ms · TTFT of mini model 600 ms → first word ≈ 0.8 s ✓
+answer 250 tokens at 80 tokens/s = 3.1 s → total ≈ 3.9 s (just inside; a large model at 40 tokens/s needs 6.3 s for the answer alone ✗)
+cheapest speed-ups: shorter outputs (ask for them), smaller models for easy steps, parallel tool calls, caching</div>
+<p>Always use percentiles. A mean of 2 s can hide that 1 user in 20 waits 9 s, and that user writes the review.</p>
+
+<h4 id="t8-cache"><span class="tn">8.3</span>Caching: three layers</h4>
+<table><tr><th>Cache</th><th>What it saves</th><th>Risk</th></tr>
+<tr><td>Exact response cache</td><td>Identical requests (same text, same settings)</td><td>Low hit rate on free text</td></tr>
+<tr><td>Semantic cache</td><td>Paraphrased repeats, 0 model calls</td><td>Wrong answer if the threshold is too loose ("economy" vs "business"); cross-tenant leaks if the key misses the tenant</td></tr>
+<tr><td>Provider prompt cache</td><td>Discount on a long repeated prefix (system prompt, documents)</td><td>Only works if the prefix is byte-identical; put changing parts last</td></tr></table>
+<p>Scope every cache key by tenant and prompt version, give entries a TTL, and never cache answers about one user's data (their order, their portfolio).</p>
+
+<h4 id="t8-route"><span class="tn">8.4</span>Routing and fallbacks</h4>
+<p>A <b>cascade</b> sends each request to a mini model first and escalates only when needed: low self-reported confidence, a failed validator (schema, grounding, citation check) or a hard question class. Self-reported confidence alone is weak, because models are often confidently wrong; a validator in code is better. <b>Fallback</b> handles outages: if provider A errors or times out, try provider B. Both need evals (Class 7): a router that saves 80% and quietly drops quality is a loss.</p>
+<div class="math">1,000 questions: always large ₹100 → cache 40% + mini 600 + escalate 120 = ₹18 (82% saved)
+the price of saving: escalated questions are slower (two calls) → put them in the latency budget</div>
+
+<h4 id="t8-jobs"><span class="tn">8.5</span>Background work: get slow jobs out of the request</h4>
+<p>Anything slower than a few seconds (ingesting documents, re-embedding, batch scoring, long agent runs) moves to a queue: the API returns <code>202 Accepted</code> with a job id and the client polls or gets a webhook. The queue's job is to make "at least once" delivery behave like "exactly once" in effect: <b>idempotency keys</b> on submit, <b>leases</b> so crashed workers' jobs come back, <b>backoff</b> on retries, a <b>dead-letter</b> state for poison jobs, and idempotent handlers (upserts keyed by document and chunk). The provider's Batch API (half price, results within 24 hours) is the same idea on their side: use it for anything that can wait.</p>
+
+<h4 id="t8-tenant"><span class="tn">8.6</span>Tenants, limits and budgets</h4>
+<p>Every request belongs to a tenant, and every tenant has three limits: <b>rate</b> (token bucket: smooth bursts, cap the average), <b>concurrency</b> (how many long calls at once) and <b>money</b> (a monthly rupee budget checked <i>before</i> the call). Store API keys only as hashes, compare in constant time, and include the tenant in every log line, cache key and metric, so "who is spending our money?" has an answer in seconds.</p>
+
+<h4 id="t8-sec"><span class="tn">8.7</span>Secrets and identity</h4>
+<p>The safest secret is one that doesn't exist. On Azure, give the app a <b>managed identity</b> and grant it roles (read secrets from Key Vault, read blobs, pull images); Azure hands it short-lived tokens. The remaining secrets (a model provider's API key) live in Key Vault and reach the container as secret references, cached in the app for a few minutes so a rotation takes effect without a redeploy. Never in the image, never in git, never in logs; CI deploys with OIDC federation instead of a stored password.</p>
+
+<h4 id="t8-run"><span class="tn">8.8</span>Containers: Azure Container Apps or AKS?</h4>
+<table><tr><th></th><th>Container Apps</th><th>AKS</th></tr>
+<tr><td>You manage</td><td>The app definition</td><td>The cluster, node pools, upgrades, ingress, add-ons</td></tr>
+<tr><td>Scaling</td><td>Built-in KEDA rules, scale to zero</td><td>HPA/KEDA you configure; nodes via cluster autoscaler</td></tr>
+<tr><td>Best for</td><td>Most APIs and workers, small teams</td><td>Many services, GPUs, custom networking, existing Kubernetes skills and GitOps</td></tr>
+<tr><td>Your tools</td><td>az CLI, Bicep, GitHub Actions</td><td>Helm, ArgoCD, everything you already know</td></tr></table>
+<p>Start on Container Apps; move to AKS when you need what only Kubernetes gives you (self-hosted models on GPUs in Class 9 are a common reason). The container is the same either way: multi-stage, pinned base image, non-root user, probes that mean something (liveness doesn't check the model provider; readiness might).</p>
+
+<h4 id="t8-slo"><span class="tn">8.9</span>SLOs and error budgets</h4>
+<p>An SLO turns "is it good enough?" into a number: P95 chat latency ≤ 4 s, availability ≥ 99.5% over 30 days. The gap to 100% is the <b>error budget</b>: 216 minutes a month at 99.5%. Alert on how fast you're spending it (<b>burn rate</b>), not on every error: burning 14.4× over both the last hour and the last 5 minutes means 2% of the month's budget went in an hour and it's still happening, so wake someone up; slower burns become tickets. When the budget is spent, the team ships reliability fixes instead of features.</p>
+
+<h4 id="t8-money"><span class="tn">8.10</span>Unit economics: cost per user per month</h4>
+<div class="math">per call   = tokens_in/1000 × price_in + tokens_out/1000 × price_out   (≈ ₹0.035 in Lab 8.5)
+per user   = per call × calls per user per month (300) = ₹10.40
+infra      = ₹3,000 a month / 500 users = ₹6.00
+total      ≈ ₹16.40 per user per month → price at ₹49 for a healthy margin, or cut cost with cache + router
+the levers, biggest first: model choice, output length, caching, fewer calls per task, batch for offline work</div>
+<p>Heavy users dominate: in most products 10% of users make most of the calls. Model the 90th-percentile user too, and put per-tenant budgets in place before launch, not after the first surprising invoice.</p>
+
+<h4 id="t8-prod"><span class="tn">8.11</span>Production lens</h4>
+<div class="cases">
+<div class="case"><span class="tag">Dependencies</span><b class="who">A major model provider down for hours (2024)</b><p>In December 2024, OpenAI's API and ChatGPT were unavailable for several hours after a new telemetry service overloaded the Kubernetes control planes of their clusters. Every product that depended on a single provider was down with it.</p><div class="lesson">Lesson: a fallback model (another provider or a self-hosted one), graceful degradation ("answers are delayed"), and a status page that tells users before they tell you.</div></div>
+<div class="case"><span class="tag">Secrets</span><b class="who">A key left in public code for five years (2022)</b><p>Toyota disclosed that an access key to a customer-data server had been published in source code on GitHub by a contractor in 2017, exposing data of nearly 300,000 T-Connect customers until it was found in 2022.</p><div class="lesson">Lesson: secrets never in code; secret scanning in CI; managed identities so most keys don't exist; rotation that doesn't need a redeploy.</div></div>
+<div class="case"><span class="tag">Rollouts</span><b class="who">One bad update, millions of machines (2024)</b><p>In July 2024 a faulty CrowdStrike content update crashed about 8.5 million Windows machines worldwide within hours, grounding flights and disrupting hospitals and banks, because it reached everyone at once.</p><div class="lesson">Lesson: staged rollouts (revisions with traffic splitting in Container Apps), health-gated promotion, and a fast rollback path, for prompts and models as much as for code.</div></div>
+</div>
+<p><b>Production checklist items this class moves forward:</b> authentication and per-tenant limits, budgets checked before calls, caching and routing with quality evidence, background jobs with retries and dead letters, secrets in Key Vault via managed identity, hardened container images, probes and autoscaling, SLOs with burn-rate alerts, a cost-per-user model.</p>
+
+<h4 id="t8-quiz"><span class="tn">8.12</span>Test yourself</h4>
+<ol class="tq">
+<li>Your semantic cache threshold is 0.85 and two questions differ only in "economy" vs "business". What happens and what do you change? <button class="btn sm" data-ans="q8a1">Show answer</button><div id="q8a1" hidden>Their cosine (0.857 in Lab 8.2) passes the threshold, so the economy answer is served for business. Raise the threshold (0.92), and test the cache with near-miss pairs from your eval suite.</div></li>
+<li>Why check the tenant's budget before the model call rather than after? <button class="btn sm" data-ans="q8a2">Show answer</button><div id="q8a2" hidden>After-the-fact checks let every in-flight request through, so a runaway client overspends by its concurrency × cost per call before anything stops it.</div></li>
+<li>Peak 30 requests/s, P95 3 s, 25 concurrent requests per replica, 1.3 headroom. Replicas? <button class="btn sm" data-ans="q8a3">Show answer</button><div id="q8a3" hidden>30 × 3 × 1.3 = 117 in flight; 117 / 25 = 4.68 → 5 replicas.</div></li>
+<li>Availability target 99.9% over 30 days. Error budget in minutes, and the burn rate if 1% of requests fail? <button class="btn sm" data-ans="q8a4">Show answer</button><div id="q8a4" hidden>0.001 × 43,200 = 43.2 minutes. Burn rate = 0.01 / 0.001 = 10 (the month's budget gone in 3 days).</div></li>
+<li>Liveness probe calls the model provider. What goes wrong during a provider outage? <button class="btn sm" data-ans="q8a5">Show answer</button><div id="q8a5" hidden>Every replica fails liveness and gets restarted in a loop, though the app itself is fine. Liveness should only check the process; readiness can reflect dependencies.</div></li>
+<li>Name the three biggest levers on cost per user, in order. <button class="btn sm" data-ans="q8a6">Show answer</button><div id="q8a6" hidden>Model choice (mini vs large is often 10×+), output length (output tokens cost more), and how many calls each task makes (caching, routing, fewer agent turns). Then batch pricing for work that can wait.</div></li>
+</ol>
+<h5>Interview questions</h5>
+<ul>
+<li>"Design a multi-tenant LLM gateway." (Auth with hashed keys, per-tenant token buckets and budgets, request ids and structured logs, semantic cache scoped by tenant and prompt version, cascade router with validators, provider fallback, tracing with GenAI conventions, evals as a deploy gate.)</li>
+<li>"How do you size and price an AI feature?" (Little's law for replicas from peak RPS and P95; token-based cost per call × calls per user + infra share; model heavy users; SLOs and budgets before launch.)</li>
+<li>"Container Apps or AKS for this?" (Container Apps unless you need GPUs, custom networking, many services or existing GitOps on Kubernetes; same container either way.)</li>
+</ul>
+</div></details></div></section><section class="band proj" id="m8l1"><div class="wrap"><div class="pmeta"><span class="pid">Lab 8.1</span><span>CORE + STRETCH + BOSS</span><span>about 200 min</span><span>live run: $0 to build; the patterns here are what stop one tenant&#x27;s script from spending everyone&#x27;s money</span><span>libraries: fastapi, pydantic, hashlib + hmac, logging (JSON), TestClient</span><label class="done"><input type="checkbox" data-done="m8l1"> done</label></div><h2>One production API for every project: per-tenant API keys stored as hashes, request ids end to end, structured JSON logs without secrets, liveness and readiness probes, token-bucket rate limits, monthly rupee budgets per tenant, and errors that never leak a stack trace</h2><p><b>Goal:</b> SkyHelp, DocuFlow, LawLens, ShopBuddy and MarketMind each had their own little server. In production they sit behind <b>one platform API</b> that handles the boring, critical parts once: who is calling (tenant API keys), how fast they may call (rate limits), how much they may spend (monthly rupee budgets), and how you'll debug it at 2 am (request ids and structured logs). You'll build it as a FastAPI app factory with everything injectable, so tests can control the clock and the model.</p>
+<div class="jb"><b>.NET bridge.</b> This is ASP.NET Core middleware: <code>UseCorrelationId</code>, an <code>AuthenticationHandler</code> for API keys, <code>AddRateLimiter</code> with a <code>TokenBucketRateLimiter</code> partitioned by tenant, <code>MapHealthChecks("/healthz")</code> and <code>"/readyz"</code>, Serilog JSON logs with <code>LogContext</code>, and <code>UseExceptionHandler</code> returning <code>ProblemDetails</code> without the stack trace.</div>
+<div class="jb"><b>Jargon buster.</b> <b>Tenant</b>: one customer (team or company) of your platform. <b>Token bucket</b>: a bucket holding up to <i>burst</i> tokens, refilled at <i>rate</i> per minute; each request takes one; empty → 429. <b>Liveness</b>: "is the process alive?" (restart it if not). <b>Readiness</b>: "can it serve traffic now?" (stop sending requests if not). <b>Constant-time compare</b>: comparing secrets so the time taken doesn't reveal how many characters matched.</div>
+<div class="fig flow"><svg viewBox="0 0 1000 96" role="img" aria-label="Pipeline: request then request id (reuse X-Request-ID or new uuid) then auth: Bearer key → sha256 → tenant (constant-time compare) → 401 then rate limit: token bucket per tenant → 429 + Retry-After then budget: month spend ≥ limit → 429 budget_exhausted then handler: LLM call, cost in ₹ → ledger then JSON log line: id, tenant, path, status, ms (no key, no body) then errors: timeout → 504, bug → 500 with request id only"><defs><marker id="ahm8l1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" class="ahd"/></marker></defs><rect x="0.0" y="18" width="102.2" height="60" rx="8" class="fb first"/><text x="51.1" y="53.0" text-anchor="middle" class="ft">request</text><line x1="104.2" y1="48" x2="125.2" y2="48" class="fa" marker-end="url(#ahm8l1)"/><rect x="128.2" y="18" width="102.2" height="60" rx="8" class="fb"/><text x="179.4" y="36.0" text-anchor="middle" class="ft">request id</text><text x="179.4" y="53.0" text-anchor="middle" class="ft">(reuse</text><text x="179.4" y="70.0" text-anchor="middle" class="ft">X-Request-ID</text><line x1="232.5" y1="48" x2="253.5" y2="48" class="fa" marker-end="url(#ahm8l1)"/><rect x="256.5" y="18" width="102.2" height="60" rx="8" class="fb"/><text x="307.6" y="36.0" text-anchor="middle" class="ft">auth:</text><text x="307.6" y="53.0" text-anchor="middle" class="ft">Bearer key</text><text x="307.6" y="70.0" text-anchor="middle" class="ft">→ sha256 →</text><line x1="360.8" y1="48" x2="381.8" y2="48" class="fa" marker-end="url(#ahm8l1)"/><rect x="384.8" y="18" width="102.2" height="60" rx="8" class="fb"/><text x="435.9" y="36.0" text-anchor="middle" class="ft">rate</text><text x="435.9" y="53.0" text-anchor="middle" class="ft">limit:</text><text x="435.9" y="70.0" text-anchor="middle" class="ft">token</text><line x1="489.0" y1="48" x2="510.0" y2="48" class="fa" marker-end="url(#ahm8l1)"/><rect x="513.0" y="18" width="102.2" height="60" rx="8" class="fb"/><text x="564.1" y="36.0" text-anchor="middle" class="ft">budget:</text><text x="564.1" y="53.0" text-anchor="middle" class="ft">month</text><text x="564.1" y="70.0" text-anchor="middle" class="ft">spend ≥</text><line x1="617.2" y1="48" x2="638.2" y2="48" class="fa" marker-end="url(#ahm8l1)"/><rect x="641.2" y="18" width="102.2" height="60" rx="8" class="fb"/><text x="692.4" y="36.0" text-anchor="middle" class="ft">handler:</text><text x="692.4" y="53.0" text-anchor="middle" class="ft">LLM call,</text><text x="692.4" y="70.0" text-anchor="middle" class="ft">cost in ₹</text><line x1="745.5" y1="48" x2="766.5" y2="48" class="fa" marker-end="url(#ahm8l1)"/><rect x="769.5" y="18" width="102.2" height="60" rx="8" class="fb"/><text x="820.6" y="36.0" text-anchor="middle" class="ft">JSON log</text><text x="820.6" y="53.0" text-anchor="middle" class="ft">line: id,</text><text x="820.6" y="70.0" text-anchor="middle" class="ft">tenant,</text><line x1="873.8" y1="48" x2="894.8" y2="48" class="fa" marker-end="url(#ahm8l1)"/><rect x="897.8" y="18" width="102.2" height="60" rx="8" class="fb last"/><text x="948.9" y="36.0" text-anchor="middle" class="ft lt">errors:</text><text x="948.9" y="53.0" text-anchor="middle" class="ft lt">timeout →</text><text x="948.9" y="70.0" text-anchor="middle" class="ft lt">504, bug →</text></svg><div class="cap">Every AI feature you&#x27;ve built becomes one route behind the same front door. The door decides who you are, how fast you may go and how much you may spend, before any model is paid for.</div></div>
+<h3>Worked example: a token bucket, second by second</h3>
+<div class="math">tenant "skyhelp": rate 60/min (1 token per second), burst 3, bucket starts full = 3
+t=0.0  req → 2 left   req → 1 left   req → 0 left   req → 429, Retry-After = ceil((1 − 0) / 1 per s) = 1
+t=1.0  refill 1.0 → req → 0 left
+t=1.5  refill 0.5 → 0.5 &lt; 1 → 429, Retry-After = ceil(0.5 / 1) = 1
+budget: limit ₹100/month, spent ₹99.98 → this call allowed (checked BEFORE), costs ₹0.05 → spent ₹100.03 → next call 429 budget_exhausted</div>
+<h3>Requirements</h3>
+<ol>
+<li><code>hash_key(key) -&gt; str</code> (sha256 hex). <code>Tenant(id, key_hash, rpm, burst, monthly_budget_inr)</code>.</li>
+<li><code>TokenBucket(rpm, burst, clock)</code>: <code>take() -&gt; tuple[bool, int]</code> (allowed, retry-after seconds, rounded up, at least 1 when refused). Refill is continuous: <code>rpm / 60</code> tokens per second, capped at <code>burst</code>.</li>
+<li><code>create_app(llm, tenants, prices, clock=time.monotonic, month=lambda: date.today().strftime("%Y-%m")) -&gt; FastAPI</code> with:
+<ul><li><b>Middleware</b>: request id from <code>X-Request-ID</code> (if 8-64 chars of <code>[A-Za-z0-9-]</code>) or a new uuid4 hex; echoed in the response header; one log record per request appended to <code>app.state.logs</code> as a dict <code>{"request_id", "tenant", "method", "path", "status", "ms"}</code> (tenant <code>None</code> if unknown). No key, no body.</li>
+<li><code>GET /healthz</code> → <code>{"status": "ok"}</code>. <code>GET /readyz</code> → calls the given <code>ready()</code> check (default: always true); false or an exception → 503 <code>{"status": "not_ready"}</code>.</li>
+<li><code>POST /v1/chat</code> with <code>{"message": str (1-4000 chars)}</code>: missing/unknown Bearer key → 401 <code>{"error": "unauthorized"}</code>; bucket empty → 429 <code>{"error": "rate_limited"}</code> + <code>Retry-After</code>; this month's spend ≥ budget → 429 <code>{"error": "budget_exhausted"}</code>; else call <code>llm.complete</code>, add the rupee cost (prices: model → ₹ per 1k in/out) to the tenant's month, and return <code>{"answer", "request_id", "cost_inr"}</code> with header <code>X-Budget-Remaining</code> (2 decimals).</li>
+<li><b>Errors</b>: <code>TimeoutError</code> from the model → 504 <code>{"error": "upstream_timeout", "request_id"}</code>; any other exception → 500 <code>{"error": "internal", "request_id"}</code>, nothing else.</li></ul></li>
+</ol>
+<details><summary>Hints</summary>
+<ul><li><code>@app.middleware("http")</code> wraps everything, including error responses; store the id on <code>request.state</code>. To pass something <i>back</i> from the endpoint to the middleware (the tenant id for the log line), put a mutable dict on <code>request.state</code> and fill it in.</li>
+<li><code>hmac.compare_digest(a, b)</code>; look tenants up by hash, never store or log the raw key.</li>
+<li>Catch exceptions inside the middleware (<code>try: response = await call_next(request)</code>) so even crashes get a JSON body, the request id and a log line.</li></ul></details>
+<h3>Break it on purpose</h3>
+<ul><li>Check the budget <b>after</b> the call: one tenant's runaway loop now overspends by however many requests are in flight at once.</li>
+<li>Rate limit per IP instead of per tenant: a tenant behind a corporate NAT shares one IP with 2,000 people, and an attacker with many IPs gets unlimited calls.</li>
+<li>Return <code>str(exc)</code> in the 500 body: your next model-provider error message, including part of the prompt, is now shown to users.</li></ul>
+<h3>STRETCH</h3>
+<ul><li>Move the buckets and ledger to Redis (<code>INCR</code> with expiry, or a Lua script for the bucket) so 3 replicas share limits; prove it with two app instances in one test.</li>
+<li>Stream answers with Server-Sent Events and charge the budget from the final usage event.</li></ul>
+<h3>BOSS</h3>
+<p>Mount every earlier project as a route (<code>/v1/skyhelp</code>, <code>/v1/docuflow</code>, <code>/v1/lawlens</code>, <code>/v1/marketmind</code>) behind this front door, each tenant allowed only the routes its plan includes, and an OpenAPI spec your React app's client is generated from.</p>
+<h3>Starter skeleton</h3><p class="why">In this class's zip. Fill in every <code>TODO</code> until the tests pass.</p><div class="file "><div class="fh"><span class="mono">m8_l1_api/app.py</span><button class="btn sm copy" data-l="Copy">Copy</button></div><pre><code>&quot;&quot;&quot;Lab 8.1: the platform API&#x27;s front door.&quot;&quot;&quot;
+from __future__ import annotations
+
+import hashlib
+import hmac
+import math
+import re
+import time
+import uuid
+from collections import defaultdict
+from dataclasses import dataclass
+from datetime import date
+
+from fastapi import FastAPI, Request
+from fastapi.responses import JSONResponse
+from pydantic import BaseModel, Field
+
+
+def hash_key(key: str) -&gt; str:
+    raise NotImplementedError
+
+
+@dataclass
+class Tenant:
+    id: str
+    key_hash: str
+    rpm: int
+    burst: int
+    monthly_budget_inr: float
+
+
+class TokenBucket:
+    def __init__(self, rpm: int, burst: int, clock):
+        raise NotImplementedError
+
+    def take(self) -&gt; tuple[bool, int]:
+        raise NotImplementedError
+
+
+class ChatIn(BaseModel):
+    message: str = Field(min_length=1, max_length=4000)
+
+
+def create_app(llm, tenants: list[Tenant], prices: dict, clock=time.monotonic,
+               month=lambda: date.today().strftime(&quot;%Y-%m&quot;), ready=lambda: True) -&gt; FastAPI:
+    raise NotImplementedError</code></pre></div><h3>Tests (your acceptance criteria as code)</h3><p class="why">From the <code>finai</code> folder: <code>pytest m8_l1_api -q</code>. They run offline with fakes, so they cost nothing.</p><div class="file "><div class="fh"><span class="mono">m8_l1_api/test_app.py</span><button class="btn sm copy" data-l="Copy">Copy</button></div><pre><code>import pytest
+from fastapi.testclient import TestClient
+
+from common.fake import FakeLLM
+from m8_l1_api.app import Tenant, TokenBucket, create_app, hash_key
+
+PRICES = {&quot;fake-1&quot;: (10.0, 10.0)}  # ₹10 per 1k tokens (made-up, to make budgets move fast)
+
+
+class Clock:
+    def __init__(self):
+        self.t = 0.0
+
+    def __call__(self):
+        return self.t
+
+
+def tenants():
+    return [Tenant(&quot;skyhelp&quot;, hash_key(&quot;sk-sky-1&quot;), rpm=60, burst=3, monthly_budget_inr=100),
+            Tenant(&quot;tiny&quot;, hash_key(&quot;sk-tiny-1&quot;), rpm=600, burst=10, monthly_budget_inr=0.5)]
+
+
+def client(llm=None, clock=None, ready=lambda: True):
+    app = create_app(llm or FakeLLM(responder=lambda p, s: &quot;ok answer&quot;), tenants(), PRICES, clock=clock or Clock(),
+                     month=lambda: &quot;2026-12&quot;, ready=ready)
+    return app, TestClient(app, raise_server_exceptions=False)
+
+
+def chat(c, key=&quot;sk-sky-1&quot;, msg=&quot;hello there&quot;, **h):
+    return c.post(&quot;/v1/chat&quot;, json={&quot;message&quot;: msg}, headers={&quot;Authorization&quot;: f&quot;Bearer {key}&quot;, **h})
+
+
+def test_token_bucket_worked_example():
+    clk = Clock()
+    b = TokenBucket(60, 3, clk)
+    assert [b.take()[0] for _ in range(3)] == [True, True, True]
+    assert b.take() == (False, 1)
+    clk.t = 1.0
+    assert b.take() == (True, 0)
+    clk.t = 1.5
+    assert b.take() == (False, 1)
+
+
+def test_auth_request_id_and_logs():
+    app, c = client()
+    assert c.get(&quot;/healthz&quot;).json() == {&quot;status&quot;: &quot;ok&quot;}
+    r = chat(c, key=&quot;wrong&quot;)
+    assert r.status_code == 401 and r.json() == {&quot;error&quot;: &quot;unauthorized&quot;}
+    r = chat(c, **{&quot;X-Request-ID&quot;: &quot;trace-abc-123&quot;})
+    assert r.status_code == 200 and r.headers[&quot;X-Request-ID&quot;] == &quot;trace-abc-123&quot;
+    assert r.json()[&quot;request_id&quot;] == &quot;trace-abc-123&quot; and r.json()[&quot;answer&quot;] == &quot;ok answer&quot;
+    bad = chat(c, **{&quot;X-Request-ID&quot;: &quot;x&quot;})
+    assert len(bad.headers[&quot;X-Request-ID&quot;]) == 32
+    log = app.state.logs[2]  # 0 healthz, 1 the 401, 2 the good call
+    assert log[&quot;tenant&quot;] == &quot;skyhelp&quot; and log[&quot;status&quot;] == 200 and log[&quot;path&quot;] == &quot;/v1/chat&quot;
+    assert &quot;sk-sky-1&quot; not in str(app.state.logs) and &quot;hello there&quot; not in str(app.state.logs)
+    assert app.state.logs[0][&quot;tenant&quot;] is None
+    assert chat(c, msg=&quot;&quot;).status_code == 422
+
+
+def test_rate_limit_per_tenant():
+    clk = Clock()
+    _, c = client(clock=clk)
+    codes = [chat(c).status_code for _ in range(4)]
+    assert codes == [200, 200, 200, 429]
+    r = chat(c)
+    assert r.json() == {&quot;error&quot;: &quot;rate_limited&quot;} and r.headers[&quot;Retry-After&quot;] == &quot;1&quot;
+    assert chat(c, key=&quot;sk-tiny-1&quot;).status_code == 200  # other tenants unaffected
+    clk.t = 2.0
+    assert chat(c).status_code == 200
+
+
+def test_budget_checked_before_the_call():
+    llm = FakeLLM(responder=lambda p, s: &quot;word &quot; * 20)
+    _, c = client(llm=llm)
+    r = chat(c, key=&quot;sk-tiny-1&quot;, msg=&quot;a b c d e&quot;)  # 5 in + 20 out tokens = 25 → ₹0.25
+    assert r.json()[&quot;cost_inr&quot;] == 0.25 and r.headers[&quot;X-Budget-Remaining&quot;] == &quot;0.25&quot;
+    assert chat(c, key=&quot;sk-tiny-1&quot;, msg=&quot;a b c d e&quot;).status_code == 200   # spent 0.50 now
+    r = chat(c, key=&quot;sk-tiny-1&quot;, msg=&quot;a b c d e&quot;)
+    assert r.status_code == 429 and r.json() == {&quot;error&quot;: &quot;budget_exhausted&quot;} and len(llm.calls) == 2
+
+
+def test_errors_and_readiness():
+    app, c = client(llm=FakeLLM(errors=[TimeoutError(&quot;slow&quot;), RuntimeError(&quot;prompt: my secret plan&quot;)]))
+    r = chat(c)
+    assert r.status_code == 504 and r.json()[&quot;error&quot;] == &quot;upstream_timeout&quot;
+    r = chat(c)
+    assert r.status_code == 500 and set(r.json()) == {&quot;error&quot;, &quot;request_id&quot;} and &quot;secret&quot; not in r.text
+    assert app.state.logs[-1][&quot;status&quot;] == 500
+    _, c = client(ready=lambda: 1 / 0)
+    assert c.get(&quot;/readyz&quot;).status_code == 503</code></pre></div><details class="sol"><summary>Reveal the reference solution (give it a real try first)</summary><div class="file s"><div class="fh"><span class="mono">m8_l1_api/app.py</span><button class="btn sm copy" data-l="Copy solution">Copy solution</button></div><pre><code>&quot;&quot;&quot;Lab 8.1: the platform API&#x27;s front door.&quot;&quot;&quot;
+from __future__ import annotations
+
+import hashlib
+import hmac
+import math
+import re
+import time
+import uuid
+from collections import defaultdict
+from dataclasses import dataclass
+from datetime import date
+
+from fastapi import FastAPI, Request
+from fastapi.responses import JSONResponse
+from pydantic import BaseModel, Field
+
+_RID = re.compile(r&quot;^[A-Za-z0-9-]{8,64}$&quot;)
+
+
+def hash_key(key: str) -&gt; str:
+    return hashlib.sha256(key.encode()).hexdigest()
+
+
+@dataclass
+class Tenant:
+    id: str
+    key_hash: str
+    rpm: int
+    burst: int
+    monthly_budget_inr: float
+
+
+class TokenBucket:
+    def __init__(self, rpm: int, burst: int, clock):
+        self.rate = rpm / 60
+        self.burst = burst
+        self.clock = clock
+        self.tokens = float(burst)
+        self.last = clock()
+
+    def take(self) -&gt; tuple[bool, int]:
+        now = self.clock()
+        self.tokens = min(self.burst, self.tokens + (now - self.last) * self.rate)
+        self.last = now
+        if self.tokens &gt;= 1:
+            self.tokens -= 1
+            return True, 0
+        return False, max(1, math.ceil((1 - self.tokens) / self.rate))
+
+
+class ChatIn(BaseModel):
+    message: str = Field(min_length=1, max_length=4000)
+
+
+def create_app(llm, tenants: list[Tenant], prices: dict, clock=time.monotonic,
+               month=lambda: date.today().strftime(&quot;%Y-%m&quot;), ready=lambda: True) -&gt; FastAPI:
+    app = FastAPI(title=&quot;FinAI platform&quot;)
+    app.state.logs = []
+    buckets = {t.id: TokenBucket(t.rpm, t.burst, clock) for t in tenants}
+    spend: dict = defaultdict(float)
+
+    def find(request: Request) -&gt; Tenant | None:
+        auth = request.headers.get(&quot;authorization&quot;, &quot;&quot;)
+        if not auth.startswith(&quot;Bearer &quot;):
+            return None
+        h = hash_key(auth[7:].strip())
+        return next((t for t in tenants if hmac.compare_digest(t.key_hash, h)), None)
+
+    @app.middleware(&quot;http&quot;)
+    async def front_door(request: Request, call_next):
+        rid = request.headers.get(&quot;x-request-id&quot;, &quot;&quot;)
+        rid = rid if _RID.match(rid) else uuid.uuid4().hex
+        request.state.request_id = rid
+        request.state.ctx = {&quot;tenant&quot;: None}  # a mutable holder: the endpoint fills it in
+        start = time.perf_counter()
+        try:
+            response = await call_next(request)
+        except TimeoutError:
+            response = JSONResponse({&quot;error&quot;: &quot;upstream_timeout&quot;, &quot;request_id&quot;: rid}, status_code=504)
+        except Exception:
+            response = JSONResponse({&quot;error&quot;: &quot;internal&quot;, &quot;request_id&quot;: rid}, status_code=500)
+        response.headers[&quot;X-Request-ID&quot;] = rid
+        app.state.logs.append({&quot;request_id&quot;: rid, &quot;tenant&quot;: request.state.ctx[&quot;tenant&quot;], &quot;method&quot;: request.method,
+                               &quot;path&quot;: request.url.path, &quot;status&quot;: response.status_code,
+                               &quot;ms&quot;: round((time.perf_counter() - start) * 1000, 2)})
+        return response
+
+    @app.get(&quot;/healthz&quot;)
+    def healthz():
+        return {&quot;status&quot;: &quot;ok&quot;}
+
+    @app.get(&quot;/readyz&quot;)
+    def readyz():
+        try:
+            ok = bool(ready())
+        except Exception:
+            ok = False
+        return {&quot;status&quot;: &quot;ok&quot;} if ok else JSONResponse({&quot;status&quot;: &quot;not_ready&quot;}, status_code=503)
+
+    @app.post(&quot;/v1/chat&quot;)
+    def chat(body: ChatIn, request: Request):
+        tenant = find(request)
+        if tenant is None:
+            return JSONResponse({&quot;error&quot;: &quot;unauthorized&quot;}, status_code=401)
+        request.state.ctx[&quot;tenant&quot;] = tenant.id
+        ok, retry = buckets[tenant.id].take()
+        if not ok:
+            return JSONResponse({&quot;error&quot;: &quot;rate_limited&quot;}, status_code=429, headers={&quot;Retry-After&quot;: str(retry)})
+        key = (tenant.id, month())
+        if spend[key] &gt;= tenant.monthly_budget_inr:
+            return JSONResponse({&quot;error&quot;: &quot;budget_exhausted&quot;}, status_code=429)
+        out = llm.complete(body.message)
+        p_in, p_out = prices.get(out.model, (0.0, 0.0))
+        cost = round(out.input_tokens / 1000 * p_in + out.output_tokens / 1000 * p_out, 6)
+        spend[key] += cost
+        remaining = max(0.0, tenant.monthly_budget_inr - spend[key])
+        return JSONResponse({&quot;answer&quot;: out.text, &quot;request_id&quot;: request.state.request_id, &quot;cost_inr&quot;: cost},
+                            headers={&quot;X-Budget-Remaining&quot;: f&quot;{remaining:.2f}&quot;})
+
+    return app</code></pre></div></details>
+</div></section><section class="band proj alt" id="m8l2"><div class="wrap"><div class="pmeta"><span class="pid">Lab 8.2</span><span>CORE + STRETCH + BOSS</span><span>about 180 min</span><span>live run: the point of the lab: in the worked example, ₹18 instead of ₹100 for 1,000 questions</span><span>libraries: numpy (cosine similarity), pydantic, your LLM gateway idea from Class 0</span><label class="done"><input type="checkbox" data-done="m8l2"> done</label></div><h2>Cut cost without cutting quality: a semantic cache scoped by tenant and prompt version with a TTL, and a router that tries a mini model first, escalates to a large one when confidence is low or a validator fails, and falls back across providers on errors, measured on a simulated day of traffic</h2><p><b>Goal:</b> the platform now serves thousands of questions a day, and most are repeats ("what's the baggage allowance?") or easy. Two techniques cut the bill: a <b>semantic cache</b> that answers near-identical questions without a model call, and a <b>model router</b> that sends each question to a mini model first and only escalates to the expensive model when the mini model isn't sure or its answer fails a check. You'll also add <b>fallback</b>: if one provider errors, the next model in the chain answers.</p>
+<div class="jb"><b>.NET bridge.</b> The cache is <code>IMemoryCache</code>/<code>IDistributedCache</code> with a twist: the key is a vector and "equal" means "cosine above a threshold". The router is a Polly pipeline: try the cheap strategy, fall back on a condition (low confidence) or an exception, like a <code>FallbackStrategy</code> with a predicate.</div>
+<div class="jb"><b>Jargon buster.</b> <b>Semantic cache</b>: a cache looked up by meaning (embedding similarity), not exact text. <b>Cosine similarity</b>: how closely two vectors point the same way (1 = same direction). <b>Escalation</b>: re-asking a stronger model. <b>Cascade</b>: cheap first, expensive when needed. <b>Prompt version</b>: an id for the system prompt; answers from an old prompt mustn't be served after it changes.</div>
+<div class="fig flow"><svg viewBox="0 0 1000 96" role="img" aria-label="Pipeline: question then cache: same tenant + prompt version, cosine ≥ 0.92, not expired → answer (₹0) then router: mini → {answer, confidence} then confidence ≥ 0.7 and validator ok → done then else escalate → large then provider error → next model in the chain then store in cache then report: hit rate, escalation rate, ₹ vs &quot;always large&quot;"><defs><marker id="ahm8l2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" class="ahd"/></marker></defs><rect x="0.0" y="18" width="102.2" height="60" rx="8" class="fb first"/><text x="51.1" y="53.0" text-anchor="middle" class="ft">question</text><line x1="104.2" y1="48" x2="125.2" y2="48" class="fa" marker-end="url(#ahm8l2)"/><rect x="128.2" y="18" width="102.2" height="60" rx="8" class="fb"/><text x="179.4" y="36.0" text-anchor="middle" class="ft">cache:</text><text x="179.4" y="53.0" text-anchor="middle" class="ft">same</text><text x="179.4" y="70.0" text-anchor="middle" class="ft">tenant +</text><line x1="232.5" y1="48" x2="253.5" y2="48" class="fa" marker-end="url(#ahm8l2)"/><rect x="256.5" y="18" width="102.2" height="60" rx="8" class="fb"/><text x="307.6" y="36.0" text-anchor="middle" class="ft">router:</text><text x="307.6" y="53.0" text-anchor="middle" class="ft">mini →</text><text x="307.6" y="70.0" text-anchor="middle" class="ft">{answer,</text><line x1="360.8" y1="48" x2="381.8" y2="48" class="fa" marker-end="url(#ahm8l2)"/><rect x="384.8" y="18" width="102.2" height="60" rx="8" class="fb"/><text x="435.9" y="36.0" text-anchor="middle" class="ft">confidence</text><text x="435.9" y="53.0" text-anchor="middle" class="ft">≥ 0.7 and</text><text x="435.9" y="70.0" text-anchor="middle" class="ft">validator</text><line x1="489.0" y1="48" x2="510.0" y2="48" class="fa" marker-end="url(#ahm8l2)"/><rect x="513.0" y="18" width="102.2" height="60" rx="8" class="fb"/><text x="564.1" y="36.0" text-anchor="middle" class="ft">else</text><text x="564.1" y="53.0" text-anchor="middle" class="ft">escalate →</text><text x="564.1" y="70.0" text-anchor="middle" class="ft">large</text><line x1="617.2" y1="48" x2="638.2" y2="48" class="fa" marker-end="url(#ahm8l2)"/><rect x="641.2" y="18" width="102.2" height="60" rx="8" class="fb"/><text x="692.4" y="36.0" text-anchor="middle" class="ft">provider</text><text x="692.4" y="53.0" text-anchor="middle" class="ft">error →</text><text x="692.4" y="70.0" text-anchor="middle" class="ft">next model</text><line x1="745.5" y1="48" x2="766.5" y2="48" class="fa" marker-end="url(#ahm8l2)"/><rect x="769.5" y="18" width="102.2" height="60" rx="8" class="fb"/><text x="820.6" y="44.5" text-anchor="middle" class="ft">store in</text><text x="820.6" y="61.5" text-anchor="middle" class="ft">cache</text><line x1="873.8" y1="48" x2="894.8" y2="48" class="fa" marker-end="url(#ahm8l2)"/><rect x="897.8" y="18" width="102.2" height="60" rx="8" class="fb last"/><text x="948.9" y="36.0" text-anchor="middle" class="ft lt">report:</text><text x="948.9" y="53.0" text-anchor="middle" class="ft lt">hit rate,</text><text x="948.9" y="70.0" text-anchor="middle" class="ft lt">escalation</text></svg><div class="cap">Most questions are easy or repeated. Pay big-model prices only for the hard, new ones, and prove the quality didn&#x27;t drop with the Class 7 suite.</div></div>
+<h3>Worked numbers: a day of 1,000 questions</h3>
+<div class="math">prices per answer (made-up): mini ₹0.01, large ₹0.10
+always large:                         1,000 × ₹0.10 = ₹100
+cache hits 40%                        400 × ₹0     = ₹0
+mini answers the other 600            600 × ₹0.01  = ₹6
+20% of those escalate                 120 × ₹0.10  = ₹12
+total ₹18 → 82% saved. Quality check: run the Lab 7.1 suite on both setups; ship only if the rate doesn't drop.
+threshold danger: "baggage allowance for economy?" vs "... for business?" cosine 0.857
+   threshold 0.85 → the economy answer is served to a business traveller. 0.92 → miss, correct answer.</div>
+<h3>Requirements</h3>
+<ol>
+<li><code>SemanticCache(embed, threshold=0.92, ttl_s=3600, clock=time.monotonic)</code>: <code>get(tenant, version, text) -&gt; tuple[str, float] | None</code> returns the best non-expired entry for that tenant and version with cosine ≥ threshold (and its similarity); <code>put(tenant, version, text, answer)</code>; counters <code>hits</code>, <code>misses</code>. Embeddings are unit length, so cosine is a dot product.</li>
+<li><code>Answer(answer, confidence: float 0-1)</code>.</li>
+<li><code>Router(models, prices, cache=None, version="v1", min_confidence=0.7, validator=lambda q, a: True)</code>: <code>models</code> is an ordered list of LLMs (cheap first). <code>ask(tenant, question) -&gt; dict</code> with <code>answer</code>, <code>model</code>, <code>cached</code>, <code>escalated</code> (more than one model was tried), <code>cost_inr</code>, <code>errors</code> (model names that raised):
+<ul><li>cache hit → cost 0, no model call;</li>
+<li>otherwise for each model: <code>complete(question, system=SYSTEM)</code>, parse the text as <code>Answer</code> JSON, add its cost (<code>prices[model]</code> per 1k in/out tokens); accept if confidence ≥ <code>min_confidence</code> and the validator passes, or if it's the last model; an exception or invalid JSON → record and try the next;</li>
+<li>all models failed → <code>RuntimeError("all models failed")</code>; accepted answers go into the cache.</li></ul></li>
+<li><code>simulate(router, traffic) -&gt; dict</code>: <code>traffic</code> is a list of <code>(tenant, question)</code>; returns <code>n</code>, <code>hit_rate</code>, <code>escalation_rate</code> (of non-cached), <code>cost_inr</code> (4 decimals).</li>
+</ol>
+<details><summary>Hints</summary>
+<ul><li>Keep entries as <code>(tenant, version, vector, answer, created_at)</code>; numpy makes the dot products a one-liner, but a loop is fine for hundreds of entries (production: a vector index such as Redis or pgvector).</li>
+<li>Never cache answers to personal questions (order status, account data). STRETCH asks you to add that rule.</li></ul></details>
+<h3>Break it on purpose</h3>
+<ul><li>Drop the threshold to 0.85: run the economy/business pair and watch the wrong answer come back from cache.</li>
+<li>Leave the tenant out of the cache key: tenant A's answer about its own refund policy is served to tenant B.</li>
+<li>Trust the mini model's self-reported confidence without a validator: models are often confidently wrong. Add a real check (e.g. the grounding check from Lab 4.7) as the validator.</li></ul>
+<h3>STRETCH</h3>
+<ul><li>Add <code>cacheable(question)</code>: skip the cache for questions with digits that look like ids, PII (Lab 7.7) or "my/mine" personal phrasing.</li>
+<li>Use provider-side prompt caching too (Class 1): long shared system prompts get a cached-token discount; measure both effects separately.</li></ul>
+<h3>BOSS</h3>
+<p>Replay 1,000 real-looking questions (generate them, with 30% paraphrased repeats) through the router with live mini and large models. Report cost, P95 latency, hit rate and the Lab 7.1 suite score for: always-large, always-mini, router, router + cache. Pick a configuration and justify it in five sentences.</p>
+<h3>Starter skeleton</h3><p class="why">In this class's zip. Fill in every <code>TODO</code> until the tests pass.</p><div class="file "><div class="fh"><span class="mono">m8_l2_router_cache/router.py</span><button class="btn sm copy" data-l="Copy">Copy</button></div><pre><code>&quot;&quot;&quot;Lab 8.2: semantic cache + cascade router with fallback.&quot;&quot;&quot;
+from __future__ import annotations
+
+import time
+
+import numpy as np
+from pydantic import BaseModel, Field, ValidationError
+
+SYSTEM = (&#x27;Answer the question. Reply as JSON {&quot;answer&quot;: str, &quot;confidence&quot;: number 0-1}, where confidence is how sure &#x27;
+          &quot;you are that the answer is correct and complete.&quot;)
+
+
+class SemanticCache:
+    def __init__(self, embed, threshold: float = 0.92, ttl_s: float = 3600, clock=time.monotonic):
+        raise NotImplementedError
+
+    def get(self, tenant: str, version: str, text: str):
+        raise NotImplementedError
+
+    def put(self, tenant: str, version: str, text: str, answer: str) -&gt; None:
+        raise NotImplementedError
+
+
+class Answer(BaseModel):
+    answer: str
+    confidence: float = Field(ge=0, le=1)
+
+
+class Router:
+    def __init__(self, models: list, prices: dict, cache: SemanticCache | None = None, version: str = &quot;v1&quot;,
+                 min_confidence: float = 0.7, validator=lambda q, a: True):
+        raise NotImplementedError
+
+    def ask(self, tenant: str, question: str) -&gt; dict:
+        raise NotImplementedError
+
+
+def simulate(router: Router, traffic: list[tuple[str, str]]) -&gt; dict:
+    raise NotImplementedError</code></pre></div><h3>Tests (your acceptance criteria as code)</h3><p class="why">From the <code>finai</code> folder: <code>pytest m8_l2_router_cache -q</code>. They run offline with fakes, so they cost nothing.</p><div class="file "><div class="fh"><span class="mono">m8_l2_router_cache/test_router.py</span><button class="btn sm copy" data-l="Copy">Copy</button></div><pre><code>import json
+
+import pytest
+
+from common.fake import FakeLLM
+from m8_l2_router_cache.router import Router, SemanticCache, simulate
+
+ECON = &quot;What is the baggage allowance for economy?&quot;
+PRICES = {&quot;mini&quot;: (1.0, 1.0), &quot;large&quot;: (10.0, 10.0)}
+
+
+class Clock:
+    t = 0.0
+
+    def __call__(self):
+        return self.t
+
+
+def ans(text, conf):
+    return json.dumps({&quot;answer&quot;: text, &quot;confidence&quot;: conf})
+
+
+def test_cache_threshold_tenant_version_ttl():
+    clk = Clock()
+    c = SemanticCache(FakeLLM().embed, clock=clk)
+    c.put(&quot;sky&quot;, &quot;v1&quot;, ECON, &quot;15 kg&quot;)
+    hit = c.get(&quot;sky&quot;, &quot;v1&quot;, &quot;what is the baggage allowance for economy class?&quot;)
+    assert hit[0] == &quot;15 kg&quot; and hit[1] &gt;= 0.92
+    assert c.get(&quot;sky&quot;, &quot;v1&quot;, &quot;What is the baggage allowance for business?&quot;) is None  # 0.857: one word matters
+    loose = SemanticCache(FakeLLM().embed, threshold=0.85)
+    loose.put(&quot;sky&quot;, &quot;v1&quot;, ECON, &quot;15 kg&quot;)
+    assert loose.get(&quot;sky&quot;, &quot;v1&quot;, &quot;What is the baggage allowance for business?&quot;)[0] == &quot;15 kg&quot;  # wrong answer served
+    assert c.get(&quot;other-tenant&quot;, &quot;v1&quot;, ECON) is None and c.get(&quot;sky&quot;, &quot;v2&quot;, ECON) is None
+    clk.t = 3600
+    assert c.get(&quot;sky&quot;, &quot;v1&quot;, ECON) is None
+    assert c.hits == 1 and c.misses == 4
+
+
+def test_router_cascade_and_validator():
+    mini = FakeLLM(responder=lambda p, s: ans(&quot;15 kg&quot;, 0.9) if &quot;baggage&quot; in p else ans(&quot;maybe&quot;, 0.3), model=&quot;mini&quot;)
+    large = FakeLLM(responder=lambda p, s: ans(&quot;Power banks go in cabin baggage only.&quot;, 0.95), model=&quot;large&quot;)
+    r = Router([mini, large], PRICES)
+    easy = r.ask(&quot;sky&quot;, ECON)
+    assert easy[&quot;model&quot;] == &quot;mini&quot; and not easy[&quot;escalated&quot;] and easy[&quot;answer&quot;] == &quot;15 kg&quot;
+    hard = r.ask(&quot;sky&quot;, &quot;Can I carry a power bank?&quot;)
+    assert hard[&quot;model&quot;] == &quot;large&quot; and hard[&quot;escalated&quot;] and len(mini.calls) == 2 and len(large.calls) == 1
+    assert hard[&quot;cost_inr&quot;] &gt; easy[&quot;cost_inr&quot;] * 5
+    strict = Router([mini, large], PRICES, validator=lambda q, a: &quot;kg&quot; in a and &quot;cabin&quot; in a)
+    assert strict.ask(&quot;sky&quot;, ECON)[&quot;model&quot;] == &quot;large&quot;
+
+
+def test_fallback_on_errors_and_bad_json():
+    down = FakeLLM(errors=[ConnectionError(&quot;provider A down&quot;)], model=&quot;mini&quot;)
+    junk = FakeLLM(responder=lambda p, s: &quot;not json at all&quot;, model=&quot;mini-b&quot;)
+    large = FakeLLM(responder=lambda p, s: ans(&quot;ok&quot;, 0.4), model=&quot;large&quot;)
+    out = Router([down, junk, large], PRICES).ask(&quot;sky&quot;, &quot;hi&quot;)
+    assert out[&quot;model&quot;] == &quot;large&quot; and out[&quot;errors&quot;] == [&quot;mini&quot;, &quot;mini-b&quot;] and out[&quot;answer&quot;] == &quot;ok&quot;
+    with pytest.raises(RuntimeError):
+        Router([FakeLLM(errors=[TimeoutError()], model=&quot;mini&quot;)], PRICES).ask(&quot;sky&quot;, &quot;hi&quot;)
+
+
+def test_simulated_day_saves_money():
+    mini = FakeLLM(responder=lambda p, s: ans(&quot;short&quot;, 0.9 if &quot;baggage&quot; in p else 0.2), model=&quot;mini&quot;)
+    large = FakeLLM(responder=lambda p, s: ans(&quot;long careful answer&quot;, 0.95), model=&quot;large&quot;)
+    traffic = [(&quot;sky&quot;, ECON), (&quot;sky&quot;, ECON.lower() + &quot; please&quot;), (&quot;sky&quot;, &quot;Can I carry a power bank?&quot;),
+               (&quot;sky&quot;, &quot;What is the baggage allowance for economy?&quot;), (&quot;shop&quot;, ECON)]
+    rep = simulate(Router([mini, large], PRICES, cache=SemanticCache(mini.embed)), traffic)
+    assert rep[&quot;n&quot;] == 5 and rep[&quot;hit_rate&quot;] == 0.4 and rep[&quot;escalation_rate&quot;] == round(1 / 3, 4)
+    always_large = simulate(Router([large], PRICES), traffic)
+    assert rep[&quot;cost_inr&quot;] &lt; always_large[&quot;cost_inr&quot;] / 2</code></pre></div><details class="sol"><summary>Reveal the reference solution (give it a real try first)</summary><div class="file s"><div class="fh"><span class="mono">m8_l2_router_cache/router.py</span><button class="btn sm copy" data-l="Copy solution">Copy solution</button></div><pre><code>&quot;&quot;&quot;Lab 8.2: semantic cache + cascade router with fallback.&quot;&quot;&quot;
+from __future__ import annotations
+
+import time
+
+import numpy as np
+from pydantic import BaseModel, Field, ValidationError
+
+SYSTEM = (&#x27;Answer the question. Reply as JSON {&quot;answer&quot;: str, &quot;confidence&quot;: number 0-1}, where confidence is how sure &#x27;
+          &quot;you are that the answer is correct and complete.&quot;)
+
+
+class SemanticCache:
+    def __init__(self, embed, threshold: float = 0.92, ttl_s: float = 3600, clock=time.monotonic):
+        self.embed, self.threshold, self.ttl_s, self.clock = embed, threshold, ttl_s, clock
+        self.entries: list[tuple[str, str, np.ndarray, str, float]] = []
+        self.hits = self.misses = 0
+
+    def get(self, tenant: str, version: str, text: str):
+        now = self.clock()
+        self.entries = [e for e in self.entries if now - e[4] &lt; self.ttl_s]
+        v = np.asarray(self.embed([text])[0])
+        best, best_sim = None, -1.0
+        for t, ver, vec, ans, _ in self.entries:
+            if t == tenant and ver == version:
+                sim = float(vec @ v)
+                if sim &gt; best_sim:
+                    best, best_sim = ans, sim
+        if best is not None and best_sim &gt;= self.threshold:
+            self.hits += 1
+            return best, round(best_sim, 4)
+        self.misses += 1
+        return None
+
+    def put(self, tenant: str, version: str, text: str, answer: str) -&gt; None:
+        self.entries.append((tenant, version, np.asarray(self.embed([text])[0]), answer, self.clock()))
+
+
+class Answer(BaseModel):
+    answer: str
+    confidence: float = Field(ge=0, le=1)
+
+
+class Router:
+    def __init__(self, models: list, prices: dict, cache: SemanticCache | None = None, version: str = &quot;v1&quot;,
+                 min_confidence: float = 0.7, validator=lambda q, a: True):
+        self.models, self.prices, self.cache, self.version = models, prices, cache, version
+        self.min_confidence, self.validator = min_confidence, validator
+
+    def ask(self, tenant: str, question: str) -&gt; dict:
+        if self.cache is not None:
+            hit = self.cache.get(tenant, self.version, question)
+            if hit is not None:
+                return {&quot;answer&quot;: hit[0], &quot;model&quot;: None, &quot;cached&quot;: True, &quot;escalated&quot;: False, &quot;cost_inr&quot;: 0.0,
+                        &quot;errors&quot;: []}
+        cost, errors, tried = 0.0, [], 0
+        for i, m in enumerate(self.models):
+            tried += 1
+            try:
+                out = m.complete(question, system=SYSTEM)
+                p_in, p_out = self.prices.get(out.model, (0.0, 0.0))
+                cost += out.input_tokens / 1000 * p_in + out.output_tokens / 1000 * p_out
+                ans = Answer.model_validate_json(out.text)
+            except (ValidationError, ValueError, Exception):
+                errors.append(m.model)
+                continue
+            last = i == len(self.models) - 1
+            if last or (ans.confidence &gt;= self.min_confidence and self.validator(question, ans.answer)):
+                if self.cache is not None:
+                    self.cache.put(tenant, self.version, question, ans.answer)
+                return {&quot;answer&quot;: ans.answer, &quot;model&quot;: m.model, &quot;cached&quot;: False, &quot;escalated&quot;: tried &gt; 1,
+                        &quot;cost_inr&quot;: round(cost, 6), &quot;errors&quot;: errors}
+        raise RuntimeError(&quot;all models failed&quot;)
+
+
+def simulate(router: Router, traffic: list[tuple[str, str]]) -&gt; dict:
+    results = [router.ask(t, q) for t, q in traffic]
+    fresh = [r for r in results if not r[&quot;cached&quot;]]
+    return {&quot;n&quot;: len(results), &quot;hit_rate&quot;: round(sum(r[&quot;cached&quot;] for r in results) / len(results), 4),
+            &quot;escalation_rate&quot;: round(sum(r[&quot;escalated&quot;] for r in fresh) / len(fresh), 4) if fresh else 0.0,
+            &quot;cost_inr&quot;: round(sum(r[&quot;cost_inr&quot;] for r in results), 4)}</code></pre></div></details>
+</div></section><section class="band proj" id="m8l3"><div class="wrap"><div class="pmeta"><span class="pid">Lab 8.3</span><span>CORE + STRETCH + BOSS</span><span>about 180 min</span><span>live run: $0 locally; the queue itself is cheap, the jobs (embedding 300-page annual reports) are what cost money, which is why they must not run twice</span><span>libraries: sqlite3 (a durable queue), asyncio, fastapi (202 Accepted + polling); arq or Celery + Redis in STRETCH</span><label class="done"><input type="checkbox" data-done="m8l3"> done</label></div><h2>Background jobs for slow AI work: a durable job queue with idempotency keys, leases so a crashed worker&#x27;s job is picked up again, retries with exponential backoff, a dead-letter state, progress reporting, and an API that answers 202 Accepted and lets the client poll</h2><p><b>Goal:</b> uploading a 300-page annual report to LawLens or MarketMind means parsing, chunking and embedding thousands of chunks: minutes, not milliseconds. An HTTP request can't wait that long (load balancers time out, users refresh and upload again). You'll move the work to a <b>background job</b>: the API answers <code>202 Accepted</code> with a job id at once, a worker processes the job, and the client polls the status. Then you make it survive reality: duplicate submits, worker crashes, flaky providers and poison jobs that fail forever.</p>
+<div class="jb"><b>.NET bridge.</b> This is a <code>BackgroundService</code> reading from a queue (Azure Storage Queues or Service Bus): the <b>lease</b> is the message's visibility timeout, the <b>dead-letter state</b> is Service Bus's dead-letter queue after <code>MaxDeliveryCount</code>, and the idempotency key is the <code>MessageId</code> duplicate detection. Hangfire gives you the same in one NuGet package.</div>
+<div class="jb"><b>Jargon buster.</b> <b>202 Accepted</b>: "I've taken your request; it isn't done yet". <b>Lease</b>: a time-limited claim on a job; if the worker doesn't finish in time, the job becomes claimable again. <b>Exponential backoff</b>: wait 2, 4, 8... seconds between retries so a struggling service can recover. <b>Dead letter</b>: a job that failed too many times, parked for a human. <b>Poison job</b>: input that makes the handler fail every time.</div>
+<div class="fig flow"><svg viewBox="0 0 1000 96" role="img" aria-label="Pipeline: POST /v1/ingest (Idempotency-Key) → 202 {job_id, status_url} then job row: queued then worker claims (lease 60 s, attempts +1) → running then handler: chunk + embed, report progress then done (result) then error → queued again after 2^attempts s then attempts = max → dead (dead-letter) then worker crashed? lease expires → another worker claims it then GET /v1/jobs/{id} → status, progress, result, error"><defs><marker id="ahm8l3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" class="ahd"/></marker></defs><rect x="0.0" y="18" width="88.0" height="60" rx="8" class="fb first"/><text x="44.0" y="36.0" text-anchor="middle" class="ft">POST</text><text x="44.0" y="53.0" text-anchor="middle" class="ft">/v1/ingest</text><text x="44.0" y="70.0" text-anchor="middle" class="ft">(Idempotency-Key)</text><line x1="90.0" y1="48" x2="111.0" y2="48" class="fa" marker-end="url(#ahm8l3)"/><rect x="114.0" y="18" width="88.0" height="60" rx="8" class="fb"/><text x="158.0" y="44.5" text-anchor="middle" class="ft">job row:</text><text x="158.0" y="61.5" text-anchor="middle" class="ft">queued</text><line x1="204.0" y1="48" x2="225.0" y2="48" class="fa" marker-end="url(#ahm8l3)"/><rect x="228.0" y="18" width="88.0" height="60" rx="8" class="fb"/><text x="272.0" y="36.0" text-anchor="middle" class="ft">worker</text><text x="272.0" y="53.0" text-anchor="middle" class="ft">claims</text><text x="272.0" y="70.0" text-anchor="middle" class="ft">(lease 60</text><line x1="318.0" y1="48" x2="339.0" y2="48" class="fa" marker-end="url(#ahm8l3)"/><rect x="342.0" y="18" width="88.0" height="60" rx="8" class="fb"/><text x="386.0" y="36.0" text-anchor="middle" class="ft">handler:</text><text x="386.0" y="53.0" text-anchor="middle" class="ft">chunk +</text><text x="386.0" y="70.0" text-anchor="middle" class="ft">embed,</text><line x1="432.0" y1="48" x2="453.0" y2="48" class="fa" marker-end="url(#ahm8l3)"/><rect x="456.0" y="18" width="88.0" height="60" rx="8" class="fb"/><text x="500.0" y="44.5" text-anchor="middle" class="ft">done</text><text x="500.0" y="61.5" text-anchor="middle" class="ft">(result)</text><line x1="546.0" y1="48" x2="567.0" y2="48" class="fa" marker-end="url(#ahm8l3)"/><rect x="570.0" y="18" width="88.0" height="60" rx="8" class="fb"/><text x="614.0" y="36.0" text-anchor="middle" class="ft">error →</text><text x="614.0" y="53.0" text-anchor="middle" class="ft">queued</text><text x="614.0" y="70.0" text-anchor="middle" class="ft">again</text><line x1="660.0" y1="48" x2="681.0" y2="48" class="fa" marker-end="url(#ahm8l3)"/><rect x="684.0" y="18" width="88.0" height="60" rx="8" class="fb"/><text x="728.0" y="36.0" text-anchor="middle" class="ft">attempts</text><text x="728.0" y="53.0" text-anchor="middle" class="ft">= max →</text><text x="728.0" y="70.0" text-anchor="middle" class="ft">dead</text><line x1="774.0" y1="48" x2="795.0" y2="48" class="fa" marker-end="url(#ahm8l3)"/><rect x="798.0" y="18" width="88.0" height="60" rx="8" class="fb"/><text x="842.0" y="36.0" text-anchor="middle" class="ft">worker</text><text x="842.0" y="53.0" text-anchor="middle" class="ft">crashed?</text><text x="842.0" y="70.0" text-anchor="middle" class="ft">lease</text><line x1="888.0" y1="48" x2="909.0" y2="48" class="fa" marker-end="url(#ahm8l3)"/><rect x="912.0" y="18" width="88.0" height="60" rx="8" class="fb last"/><text x="956.0" y="36.0" text-anchor="middle" class="ft lt">GET</text><text x="956.0" y="53.0" text-anchor="middle" class="ft lt">/v1/jobs/{id}</text><text x="956.0" y="70.0" text-anchor="middle" class="ft lt">→ status,</text></svg><div class="cap">Anything slower than a few seconds (ingesting a PDF, re-embedding a corpus, a long agent run) leaves the request path. The user gets a receipt now and the result later, and the queue makes sure each job finishes exactly once in effect.</div></div>
+<h3>Worked example: one job's life</h3>
+<div class="math">t=0    enqueue(key="kavtex-fy25")          → job 1 queued; same key again → job 1 (no duplicate)
+t=0    worker A claims → running, attempts 1, lease until 60
+t=5    provider 503 → fail → queued, run_after = 5 + 2^1 = 7
+t=6    claim → nothing ready (job 1 waits until 7)
+t=7    worker B claims → attempts 2, lease until 67 → crashes (process killed), never reports
+t=67   lease expired → worker A claims again → attempts 3 → succeeds → done, progress 100
+max_attempts 3 and a 4th failure would have meant: status "dead", error kept, a human looks at it</div>
+<h3>Requirements</h3>
+<ol>
+<li><code>JobStore(path=":memory:", clock=time.time, lease_s=60)</code> on SQLite:
+<ul><li><code>enqueue(kind, payload, idempotency_key=None, max_attempts=3) -&gt; int</code>: a repeated key returns the existing id.</li>
+<li><code>claim() -&gt; dict | None</code>: the oldest job that is <code>queued</code> with <code>run_after ≤ now</code>, or <code>running</code> with an expired lease; marks it <code>running</code>, <code>attempts + 1</code>, <code>lease_until = now + lease_s</code>. Returned dict: <code>id, kind, payload (dict), attempts, max_attempts</code>.</li>
+<li><code>complete(id, result)</code> → <code>done</code>, progress 100. <code>fail(id, error)</code> → if attempts &lt; max: <code>queued</code> with <code>run_after = now + 2 ** attempts</code>; else <code>dead</code>. <code>progress(id, pct)</code>. <code>get(id) -&gt; dict | None</code> with <code>id, kind, status, attempts, progress, result, error</code>.</li></ul></li>
+<li><code>Worker(store, handlers)</code>: handlers map kind → <code>async def handler(payload, report)</code> where <code>report(pct)</code> records progress. <code>await run_once() -&gt; bool</code> claims and runs one job (unknown kind → fail with <code>"no handler"</code>), returns False if nothing was claimable.</li>
+<li><code>ingest_handler(embed)</code> returns a handler that splits <code>payload["text"]</code> into chunks of at most 50 words, embeds them in batches of 8 (reporting progress after each batch) and returns <code>{"chunks": n, "dims": d}</code>.</li>
+<li><code>create_app(store) -&gt; FastAPI</code>: <code>POST /v1/ingest</code> with <code>{"doc_id", "text"}</code> and optional <code>Idempotency-Key</code> header → 202 <code>{"job_id", "status_url": "/v1/jobs/{id}"}</code>; <code>GET /v1/jobs/{id}</code> → the <code>get</code> dict, or 404.</li>
+</ol>
+<details><summary>Hints</summary>
+<ul><li>Make claiming atomic: <code>BEGIN IMMEDIATE</code>, select the candidate, update it, commit. With many workers on Postgres you'd use <code>SELECT ... FOR UPDATE SKIP LOCKED</code>.</li>
+<li>A unique index on <code>idempotency_key</code> plus catching <code>sqlite3.IntegrityError</code> handles two duplicate submits racing.</li></ul></details>
+<h3>Break it on purpose</h3>
+<ul><li>Remove the lease and kill the worker mid-job: the job is "running" forever and the user's upload never finishes.</li>
+<li>Retry immediately with no backoff against a provider that's rate limiting you: you turn a 429 into a storm of 429s.</li>
+<li>Remove <code>max_attempts</code> and enqueue a document the parser can't read: the worker loops on it forever, burning embedding credits on the first 8 chunks each time.</li></ul>
+<h3>STRETCH</h3>
+<ul><li>Run the same handlers with <code>arq</code> (async, Redis) or Celery: map each concept (lease = visibility timeout, dead letter, retries) to their settings.</li>
+<li>Make the handler itself idempotent: store chunk ids as <code>doc_id:chunk_no</code> with upserts, so a retry after a half-finished run doesn't duplicate chunks.</li></ul>
+<h3>BOSS</h3>
+<p>Run 3 worker processes against one Postgres-backed queue (<code>FOR UPDATE SKIP LOCKED</code>), ingest 50 documents with a provider that fails 20% of calls, kill a worker every 30 seconds, and prove that every document ends <code>done</code> exactly once (count chunks) or <code>dead</code> with a reason.</p>
+<h3>Starter skeleton</h3><p class="why">In this class's zip. Fill in every <code>TODO</code> until the tests pass.</p><div class="file "><div class="fh"><span class="mono">m8_l3_jobs/jobs.py</span><button class="btn sm copy" data-l="Copy">Copy</button></div><pre><code>&quot;&quot;&quot;Lab 8.3: a durable background job queue with leases, retries and dead letters.&quot;&quot;&quot;
+from __future__ import annotations
+
+import json
+import sqlite3
+import time
+
+from fastapi import FastAPI, Header
+from fastapi.responses import JSONResponse
+from pydantic import BaseModel
+
+
+class JobStore:
+    def __init__(self, path: str = &quot;:memory:&quot;, clock=time.time, lease_s: float = 60):
+        raise NotImplementedError
+
+    def enqueue(self, kind: str, payload: dict, idempotency_key: str | None = None, max_attempts: int = 3) -&gt; int:
+        raise NotImplementedError
+
+    def claim(self) -&gt; dict | None:
+        raise NotImplementedError
+
+    def complete(self, job_id: int, result: dict) -&gt; None:
+        raise NotImplementedError
+
+    def fail(self, job_id: int, error: str) -&gt; None:
+        raise NotImplementedError
+
+    def progress(self, job_id: int, pct: int) -&gt; None:
+        raise NotImplementedError
+
+    def get(self, job_id: int) -&gt; dict | None:
+        raise NotImplementedError
+
+
+class Worker:
+    def __init__(self, store: JobStore, handlers: dict):
+        raise NotImplementedError
+
+    async def run_once(self) -&gt; bool:
+        raise NotImplementedError
+
+
+def ingest_handler(embed):
+    raise NotImplementedError
+
+
+class IngestIn(BaseModel):
+    doc_id: str
+    text: str
+
+
+def create_app(store: JobStore) -&gt; FastAPI:
+    raise NotImplementedError</code></pre></div><h3>Tests (your acceptance criteria as code)</h3><p class="why">From the <code>finai</code> folder: <code>pytest m8_l3_jobs -q</code>. They run offline with fakes, so they cost nothing.</p><div class="file "><div class="fh"><span class="mono">m8_l3_jobs/test_jobs.py</span><button class="btn sm copy" data-l="Copy">Copy</button></div><pre><code>import asyncio
+
+from fastapi.testclient import TestClient
+
+from common.fake import FakeLLM
+from m8_l3_jobs.jobs import JobStore, Worker, create_app, ingest_handler
+
+
+class Clock:
+    t = 0.0
+
+    def __call__(self):
+        return self.t
+
+
+def test_idempotent_enqueue_and_claim():
+    s = JobStore(clock=Clock())
+    a = s.enqueue(&quot;ingest&quot;, {&quot;doc_id&quot;: &quot;kavtex-fy25&quot;, &quot;text&quot;: &quot;x&quot;}, idempotency_key=&quot;kavtex-fy25&quot;)
+    assert s.enqueue(&quot;ingest&quot;, {&quot;doc_id&quot;: &quot;kavtex-fy25&quot;, &quot;text&quot;: &quot;x&quot;}, idempotency_key=&quot;kavtex-fy25&quot;) == a
+    job = s.claim()
+    assert job[&quot;id&quot;] == a and job[&quot;attempts&quot;] == 1 and job[&quot;payload&quot;][&quot;doc_id&quot;] == &quot;kavtex-fy25&quot;
+    assert s.claim() is None and s.get(a)[&quot;status&quot;] == &quot;running&quot;
+
+
+def test_worked_example_backoff_lease_and_success():
+    clk = Clock()
+    s = JobStore(clock=clk, lease_s=60)
+    calls = []
+
+    async def flaky(payload, report):
+        calls.append(clk.t)
+        if len(calls) == 1:
+            raise ConnectionError(&quot;provider 503&quot;)
+        report(50)
+        return {&quot;ok&quot;: True}
+
+    w = Worker(s, {&quot;ingest&quot;: flaky})
+    jid = s.enqueue(&quot;ingest&quot;, {&quot;doc_id&quot;: &quot;d&quot;})
+    assert asyncio.run(w.run_once())                      # t=0 fails
+    assert s.get(jid)[&quot;status&quot;] == &quot;queued&quot; and s.get(jid)[&quot;error&quot;] == &quot;ConnectionError: provider 503&quot;
+    clk.t = 1
+    assert not asyncio.run(w.run_once())                  # waits until t=2 (2^1)
+    clk.t = 2
+    crashed = s.claim()                                   # worker B claims, then dies
+    assert crashed[&quot;attempts&quot;] == 2
+    clk.t = 61
+    assert not asyncio.run(w.run_once())                  # lease (until 62) not expired yet
+    clk.t = 63
+    assert asyncio.run(w.run_once())                      # lease expired: picked up again
+    j = s.get(jid)
+    assert j[&quot;status&quot;] == &quot;done&quot; and j[&quot;attempts&quot;] == 3 and j[&quot;progress&quot;] == 100 and j[&quot;result&quot;] == {&quot;ok&quot;: True}
+
+
+def test_dead_letter_and_unknown_kind():
+    clk = Clock()
+    s = JobStore(clock=clk)
+
+    async def poison(payload, report):
+        raise ValueError(&quot;cannot parse PDF&quot;)
+
+    w = Worker(s, {&quot;ingest&quot;: poison})
+    jid = s.enqueue(&quot;ingest&quot;, {}, max_attempts=2)
+    asyncio.run(w.run_once())
+    clk.t = 100
+    asyncio.run(w.run_once())
+    assert s.get(jid)[&quot;status&quot;] == &quot;dead&quot; and &quot;cannot parse&quot; in s.get(jid)[&quot;error&quot;]
+    clk.t = 1000
+    assert not asyncio.run(w.run_once())
+    other = s.enqueue(&quot;translate&quot;, {}, max_attempts=1)
+    asyncio.run(w.run_once())
+    assert s.get(other)[&quot;status&quot;] == &quot;dead&quot; and s.get(other)[&quot;error&quot;] == &quot;no handler&quot;
+
+
+def test_api_202_and_polling_with_ingest_handler():
+    s = JobStore(clock=Clock())
+    c = TestClient(create_app(s))
+    text = &quot; &quot;.join(f&quot;w{i}&quot; for i in range(500))  # 10 chunks → 2 batches
+    r = c.post(&quot;/v1/ingest&quot;, json={&quot;doc_id&quot;: &quot;kavtex-fy25&quot;, &quot;text&quot;: text}, headers={&quot;Idempotency-Key&quot;: &quot;k1&quot;})
+    assert r.status_code == 202 and r.json()[&quot;status_url&quot;] == f&quot;/v1/jobs/{r.json()[&#x27;job_id&#x27;]}&quot;
+    again = c.post(&quot;/v1/ingest&quot;, json={&quot;doc_id&quot;: &quot;kavtex-fy25&quot;, &quot;text&quot;: text}, headers={&quot;Idempotency-Key&quot;: &quot;k1&quot;})
+    assert again.json()[&quot;job_id&quot;] == r.json()[&quot;job_id&quot;]
+    assert c.get(r.json()[&quot;status_url&quot;]).json()[&quot;status&quot;] == &quot;queued&quot;
+    llm = FakeLLM()
+    asyncio.run(Worker(s, {&quot;ingest&quot;: ingest_handler(llm.embed)}).run_once())
+    j = c.get(r.json()[&quot;status_url&quot;]).json()
+    assert j[&quot;status&quot;] == &quot;done&quot; and j[&quot;result&quot;] == {&quot;chunks&quot;: 10, &quot;dims&quot;: 256} and len(llm.embed_calls) == 2
+    assert c.get(&quot;/v1/jobs/999&quot;).status_code == 404</code></pre></div><details class="sol"><summary>Reveal the reference solution (give it a real try first)</summary><div class="file s"><div class="fh"><span class="mono">m8_l3_jobs/jobs.py</span><button class="btn sm copy" data-l="Copy solution">Copy solution</button></div><pre><code>&quot;&quot;&quot;Lab 8.3: a durable background job queue with leases, retries and dead letters.&quot;&quot;&quot;
+from __future__ import annotations
+
+import json
+import sqlite3
+import time
+
+from fastapi import FastAPI, Header
+from fastapi.responses import JSONResponse
+from pydantic import BaseModel
+
+_SCHEMA = &quot;&quot;&quot;
+CREATE TABLE IF NOT EXISTS jobs (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT NOT NULL, payload TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT &#x27;queued&#x27;, attempts INTEGER NOT NULL DEFAULT 0, max_attempts INTEGER NOT NULL,
+  run_after REAL NOT NULL, lease_until REAL, idempotency_key TEXT UNIQUE, progress INTEGER NOT NULL DEFAULT 0,
+  result TEXT, error TEXT)
+&quot;&quot;&quot;
+
+
+class JobStore:
+    def __init__(self, path: str = &quot;:memory:&quot;, clock=time.time, lease_s: float = 60):
+        self.db = sqlite3.connect(path, isolation_level=None, check_same_thread=False)
+        self.db.row_factory = sqlite3.Row
+        self.db.execute(_SCHEMA)
+        self.clock, self.lease_s = clock, lease_s
+
+    def enqueue(self, kind: str, payload: dict, idempotency_key: str | None = None, max_attempts: int = 3) -&gt; int:
+        if idempotency_key:
+            row = self.db.execute(&quot;SELECT id FROM jobs WHERE idempotency_key=?&quot;, (idempotency_key,)).fetchone()
+            if row:
+                return row[&quot;id&quot;]
+        try:
+            cur = self.db.execute(&quot;INSERT INTO jobs(kind, payload, max_attempts, run_after, idempotency_key) &quot;
+                                  &quot;VALUES (?,?,?,?,?)&quot;, (kind, json.dumps(payload), max_attempts, self.clock(),
+                                                         idempotency_key))
+        except sqlite3.IntegrityError:  # a duplicate raced us
+            return self.db.execute(&quot;SELECT id FROM jobs WHERE idempotency_key=?&quot;, (idempotency_key,)).fetchone()[&quot;id&quot;]
+        return cur.lastrowid
+
+    def claim(self) -&gt; dict | None:
+        now = self.clock()
+        self.db.execute(&quot;BEGIN IMMEDIATE&quot;)
+        try:
+            row = self.db.execute(
+                &quot;SELECT * FROM jobs WHERE (status=&#x27;queued&#x27; AND run_after&lt;=?) OR (status=&#x27;running&#x27; AND lease_until&lt;?) &quot;
+                &quot;ORDER BY id LIMIT 1&quot;, (now, now)).fetchone()
+            if row is None:
+                self.db.execute(&quot;COMMIT&quot;)
+                return None
+            self.db.execute(&quot;UPDATE jobs SET status=&#x27;running&#x27;, attempts=attempts+1, lease_until=? WHERE id=?&quot;,
+                            (now + self.lease_s, row[&quot;id&quot;]))
+            self.db.execute(&quot;COMMIT&quot;)
+        except Exception:
+            self.db.execute(&quot;ROLLBACK&quot;)
+            raise
+        return {&quot;id&quot;: row[&quot;id&quot;], &quot;kind&quot;: row[&quot;kind&quot;], &quot;payload&quot;: json.loads(row[&quot;payload&quot;]),
+                &quot;attempts&quot;: row[&quot;attempts&quot;] + 1, &quot;max_attempts&quot;: row[&quot;max_attempts&quot;]}
+
+    def complete(self, job_id: int, result: dict) -&gt; None:
+        self.db.execute(&quot;UPDATE jobs SET status=&#x27;done&#x27;, progress=100, result=?, lease_until=NULL WHERE id=?&quot;,
+                        (json.dumps(result), job_id))
+
+    def fail(self, job_id: int, error: str) -&gt; None:
+        row = self.db.execute(&quot;SELECT attempts, max_attempts FROM jobs WHERE id=?&quot;, (job_id,)).fetchone()
+        if row[&quot;attempts&quot;] &lt; row[&quot;max_attempts&quot;]:
+            self.db.execute(&quot;UPDATE jobs SET status=&#x27;queued&#x27;, run_after=?, error=?, lease_until=NULL WHERE id=?&quot;,
+                            (self.clock() + 2 ** row[&quot;attempts&quot;], error, job_id))
+        else:
+            self.db.execute(&quot;UPDATE jobs SET status=&#x27;dead&#x27;, error=?, lease_until=NULL WHERE id=?&quot;, (error, job_id))
+
+    def progress(self, job_id: int, pct: int) -&gt; None:
+        self.db.execute(&quot;UPDATE jobs SET progress=? WHERE id=?&quot;, (max(0, min(100, int(pct))), job_id))
+
+    def get(self, job_id: int) -&gt; dict | None:
+        r = self.db.execute(&quot;SELECT * FROM jobs WHERE id=?&quot;, (job_id,)).fetchone()
+        if r is None:
+            return None
+        return {&quot;id&quot;: r[&quot;id&quot;], &quot;kind&quot;: r[&quot;kind&quot;], &quot;status&quot;: r[&quot;status&quot;], &quot;attempts&quot;: r[&quot;attempts&quot;],
+                &quot;progress&quot;: r[&quot;progress&quot;], &quot;result&quot;: json.loads(r[&quot;result&quot;]) if r[&quot;result&quot;] else None,
+                &quot;error&quot;: r[&quot;error&quot;]}
+
+
+class Worker:
+    def __init__(self, store: JobStore, handlers: dict):
+        self.store, self.handlers = store, handlers
+
+    async def run_once(self) -&gt; bool:
+        job = self.store.claim()
+        if job is None:
+            return False
+        handler = self.handlers.get(job[&quot;kind&quot;])
+        if handler is None:
+            self.store.fail(job[&quot;id&quot;], &quot;no handler&quot;)
+            return True
+        try:
+            result = await handler(job[&quot;payload&quot;], lambda pct: self.store.progress(job[&quot;id&quot;], pct))
+        except Exception as e:
+            self.store.fail(job[&quot;id&quot;], f&quot;{type(e).__name__}: {e}&quot;)
+        else:
+            self.store.complete(job[&quot;id&quot;], result)
+        return True
+
+
+def ingest_handler(embed):
+    async def handle(payload: dict, report) -&gt; dict:
+        words = payload[&quot;text&quot;].split()
+        chunks = [&quot; &quot;.join(words[i:i + 50]) for i in range(0, len(words), 50)]
+        dims = 0
+        for start in range(0, len(chunks), 8):
+            vecs = embed(chunks[start:start + 8])
+            dims = len(vecs[0])
+            report(round(min(len(chunks), start + 8) / len(chunks) * 100))
+        return {&quot;chunks&quot;: len(chunks), &quot;dims&quot;: dims}
+    return handle
+
+
+class IngestIn(BaseModel):
+    doc_id: str
+    text: str
+
+
+def create_app(store: JobStore) -&gt; FastAPI:
+    app = FastAPI(title=&quot;ingest&quot;)
+
+    @app.post(&quot;/v1/ingest&quot;, status_code=202)
+    def ingest(body: IngestIn, idempotency_key: str | None = Header(default=None)):
+        job_id = store.enqueue(&quot;ingest&quot;, body.model_dump(), idempotency_key=idempotency_key)
+        return {&quot;job_id&quot;: job_id, &quot;status_url&quot;: f&quot;/v1/jobs/{job_id}&quot;}
+
+    @app.get(&quot;/v1/jobs/{job_id}&quot;)
+    def job(job_id: int):
+        j = store.get(job_id)
+        return j if j else JSONResponse({&quot;error&quot;: &quot;not_found&quot;}, status_code=404)
+
+    return app</code></pre></div></details>
+</div></section><section class="band proj alt" id="m8l4"><div class="wrap"><div class="pmeta"><span class="pid">Lab 8.4</span><span>CORE + STRETCH + BOSS</span><span>about 200 min</span><span>live run: Container Apps consumption plan: a small always-on replica (0.5 vCPU, 1 GiB) costs roughly ₹2,500 to ₹3,500 a month after the free grant; scale-to-zero for dev costs close to ₹0 (check the Azure pricing calculator for your region)</span><span>libraries: Docker (multi-stage), docker compose, Azure Container Apps YAML, Azure Key Vault (azure-keyvault-secrets + azure-identity live), pyyaml</span><label class="done"><input type="checkbox" data-done="m8l4"> done</label></div><h2>Ship it: a multi-stage Dockerfile that passes your own linter (pinned base, non-root user, no secrets baked in, cached dependencies), secrets read from Azure Key Vault through a managed identity with an env-var fallback for local dev, and a Container Apps definition generated in code with probes, scale rules and Key Vault secret references</h2><p><b>Goal:</b> get the platform from your laptop to Azure the way a bank would accept. You'll write a <b>multi-stage Dockerfile</b> and a linter that enforces the rules in CI; a <b>SecretProvider</b> chain that reads from Azure Key Vault (through a managed identity, so there's no key to steal) with an environment fallback for local development; and a generator for the <b>Azure Container Apps</b> definition with health probes, autoscaling and Key Vault secret references. The live deploy commands are given; the tests check everything that can be checked without a cloud account.</p>
+<div class="jb"><b>.NET bridge.</b> Same playbook as an ASP.NET app: <code>mcr.microsoft.com/dotnet/sdk</code> build stage, <code>aspnet</code> runtime stage, <code>USER app</code>; <code>builder.Configuration.AddAzureKeyVault(uri, new DefaultAzureCredential())</code> layered over environment variables; Container Apps is the managed Kubernetes you'd otherwise configure with Helm.</div>
+<div class="jb"><b>Jargon buster.</b> <b>Multi-stage build</b>: one stage installs build tools and compiles, the final stage copies only the results, so the image is smaller and has fewer tools for an attacker. <b>Managed identity</b>: an Azure-issued identity for your app; Azure gives it tokens, so no password is stored anywhere. <b>Secret reference</b>: the container app points to a Key Vault secret instead of holding its value. <b>Liveness/readiness probes</b>: the platform calls <code>/healthz</code> to decide on restarts and <code>/readyz</code> to decide on traffic. <b>Scale rule</b>: add replicas when each has more than N requests in flight.</div>
+<div class="fig flow"><svg viewBox="0 0 1000 96" role="img" aria-label="Pipeline: Dockerfile (builder stage: wheels → runtime stage: slim, non-root) then lint_dockerfile in CI then docker compose up (api + worker + postgres + redis) locally then push image to ACR then Container App: managed identity → Key Vault secret refs, env from secretRef, liveness /healthz, readiness /readyz, scale 1-5 on 20 concurrent requests then app reads secrets via SecretProvider chain (Key Vault → env)"><defs><marker id="ahm8l4" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" class="ahd"/></marker></defs><rect x="0.0" y="18" width="145.0" height="60" rx="8" class="fb first"/><text x="72.5" y="36.0" text-anchor="middle" class="ft">Dockerfile</text><text x="72.5" y="53.0" text-anchor="middle" class="ft">(builder stage:</text><text x="72.5" y="70.0" text-anchor="middle" class="ft">wheels →</text><line x1="147.0" y1="48" x2="168.0" y2="48" class="fa" marker-end="url(#ahm8l4)"/><rect x="171.0" y="18" width="145.0" height="60" rx="8" class="fb"/><text x="243.5" y="44.5" text-anchor="middle" class="ft">lint_dockerfile</text><text x="243.5" y="61.5" text-anchor="middle" class="ft">in CI</text><line x1="318.0" y1="48" x2="339.0" y2="48" class="fa" marker-end="url(#ahm8l4)"/><rect x="342.0" y="18" width="145.0" height="60" rx="8" class="fb"/><text x="414.5" y="36.0" text-anchor="middle" class="ft">docker compose</text><text x="414.5" y="53.0" text-anchor="middle" class="ft">up (api +</text><text x="414.5" y="70.0" text-anchor="middle" class="ft">worker +</text><line x1="489.0" y1="48" x2="510.0" y2="48" class="fa" marker-end="url(#ahm8l4)"/><rect x="513.0" y="18" width="145.0" height="60" rx="8" class="fb"/><text x="585.5" y="44.5" text-anchor="middle" class="ft">push image to</text><text x="585.5" y="61.5" text-anchor="middle" class="ft">ACR</text><line x1="660.0" y1="48" x2="681.0" y2="48" class="fa" marker-end="url(#ahm8l4)"/><rect x="684.0" y="18" width="145.0" height="60" rx="8" class="fb"/><text x="756.5" y="36.0" text-anchor="middle" class="ft">Container App:</text><text x="756.5" y="53.0" text-anchor="middle" class="ft">managed</text><text x="756.5" y="70.0" text-anchor="middle" class="ft">identity → Key</text><line x1="831.0" y1="48" x2="852.0" y2="48" class="fa" marker-end="url(#ahm8l4)"/><rect x="855.0" y="18" width="145.0" height="60" rx="8" class="fb last"/><text x="927.5" y="36.0" text-anchor="middle" class="ft lt">app reads</text><text x="927.5" y="53.0" text-anchor="middle" class="ft lt">secrets via</text><text x="927.5" y="70.0" text-anchor="middle" class="ft lt">SecretProvider</text></svg><div class="cap">The code you deploy and the secrets it uses travel separately. The image is public-safe; the keys live in Key Vault and reach the container through an identity, never through a file in git.</div></div>
+<h3>Worked example: why multi-stage and why non-root</h3>
+<div class="math">single stage python:3.12 (with gcc, headers, pip cache)     ≈ 1.1 GB, root user, compilers inside
+multi-stage: builder makes wheels → runtime python:3.12-slim   ≈ 250 MB, USER app (uid 10001), no compilers
+pull time on a cold replica at 100 MB/s: 11 s vs 2.5 s → faster scale-out when traffic spikes
+a code-execution bug as root can install tools and write anywhere; as uid 10001 with no compiler it mostly can't
+secrets: ENV OPENAI_API_KEY=sk-... in a Dockerfile is readable by anyone who can pull the image (docker history)</div>
+<h3>Requirements</h3>
+<ol>
+<li><code>lint_dockerfile(text) -&gt; list[str]</code> (empty = pass). Problems: <code>"single stage"</code> (fewer than 2 <code>FROM</code>); <code>"unpinned base: X"</code> for any <code>FROM</code> image with no tag or <code>:latest</code> (stage names like <code>FROM builder</code> are fine); <code>"runs as root"</code> if the final stage has no <code>USER</code> or uses <code>root</code>/<code>0</code>; <code>"secret in image: NAME"</code> for <code>ENV</code>/<code>ARG</code> names containing KEY, SECRET, TOKEN or PASSWORD that are given a value; <code>"pip cache kept"</code> for a <code>pip install</code> without <code>--no-cache-dir</code>; <code>"source copied before requirements"</code> if <code>COPY . .</code> comes before the line copying <code>requirements</code> in the same stage.</li>
+<li><code>kv_name(env_name)</code>: <code>OPENAI_API_KEY</code> → <code>openai-api-key</code> (Key Vault allows letters, digits and dashes).</li>
+<li><code>EnvSecrets(env)</code>, <code>KeyVaultSecrets(client, ttl_s=300, clock=time.monotonic)</code> (client has <code>get_secret(name).value</code>, like <code>azure.keyvault.secrets.SecretClient</code>; cache values for <code>ttl_s</code>; a missing secret (the client raises) → <code>KeyError</code>), <code>ChainSecrets([providers])</code>: first provider that has it. All have <code>get(env_name) -&gt; str</code>. Error messages name the secret, never a value.</li>
+<li><code>containerapp(name, image, env, secrets, identity_id, min_replicas=1, max_replicas=5, concurrency=20) -&gt; dict</code>: <code>env</code> maps names to plain values; <code>secrets</code> maps env names to Key Vault secret URLs. Output follows the Container Apps YAML shape: <code>properties.configuration</code> with <code>ingress</code> (external, targetPort 8000) and <code>secrets</code> (<code>{"name": kv_name, "keyVaultUrl", "identity"}</code>); <code>properties.template.containers[0]</code> with <code>image</code>, <code>env</code> (<code>{"name", "value"}</code> or <code>{"name", "secretRef"}</code>), <code>resources</code> (<code>cpu 0.5</code>, <code>memory "1Gi"</code>) and <code>probes</code> (Liveness <code>/healthz</code>, Readiness <code>/readyz</code>, port 8000); <code>properties.template.scale</code> with min/max and an <code>http</code> rule (<code>concurrentRequests</code> as a string). A plain env value whose name looks secret → <code>ValueError</code>.</li>
+</ol>
+<details><summary>Hints</summary>
+<ul><li>Track stages while scanning lines: reset "seen requirements" and "user" at each <code>FROM</code>.</li>
+<li>Live: <code>SecretClient(vault_url, DefaultAzureCredential())</code>; in Container Apps, <code>DefaultAzureCredential</code> picks up the managed identity automatically.</li></ul></details>
+<h3>Break it on purpose</h3>
+<ul><li>Bake the key into the image with <code>ENV</code>, push it, then run <code>docker history --no-trunc</code>: the key is right there. Rotating it now means a new image for every environment.</li>
+<li>Point both probes at <code>/readyz</code>: when the model provider is down, readiness fails, liveness fails too, and the platform restarts every healthy replica in a loop.</li></ul>
+<h3>STRETCH</h3>
+<ul><li>Write the same deployment as Bicep, and add a GitHub Actions workflow that builds, scans the image (Trivy), pushes to ACR with OIDC (no stored Azure password) and updates the app.</li>
+<li>AKS path: a Helm chart with the same probes and an HPA, deployed by ArgoCD from a GitOps repo (you know these tools: map each Container Apps setting to its Kubernetes object).</li></ul>
+<h3>BOSS</h3>
+<p>Deploy the platform API and the job worker as two container apps sharing Postgres (Flexible Server) and Redis, secrets only in Key Vault, logs in Log Analytics. Prove scale-out with a burst of traffic (replica count rising in the portal), then prove a secret rotation in Key Vault reaches the running app within your cache TTL without a redeploy.</p>
+<h3>Starter skeleton</h3><p class="why">In this class's zip. Fill in every <code>TODO</code> until the tests pass.</p><div class="file "><div class="fh"><span class="mono">m8_l4_deploy/deploy.py</span><button class="btn sm copy" data-l="Copy">Copy</button></div><pre><code>&quot;&quot;&quot;Lab 8.4: Dockerfile lint, secrets from Key Vault, Container Apps definition.&quot;&quot;&quot;
+from __future__ import annotations
+
+import re
+import time
+
+SECRETISH = re.compile(r&quot;KEY|SECRET|TOKEN|PASSWORD&quot;, re.I)
+
+
+def lint_dockerfile(text: str) -&gt; list[str]:
+    raise NotImplementedError
+
+
+def kv_name(env_name: str) -&gt; str:
+    raise NotImplementedError
+
+
+class EnvSecrets:
+    def __init__(self, env: dict):
+        raise NotImplementedError
+
+    def get(self, name: str) -&gt; str:
+        raise NotImplementedError
+
+
+class KeyVaultSecrets:
+    def __init__(self, client, ttl_s: float = 300, clock=time.monotonic):
+        raise NotImplementedError
+
+    def get(self, name: str) -&gt; str:
+        raise NotImplementedError
+
+
+class ChainSecrets:
+    def __init__(self, providers: list):
+        raise NotImplementedError
+
+    def get(self, name: str) -&gt; str:
+        raise NotImplementedError
+
+
+def containerapp(name: str, image: str, env: dict, secrets: dict, identity_id: str, min_replicas: int = 1,
+                 max_replicas: int = 5, concurrency: int = 20) -&gt; dict:
+    raise NotImplementedError</code></pre></div><div class="file "><div class="fh"><span class="mono">m8_l4_deploy/Dockerfile</span><button class="btn sm copy" data-l="Copy">Copy</button></div><pre><code># syntax=docker/dockerfile:1
+FROM python:3.12-slim AS builder
+WORKDIR /build
+COPY requirements.txt .
+RUN pip install --no-cache-dir --upgrade pip &amp;&amp; pip wheel --no-cache-dir -r requirements.txt -w /wheels
+
+FROM python:3.12-slim
+ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
+RUN useradd --uid 10001 --create-home app
+WORKDIR /app
+COPY --from=builder /wheels /wheels
+COPY requirements.txt .
+RUN pip install --no-cache-dir --no-index --find-links=/wheels -r requirements.txt &amp;&amp; rm -rf /wheels
+COPY . .
+USER app
+EXPOSE 8000
+CMD [&quot;uvicorn&quot;, &quot;m8_l1_api.serve:app&quot;, &quot;--host&quot;, &quot;0.0.0.0&quot;, &quot;--port&quot;, &quot;8000&quot;]</code></pre></div><div class="file "><div class="fh"><span class="mono">m8_l4_deploy/compose.yaml</span><button class="btn sm copy" data-l="Copy">Copy</button></div><pre><code>services:
+  api:
+    build: .
+    ports: [&quot;8000:8000&quot;]
+    env_file: .env          # local only, never committed
+    depends_on: [db, redis]
+  worker:
+    build: .
+    command: [&quot;python&quot;, &quot;-m&quot;, &quot;m8_l3_jobs.run_worker&quot;]
+    env_file: .env
+    depends_on: [db, redis]
+  db:
+    image: pgvector/pgvector:pg17
+    environment: {POSTGRES_PASSWORD: localdev, POSTGRES_DB: finai}
+    volumes: [&quot;pg:/var/lib/postgresql/data&quot;]
+  redis:
+    image: redis:7.4-alpine
+volumes: {pg: {}}</code></pre></div><div class="file "><div class="fh"><span class="mono">m8_l4_deploy/deploy.sh</span><button class="btn sm copy" data-l="Copy">Copy</button></div><pre><code>#!/usr/bin/env bash
+# Live deploy (run yourself, after `az login`). Names are examples.
+set -euo pipefail
+RG=finai-rg; LOC=centralindia; ACR=finaiacr$RANDOM; KV=finai-kv-$RANDOM; ENVN=finai-env; APP=finai-api
+az group create -n $RG -l $LOC
+az acr create -g $RG -n $ACR --sku Basic
+az acr build -r $ACR -t finai-api:1.0.0 .
+az keyvault create -g $RG -n $KV --enable-rbac-authorization true
+az keyvault secret set --vault-name $KV -n openai-api-key --value &quot;$OPENAI_API_KEY&quot;
+az identity create -g $RG -n finai-id
+ID=$(az identity show -g $RG -n finai-id --query id -o tsv)
+PRINCIPAL=$(az identity show -g $RG -n finai-id --query principalId -o tsv)
+az role assignment create --assignee $PRINCIPAL --role &quot;Key Vault Secrets User&quot; \
+  --scope $(az keyvault show -n $KV --query id -o tsv)
+az containerapp env create -g $RG -n $ENVN -l $LOC
+python -c &quot;import yaml,sys; from m8_l4_deploy.deploy import containerapp; print(yaml.safe_dump(containerapp(...)))&quot; &gt; app.yaml
+az containerapp create -g $RG -n $APP --environment $ENVN --yaml app.yaml</code></pre></div><h3>Tests (your acceptance criteria as code)</h3><p class="why">From the <code>finai</code> folder: <code>pytest m8_l4_deploy -q</code>. They run offline with fakes, so they cost nothing.</p><div class="file "><div class="fh"><span class="mono">m8_l4_deploy/test_deploy.py</span><button class="btn sm copy" data-l="Copy">Copy</button></div><pre><code>from pathlib import Path
+
+import pytest
+import yaml
+
+from m8_l4_deploy.deploy import ChainSecrets, EnvSecrets, KeyVaultSecrets, containerapp, kv_name, lint_dockerfile
+
+HERE = Path(__file__).parent
+BAD = &quot;&quot;&quot;FROM python
+ENV OPENAI_API_KEY=sk-live-123 APP_ENV=prod
+WORKDIR /app
+COPY . .
+COPY requirements.txt .
+RUN pip install -r requirements.txt
+CMD [&quot;python&quot;, &quot;app.py&quot;]
+&quot;&quot;&quot;
+
+
+def test_given_dockerfile_passes_and_bad_one_fails():
+    assert lint_dockerfile((HERE / &quot;Dockerfile&quot;).read_text()) == []
+    assert lint_dockerfile(BAD) == [&quot;single stage&quot;, &quot;unpinned base: python&quot;, &quot;secret in image: OPENAI_API_KEY&quot;,
+                                    &quot;pip cache kept&quot;, &quot;runs as root&quot;, &quot;source copied before requirements&quot;]
+    two = &quot;FROM node:latest AS ui\nRUN echo\nFROM python:3.12-slim\nCOPY --from=ui /a /a\nUSER root\n&quot;
+    assert lint_dockerfile(two) == [&quot;unpinned base: node:latest&quot;, &quot;runs as root&quot;]
+
+
+class FakeVault:
+    def __init__(self, data):
+        self.data, self.calls = data, 0
+
+    def get_secret(self, name):
+        self.calls += 1
+        if name not in self.data:
+            raise LookupError(&quot;SecretNotFound&quot;)
+        return type(&quot;S&quot;, (), {&quot;value&quot;: self.data[name]})()
+
+
+class Clock:
+    t = 0.0
+
+    def __call__(self):
+        return self.t
+
+
+def test_secret_chain_cache_and_rotation():
+    assert kv_name(&quot;OPENAI_API_KEY&quot;) == &quot;openai-api-key&quot;
+    vault, clk = FakeVault({&quot;openai-api-key&quot;: &quot;sk-v1&quot;}), Clock()
+    kv = KeyVaultSecrets(vault, ttl_s=300, clock=clk)
+    chain = ChainSecrets([kv, EnvSecrets({&quot;OPENAI_API_KEY&quot;: &quot;sk-local&quot;, &quot;DB_URL&quot;: &quot;postgresql://localhost&quot;})])
+    assert chain.get(&quot;OPENAI_API_KEY&quot;) == &quot;sk-v1&quot; and chain.get(&quot;DB_URL&quot;) == &quot;postgresql://localhost&quot;
+    vault.data[&quot;openai-api-key&quot;] = &quot;sk-v2&quot;  # rotated in Key Vault
+    assert chain.get(&quot;OPENAI_API_KEY&quot;) == &quot;sk-v1&quot; and vault.calls == 2  # cached (1 hit + 1 miss for DB_URL)
+    clk.t = 301
+    assert chain.get(&quot;OPENAI_API_KEY&quot;) == &quot;sk-v2&quot;
+    with pytest.raises(KeyError) as e:
+        chain.get(&quot;MISSING_TOKEN&quot;)
+    assert &quot;MISSING_TOKEN&quot; in str(e.value) and &quot;sk-&quot; not in str(e.value)
+
+
+def test_containerapp_definition():
+    ident = &quot;/subscriptions/x/resourceGroups/rg/providers/Microsoft.ManagedIdentity/userAssignedIdentities/finai-id&quot;
+    app = containerapp(&quot;finai-api&quot;, &quot;finaiacr.azurecr.io/finai-api:1.0.0&quot;, {&quot;APP_ENV&quot;: &quot;prod&quot;},
+                       {&quot;OPENAI_API_KEY&quot;: &quot;https://finai-kv.vault.azure.net/secrets/openai-api-key&quot;}, ident)
+    conf, tpl = app[&quot;properties&quot;][&quot;configuration&quot;], app[&quot;properties&quot;][&quot;template&quot;]
+    assert conf[&quot;secrets&quot;] == [{&quot;name&quot;: &quot;openai-api-key&quot;, &quot;identity&quot;: ident,
+                                &quot;keyVaultUrl&quot;: &quot;https://finai-kv.vault.azure.net/secrets/openai-api-key&quot;}]
+    c = tpl[&quot;containers&quot;][0]
+    assert {&quot;name&quot;: &quot;OPENAI_API_KEY&quot;, &quot;secretRef&quot;: &quot;openai-api-key&quot;} in c[&quot;env&quot;]
+    assert {&quot;name&quot;: &quot;APP_ENV&quot;, &quot;value&quot;: &quot;prod&quot;} in c[&quot;env&quot;] and &quot;sk-&quot; not in str(app)
+    assert [(p[&quot;type&quot;], p[&quot;httpGet&quot;][&quot;path&quot;]) for p in c[&quot;probes&quot;]] == [(&quot;Liveness&quot;, &quot;/healthz&quot;),
+                                                                       (&quot;Readiness&quot;, &quot;/readyz&quot;)]
+    assert tpl[&quot;scale&quot;][&quot;rules&quot;][0][&quot;http&quot;][&quot;metadata&quot;][&quot;concurrentRequests&quot;] == &quot;20&quot;
+    assert yaml.safe_load(yaml.safe_dump(app)) == app
+    with pytest.raises(ValueError):
+        containerapp(&quot;a&quot;, &quot;i:1&quot;, {&quot;DB_PASSWORD&quot;: &quot;hunter2&quot;}, {}, ident)</code></pre></div><details class="sol"><summary>Reveal the reference solution (give it a real try first)</summary><div class="file s"><div class="fh"><span class="mono">m8_l4_deploy/deploy.py</span><button class="btn sm copy" data-l="Copy solution">Copy solution</button></div><pre><code>&quot;&quot;&quot;Lab 8.4: Dockerfile lint, secrets from Key Vault, Container Apps definition.&quot;&quot;&quot;
+from __future__ import annotations
+
+import re
+import time
+
+SECRETISH = re.compile(r&quot;KEY|SECRET|TOKEN|PASSWORD&quot;, re.I)
+
+
+def lint_dockerfile(text: str) -&gt; list[str]:
+    lines = [l.strip() for l in text.splitlines() if l.strip() and not l.strip().startswith(&quot;#&quot;)]
+    problems: list[str] = []
+    stages: list[str] = []
+    user = None
+    req_seen = src_before_req = False
+    for line in lines:
+        op, _, rest = line.partition(&quot; &quot;)
+        op = op.upper()
+        if op == &quot;FROM&quot;:
+            image = rest.split()[0]
+            if image not in stages:
+                if &quot;:&quot; not in image.split(&quot;/&quot;)[-1] or image.endswith(&quot;:latest&quot;):
+                    problems.append(f&quot;unpinned base: {image}&quot;)
+            parts = rest.split()
+            if len(parts) &gt;= 3 and parts[1].upper() == &quot;AS&quot;:
+                stages.append(parts[2])
+            else:
+                stages.append(f&quot;#stage{len(stages)}&quot;)
+            user, req_seen = None, False
+        elif op == &quot;USER&quot;:
+            user = rest.split(&quot;:&quot;)[0].strip()
+        elif op in (&quot;ENV&quot;, &quot;ARG&quot;):
+            for m in re.finditer(r&quot;([A-Za-z_][A-Za-z0-9_]*)=(\S+)&quot;, rest):
+                if SECRETISH.search(m.group(1)) and m.group(2) not in (&#x27;&quot;&quot;&#x27;, &quot;&#x27;&#x27;&quot;):
+                    problems.append(f&quot;secret in image: {m.group(1)}&quot;)
+        elif op == &quot;RUN&quot; and &quot;pip install&quot; in rest and &quot;--no-cache-dir&quot; not in rest:
+            problems.append(&quot;pip cache kept&quot;)
+        elif op == &quot;COPY&quot;:
+            if &quot;requirements&quot; in rest:
+                req_seen = True
+            elif re.match(r&quot;\.\s+\.&quot;, rest) and not req_seen:
+                src_before_req = True
+    if len(stages) &lt; 2:
+        problems.insert(0, &quot;single stage&quot;)
+    if user in (None, &quot;root&quot;, &quot;0&quot;):
+        problems.append(&quot;runs as root&quot;)
+    if src_before_req:
+        problems.append(&quot;source copied before requirements&quot;)
+    return problems
+
+
+def kv_name(env_name: str) -&gt; str:
+    return re.sub(r&quot;[^a-z0-9-]&quot;, &quot;-&quot;, env_name.lower().replace(&quot;_&quot;, &quot;-&quot;))
+
+
+class EnvSecrets:
+    def __init__(self, env: dict):
+        self.env = env
+
+    def get(self, name: str) -&gt; str:
+        if name not in self.env:
+            raise KeyError(f&quot;secret not set: {name}&quot;)
+        return self.env[name]
+
+
+class KeyVaultSecrets:
+    def __init__(self, client, ttl_s: float = 300, clock=time.monotonic):
+        self.client, self.ttl_s, self.clock = client, ttl_s, clock
+        self.cache: dict[str, tuple[str, float]] = {}
+
+    def get(self, name: str) -&gt; str:
+        hit = self.cache.get(name)
+        if hit and self.clock() - hit[1] &lt; self.ttl_s:
+            return hit[0]
+        try:
+            value = self.client.get_secret(kv_name(name)).value
+        except Exception:
+            raise KeyError(f&quot;secret not in Key Vault: {name}&quot;) from None
+        self.cache[name] = (value, self.clock())
+        return value
+
+
+class ChainSecrets:
+    def __init__(self, providers: list):
+        self.providers = providers
+
+    def get(self, name: str) -&gt; str:
+        for p in self.providers:
+            try:
+                return p.get(name)
+            except KeyError:
+                continue
+        raise KeyError(f&quot;secret not found in any provider: {name}&quot;)
+
+
+def containerapp(name: str, image: str, env: dict, secrets: dict, identity_id: str, min_replicas: int = 1,
+                 max_replicas: int = 5, concurrency: int = 20) -&gt; dict:
+    for k in env:
+        if SECRETISH.search(k):
+            raise ValueError(f&quot;{k} looks like a secret: put it in Key Vault and pass it in secrets&quot;)
+    probe = lambda kind, path: {&quot;type&quot;: kind, &quot;httpGet&quot;: {&quot;path&quot;: path, &quot;port&quot;: 8000}, &quot;periodSeconds&quot;: 10}
+    return {
+        &quot;name&quot;: name,
+        &quot;identity&quot;: {&quot;type&quot;: &quot;UserAssigned&quot;, &quot;userAssignedIdentities&quot;: {identity_id: {}}},
+        &quot;properties&quot;: {
+            &quot;configuration&quot;: {
+                &quot;ingress&quot;: {&quot;external&quot;: True, &quot;targetPort&quot;: 8000, &quot;transport&quot;: &quot;auto&quot;},
+                &quot;secrets&quot;: [{&quot;name&quot;: kv_name(k), &quot;keyVaultUrl&quot;: url, &quot;identity&quot;: identity_id}
+                            for k, url in secrets.items()],
+            },
+            &quot;template&quot;: {
+                &quot;containers&quot;: [{
+                    &quot;name&quot;: name, &quot;image&quot;: image,
+                    &quot;env&quot;: [{&quot;name&quot;: k, &quot;value&quot;: str(v)} for k, v in env.items()] +
+                           [{&quot;name&quot;: k, &quot;secretRef&quot;: kv_name(k)} for k in secrets],
+                    &quot;resources&quot;: {&quot;cpu&quot;: 0.5, &quot;memory&quot;: &quot;1Gi&quot;},
+                    &quot;probes&quot;: [probe(&quot;Liveness&quot;, &quot;/healthz&quot;), probe(&quot;Readiness&quot;, &quot;/readyz&quot;)],
+                }],
+                &quot;scale&quot;: {&quot;minReplicas&quot;: min_replicas, &quot;maxReplicas&quot;: max_replicas,
+                          &quot;rules&quot;: [{&quot;name&quot;: &quot;http-concurrency&quot;,
+                                     &quot;http&quot;: {&quot;metadata&quot;: {&quot;concurrentRequests&quot;: str(concurrency)}}}]},
+            },
+        },
+    }</code></pre></div></details>
+</div></section><section class="band proj" id="m8l5"><div class="wrap"><div class="pmeta"><span class="pid">Lab 8.5</span><span>CORE + STRETCH + BOSS</span><span>about 180 min</span><span>live run: $0 offline (a recorded run is given); a live 10-minute Locust run against mini models ≈ ₹50 to ₹100, so cap users and duration</span><span>libraries: Locust (load generator), numpy percentiles, csv</span><label class="done"><input type="checkbox" data-done="m8l5"> done</label></div><h2>Load test with Locust, then turn the raw request log into engineering decisions: P50/P95/P99 latency, availability, SLOs met or missed, error-budget burn rates with page/ticket alerts, replicas needed from Little&#x27;s law, and the cost per user per month that tells you whether the product makes money</h2><p><b>Goal:</b> before launch someone will ask three questions: "how fast is it for real users?", "how will we know when it's broken?" and "what does each user cost us?". You'll answer all three from a load-test request log (2,000 requests, recorded with the given Locust file). You'll compute latency percentiles, check <b>SLOs</b>, compute <b>error-budget burn rates</b> the way Google's SRE book does multi-window alerting, size the replica count with <b>Little's law</b>, and build the <b>cost-per-user</b> model that decides your pricing.</p>
+<div class="jb"><b>.NET bridge.</b> Locust is like NBomber or k6. The percentiles are what Application Insights shows as P50/P95/P99; SLOs and burn-rate alerts are Azure Monitor alert rules on those metrics. Little's law is the same maths you'd use to size a thread pool or a connection pool.</div>
+<div class="jb"><b>Jargon buster.</b> <b>P95</b>: 95% of requests were faster than this. <b>SLI</b>: the measured number (P95 latency, availability). <b>SLO</b>: the target for it (P95 ≤ 4 s). <b>Error budget</b>: how much failure the SLO allows (99.5% over 30 days = 216 minutes). <b>Burn rate</b>: how fast you're spending the budget (1 = exactly on budget; 14.4 = a month's budget gone in about 2 days). <b>Little's law</b>: requests in flight = arrival rate × time each spends in the system.</div>
+<div class="fig flow"><svg viewBox="0 0 1000 96" role="img" aria-label="Pipeline: locustfile: users ask realistic questions (given) then request log: t, endpoint, ms, status, tokens then latency percentiles per endpoint then availability = non-5xx share then SLOs: p95 ≤ 4 s, availability ≥ 99.5% → met? then burn rate per window → page / ticket / none then capacity: rps × latency × headroom / per-replica concurrency then ₹ per request → ₹ per user per month (+ infra share)"><defs><marker id="ahm8l5" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" class="ahd"/></marker></defs><rect x="0.0" y="18" width="102.2" height="60" rx="8" class="fb first"/><text x="51.1" y="36.0" text-anchor="middle" class="ft">locustfile:</text><text x="51.1" y="53.0" text-anchor="middle" class="ft">users ask</text><text x="51.1" y="70.0" text-anchor="middle" class="ft">realistic</text><line x1="104.2" y1="48" x2="125.2" y2="48" class="fa" marker-end="url(#ahm8l5)"/><rect x="128.2" y="18" width="102.2" height="60" rx="8" class="fb"/><text x="179.4" y="36.0" text-anchor="middle" class="ft">request</text><text x="179.4" y="53.0" text-anchor="middle" class="ft">log: t,</text><text x="179.4" y="70.0" text-anchor="middle" class="ft">endpoint,</text><line x1="232.5" y1="48" x2="253.5" y2="48" class="fa" marker-end="url(#ahm8l5)"/><rect x="256.5" y="18" width="102.2" height="60" rx="8" class="fb"/><text x="307.6" y="36.0" text-anchor="middle" class="ft">latency</text><text x="307.6" y="53.0" text-anchor="middle" class="ft">percentiles</text><text x="307.6" y="70.0" text-anchor="middle" class="ft">per</text><line x1="360.8" y1="48" x2="381.8" y2="48" class="fa" marker-end="url(#ahm8l5)"/><rect x="384.8" y="18" width="102.2" height="60" rx="8" class="fb"/><text x="435.9" y="36.0" text-anchor="middle" class="ft">availability</text><text x="435.9" y="53.0" text-anchor="middle" class="ft">= non-5xx</text><text x="435.9" y="70.0" text-anchor="middle" class="ft">share</text><line x1="489.0" y1="48" x2="510.0" y2="48" class="fa" marker-end="url(#ahm8l5)"/><rect x="513.0" y="18" width="102.2" height="60" rx="8" class="fb"/><text x="564.1" y="36.0" text-anchor="middle" class="ft">SLOs: p95</text><text x="564.1" y="53.0" text-anchor="middle" class="ft">≤ 4 s,</text><text x="564.1" y="70.0" text-anchor="middle" class="ft">availability</text><line x1="617.2" y1="48" x2="638.2" y2="48" class="fa" marker-end="url(#ahm8l5)"/><rect x="641.2" y="18" width="102.2" height="60" rx="8" class="fb"/><text x="692.4" y="36.0" text-anchor="middle" class="ft">burn rate</text><text x="692.4" y="53.0" text-anchor="middle" class="ft">per window</text><text x="692.4" y="70.0" text-anchor="middle" class="ft">→ page /</text><line x1="745.5" y1="48" x2="766.5" y2="48" class="fa" marker-end="url(#ahm8l5)"/><rect x="769.5" y="18" width="102.2" height="60" rx="8" class="fb"/><text x="820.6" y="36.0" text-anchor="middle" class="ft">capacity:</text><text x="820.6" y="53.0" text-anchor="middle" class="ft">rps ×</text><text x="820.6" y="70.0" text-anchor="middle" class="ft">latency ×</text><line x1="873.8" y1="48" x2="894.8" y2="48" class="fa" marker-end="url(#ahm8l5)"/><rect x="897.8" y="18" width="102.2" height="60" rx="8" class="fb last"/><text x="948.9" y="36.0" text-anchor="middle" class="ft lt">₹ per</text><text x="948.9" y="53.0" text-anchor="middle" class="ft lt">request →</text><text x="948.9" y="70.0" text-anchor="middle" class="ft lt">₹ per user</text></svg><div class="cap">Averages hide pain: P95 is the experience of one user in twenty. SLOs turn &quot;is it fast enough?&quot; into a number you can alert on, and cost per user turns &quot;is it worth it?&quot; into a number you can price on.</div></div>
+<h3>Worked numbers, step by step</h3>
+<div class="math">error budget  target 99.5% → 0.5% of 30 days = 0.005 × 43,200 min = 216 minutes of "bad" per month
+burn rate     a window with 2% errors: 0.02 / 0.005 = 4.0 (budget gone in 30 / 4 = 7.5 days)
+alerts        page if burn ≥ 14.4 over 1 h AND over 5 min (2% of the month's budget in 1 hour, and still happening)
+              ticket if burn ≥ 6 over both windows; else nothing
+capacity      peak 20 req/s × P95 4.1 s = 82 requests in flight; × 1.3 headroom = 106.6
+              ÷ 20 concurrent per replica = 5.33 → 6 replicas (round UP)
+cost          tokens per call ≈ 993 in, 185 out; made-up rates ₹0.02 / 1k in, ₹0.08 / 1k out
+              per call = 0.993 × 0.02 + 0.185 × 0.08 = ₹0.0199 + ₹0.0148 = ₹0.0347
+              300 calls per user per month → ₹10.40; infra ₹3,000 / 500 users = ₹6.00 → ≈ ₹16.40 per user per month</div>
+<h3>Requirements</h3>
+<ol>
+<li><code>load_requests(path=DATA)</code> → list of dicts with <code>t_s</code> (float), <code>endpoint</code>, <code>ms</code> (float), <code>status</code>, <code>tokens_in</code>, <code>tokens_out</code> (ints).</li>
+<li><code>latency(rows, endpoint) -&gt; {"p50", "p95", "p99"}</code> (numpy percentile, 1 decimal); <code>availability(rows, endpoint)</code>: share with status &lt; 500 (429 is the caller's problem, not an outage), 4 decimals.</li>
+<li><code>slo_report(rows, slos)</code>: each SLO <code>{"name", "endpoint", "metric": "p95_ms" | "availability", "target"}</code> → <code>{"name", "value", "target", "met"}</code> (latency met if ≤, availability met if ≥).</li>
+<li><code>error_budget_minutes(target, days=30)</code>; <code>burn_rate(bad, total, target)</code> (0.0 when total is 0, 4 decimals); <code>window_burn(rows, endpoint, start_s, end_s, target)</code> using status ≥ 500 as bad; <code>alert(burn_long, burn_short) -&gt; "page" | "ticket" | "none"</code> as above.</li>
+<li><code>replicas_needed(peak_rps, p95_ms, per_replica_concurrency, headroom=1.3) -&gt; int</code> (round up, at least 1).</li>
+<li><code>cost_per_user(rows, prices, calls_per_user_month, users, infra_inr_month) -&gt; dict</code>: from successful <code>/v1/chat</code> rows, mean tokens in/out → <code>per_call</code>, <code>llm_per_user</code>, <code>infra_per_user</code>, <code>total_per_user</code> (each 4 decimals). <code>prices = (₹ per 1k in, ₹ per 1k out)</code>.</li>
+</ol>
+<details><summary>Hints</summary>
+<ul><li><code>np.percentile(values, [50, 95, 99])</code>; filter by endpoint first: mixing fast <code>/healthz</code> calls into chat latency makes it look great.</li>
+<li>Round up with <code>math.ceil</code>; a fractional replica doesn't exist.</li></ul></details>
+<h3>Break it on purpose</h3>
+<ul><li>Report the mean chat latency instead of P95. Then look at the roughly 50 slow chat requests between t = 360 s and 378 s: the mean barely moves, but those users waited 4-10 seconds.</li>
+<li>Compute latency over all endpoints: the 200 <code>/healthz</code> calls at 2 ms drag the percentiles down and hide the problem.</li>
+<li>Count 429s as failures: your availability SLO now pages you every time a customer's script exceeds its rate limit, which is the limiter doing its job.</li></ul>
+<h3>STRETCH</h3>
+<ul><li>Run the given Locust file live against your Lab 8.1 API (start with 5 users, ramp to 50) and regenerate every number; then turn on the Lab 8.2 cache and compare.</li>
+<li>Add time-to-first-token (TTFT) for streaming responses: users judge speed by the first word, not the last.</li></ul>
+<h3>BOSS</h3>
+<p>Write the "SLOs and unit economics" page of MarketMind's launch doc: SLIs and targets with reasons, alert rules (burn-rate windows), replicas at expected and 3× peak, cost per user per month at three usage tiers, and the price you'd charge (with margin). Every number must trace back to a computation in this lab.</p>
+<h3>Starter skeleton</h3><p class="why">In this class's zip. Fill in every <code>TODO</code> until the tests pass.</p><div class="file "><div class="fh"><span class="mono">m8_l5_slo_cost/slo.py</span><button class="btn sm copy" data-l="Copy">Copy</button></div><pre><code>&quot;&quot;&quot;Lab 8.5: latency percentiles, SLOs, burn-rate alerts, capacity and cost per user.&quot;&quot;&quot;
+from __future__ import annotations
+
+import csv
+import math
+from pathlib import Path
+
+import numpy as np
+
+DATA = Path(__file__).resolve().parents[1] / &quot;data&quot; / &quot;loadtest&quot; / &quot;requests.csv&quot;
+
+
+def load_requests(path=DATA) -&gt; list[dict]:
+    raise NotImplementedError
+
+
+def latency(rows: list[dict], endpoint: str) -&gt; dict:
+    raise NotImplementedError
+
+
+def availability(rows: list[dict], endpoint: str) -&gt; float:
+    raise NotImplementedError
+
+
+def slo_report(rows: list[dict], slos: list[dict]) -&gt; list[dict]:
+    raise NotImplementedError
+
+
+def error_budget_minutes(target: float, days: int = 30) -&gt; float:
+    raise NotImplementedError
+
+
+def burn_rate(bad: int, total: int, target: float) -&gt; float:
+    raise NotImplementedError
+
+
+def window_burn(rows: list[dict], endpoint: str, start_s: float, end_s: float, target: float) -&gt; float:
+    raise NotImplementedError
+
+
+def alert(burn_long: float, burn_short: float) -&gt; str:
+    raise NotImplementedError
+
+
+def replicas_needed(peak_rps: float, p95_ms: float, per_replica_concurrency: int, headroom: float = 1.3) -&gt; int:
+    raise NotImplementedError
+
+
+def cost_per_user(rows: list[dict], prices: tuple[float, float], calls_per_user_month: int, users: int,
+                  infra_inr_month: float) -&gt; dict:
+    raise NotImplementedError</code></pre></div><div class="file "><div class="fh"><span class="mono">m8_l5_slo_cost/locustfile.py</span><button class="btn sm copy" data-l="Copy">Copy</button></div><pre><code>&quot;&quot;&quot;Run live: locust -f locustfile.py --host http://localhost:8000 -u 20 -r 2 -t 10m --csv run&quot;&quot;&quot;
+import os
+import random
+
+from locust import HttpUser, between, task
+
+QUESTIONS = [&quot;What is the baggage allowance for economy?&quot;, &quot;How volatile was TCS.NS last year?&quot;,
+             &quot;What does a Sharpe ratio of 1.2 mean?&quot;, &quot;Summarise Kaveri Textiles&#x27; FY25 risks.&quot;,
+             &quot;What is XIRR and when do I use it?&quot;]
+
+
+class PlatformUser(HttpUser):
+    wait_time = between(1, 5)  # a person reads the answer before asking again
+
+    @task(10)
+    def chat(self):
+        self.client.post(&quot;/v1/chat&quot;, json={&quot;message&quot;: random.choice(QUESTIONS)},
+                         headers={&quot;Authorization&quot;: f&quot;Bearer {os.environ[&#x27;LOADTEST_KEY&#x27;]}&quot;}, name=&quot;/v1/chat&quot;)
+
+    @task(1)
+    def health(self):
+        self.client.get(&quot;/healthz&quot;)</code></pre></div><h3>Tests (your acceptance criteria as code)</h3><p class="why">From the <code>finai</code> folder: <code>pytest m8_l5_slo_cost -q</code>. They run offline with fakes, so they cost nothing.</p><div class="file "><div class="fh"><span class="mono">m8_l5_slo_cost/test_slo.py</span><button class="btn sm copy" data-l="Copy">Copy</button></div><pre><code>import numpy as np
+import pytest
+
+from m8_l5_slo_cost.slo import (alert, availability, burn_rate, cost_per_user, error_budget_minutes, latency,
+                                load_requests, replicas_needed, slo_report, window_burn)
+
+SLOS = [{&quot;name&quot;: &quot;chat p95 ≤ 4 s&quot;, &quot;endpoint&quot;: &quot;/v1/chat&quot;, &quot;metric&quot;: &quot;p95_ms&quot;, &quot;target&quot;: 4000},
+        {&quot;name&quot;: &quot;chat availability ≥ 99.5%&quot;, &quot;endpoint&quot;: &quot;/v1/chat&quot;, &quot;metric&quot;: &quot;availability&quot;, &quot;target&quot;: 0.995},
+        {&quot;name&quot;: &quot;health p95 ≤ 50 ms&quot;, &quot;endpoint&quot;: &quot;/healthz&quot;, &quot;metric&quot;: &quot;p95_ms&quot;, &quot;target&quot;: 50}]
+
+
+@pytest.fixture(scope=&quot;module&quot;)
+def rows():
+    return load_requests()
+
+
+def test_latency_and_availability(rows):
+    assert len(rows) == 2000 and isinstance(rows[0][&quot;ms&quot;], float)
+    lat = latency(rows, &quot;/v1/chat&quot;)
+    chat = [r[&quot;ms&quot;] for r in rows if r[&quot;endpoint&quot;] == &quot;/v1/chat&quot;]
+    assert lat[&quot;p95&quot;] == round(float(np.percentile(chat, 95)), 1) and lat[&quot;p50&quot;] &lt; lat[&quot;p95&quot;] &lt; lat[&quot;p99&quot;]
+    assert availability(rows, &quot;/v1/chat&quot;) == round(1 - 11 / 1800, 4)  # 429s don&#x27;t count against you
+
+
+def test_slo_report(rows):
+    rep = slo_report(rows, SLOS)
+    assert [r[&quot;met&quot;] for r in rep] == [False, False, True]
+    assert rep[0][&quot;value&quot;] &gt; 4000 and rep[1][&quot;value&quot;] &lt; 0.995
+
+
+def test_budgets_burns_alerts(rows):
+    assert error_budget_minutes(0.995) == 216.0
+    assert burn_rate(2, 100, 0.995) == 4.0 and burn_rate(0, 0, 0.995) == 0.0
+    whole = window_burn(rows, &quot;/v1/chat&quot;, 0, 600, 0.995)
+    assert whole == burn_rate(11, 1800, 0.995)
+    assert alert(20, 15) == &quot;page&quot; and alert(20, 3) == &quot;none&quot; and alert(7, 9) == &quot;ticket&quot; and alert(1, 1) == &quot;none&quot;
+
+
+def test_capacity_and_cost(rows):
+    assert replicas_needed(20, 4100, 20) == 6 and replicas_needed(0.1, 100, 20) == 1
+    c = cost_per_user(rows, (0.02, 0.08), 300, 500, 3000)
+    ok = [r for r in rows if r[&quot;endpoint&quot;] == &quot;/v1/chat&quot; and r[&quot;status&quot;] == 200]
+    tin = sum(r[&quot;tokens_in&quot;] for r in ok) / len(ok)
+    tout = sum(r[&quot;tokens_out&quot;] for r in ok) / len(ok)
+    assert c[&quot;per_call&quot;] == round(tin / 1000 * 0.02 + tout / 1000 * 0.08, 4)
+    assert c[&quot;infra_per_user&quot;] == 6.0 and 15 &lt; c[&quot;total_per_user&quot;] &lt; 18</code></pre></div><details class="sol"><summary>Reveal the reference solution (give it a real try first)</summary><div class="file s"><div class="fh"><span class="mono">m8_l5_slo_cost/slo.py</span><button class="btn sm copy" data-l="Copy solution">Copy solution</button></div><pre><code>&quot;&quot;&quot;Lab 8.5: latency percentiles, SLOs, burn-rate alerts, capacity and cost per user.&quot;&quot;&quot;
+from __future__ import annotations
+
+import csv
+import math
+from pathlib import Path
+
+import numpy as np
+
+DATA = Path(__file__).resolve().parents[1] / &quot;data&quot; / &quot;loadtest&quot; / &quot;requests.csv&quot;
+
+
+def load_requests(path=DATA) -&gt; list[dict]:
+    with open(path, newline=&quot;&quot;) as f:
+        return [{&quot;t_s&quot;: float(r[&quot;t_s&quot;]), &quot;endpoint&quot;: r[&quot;endpoint&quot;], &quot;ms&quot;: float(r[&quot;ms&quot;]), &quot;status&quot;: int(r[&quot;status&quot;]),
+                 &quot;tokens_in&quot;: int(r[&quot;tokens_in&quot;]), &quot;tokens_out&quot;: int(r[&quot;tokens_out&quot;])} for r in csv.DictReader(f)]
+
+
+def _for(rows, endpoint):
+    return [r for r in rows if r[&quot;endpoint&quot;] == endpoint]
+
+
+def latency(rows: list[dict], endpoint: str) -&gt; dict:
+    p = np.percentile([r[&quot;ms&quot;] for r in _for(rows, endpoint)], [50, 95, 99])
+    return {&quot;p50&quot;: round(float(p[0]), 1), &quot;p95&quot;: round(float(p[1]), 1), &quot;p99&quot;: round(float(p[2]), 1)}
+
+
+def availability(rows: list[dict], endpoint: str) -&gt; float:
+    rs = _for(rows, endpoint)
+    return round(sum(r[&quot;status&quot;] &lt; 500 for r in rs) / len(rs), 4)
+
+
+def slo_report(rows: list[dict], slos: list[dict]) -&gt; list[dict]:
+    out = []
+    for s in slos:
+        if s[&quot;metric&quot;] == &quot;p95_ms&quot;:
+            value = latency(rows, s[&quot;endpoint&quot;])[&quot;p95&quot;]
+            met = value &lt;= s[&quot;target&quot;]
+        elif s[&quot;metric&quot;] == &quot;availability&quot;:
+            value = availability(rows, s[&quot;endpoint&quot;])
+            met = value &gt;= s[&quot;target&quot;]
+        else:
+            raise ValueError(f&quot;unknown metric: {s[&#x27;metric&#x27;]}&quot;)
+        out.append({&quot;name&quot;: s[&quot;name&quot;], &quot;value&quot;: value, &quot;target&quot;: s[&quot;target&quot;], &quot;met&quot;: met})
+    return out
+
+
+def error_budget_minutes(target: float, days: int = 30) -&gt; float:
+    return round((1 - target) * days * 24 * 60, 4)
+
+
+def burn_rate(bad: int, total: int, target: float) -&gt; float:
+    if total == 0:
+        return 0.0
+    return round((bad / total) / (1 - target), 4)
+
+
+def window_burn(rows: list[dict], endpoint: str, start_s: float, end_s: float, target: float) -&gt; float:
+    rs = [r for r in _for(rows, endpoint) if start_s &lt;= r[&quot;t_s&quot;] &lt; end_s]
+    return burn_rate(sum(r[&quot;status&quot;] &gt;= 500 for r in rs), len(rs), target)
+
+
+def alert(burn_long: float, burn_short: float) -&gt; str:
+    if burn_long &gt;= 14.4 and burn_short &gt;= 14.4:
+        return &quot;page&quot;
+    if burn_long &gt;= 6 and burn_short &gt;= 6:
+        return &quot;ticket&quot;
+    return &quot;none&quot;
+
+
+def replicas_needed(peak_rps: float, p95_ms: float, per_replica_concurrency: int, headroom: float = 1.3) -&gt; int:
+    in_flight = peak_rps * p95_ms / 1000 * headroom
+    return max(1, math.ceil(in_flight / per_replica_concurrency))
+
+
+def cost_per_user(rows: list[dict], prices: tuple[float, float], calls_per_user_month: int, users: int,
+                  infra_inr_month: float) -&gt; dict:
+    ok = [r for r in _for(rows, &quot;/v1/chat&quot;) if r[&quot;status&quot;] == 200]
+    tin = sum(r[&quot;tokens_in&quot;] for r in ok) / len(ok)
+    tout = sum(r[&quot;tokens_out&quot;] for r in ok) / len(ok)
+    per_call = tin / 1000 * prices[0] + tout / 1000 * prices[1]
+    llm = per_call * calls_per_user_month
+    infra = infra_inr_month / users
+    return {&quot;per_call&quot;: round(per_call, 4), &quot;llm_per_user&quot;: round(llm, 4), &quot;infra_per_user&quot;: round(infra, 4),
+            &quot;total_per_user&quot;: round(llm + infra, 4)}</code></pre></div></details>
+</div></section><section class="band" id="wrap"><div class="wrap"><h2>Wrap-up</h2>
+<h3>Recap</h3><ul><li>One platform: every project is a route behind one front door that authenticates, limits, budgets and logs.</li><li>Tenant API keys are stored as hashes; rate limits are token buckets per tenant; budgets are checked before the model call.</li><li>Request ids in every log line and error; errors return JSON without stack traces or provider messages.</li><li>Semantic cache: scope by tenant and prompt version, TTL, a strict threshold (near-miss pairs prove it), never cache personal answers.</li><li>Cascade routing: mini first, escalate on low confidence or a failed validator; fall back across providers on errors; prove quality with evals.</li><li>Slow work goes to a durable queue: 202 + polling, idempotency keys, leases, exponential backoff, dead letters, idempotent handlers.</li><li>Containers: multi-stage, pinned, non-root, no secrets; secrets in Key Vault via managed identity; liveness ≠ readiness.</li><li>SLOs on percentiles and availability; error budgets; page on fast burn over two windows, ticket on slow burn.</li><li>Little's law sizes replicas; cost per user = tokens × prices × calls + infra share decides pricing.</li></ul>
+<h3>Commit</h3><pre>git add -A
+git commit -m "feat(m8): platform API, router, workers, Azure deploy"
+git push</pre>
+<p>Then tick the class in your Notion tracker.</p>
+<div class="links"><a class="btn pri" href="../m9/">Next: Fine-tuning and serving: TicketSort →</a><a class="btn" href="../">Course home</a></div>
+</div></section><script type="application/json" id="sl-files">{}</script><script type="application/json" id="sl-meta">{"cls": "m8", "zip": "finai-m8.zip"}</script><script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script>
+{
+const $ = id => document.getElementById(id);
+let done = {};
+try { done = JSON.parse(localStorage.getItem("finai-done") || "{}"); } catch (e) {}
+const save = () => { try { localStorage.setItem("finai-done", JSON.stringify(done)); } catch (e) {} };
+function marks(){ document.querySelectorAll(".toc a").forEach(a => a.classList.toggle("ok", !!done[a.getAttribute("href").slice(1)])); }
+document.querySelectorAll("[data-done]").forEach(cb => {
+  cb.checked = !!done[cb.dataset.done];
+  cb.addEventListener("change", () => { done[cb.dataset.done] = cb.checked; save(); marks(); });
+});
+marks();
+document.addEventListener("click", async e => {
+  const b = e.target.closest(".copy"); if (!b) return;
+  const code = b.closest(".file").querySelector("code").textContent;
+  try { await navigator.clipboard.writeText(code); b.textContent = "Copied"; }
+  catch (err) { b.textContent = "Select and copy"; }
+  setTimeout(() => b.textContent = b.dataset.l, 1500);
+});
+/* quiz reveal buttons inside the theory chapter */
+document.querySelectorAll("[data-ans]").forEach(btn => btn.addEventListener("click", () => {
+  const a = document.getElementById(btn.dataset.ans); if (a) { a.hidden = !a.hidden; btn.textContent = a.hidden ? "Show answer" : "Hide answer"; }
+}));
+(async () => {
+  const btn = $("dlBtn"), msg = $("dlMsg"); if (!btn) return;
+  const filesEl = $("sl-files");
+  const files = filesEl ? JSON.parse(filesEl.textContent) : {};
+  if (!Object.keys(files).length) { btn.addEventListener("click", () => { window.location.href = btn.dataset.href; }); return; }
+  let dl = null;
+  try { dl = await window.claude?.use?.("downloads"); } catch (e) { dl = null; }
+  btn.addEventListener("click", async () => {
+    if (!dl || !window.JSZip) { window.location.href = btn.dataset.href; return; }
+    try {
+      const zip = new JSZip();
+      for (const [path, body] of Object.entries(files)) zip.file("finai/" + path, body);
+      const blob = await zip.generateAsync({type: "blob"});
+      await dl.save({filename: btn.dataset.zip, data: blob});
+      msg.textContent = "Saved. Unzip it into your finai folder.";
+    } catch (e) { msg.textContent = "The download was cancelled or blocked. Try the website copy."; }
+  });
+})();
+}
+</script>
+<script src="/assets/site.js" defer></script>
+</body></html>

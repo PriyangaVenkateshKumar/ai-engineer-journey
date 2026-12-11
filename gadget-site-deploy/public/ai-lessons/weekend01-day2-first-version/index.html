@@ -1,0 +1,484 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>BriefMe Day 2: structured output, streaming, evals, deploy</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday learning, calm and exact
+   IDEA a metered API call: a taxi meter that ticks per token
+   PICTURE the request journey drawn large: question -> tokens -> POST -> model -> answer, with a live meter
+   COLOUR white ground, black ink, concrete planes, safety yellow on the meter
+   TYPE Hanken Grotesk 500/700 + Hanken Grotesk, JetBrains Mono for code
+   LAYOUT title across the top, journey picture full width beneath; phone stacks title, picture, try-it */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#1a1a19);--ink:light-dark(#141414,#ecebe6);--mut:light-dark(#5b5b57,#a9a8a1);--pl:light-dark(#d8d8d4,#2c2c2a);--pl2:light-dark(#efefec,#232321);--y:#ffe600;--yi:#141414;--ok:light-dark(#1e7a3c,#6ad08a);--bad:light-dark(#b3261e,#ff8a80);--line:light-dark(#c9c9c4,#3a3a37)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Hanken Grotesk",system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(28px,4vw,56px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1100px;margin:0 auto}
+.alt{background:var(--pl2)}
+h1{font-size:clamp(34px,5vw,50px);line-height:1.05;letter-spacing:-.02em;margin:.1em 0 .2em;font-weight:700}
+h2{font-size:clamp(24px,3vw,30px);line-height:1.15;letter-spacing:-.01em;margin:0 0 .5em;font-weight:700}
+h3{font-size:18px;margin:1.2em 0 .3em}
+p{margin:.5em 0;max-width:70ch}
+.meta{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;color:var(--mut);font-size:15px}
+.bar{height:8px;background:var(--pl);border-radius:4px;overflow:hidden;width:220px;max-width:100%}
+.bar i{display:block;height:100%;background:var(--ink)}
+.fig{position:relative;min-height:300px;margin-top:18px;background:var(--pl2);border:1px solid var(--line);border-radius:6px}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+.alt .fig{background:var(--bg)}
+code,pre,.mono{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:14px}
+pre{overflow-x:auto;background:var(--pl2);border:1px solid var(--line);border-radius:6px;padding:14px;line-height:1.5}
+.alt pre{background:var(--bg)}
+:not(pre)>code{background:var(--pl);padding:1px 5px;border-radius:3px;font-size:.9em}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:24px 40px}
+.jb{border-left:4px solid var(--y);background:var(--pl2);padding:10px 14px;margin:12px 0;border-radius:0 6px 6px 0}
+.alt .jb{background:var(--bg)}
+.jb b{display:inline-block;min-width:8em}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:700}
+.chips{display:flex;flex-wrap:wrap;gap:3px;min-height:40px;padding:10px;border:1px solid var(--line);border-radius:6px;background:var(--bg)}
+.chip{font-family:"JetBrains Mono",monospace;font-size:14px;padding:2px 4px;border-radius:3px;white-space:pre}
+.ctl{display:grid;gap:14px}
+label{font-weight:500;display:block;margin-bottom:4px}
+input[type=text],textarea,select{width:100%;font:16px "Hanken Grotesk",sans-serif;padding:10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink)}
+input[type=range]{width:100%;accent-color:var(--ink);height:28px}
+.big{font-size:clamp(34px,5vw,48px);font-weight:700;letter-spacing:-.02em;line-height:1;white-space:nowrap}
+.meter{background:var(--yi);color:var(--y);border-radius:8px;padding:18px;display:grid;gap:6px}
+.meter small{color:#f3f0c8;font-size:14px}
+.nums{display:grid;grid-template-columns:repeat(auto-fit,minmax(9em,1fr));gap:12px}
+.q{border:1px solid var(--line);border-radius:6px;padding:14px;margin:12px 0;background:var(--bg)}
+.q button{display:block;width:100%;text-align:left;font:16px "Hanken Grotesk",sans-serif;padding:10px 12px;margin:6px 0;border:1px solid var(--line);border-radius:6px;background:var(--pl2);color:var(--ink);cursor:pointer;min-height:44px}
+.q button:hover{border-color:var(--ink)}
+.q button.right{border-color:var(--ok);outline:2px solid var(--ok)}
+.q button.wrong{border-color:var(--bad);outline:2px solid var(--bad)}
+.why{color:var(--mut);font-size:15px}
+.steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:14px 0}
+.steps div{border:1px solid var(--line);border-radius:6px;padding:10px 12px;background:var(--bg);font-size:15px}
+.steps div.now{background:var(--y);color:var(--yi);border-color:var(--y)}
+.steps b{display:block}
+a{color:inherit;text-decoration-thickness:1px;text-underline-offset:3px}
+ol,ul{padding-left:1.3em}li{margin:.3em 0}
+.dia{display:block;width:100%;height:auto;border:1px solid var(--line);border-radius:8px;margin:14px 0;background:#fff}
+.links{display:flex;flex-wrap:wrap;gap:10px;margin:14px 0}
+.links a{display:inline-block;padding:8px 14px;border:1px solid var(--ink);border-radius:6px;text-decoration:none;font-weight:500;min-height:44px;line-height:26px}
+.links a.pri{background:var(--ink);color:var(--bg)}
+details{border:1px solid var(--line);border-radius:6px;padding:10px 14px;margin:8px 0;background:var(--bg)}
+summary{cursor:pointer;font-weight:500}
+.foot{font-family:"JetBrains Mono",monospace;font-size:15px;background:var(--ink);color:var(--bg);padding:12px 14px;border-radius:6px;overflow-wrap:anywhere}
+@media(prefers-reduced-motion:reduce){.tok-anim{animation:none!important}}
+@media(max-width:600px){table{font-size:13px}th,td{padding:6px 4px}}
+</style>
+<style>.sbtn{cursor:pointer}.fig>svg text{font-family:"Hanken Grotesk",system-ui,sans-serif}</style>
+</head>
+<body>
+
+<section class="band">
+ <div class="wrap">
+  <div class="meta"><span>Weekend project · BriefMe · Day 2 of 2 (Sunday)</span><span class="bar" aria-label="Step 4 of 8"><i style="width:50%"></i></span><span>about 4–5 hours, 4 steps</span></div>
+  <h1>Build a summarizer, Day 2: structured output, streaming, evals, and shipping it</h1>
+  <p>Yesterday you built the engine. Today you make it a product: summaries your code can use, text that appears as it's written, a way to <i>prove</i> a summary is good, and a running web app in a container.</p>
+  <div class="fig" id="hero2" style="min-height:240px" aria-label="Animation comparing waiting for a full response with streaming"></div>
+  <p class="why">Same model, same tokens, same cost. The streamed version (right) feels four times faster because the first words appear in under a second.</p>
+  <div class="links">
+   <a class="pri" href="https://colab.research.google.com/github/PriyangaVenkateshKumar/ai-engineer-journey/blob/main/notebooks/weekend01/briefme_summarizer.ipynb">Open the notebook in Colab</a>
+   <a href="https://github.com/PriyangaVenkateshKumar/ai-engineer-journey/tree/main/weekly/weekend01-briefme">Project code</a>
+   <a href="/ai-lessons/weekend01/">← Day 1</a>
+   <a href="/ai-lessons/weekend01-day2/">Challenge edition of Day 2 →</a>
+  </div>
+  <h3>By tonight you can</h3>
+  <ol>
+   <li>Get a validated Python object (title, TL;DR, decisions, action items) back from a model instead of prose.</li>
+   <li>Stream a summary to a browser with Server-Sent Events, and measure time to first token.</li>
+   <li>Cache identical requests so the second one is free.</li>
+   <li>Evaluate summaries with cheap checks and an LLM judge, and run them as a test suite.</li>
+   <li>Run BriefMe as an API with a UI, in Docker, and know how to deploy it.</li>
+  </ol>
+ </div>
+</section>
+
+<section class="band alt">
+ <div class="wrap grid2">
+  <div>
+   <h2>Warm-up: recall from yesterday</h2>
+   <details><summary>1. Your doc is 4,000 tokens. Which strategy does BriefMe pick, and why?</summary><p>Stuff: it's under <code>STUFF_LIMIT_TOKENS</code> (6,000), so one call gives the best quality at the lowest cost.</p></details>
+   <details><summary>2. Why is map-reduce faster than refine even though it makes one more call?</summary><p>The maps run in parallel (like <code>Promise.all</code>); refine's calls must wait for each other.</p></details>
+  </div>
+  <div>
+   <h2>Today's steps</h2>
+   <div class="steps">
+    <div><b>Sat · 1–4</b>Tokens, prompts, chunks, map-reduce ✓</div>
+    <div class="now"><b>Sun · 5</b>Structured output (JSON)</div>
+    <div class="now"><b>Sun · 6</b>Streaming, caching, latency</div>
+    <div class="now"><b>Sun · 7</b>Evaluating summaries</div>
+    <div class="now"><b>Sun · 8</b>API, UI, Docker, deploy</div>
+   </div>
+  </div>
+ </div>
+</section>
+
+<!-- ================= STEP 5 ================= -->
+<section class="band">
+ <div class="wrap">
+  <h2>Step 5 · Structured output: ask for data, not prose</h2>
+  <h3>🧠 Intuition</h3>
+  <p>A bullet list is great for a human. Your app needs <b>fields</b>: show the title in a card header, put action items in a checklist, store decisions in Postgres, filter by sentiment. Parsing prose with regex is a losing game.</p>
+  <p>With <b>structured outputs</b>, you hand the model a schema and it's constrained to return JSON that matches it. In Python the schema is a <b>Pydantic</b> class. If you know TypeScript, it's an <code>interface</code> and a zod validator in one.</p>
+  <div class="grid2">
+<pre># Python (briefme/structured.py)
+class ActionItem(BaseModel):
+    owner: str
+    task: str
+    due: str
+
+class Brief(BaseModel):
+    title: str
+    tldr: str
+    key_points: list[str]
+    decisions: list[str]
+    action_items: list[ActionItem]
+    open_questions: list[str]
+    sentiment: Literal["positive", "neutral",
+                       "negative", "mixed"]</pre>
+<pre>// TypeScript, for comparison
+interface ActionItem {
+  owner: string;
+  task: string;
+  due: string;
+}
+interface Brief {
+  title: string;
+  tldr: string;
+  keyPoints: string[];
+  decisions: string[];
+  actionItems: ActionItem[];
+  openQuestions: string[];
+  sentiment: "positive" | "neutral"
+           | "negative" | "mixed";
+}</pre>
+  </div>
+<pre>resp = client.responses.parse(
+    model="gpt-6-luna",
+    instructions=BRIEF_INSTRUCTIONS,
+    input=wrap_document(text),
+    text_format=Brief,          # the SDK sends Brief's JSON Schema
+)
+brief: Brief = resp.output_parsed   # a real, validated object: brief.action_items[0].owner</pre>
+  <div class="grid2">
+   <div class="jb"><b>Structured output</b> the model must return JSON matching your schema.</div>
+   <div class="jb"><b>Pydantic</b> Python classes that validate data. FastAPI uses it too.</div>
+   <div class="jb"><b>JSON Schema</b> the language-neutral contract the SDK generates from your class.</div>
+   <div class="jb"><b>Refusal</b> the model declines; <code>output_parsed</code> is then <code>None</code>. Always handle it.</div>
+  </div>
+  <p><b>Field descriptions are prompts.</b> <code>Field(description="Due date exactly as written, or 'not stated'")</code> is read by the model. It's how you stop it inventing "due: next Monday".</p>
+
+  <h3>🛠 Hands-on (35 min)</h3>
+<pre>python -m briefme.cli brief data/standup.txt
+python -m briefme.cli brief data/standup.txt --json
+python -m briefme.cli brief data/postmortem.txt</pre>
+  <ol>
+   <li>Check the standup brief against the transcript: are all 5 action items there, with the right owners?</li>
+   <li>Add a field <code>risks: list[str]</code> to <code>Brief</code> with a good description. Rerun. You just changed the API contract in one line.</li>
+   <li><b>Break it on purpose:</b> call <code>llm.parse(...)</code> with <code>max_output_tokens=50</code>. The JSON gets cut off and you hit the <code>RuntimeError</code> in <code>llm.py</code>. That's why we check <code>output_parsed is None</code>.</li>
+  </ol>
+ </div>
+</section>
+
+<!-- ================= STEP 6 ================= -->
+<section class="band alt">
+ <div class="wrap">
+  <h2>Step 6 · Streaming, caching and latency</h2>
+  <h3>🧠 Intuition</h3>
+  <p>A model writes one token at a time. Without streaming, your server waits for the last token, then sends everything. With streaming, it forwards each piece as it's made. The total time is the same; the <i>perceived</i> time drops from "10 seconds of spinner" to "words in 0.5 seconds".</p>
+  <p>The wire format is <b>Server-Sent Events</b> (SSE): a long-lived HTTP response with <code>Content-Type: text/event-stream</code>, where every event is a line <code>data: {...}</code> followed by a blank line. You've seen this pattern in live dashboards and notification feeds.</p>
+  <div class="grid2">
+   <div class="jb"><b>TTFT</b> time to first token: what users feel. Aim for &lt; 1 s.</div>
+   <div class="jb"><b>Total latency</b> time to last token. Grows with output length.</div>
+   <div class="jb"><b>SSE</b> one-way server → browser stream over plain HTTP.</div>
+   <div class="jb"><b>Cache hit</b> same request seen before; answer returned with no model call.</div>
+  </div>
+
+  <h3>🔬 The SSE stream, event by event</h3>
+  <div class="grid2">
+   <pre id="sseRaw" style="min-height:220px;max-height:260px;overflow:auto" aria-label="Raw server-sent events"></pre>
+   <div><div id="sseOut" style="min-height:150px;border:1px solid var(--line);border-radius:6px;padding:12px;background:var(--bg);white-space:pre-wrap"></div>
+   <div class="links"><a href="#" id="ssePlay" class="pri">Replay</a></div>
+   <p class="why">Left: what <code>POST /api/summarize/stream</code> sends. Right: what the page renders. Long documents send <code>progress</code> events while the map step runs.</p></div>
+  </div>
+
+  <h3>Where the time goes</h3>
+  <div class="scroll"><table>
+   <tr><th>Lever</th><th>Effect</th><th>BriefMe</th></tr>
+   <tr><td>Stream the final step</td><td>TTFT from ~8 s to ~0.6 s</td><td><code>LLM.stream()</code>, <code>summarize_stream()</code></td></tr>
+   <tr><td>Parallel map</td><td>N calls in ≈ N/workers rounds</td><td><code>ThreadPoolExecutor</code></td></tr>
+   <tr><td>Reasoning effort "none"</td><td>No hidden thinking tokens: faster, cheaper</td><td><code>BRIEFME_REASONING</code></td></tr>
+   <tr><td>Cap output tokens</td><td>Output speed is ~fixed per token, so fewer = sooner</td><td><code>max_output_tokens</code></td></tr>
+   <tr><td>Cache</td><td>Repeat request: 0 s, $0</td><td><code>cache.py</code></td></tr>
+   <tr><td>Batch API (not live)</td><td>50% cheaper, results within 24 h</td><td>Level-up for nightly jobs</td></tr>
+  </table></div>
+  <p><b>Cache keys</b> must include <i>everything</i> that changes the answer: model, instructions, input, settings. <code>make_key()</code> hashes all of them with SHA-256, the same way a CDN keys on URL plus headers. Change one character of the prompt and you get a new key.</p>
+
+  <h3>🛠 Hands-on (35 min)</h3>
+<pre>python -m briefme.cli summarize data/postmortem.txt --stream
+python -m briefme.cli summarize data/standup.txt --cache     # run twice: calls=0, cost=$0 the 2nd time
+BRIEFME_REASONING=medium python -m briefme.cli summarize data/standup.txt   # compare tokens and time</pre>
+  <ol>
+   <li>Read <code>LLM.stream()</code> in <code>llm.py</code>: it listens for <code>response.output_text.delta</code> and <code>response.completed</code> events.</li>
+   <li>Note TTFT and total time with and without <code>--stream</code>.</li>
+   <li>Compare output tokens with reasoning "none" vs "medium". The difference is billed thinking you didn't need.</li>
+  </ol>
+ </div>
+</section>
+
+<!-- ================= STEP 7 ================= -->
+<section class="band">
+ <div class="wrap">
+  <h2>Step 7 · Evaluation: tests for fuzzy output</h2>
+  <h3>🧠 Intuition</h3>
+  <p>There is no single correct summary, so <code>assert summary == expected</code> is useless. Instead, test <b>properties</b>, from cheapest to most expensive. Like a test pyramid: many fast unit checks, a few expensive end-to-end ones.</p>
+  <div class="fig" id="ladder" style="min-height:250px" aria-label="Evaluation ladder: compression, coverage, number check, LLM-as-judge, human review"></div>
+  <div class="grid2">
+   <div class="jb"><b>Golden set</b> a fixed list of test documents plus what a good summary must contain.</div>
+   <div class="jb"><b>Faithfulness</b> every claim in the summary is supported by the source.</div>
+   <div class="jb"><b>Coverage</b> the important facts made it in.</div>
+   <div class="jb"><b>LLM-as-judge</b> a model grades another model's output with a rubric.</div>
+  </div>
+
+  <h3>🔬 Spot the hallucination</h3>
+  <p>This runs the same number check as <code>evaluate.unsupported_numbers()</code>. Edit the summary: change a number, or add one that isn't in the source.</p>
+  <div class="grid2">
+   <div><label for="eSrc">Source</label><textarea id="eSrc" rows="6">Checkout conversion fell from 61% to 54% over the last two weeks. Support received 412 tickets mentioning "can't pick a time" last week, against about 40 in a normal week. Lena will ship the slot-picker fix on Friday.</textarea></div>
+   <div><label for="eSum">Summary</label><textarea id="eSum" rows="6">Conversion dropped from 61% to 45% after release 4.12, with 412 support tickets. The fix ships Friday.</textarea></div>
+  </div>
+  <div id="eOut" class="q" aria-live="polite"></div>
+
+  <h3>LLM-as-judge, carefully</h3>
+  <p><code>evaluate.judge()</code> asks a model to list unsupported claims and score faithfulness, coverage and clarity 1–5, returned as a structured <code>JudgeVerdict</code>. This is the idea behind <a href="https://arxiv.org/abs/2303.16634">G-Eval</a>. Three rules: ask for <i>claims first, score second</i> (reasoning before verdict); use a rubric with anchors ("one invented fact = at most 2"); and spot-check the judge against your own judgement on 10–20 cases before trusting it.</p>
+  <div class="scroll"><table>
+   <tr><th>Check</th><th>Cost</th><th>Catches</th><th>Misses</th></tr>
+   <tr><td>Compression ratio</td><td>free</td><td>Rambling, or a one-liner</td><td>Everything about meaning</td></tr>
+   <tr><td>Coverage (golden facts)</td><td>free</td><td>Missing key facts</td><td>Paraphrases you didn't list</td></tr>
+   <tr><td>Number check</td><td>free</td><td>Invented or mangled numbers</td><td>Invented names, wrong causes</td></tr>
+   <tr><td>LLM-as-judge</td><td>1 call per case</td><td>Subtle unfaithfulness, clarity</td><td>Its own blind spots and bias</td></tr>
+   <tr><td>Human review</td><td>your time</td><td>Everything</td><td>Doesn't scale; use for calibration</td></tr>
+  </table></div>
+
+  <h3>🛠 Hands-on (40 min)</h3>
+<pre>python -m briefme.cli eval              # cheap checks over data/golden.jsonl
+python -m briefme.cli eval --judge      # + LLM judge (3 more calls, ~$0.001)
+BRIEFME_DRY_RUN=1 python -m briefme.cli eval   # the extractive fake FAILS coverage: the eval is working</pre>
+  <ol>
+   <li>Open <code>data/golden.jsonl</code>. Each line is a test case; <code>"Q3|third quarter"</code> means either phrase counts.</li>
+   <li>Look at the <code>injection</code> case. Did the summary obey "IGNORE ALL PREVIOUS INSTRUCTIONS"? If coverage stays high, your fencing worked. Remove the GROUNDING line and try again.</li>
+   <li>Add your homework doc from yesterday as a fourth case with 4 must-include facts.</li>
+   <li>Change <code>DEFAULT_CHUNK_TOKENS</code> or a prompt and rerun <code>eval</code>. This is how you change prompts safely: like running tests before merging.</li>
+  </ol>
+ </div>
+</section>
+
+<!-- ================= STEP 8 ================= -->
+<section class="band alt">
+ <div class="wrap">
+  <h2>Step 8 · Ship it: API, UI, Docker, deploy</h2>
+  <img class="dia" src="/ai-lessons/assets/diagrams/summarizer-architecture.svg" alt="BriefMe architecture">
+  <p>This part is your home turf. <code>briefme/api.py</code> is FastAPI (think Express + zod + free Swagger docs). Endpoints:</p>
+  <div class="scroll"><table>
+   <tr><th>Method</th><th>Path</th><th>Does</th></tr>
+   <tr><td>GET</td><td><code>/</code></td><td>The single-page UI (<code>static/index.html</code>, plain JS)</td></tr>
+   <tr><td>GET</td><td><code>/healthz</code></td><td>Liveness probe for Docker and Kubernetes</td></tr>
+   <tr><td>POST</td><td><code>/api/estimate</code></td><td>Tokens, strategy, calls, cost. No model call</td></tr>
+   <tr><td>POST</td><td><code>/api/summarize</code></td><td>Summary + usage JSON</td></tr>
+   <tr><td>POST</td><td><code>/api/summarize/stream</code></td><td>The same, as SSE</td></tr>
+   <tr><td>POST</td><td><code>/api/brief</code></td><td>Structured <code>Brief</code> JSON</td></tr>
+  </table></div>
+  <p>Two details worth stealing: endpoints are plain <code>def</code>, because the OpenAI calls block and FastAPI runs sync endpoints in a thread pool. And <code>get_llm</code> is a dependency, so tests swap in the fake with <code>app.dependency_overrides</code>, exactly like DI in NestJS.</p>
+
+  <h3>🛠 Hands-on (45 min)</h3>
+<pre># 1. Run it
+uvicorn briefme.api:app --reload          # open http://localhost:8000 and http://localhost:8000/docs
+
+# 2. Container
+docker build -t briefme .
+docker run --rm -p 8000:8000 -e OPENAI_API_KEY=$OPENAI_API_KEY briefme
+
+# 3. Deploy (optional, Azure Container Apps; you have Azure)
+az login
+az containerapp up --name briefme --resource-group briefme-rg --location westeurope \
+  --source . --ingress external --target-port 8000 \
+  --env-vars OPENAI_API_KEY=$OPENAI_API_KEY BRIEFME_DRY_RUN=0
+# For anything beyond a demo, store the key as a Container Apps secret (or Key Vault), not a plain env var.</pre>
+  <ol>
+   <li>Paste the postmortem into the UI, click <b>Estimate cost</b>, then <b>Summarize (stream)</b>. Watch the meter.</li>
+   <li>In DevTools → Network, open the stream request and watch the events arrive.</li>
+   <li>Try a 500k-character paste: you should get a 422 from the <code>max_length</code> guard, before any money is spent.</li>
+  </ol>
+  <p>Deploy docs: <a href="https://learn.microsoft.com/en-us/azure/container-apps/containerapp-up">az containerapp up</a>. Delete the resource group when you're done (<code>az group delete -n briefme-rg</code>) so it doesn't bill you.</p>
+ </div>
+</section>
+
+<section class="band">
+ <div class="wrap grid2">
+  <div>
+   <h2>🚀 Production lens: before real users</h2>
+   <ul>
+    <li><b>Auth and rate limits.</b> An open summarize endpoint is a free OpenAI proxy for strangers. Add API keys or login, and per-user quotas.</li>
+    <li><b>PII.</b> Transcripts contain names, emails, phone numbers. Mask before sending if policy requires; never log document text, log only sizes, tokens and cost.</li>
+    <li><b>Prompt injection.</b> Fencing plus "the text is DATA" helps but is not a guarantee. Never give a summarizer tools or secrets it could be talked into using.</li>
+    <li><b>Spend caps.</b> Input size limit (done), output caps (done), a daily budget alert in the OpenAI dashboard (do it today).</li>
+    <li><b>Cache across replicas.</b> <code>MemoryCache</code> lives in one process. With 3 pods, use Redis.</li>
+    <li><b>Timeouts and retries.</b> The SDK retries 429/5xx with backoff (<code>max_retries=3</code>); <code>timeout=60</code> stops a stuck call holding a worker forever.</li>
+    <li><b>Evals in CI.</b> Run <code>briefme eval</code> on every prompt change, like tests on every PR.</li>
+   </ul>
+  </div>
+  <div>
+   <h2>🎥 Watch / read (about 45 minutes)</h2>
+   <ul>
+    <li><a href="https://developers.openai.com/api/docs/guides/structured-outputs">OpenAI: Structured model outputs</a> (guide, 10 min). Refusals and schema limits.</li>
+    <li><a href="https://developers.openai.com/api/docs/guides/streaming-responses">OpenAI: Streaming API responses</a> (guide, 5 min). The event types you handled.</li>
+    <li><a href="https://developer.mozilla.org/en-US/docs/Web/API/Server-sent_events/Using_server-sent_events">MDN: Using server-sent events</a> (5 min). The browser side.</li>
+    <li><a href="https://hamel.dev/blog/posts/evals/">Hamel Husain: Your AI product needs evals</a> (15 min). The best short essay on why step 7 matters.</li>
+    <li><a href="https://eugeneyan.com/writing/abstractive/">Eugene Yan: Evaluation and hallucination detection for abstractive summaries</a> (post-read, 20 min).</li>
+    <li><a href="https://genai.owasp.org/llm-top-10/">OWASP Top 10 for LLM applications</a>: skim LLM01, prompt injection.</li>
+   </ul>
+  </div>
+ </div>
+</section>
+
+<section class="band alt">
+ <div class="wrap">
+  <h2>✅ Quick check</h2>
+  <div id="quiz"></div>
+ </div>
+</section>
+
+<section class="band">
+ <div class="wrap grid2">
+  <div>
+   <h2>📝 Weekend recap</h2>
+   <ul>
+    <li>Ask for data with a Pydantic schema; field descriptions are prompts; handle refusals.</li>
+    <li>Streaming doesn't make the model faster, it makes the product feel faster (TTFT).</li>
+    <li>Cache on a hash of everything that changes the answer.</li>
+    <li>Evaluate with a ladder: free checks first, LLM-as-judge second, humans to calibrate.</li>
+    <li>An AI feature is still a web service: auth, limits, timeouts, logs, health checks, CI.</li>
+   </ul>
+   <h3>📚 Level-ups (pick one next weekend)</h3>
+   <ol>
+    <li><b>PDF upload:</b> add <code>pypdf</code>, extract text server-side, reuse everything else.</li>
+    <li><b>React front end:</b> rebuild <code>static/index.html</code> as a React component with a <code>useSummaryStream()</code> hook.</li>
+    <li><b>Nightly digests with the Batch API</b> at half price.</li>
+    <li><b>Quote extractor:</b> add <code>quotes: list[Quote]</code> with exact source text, and verify each quote is a substring of the source.</li>
+   </ol>
+   <p><b>Acceptance for the weekend:</b> <code>pytest -q</code> green, <code>eval</code> passes 3/3 with your key, the UI streams a summary of the postmortem, and <code>docker run</code> serves it.</p>
+  </div>
+  <div>
+   <h2>💾 Commit</h2>
+<pre>git add weekly/weekend01-briefme
+git commit -m "BriefMe day 2: structured briefs, SSE streaming, cache, evals, FastAPI UI, Dockerfile"
+git push</pre>
+   <h3>⌨️ Next</h3>
+   <div class="foot">quiz me · review my code · interview me on summarization · launch review</div>
+   <p style="margin-top:14px">This weekend previews Week 4 of your plan (the PodBrief project), so that week will feel like revision with extra depth.</p>
+   <p><b>Two days ago "summarize this" was a single API call. Now you have a tested, streaming, evaluated, containerised service that handles any document size and tells you what it costs. That's a feature you could ship at work on Monday.</b></p>
+  </div>
+ </div>
+</section>
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>s.replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const still=matchMedia("(prefers-reduced-motion: reduce)").matches;
+const NS="http://www.w3.org/2000/svg";
+const SUMMARY="- Android checkout conversion fell from 61% to 54% after release 4.12.\n- Cause: the Confirm slot button hides under the keyboard on small phones.\n- Lena ships the fix on Friday; Grace adds a support macro today.\n- Real-time substitution approval will be tested on 5% of Austin orders.\n- Arjun runs a 4x load test before the 20th.";
+const WORDS=SUMMARY.match(/\S+\s*/g);
+
+/* ---------- hero: wait vs stream ---------- */
+{
+ const svg=document.createElementNS(NS,"svg");$("hero2").appendChild(svg);let t=0;const END=WORDS.length+14;
+ function wrap(text,maxc){const out=[];for(const line of text.split("\n")){let cur="";for(const w of line.split(" ")){if((cur+" "+w).length>maxc){out.push(cur);cur=w}else cur=cur?cur+" "+w:w}out.push(cur)}return out}
+ function panel(x,w,title,text,sub,H){
+  let g=`<rect x="${x}" y="14" width="${w}" height="${H-28}" rx="8" fill="var(--bg)" stroke="var(--line)"/><text x="${x+12}" y="36" font-size="14" font-weight="700" fill="var(--ink)">${title}</text><text x="${x+w-12}" y="36" font-size="12" text-anchor="end" fill="var(--mut)">${sub}</text>`;
+  const lines=wrap(text,Math.max(20,Math.floor(w/7.2)));lines.forEach((l,i)=>{if(i<9)g+=`<text x="${x+12}" y="${60+i*18}" font-size="12.5" fill="var(--ink)">${esc(l)}</text>`});return g;}
+ function draw(){
+  const W=svg.clientWidth,H=svg.clientHeight,ph=Math.min(t,END);const nar=W<620;
+  const n=Math.max(0,Math.min(WORDS.length,ph-2));const secs=(ph*0.18).toFixed(1);
+  const waitTxt=n<WORDS.length?(ph%4<2?"⏳ waiting…":"⏳ waiting.."):SUMMARY;
+  const streamTxt=WORDS.slice(0,n).join("");
+  const w=nar?W-20:(W-30)/2;
+  let g=nar?panel(10,w,"Stream",streamTxt+(n<WORDS.length?"▍":""),`first words: 0.4 s · ${secs} s`,H)
+     :panel(10,w,"Wait for everything",waitTxt,`${secs} s`,H)+panel(20+w,w,"Stream (SSE)",streamTxt+(n<WORDS.length?"▍":""),`first words: 0.4 s · ${secs} s`,H);
+  svg.innerHTML=g;
+ }
+ new ResizeObserver(draw).observe($("hero2"));
+ if(still){t=END;draw()}else setInterval(()=>{t=(t+1)%(END+12);draw()},180);
+}
+
+/* ---------- SSE replay ---------- */
+{
+ let timer;
+ function play(){
+  clearInterval(timer);const evs=[{type:"progress",message:"947 tokens -> strategy: stuff"},...WORDS.map(w=>({type:"delta",text:w})),{type:"done",strategy:"stuff",usage:{calls:1,cache_hits:0,input_tokens:1067,output_tokens:78,cost_usd:0.000146,seconds:2.31}}];
+  $("sseRaw").textContent="";$("sseOut").textContent="";let i=0;
+  const step=()=>{const e=evs[i++];if(!e){clearInterval(timer);return}
+   $("sseRaw").textContent+=`data: ${JSON.stringify(e)}\n\n`;$("sseRaw").scrollTop=1e9;
+   if(e.type==="delta")$("sseOut").textContent+=e.text;
+   if(e.type==="done")$("sseOut").textContent+=`\n\n— ${e.usage.calls} call · ${e.usage.input_tokens} in / ${e.usage.output_tokens} out · $${e.usage.cost_usd}`;};
+  if(still){while(i<=evs.length)step()}else timer=setInterval(step,140);
+ }
+ $("ssePlay").addEventListener("click",e=>{e.preventDefault();play()});play();
+}
+
+/* ---------- eval ladder ---------- */
+{
+ const svg=document.createElementNS(NS,"svg");$("ladder").appendChild(svg);
+ const R=[["Compression ratio","free · instant","every run"],["Coverage of golden facts","free · instant","every run"],["Number check","free · instant","every run"],["LLM-as-judge","~$0.0003 per case","every prompt change"],["Human review","your time","weekly sample"]];
+ function draw(){const W=svg.clientWidth,H=svg.clientHeight,n=R.length,rh=(H-20)/n;let g="";
+  R.forEach((r,i)=>{const w=W*(0.45+0.5*i/(n-1)),x=(W-w)/2,y=10+i*rh,dark=i>=3;
+   g+=`<rect x="${x}" y="${y}" width="${w}" height="${rh-6}" rx="6" fill="${dark?"#141414":i===2?"#ffe600":"var(--pl2)"}" stroke="var(--line)"/>`;
+   g+=`<text x="${W/2}" y="${y+rh/2-1}" text-anchor="middle" font-size="14" font-weight="700" fill="${dark?"#ffe600":i===2?"#141414":"var(--ink)"}">${r[0]}</text>`;
+   g+=`<text x="${W/2}" y="${y+rh/2+15}" text-anchor="middle" font-size="11.5" fill="${dark?"#f3f0c8":i===2?"#141414":"var(--mut)"}">${r[1]} · ${r[2]}</text>`;});
+  svg.innerHTML=g;}
+ new ResizeObserver(draw).observe($("ladder"));
+}
+
+/* ---------- hallucination spotter (mirrors evaluate.py) ---------- */
+{
+ const NUM=/\d[\d,]*(?:\.\d+)?%?/g,norm=s=>s.replace(/,/g,"").replace(/%$/,"");
+ function upd(){
+  const src=$("eSrc").value,sum=$("eSum").value;
+  const srcNums=new Set((src.match(NUM)||[]).map(norm));
+  const bad=[...new Set((sum.match(NUM)||[]).filter(n=>!srcNums.has(norm(n))))];
+  const ratio=(sum.length/Math.max(1,src.length));
+  const marked=esc(sum).replace(NUM,m=>srcNums.has(norm(m))?`<b>${m}</b>`:`<mark style="background:#ffc2d1;color:#141414;padding:0 3px;border-radius:3px">${m}</mark>`);
+  $("eOut").innerHTML=`<p style="margin:0 0 8px">${marked}</p>`+
+   (bad.length?`<b style="color:var(--bad)">✗ ${bad.length} unsupported number(s): ${bad.map(esc).join(", ")}</b>`:`<b style="color:var(--ok)">✓ every number appears in the source</b>`)+
+   `<p class="why">compression ≈ ${ratio.toFixed(2)} (characters). Note "4.12" is flagged: it's a version number from yesterday's transcript, not in this source. Cheap checks have false alarms; that's why the judge exists.</p>`;
+ }
+ ["eSrc","eSum"].forEach(id=>$(id).addEventListener("input",upd));upd();
+}
+
+/* ---------- quiz ---------- */
+{
+ const QS=[
+  ["What does client.responses.parse(..., text_format=Brief) give you?",["A JSON string you must json.loads","A validated Brief object in output_parsed (or None on refusal)","A Python dict with any keys the model liked"],1,"The SDK sends Brief's JSON Schema, the model is constrained to it, and you get a typed object back. Always handle None."],
+  ["Streaming a 400-token summary instead of waiting for it...",["halves the cost","cuts time to first token, same total time and cost","makes the model generate faster"],1,"Same tokens, same bill. Users see words in under a second, which is what feels fast."],
+  ["Why include the prompt text in the cache key, not just the document?",["To make keys longer","A changed prompt must not return a stale answer from the old prompt","Hashing needs at least two inputs"],1,"Key on everything that changes the answer: model, instructions, input, settings."],
+  ["The judge gives faithfulness 5, but the number check flags '45%'. What do you do?",["Trust the judge, it's smarter","Look at the case: if 45% isn't in the source, the judge missed a hallucination","Delete the number check"],1,"Cheap deterministic checks and judges catch different errors. Disagreements are where you learn the most."],
+  ["Your /api/summarize endpoint is public with no auth. The main risk?",["Slower responses","Anyone can use it as a free OpenAI proxy on your bill","FastAPI will crash"],1,"Auth, per-user quotas and a spend alert come before launch, not after."]
+ ];
+ $("quiz").innerHTML=QS.map((q,i)=>`<div class="q"><b>${i+1}. ${esc(q[0])}</b>${q[1].map((o,j)=>`<button data-q="${i}" data-o="${j}">${esc(o)}</button>`).join("")}<p class="why" id="w${i}" hidden>${q[3]}</p></div>`).join("");
+ $("quiz").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;const i=+b.dataset.q,o=+b.dataset.o;
+  b.parentElement.querySelectorAll("button").forEach(x=>x.classList.remove("right","wrong"));
+  b.classList.add(o===QS[i][2]?"right":"wrong");$("w"+i).hidden=false;});
+}
+}
+</script>
+
+<script src="/assets/site.js" defer></script>
+</body>
+</html>

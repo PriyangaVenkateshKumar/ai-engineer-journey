@@ -1,0 +1,1414 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Python for AI · Module 3</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday learning, calm and exact; a workbook you can't finish in one sitting
+   IDEA graph paper: arrays drawn as grids of cells, stretched, summed and multiplied in front of you
+   PICTURE a broadcasting explorer, then axis, softmax and attention grids that react to controls
+   COLOUR white ground, black ink, concrete planes, safety yellow for the "you are here" accents
+   TYPE Hanken Grotesk 500/700, JetBrains Mono for code
+   LAYOUT title, hero stepper full width, sticky part links, parts as alternating bands; phone stacks everything */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#1a1a19);--ink:light-dark(#141414,#ecebe6);--mut:light-dark(#5b5b57,#a9a8a1);--pl:light-dark(#d8d8d4,#2c2c2a);--pl2:light-dark(#efefec,#232321);--y:#ffe600;--yi:#141414;--ok:light-dark(#1e7a3c,#6ad08a);--bad:light-dark(#b3261e,#ff8a80);--line:light-dark(#c9c9c4,#3a3a37);--blue:light-dark(#1d4ed8,#8ab4ff)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Hanken Grotesk",system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(28px,4vw,56px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1100px;margin:0 auto}
+.alt{background:var(--pl2)}
+h1{font-size:clamp(34px,5vw,50px);line-height:1.05;letter-spacing:-.02em;margin:.1em 0 .2em;font-weight:700;text-wrap:balance}
+h2{font-size:clamp(24px,3vw,30px);line-height:1.15;letter-spacing:-.01em;margin:0 0 .5em;font-weight:700}
+h3{font-size:19px;margin:1.4em 0 .3em}
+p{margin:.5em 0;max-width:75ch}
+.meta{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;color:var(--mut);font-size:15px}
+code,pre,.mono{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:14px}
+pre{overflow-x:auto;background:var(--pl2);border:1px solid var(--line);border-radius:6px;padding:14px;line-height:1.5;margin:10px 0}
+.alt pre{background:var(--bg)}
+:not(pre)>code{background:var(--pl);padding:1px 5px;border-radius:3px;font-size:.9em;overflow-wrap:anywhere}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(320px,100%),1fr));gap:18px 36px}
+.jb{border-left:4px solid var(--y);background:var(--pl2);padding:10px 14px;margin:12px 0;border-radius:0 6px 6px 0}
+.alt .jb{background:var(--bg)}
+.trap{border-left:4px solid var(--bad);background:var(--pl2);padding:10px 14px;margin:12px 0;border-radius:0 6px 6px 0}
+.alt .trap{background:var(--bg)}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:700}
+td code{white-space:nowrap}
+a{color:inherit;text-decoration-thickness:1px;text-underline-offset:3px}
+ol,ul{padding-left:1.3em}li{margin:.3em 0}
+details{border:1px solid var(--line);border-radius:6px;padding:10px 14px;margin:8px 0;background:var(--bg)}
+summary{cursor:pointer;font-weight:500}
+.why{color:var(--mut);font-size:15px}
+.links{display:flex;flex-wrap:wrap;gap:10px;margin:14px 0}
+.links a{display:inline-block;padding:8px 14px;border:1px solid var(--ink);border-radius:6px;text-decoration:none;font-weight:500;min-height:44px;line-height:26px}
+.tocwrap{background:var(--bg);border-bottom:1px solid var(--line)}
+.toc{display:flex;gap:8px;overflow-x:auto;padding:8px max(5vw,16px)}.toc a{flex:none;padding:6px 12px;border:1px solid var(--line);border-radius:16px;text-decoration:none;font-size:14px}
+@media(min-width:900px){.tocwrap{position:sticky;top:0;z-index:5}}
+.tag{display:inline-block;font-size:12px;font-weight:700;padding:2px 8px;border-radius:10px;margin-left:6px;vertical-align:middle}
+.core{background:#141414;color:#ffe600}.stretch{background:#ffe600;color:#141414}.boss{background:#b3261e;color:#fff}
+:root[data-theme=dark] .core,.x{outline:1px solid #555}
+.lab{border:2px solid var(--ink);border-radius:8px;padding:14px 16px;margin:18px 0;background:var(--bg)}
+.lab h4{margin:0 0 6px;font-size:17px}
+.lab .mins{color:var(--mut);font-size:14px;font-weight:400}
+.ed{width:100%;min-height:220px;font:14px/1.5 "JetBrains Mono",monospace;padding:12px;border:1px solid var(--line);border-radius:6px;background:var(--pl2);color:var(--ink);tab-size:4;resize:vertical;white-space:pre;overflow:auto}
+.btns{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
+.btn{font:500 15px "Hanken Grotesk",sans-serif;padding:8px 14px;border:1px solid var(--ink);border-radius:6px;background:var(--bg);color:var(--ink);cursor:pointer;min-height:44px}
+.btn.pri{background:var(--ink);color:var(--bg)}
+.btn:focus-visible,.ed:focus-visible,a:focus-visible{outline:3px solid var(--y);outline-offset:2px}
+.out{margin:6px 0 0;min-height:0;white-space:pre-wrap;display:none}
+.out.show{display:block}.out.ok{border-color:var(--ok)}.out.err{border-color:var(--bad)}
+.fig{position:relative;border:1px solid var(--line);border-radius:8px;background:var(--bg);margin:14px 0;overflow:hidden}
+.alt .fig{background:var(--bg)}
+.fig svg{display:block;width:100%;height:auto}
+.fig svg text{font-family:"Hanken Grotesk",system-ui,sans-serif;fill:var(--ink)}
+.fig svg .mono{font-family:"JetBrains Mono",monospace}
+.cap{padding:8px 14px;border-top:1px solid var(--line);font-size:15px;color:var(--mut)}
+.stepper{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);gap:0}
+@media(max-width:700px){.stepper{grid-template-columns:1fr}}
+.codecol{padding:14px;border-right:1px solid var(--line);font:14px/1.9 "JetBrains Mono",monospace}
+.codecol div{padding:0 8px;border-radius:4px}
+.codecol div.now{background:var(--y);color:var(--yi)}
+.codecol div.done{color:var(--mut)}
+.ruler{display:flex;flex-wrap:wrap;gap:4px;margin:10px 0}
+.cell{width:44px;text-align:center;border:1px solid var(--line);border-radius:6px;padding:4px 0;font:14px "JetBrains Mono",monospace}
+.cell b{display:block;font-size:20px;line-height:1.4}
+.cell small{display:block;color:var(--mut);font-size:12px}
+.cell.on{background:var(--y);color:var(--yi);border-color:var(--yi)}
+.cell.on small{color:var(--yi)}
+.ctl{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin:10px 0}
+label{font-weight:500;display:block;margin-bottom:4px;font-size:15px}
+input[type=text]{width:100%;font:16px "JetBrains Mono",monospace;padding:10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink)}
+input[type=range]{width:100%;accent-color:var(--ink);height:28px}
+.res{font:18px "JetBrains Mono",monospace;padding:10px 14px;background:var(--ink);color:var(--bg);border-radius:6px;overflow-wrap:anywhere}
+.pace{display:grid;gap:6px;margin:14px 0}
+.pace div{display:grid;grid-template-columns:minmax(0,13em) minmax(0,1fr) 5.5em;gap:10px;align-items:center;font-size:15px}
+.pace i{display:block;height:14px;background:var(--ink);border-radius:3px}
+.pace i.s{background:var(--y);border:1px solid var(--yi)}
+.pace span:last-child{text-align:right;white-space:nowrap;color:var(--mut)}
+@media(max-width:600px){.pace div{grid-template-columns:minmax(0,1fr) 4.5em}.pace div i{grid-column:1/-1;grid-row:2}table{font-size:13px}th,td{padding:6px 4px}}
+.cmp{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.cmp pre{margin:0}
+.cmp h5{margin:0 0 4px;font-size:14px;color:var(--mut)}
+@media(max-width:600px){.cmp{grid-template-columns:1fr}}
+.c1{color:#c2410c}.c2{color:var(--blue)}.c3{color:#15803d}.c4{color:#9333ea}
+:root[data-theme=dark] .c1{color:#fb923c}:root[data-theme=dark] .c3{color:#4ade80}:root[data-theme=dark] .c4{color:#c084fc}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .c1{color:#fb923c}:root:not([data-theme=light]) .c3{color:#4ade80}:root:not([data-theme=light]) .c4{color:#c084fc}}
+.anat{font:clamp(15px,2.6vw,22px)/1.6 "JetBrains Mono",monospace;padding:16px;overflow-x:auto;white-space:nowrap}
+.pipe{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:10px 0}
+.stage{border:1px solid var(--line);border-radius:8px;padding:10px;min-height:96px;background:var(--pl2)}
+.stage b{display:block;font-size:14px}
+.stage .slot{font:13px "JetBrains Mono",monospace;margin-top:8px;min-height:22px;padding:2px 6px;border-radius:4px;transition:background .2s}
+.stage .slot.hot{background:var(--y);color:var(--yi)}
+.memrow{display:grid;grid-template-columns:8em minmax(0,1fr) 6em;gap:10px;align-items:center;font-size:15px;margin:4px 0}
+.memrow i{display:block;height:16px;border-radius:3px;background:var(--ink);transition:width .3s}
+.memrow span:last-child{text-align:right;white-space:nowrap}
+@media(max-width:600px){.pipe{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+.foot{font-family:"JetBrains Mono",monospace;font-size:15px;background:var(--ink);color:var(--bg);padding:12px 14px;border-radius:6px;overflow-wrap:anywhere}
+.status{font-size:14px;color:var(--mut);margin-left:4px;align-self:center}
+select.sel{width:100%;font:16px "Hanken Grotesk",sans-serif;padding:10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);min-height:44px}
+.gantt{display:grid;gap:6px;margin:12px 0}
+.grow{display:grid;grid-template-columns:4.5em minmax(0,1fr);gap:8px;align-items:center;font:13px "JetBrains Mono",monospace}
+.gtrack{position:relative;height:22px;background:var(--pl2);border-radius:4px}
+.gbar{position:absolute;top:2px;bottom:2px;background:var(--ink);border-radius:3px;transition:left .4s,width .4s}
+.gbar.q{background:transparent;border:1px dashed var(--mut)}
+.nums{display:grid;grid-template-columns:repeat(auto-fit,minmax(10em,1fr));gap:10px}
+.nums div{border:1px solid var(--line);border-radius:6px;padding:8px 12px}
+.nums b{display:block;font-size:clamp(22px,3vw,30px);line-height:1.1;white-space:nowrap}
+.nums span{color:var(--mut);font-size:14px}
+
+.bcrow{display:flex;flex-wrap:wrap;gap:18px;align-items:center;margin:14px 0}
+.bgrid{display:grid;gap:3px}
+.bgrid i{width:26px;height:26px;border-radius:4px;background:var(--ink);display:block}
+.bgrid i.v{background:transparent;border:2px dashed var(--mut)}
+.bgrid i.r{background:var(--y);border:1px solid var(--yi)}
+.bop{font:700 22px "JetBrains Mono",monospace}
+.blab{font:13px "JetBrains Mono",monospace;color:var(--mut);text-align:center;margin-top:4px}
+.axisdemo{padding:14px;display:flex;flex-wrap:wrap;gap:24px;align-items:center;font:15px "JetBrains Mono",monospace}
+.axisdemo table{width:auto;border-collapse:separate;border-spacing:4px}
+.axisdemo td{border:1px solid var(--line);border-radius:4px;text-align:center;min-width:36px;padding:6px}
+.axisdemo td.hl{background:var(--y);color:var(--yi)}
+.bars{display:grid;gap:5px;margin-top:12px}
+.bar{display:grid;grid-template-columns:7em minmax(0,1fr) 4.5em;gap:8px;align-items:center;font-size:15px}
+.bar i{display:block;height:18px;background:var(--ink);border-radius:3px;transition:width .2s}
+.bar.off i{background:var(--pl)}.bar.off{color:var(--mut)}
+.bar span:last-child{text-align:right;font-family:"JetBrains Mono",monospace;font-size:13px}
+.attgrid{display:grid;grid-template-columns:5.5em repeat(6,minmax(0,1fr));gap:3px;font-size:13px;max-width:560px}
+.attgrid div{aspect-ratio:1/1;border-radius:3px;display:flex;align-items:center;justify-content:center;font:11px "JetBrains Mono",monospace}
+.attgrid .lab2{aspect-ratio:auto;justify-content:flex-start;font:13px "Hanken Grotesk",sans-serif}
+.attgrid .top{aspect-ratio:auto;font:12px "Hanken Grotesk",sans-serif;overflow:hidden}
+</style>
+</head>
+<body>
+<section class="band">
+ <div class="wrap">
+  <div class="meta"><span>Python for AI · Module 3 of 6</span><span>about 25 hours if you do everything · core path about 8 hours</span><span>15 tested exercises, runnable in this page</span></div>
+  <h1>NumPy: thinking in arrays, the language every model is written in</h1>
+  <p>An embedding is an array. A batch of tokens is an array. Every weight in GPT is an array, attention is three matrix products and a softmax, and training is arrays of gradients. NumPy is where you learn to think that way. PyTorch is "NumPy on a GPU, plus gradients", so everything here transfers one to one. The core skill is <b>vectorisation</b>: describing an operation on a whole array at once instead of looping, so the work runs in compiled C at 10–1000× the speed of a Python loop.</p>
+  <div class="fig" aria-label="Interactive broadcasting explorer">
+   <div style="padding:14px">
+    <label for="bcPick">Broadcasting explorer: pick two shapes to add</label>
+    <select id="bcPick" class="sel">
+     <option value="4,3|3">(4, 3) + (3,): subtract column means</option>
+     <option value="4,3|4,1" selected>(4, 3) + (4, 1): scale each row</option>
+     <option value="4,1|1,3">(4, 1) + (1, 3): outer sum, every pair</option>
+     <option value="4,3|4">(4, 3) + (4,): the classic error</option>
+     <option value="3|1">(3,) + scalar: a number is shape ()</option>
+    </select>
+    <div class="bcrow" id="bcView"></div>
+    <div class="res" id="bcMsg"></div>
+   </div>
+   <div class="cap">Broadcasting lines up the shapes from the <b>right</b>. Two dimensions are compatible if they're equal or one of them is 1; a dimension of 1 (or a missing one) is stretched to match, without copying memory. Dashed cells are the stretched copies NumPy pretends exist.</div>
+  </div>
+  <div class="links"><a href="/python-ai/module2/">← Module 2: Production Python</a></div>
+  <h3>By the end you can</h3>
+  <ol>
+   <li>Explain what an ndarray is in memory (buffer, dtype, shape, strides), views vs copies, and budget memory for an embedding index.</li>
+   <li>Index with slices, integer arrays and boolean masks; reshape, transpose, stack; reason about axes without guessing.</li>
+   <li>Apply broadcasting rules confidently and turn loops into vectorised expressions, with measured speedups.</li>
+   <li>Implement softmax, cross-entropy, cosine top-k search, k-means, retrieval metrics, a bootstrap CI, temperature/top-p sampling and multi-head causal attention from scratch.</li>
+   <li>Build a TF-IDF search engine and evaluate it, the retrieval half of RAG.</li>
+  </ol>
+  <h3>Pacing (everything)</h3>
+  <div class="pace" id="pace"></div>
+  <p class="why">The first Run downloads Python and NumPy into the page (about 15 MB, then cached). On your machine: <code>pip install numpy</code> in your venv, then copy any exercise into a .py file.</p>
+ </div>
+</section>
+<div class="tocwrap"><div class="toc">
+ <a href="#p1">1 The ndarray</a><a href="#p2">2 Indexing &amp; axes</a><a href="#p3">3 Broadcasting</a><a href="#p4">4 Reductions &amp; metrics</a><a href="#p5">5 Model maths</a><a href="#p6">6 Random &amp; speed</a><a href="#cap">Capstone</a><a href="#interview">Interview</a><a href="#quiz">Quiz</a>
+</div></div>
+
+<!-- ================= PART 1 ================= -->
+<section class="band alt" id="p1"><div class="wrap">
+ <h2>Part 1 · The ndarray: one block of memory, a dtype and a shape</h2>
+ <p>A Python list of a million floats is a million separate float <i>objects</i> scattered in memory, plus a list of a million pointers to them: about 32 MB, and every <code>+</code> goes through the interpreter. A NumPy array is <b>one contiguous block of raw numbers</b> (8 MB for float64), plus a small header that says how to read it:</p>
+ <div class="grid2">
+  <div>
+   <ul>
+    <li><b>dtype</b>: what each element is (<code>float32</code> = 4 bytes, <code>float64</code> = 8, <code>int64</code>, <code>bool</code>, <code>float16</code>…). One dtype for the whole array.</li>
+    <li><b>shape</b>: the size of each dimension, e.g. <code>(3, 4)</code> = 3 rows, 4 columns. <code>ndim</code> = number of dimensions.</li>
+    <li><b>strides</b>: how many bytes to jump to move one step along each dimension. For a (3, 4) float64 array: (32, 8): next row = 4 × 8 bytes, next column = 8 bytes.</li>
+   </ul>
+   <p>Because it's raw numbers in a known layout, NumPy can loop in C (and use SIMD instructions that process 4–16 numbers per CPU instruction). That's the whole speed story.</p>
+  </div>
+  <div class="fig" style="margin:0">
+   <svg viewBox="0 0 420 230" role="img" aria-label="A 3 by 4 array shown as a grid and as one row of memory">
+    <g font-size="13" class="mono">
+     <text x="10" y="20" font-size="13" style="font-family:'Hanken Grotesk'">shape (3, 4): what you see</text>
+     <g id="gridCells"></g>
+     <text x="10" y="160" font-size="13" style="font-family:'Hanken Grotesk'">memory: what the computer stores (row-major)</text>
+     <g id="memCells"></g>
+    </g>
+   </svg>
+   <div class="cap">Row 1 starts 4 elements (32 bytes) after row 0. Transposing doesn't move any data: it just swaps the strides to (8, 32).</div>
+  </div>
+ </div>
+<pre><code>import numpy as np
+a = np.array([[1, 2, 3, 4], [5, 6, 7, 8], [9, 10, 11, 12]], dtype=np.float64)
+a.shape, a.ndim, a.dtype, a.strides, a.nbytes      # (3, 4) 2 float64 (32, 8) 96
+
+np.zeros((2, 3)); np.ones(5); np.full((2, 2), -1)  # filled arrays
+np.arange(0, 10, 2)        # [0 2 4 6 8]       like range, but an array
+np.linspace(0, 1, 5)       # [0. .25 .5 .75 1.] 5 evenly spaced points, both ends included
+np.eye(3)                  # identity matrix
+x = a.astype(np.float32)   # convert dtype (makes a copy)
+
+a * 2 + 1                  # element-wise, no loop: every element doubled, plus 1
+a ** 2, np.sqrt(a), np.exp(a), np.log(a)            # "ufuncs": element-wise maths in C
+a == 6                     # boolean array of the same shape</code></pre>
+ <h3>Views vs copies (the NumPy version of Module 1's aliasing)</h3>
+<pre><code>row = a[0]          # a VIEW: a new header pointing into a's memory
+row[0] = 99         # changes a[0, 0] too!
+b = a[:, 1:3]       # slices are views
+c = a[[0, 2]]       # integer-array ("fancy") indexing makes a COPY
+d = a[a &gt; 5]        # boolean indexing makes a COPY
+e = a.copy()        # explicit copy
+np.shares_memory(a, row)   # True: check when unsure
+a.reshape(4, 3)     # a view when possible; .ravel() too; .flatten() always copies</code></pre>
+ <div class="trap"><b>Trap:</b> functions that take an array and modify a slice of it change the caller's data. Copy at the boundary if you need to (<code>x = x.copy()</code>). And in-place maths keeps the dtype: <code>ints /= 2</code> raises an error, and <code>uint8</code> arithmetic silently wraps around (200 + 100 = 44 for image pixels!).</div>
+ <h3>dtypes in AI: why float32 and smaller</h3>
+ <div class="scroll"><table>
+  <tr><th>dtype</th><th>Bytes</th><th>Where you'll meet it</th><th>1M × 1,536 embeddings</th></tr>
+  <tr><td><code>float64</code></td><td>8</td><td>NumPy's default; statistics, small data</td><td>12.3 GB</td></tr>
+  <tr><td><code>float32</code></td><td>4</td><td>Embeddings, classic model training</td><td>6.1 GB</td></tr>
+  <tr><td><code>float16</code> / <code>bfloat16</code></td><td>2</td><td>GPU training and inference of LLMs</td><td>3.1 GB</td></tr>
+  <tr><td><code>int8</code></td><td>1</td><td>Quantised weights and vectors</td><td>1.5 GB</td></tr>
+  <tr><td>binary (1 bit)</td><td>⅛</td><td>Binary-quantised vector search, re-scored afterwards</td><td>0.19 GB</td></tr>
+ </table></div>
+ <p>The same maths explains LLM serving: a 70-billion-parameter model in bfloat16 is 70 × 10⁹ × 2 bytes = 140 GB of weights, which is why it needs several GPUs, and why 4-bit quantisation (35 GB) is such a big deal.</p>
+ <div class="jb"><b>Jargon buster</b> <b>ndarray</b>: NumPy's n-dimensional array. <b>dtype</b>: element type. <b>Shape</b>: size per dimension. <b>Stride</b>: bytes to step per dimension. <b>View</b>: another window onto the same memory. <b>ufunc</b>: a fast element-wise function. <b>Vectorisation</b>: expressing work as whole-array operations. <b>Quantisation</b>: storing numbers in fewer bits.</div>
+
+<div class="lab" data-id="n1">
+ <h4>Exercise n1 · Arrays, dtypes and the memory bill for embeddings <span class="tag core">CORE</span> <span class="mins">about 25 min</span></h4>
+ <p>(1) <code>embedding_bytes(n_vectors, dim, dtype)</code> returns how many bytes a matrix of embeddings needs, using <code>np.dtype(dtype).itemsize</code>. (2) <code>describe(a)</code> returns <code>{"shape", "dtype", "mean", "std", "min", "max"}</code> with Python floats rounded to 4 and <code>dtype</code> as a string. (3) <code>normalize_inplace(a)</code> divides each row by its length (L2 norm) <b>in place</b> (use <code>/=</code> and <code>keepdims=True</code>) and returns nothing; rows of all zeros stay zero.</p>
+<p>Worked example: 1,000,000 vectors × 1,536 dims × 4 bytes (float32) = 6,144,000,000 bytes ≈ 6.1 GB. In float64 it's double: 12.3 GB. That's why vector databases store float32 (or compress further to int8 or binary).</p>
+ <textarea class="ed" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Code editor for exercise n1">import numpy as np
+
+def embedding_bytes(n_vectors, dim, dtype=&quot;float32&quot;):
+    raise NotImplementedError
+
+def describe(a):
+    raise NotImplementedError
+
+def normalize_inplace(a):
+    raise NotImplementedError
+
+# ---------- tests: leave these below, press Run ----------
+import numpy as np
+assert embedding_bytes(1_000_000, 1536) == 6_144_000_000
+assert embedding_bytes(10, 768, &quot;float16&quot;) == 15_360
+x = np.array([[3.0, 4.0], [0.0, 0.0], [1.0, 0.0]], dtype=np.float32)
+d = describe(x)
+assert d[&quot;shape&quot;] == (3, 2) and d[&quot;dtype&quot;] == &quot;float32&quot; and d[&quot;max&quot;] == 4.0 and d[&quot;mean&quot;] == 1.3333, d
+before = x
+normalize_inplace(x)
+assert x is before, &quot;in place: same object&quot;
+assert np.allclose(x, [[0.6, 0.8], [0, 0], [1, 0]]), x
+assert x.dtype == np.float32
+print(&quot;✅ n1 passed&quot;)
+</textarea>
+ <div class="btns"><button class="btn pri run">Run tests</button><button class="btn reset">Reset</button><button class="btn copy" data-l="Copy code">Copy code</button><span class="status" aria-live="polite"></span></div>
+ <pre class="out" aria-live="polite"></pre>
+ <details><summary>Show solution (try for 20 minutes first)</summary>
+  <div class="btns"><button class="btn copysol" data-l="Copy solution">Copy solution</button></div>
+  <pre class="sol"><code>import numpy as np
+
+def embedding_bytes(n_vectors, dim, dtype=&quot;float32&quot;):
+    return n_vectors * dim * np.dtype(dtype).itemsize
+
+def describe(a):
+    return {&quot;shape&quot;: a.shape, &quot;dtype&quot;: str(a.dtype),
+            &quot;mean&quot;: round(float(a.mean()), 4), &quot;std&quot;: round(float(a.std()), 4),
+            &quot;min&quot;: round(float(a.min()), 4), &quot;max&quot;: round(float(a.max()), 4)}
+
+def normalize_inplace(a):
+    norms = np.linalg.norm(a, axis=1, keepdims=True)
+    norms[norms == 0] = 1.0
+    a /= norms
+</code></pre>
+ </details>
+</div>
+</div></section>
+
+<!-- ================= PART 2 ================= -->
+<section class="band" id="p2"><div class="wrap">
+ <h2>Part 2 · Indexing, axes and reshaping</h2>
+ <h3>The axis rule that ends all confusion</h3>
+ <p><b><code>axis=k</code> means "this dimension disappears"</b> (gets reduced). For a (3, 4) array: <code>sum(axis=0)</code> collapses the 3 rows → shape (4,): one total per column. <code>sum(axis=1)</code> collapses the 4 columns → shape (3,): one total per row. For a batch of token embeddings of shape (batch, tokens, dim), <code>mean(axis=1)</code> averages over tokens → (batch, dim): one vector per sentence ("mean pooling", how many embedding models make a sentence vector).</p>
+ <div class="fig">
+  <div class="axisdemo" id="axisDemo"></div>
+  <div class="btns" style="padding:0 14px 12px"><button class="btn" data-ax="0">sum(axis=0)</button><button class="btn" data-ax="1">sum(axis=1)</button><button class="btn" data-ax="n">sum()</button></div>
+  <div class="cap">Press a button: the arrows show which direction gets added up, and the result's shape.</div>
+ </div>
+<pre><code>x = np.arange(12).reshape(3, 4)   # [[0 1 2 3] [4 5 6 7] [8 9 10 11]]
+x[1, 2]          # 6           row 1, column 2 (one bracket, comma-separated: not x[1][2])
+x[:, 0]          # [0 4 8]     every row, column 0
+x[-1]            # [8 9 10 11] last row
+x[::2, ::-1]     # rows 0 and 2, columns reversed
+x[[0, 2], [1, 3]]   # [1 11]  fancy: pairs (0,1) and (2,3)
+x[x % 2 == 0]       # [0 2 4 6 8 10]  boolean mask: keep where True (always 1-D result)
+x[(x &gt; 2) &amp; (x &lt; 7)]   # combine masks with &amp; | ~ and PARENTHESES (not "and"/"or")
+np.where(x &gt; 5, x, 0)   # element-wise if/else
+np.flatnonzero(x &gt; 9)  # [10 11]  indices where True
+
+x.reshape(4, 3); x.reshape(-1)       # -1 = "work it out": (12,)
+x.T                                   # transpose: (4, 3)
+x[:, None, :]                         # insert a new axis: (3, 1, 4)   (None == np.newaxis)
+np.concatenate([x, x], axis=0)        # (6, 4) stack along an existing axis
+np.stack([x, x])                      # (2, 3, 4) along a NEW axis: how you make a batch
+np.vstack, np.hstack                  # shortcuts for 2-D</code></pre>
+ <p>.NET bridge: a boolean mask is LINQ's <code>.Where(x =&gt; x &gt; 0)</code> done for every element at once in C-speed code, and fancy indexing is <code>ids.Select(i =&gt; table[i])</code>. (The closest thing .NET has to NumPy's speed trick is <code>System.Numerics.Vector&lt;T&gt;</code> / <code>TensorPrimitives</code>: one CPU instruction works on many numbers at once.) Fancy indexing is exactly an <b>embedding lookup</b>: <code>E[token_ids]</code> on an embedding matrix E of shape (vocab, dim) returns one vector per token, shape (len(ids), dim). That's the first layer of every LLM.</p>
+ <div class="jb"><b>Jargon buster</b> <b>Axis</b>: a dimension, numbered from 0 (negative counts from the end). <b>Mask</b>: boolean array used to select. <b>Fancy indexing</b>: indexing with arrays of integers. <b>Padding</b>: filling short sequences to a common length. <b>Attention mask</b>: 1 for real tokens, 0 for padding.</div>
+ <h3>Predict the shape</h3>
+ <details><summary>1. <code>E</code> is (50000, 768), <code>ids</code> is (8, 128). What's <code>E[ids].shape</code>, and what does <code>E[ids].mean(axis=1).shape</code> mean?</summary><p><code>(8, 128, 768)</code>: a vector for every token of every sequence. Mean over axis 1 gives <code>(8, 768)</code>: one vector per sequence (mean pooling, ignoring the padding issue: n3's mask fixes that).</p></details>
+ <details><summary>2. <code>x = np.arange(6); y = x[x &gt; 2]; y[0] = 100</code>. What's <code>x</code>?</summary><p>Unchanged <code>[0 1 2 3 4 5]</code>: boolean indexing returns a copy. With <code>y = x[3:]</code> (a slice, so a view) it would become <code>[0 1 2 100 4 5]</code>.</p></details>
+
+<div class="lab" data-id="n2">
+ <h4>Exercise n2 · Boolean masks on a latency log <span class="tag core">CORE</span> <span class="mins">about 25 min</span></h4>
+ <p>You have two equal-length arrays from an LLM gateway: <code>latency_ms</code> (floats) and <code>status</code> (ints). Without any Python loop, write <code>gateway_stats(latency_ms, status)</code> returning a dict: <code>error_rate</code> (share of status ≠ 200, rounded 4), <code>p50</code> and <code>p95</code> of latencies <b>of successful calls only</b> (<code>np.percentile</code>, rounded 1), <code>slow_ids</code> (a Python list of the <b>indices</b> of successful calls slower than 3× the successful median, from <code>np.flatnonzero</code>), and <code>by_status</code> (dict status → count, using <code>np.unique(..., return_counts=True)</code>, keys and values as Python ints).</p>
+ <textarea class="ed" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Code editor for exercise n2">import numpy as np
+
+def gateway_stats(latency_ms, status):
+    ok = status == 200          # a boolean mask: array of True/False
+    raise NotImplementedError
+
+# ---------- tests: leave these below, press Run ----------
+import numpy as np
+lat = np.array([100, 120, 110, 900, 130, 5000, 105, 115, 4000, 125], dtype=float)
+st = np.array([200, 200, 200, 200, 429, 500, 200, 200, 200, 200])
+s = gateway_stats(lat, st)
+assert s[&quot;error_rate&quot;] == 0.2
+assert s[&quot;p50&quot;] == 117.5, s
+assert s[&quot;slow_ids&quot;] == [3, 8], s[&quot;slow_ids&quot;]
+assert s[&quot;by_status&quot;] == {200: 8, 429: 1, 500: 1}
+assert s[&quot;p95&quot;] == round(float(np.percentile(lat[st == 200], 95)), 1)
+print(&quot;✅ n2 passed&quot;)
+</textarea>
+ <div class="btns"><button class="btn pri run">Run tests</button><button class="btn reset">Reset</button><button class="btn copy" data-l="Copy code">Copy code</button><span class="status" aria-live="polite"></span></div>
+ <pre class="out" aria-live="polite"></pre>
+ <details><summary>Show solution (try for 20 minutes first)</summary>
+  <div class="btns"><button class="btn copysol" data-l="Copy solution">Copy solution</button></div>
+  <pre class="sol"><code>import numpy as np
+
+def gateway_stats(latency_ms, status):
+    ok = status == 200
+    good = latency_ms[ok]
+    med = np.median(good)
+    slow = np.flatnonzero(ok &amp; (latency_ms &gt; 3 * med))
+    vals, counts = np.unique(status, return_counts=True)
+    return {
+        &quot;error_rate&quot;: round(float((~ok).mean()), 4),
+        &quot;p50&quot;: round(float(np.percentile(good, 50)), 1),
+        &quot;p95&quot;: round(float(np.percentile(good, 95)), 1),
+        &quot;slow_ids&quot;: slow.tolist(),
+        &quot;by_status&quot;: {int(v): int(c) for v, c in zip(vals, counts)},
+    }
+</code></pre>
+ </details>
+</div>
+
+<div class="lab" data-id="n3">
+ <h4>Exercise n3 · Pad a batch and build an attention mask <span class="tag stretch">STRETCH</span> <span class="mins">about 35 min</span></h4>
+ <p>Transformers process batches as rectangles, but sentences have different lengths. So you <b>pad</b> short sequences with a pad id and give the model an <b>attention mask</b> (1 = real token, 0 = padding) so it ignores the padding. Write <code>pad_batch(seqs, pad_id=0, max_len=None, side="right")</code> → <code>(ids, mask)</code>, both int64 arrays of shape (batch, L) where L = <code>max_len</code> or the longest sequence. Longer sequences are <b>truncated</b> to L (keep the start). <code>side="left"</code> puts the padding on the left (what decoder-only models use for generation). Then <code>lengths(mask)</code> → real lengths per row.</p>
+ <textarea class="ed" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Code editor for exercise n3">import numpy as np
+
+def pad_batch(seqs, pad_id=0, max_len=None, side=&quot;right&quot;):
+    raise NotImplementedError
+
+def lengths(mask):
+    raise NotImplementedError
+
+# ---------- tests: leave these below, press Run ----------
+import numpy as np
+ids, mask = pad_batch([[5, 6, 7], [8], [9, 10]])
+assert ids.tolist() == [[5, 6, 7], [8, 0, 0], [9, 10, 0]] and mask.tolist() == [[1, 1, 1], [1, 0, 0], [1, 1, 0]]
+ids, mask = pad_batch([[5, 6, 7, 8, 9], [1]], pad_id=-1, max_len=3, side=&quot;left&quot;)
+assert ids.tolist() == [[5, 6, 7], [-1, -1, 1]] and mask.tolist() == [[1, 1, 1], [0, 0, 1]]
+assert lengths(mask).tolist() == [3, 1] and ids.dtype == np.int64
+print(&quot;✅ n3 passed&quot;)
+</textarea>
+ <div class="btns"><button class="btn pri run">Run tests</button><button class="btn reset">Reset</button><button class="btn copy" data-l="Copy code">Copy code</button><span class="status" aria-live="polite"></span></div>
+ <pre class="out" aria-live="polite"></pre>
+ <details><summary>Show solution (try for 20 minutes first)</summary>
+  <div class="btns"><button class="btn copysol" data-l="Copy solution">Copy solution</button></div>
+  <pre class="sol"><code>import numpy as np
+
+def pad_batch(seqs, pad_id=0, max_len=None, side=&quot;right&quot;):
+    L = max_len if max_len is not None else max(len(s) for s in seqs)
+    ids = np.full((len(seqs), L), pad_id, dtype=np.int64)
+    mask = np.zeros((len(seqs), L), dtype=np.int64)
+    for i, s in enumerate(seqs):
+        s = list(s)[:L]
+        n = len(s)
+        if side == &quot;right&quot;:
+            ids[i, :n] = s
+            mask[i, :n] = 1
+        else:
+            ids[i, L - n:] = s
+            mask[i, L - n:] = 1
+    return ids, mask
+
+def lengths(mask):
+    return mask.sum(axis=1)
+</code></pre>
+ </details>
+</div>
+</div></section>
+
+<!-- ================= PART 3 ================= -->
+<section class="band alt" id="p3"><div class="wrap">
+ <h2>Part 3 · Broadcasting: operations between different shapes</h2>
+ <p>Broadcasting is how NumPy combines arrays of different shapes without loops or copies. The rules, applied from the <b>last</b> dimension backwards:</p>
+ <ol>
+  <li>If the arrays have different numbers of dimensions, pad the shorter shape with 1s on the <b>left</b>: (3,) becomes (1, 3).</li>
+  <li>Two dimensions are compatible if they're <b>equal</b> or <b>one of them is 1</b>.</li>
+  <li>A dimension of 1 is stretched to match the other. Otherwise: <code>ValueError: operands could not be broadcast together</code>.</li>
+ </ol>
+ <div class="scroll"><table>
+  <tr><th>A</th><th>B</th><th>Result</th><th>Meaning</th></tr>
+  <tr><td><code>(1000, 768)</code></td><td><code>(768,)</code></td><td><code>(1000, 768)</code></td><td>Subtract the mean vector from every embedding</td></tr>
+  <tr><td><code>(1000, 768)</code></td><td><code>(1000, 1)</code></td><td><code>(1000, 768)</code></td><td>Divide each row by its own norm (<code>keepdims=True</code> gives you the (1000, 1))</td></tr>
+  <tr><td><code>(5, 1, 768)</code></td><td><code>(1, 1000, 768)</code></td><td><code>(5, 1000, 768)</code></td><td>Every query minus every document (big!)</td></tr>
+  <tr><td><code>(1000, 768)</code></td><td><code>(1000,)</code></td><td>error</td><td>Lined up from the right: 768 vs 1000. Fix: <code>b[:, None]</code></td></tr>
+  <tr><td><code>(B, H, T, T)</code></td><td><code>(T, T)</code></td><td><code>(B, H, T, T)</code></td><td>One causal mask applied to every batch and head</td></tr>
+ </table></div>
+ <p>The most common NumPy bug is a "successful" broadcast you didn't intend: <code>(n,)</code> minus <code>(n, 1)</code> silently gives an (n, n) matrix. When a result has a shape you didn't expect, print <code>.shape</code> at every step. Senior engineers write the expected shape in a comment on every line of array code: <code># (B, T, D)</code>.</p>
+<pre><code>X = np.random.default_rng(0).normal(size=(1000, 768))       # (N, D)
+Xc = X - X.mean(axis=0)                                       # (N, D) - (D,)   centre each column
+norms = np.linalg.norm(X, axis=1, keepdims=True)              # (N, 1)
+Xn = X / norms                                                # (N, D) / (N, 1) unit-length rows
+S = Xn @ Xn.T                                                 # (N, N) all cosine similarities
+dup_pairs = np.argwhere(np.triu(S, k=1) &gt; 0.98)               # near-duplicate pairs (dedup!)</code></pre>
+ <div class="jb"><b>Jargon buster</b> <b>Broadcasting</b>: virtual stretching of size-1 dimensions. <b>keepdims</b>: keep the reduced axis as size 1 so the result broadcasts back. <b>Centroid</b>: mean vector of a group. <b>Inertia</b>: k-means' total squared distance to centroids.</div>
+ <h3>Predict the shape</h3>
+ <details><summary>1. <code>np.ones((8, 1, 6, 1)) + np.ones((7, 1, 5))</code></summary><p>Pad to (1, 7, 1, 5), then compare: 8 vs 1 → 8, 1 vs 7 → 7, 6 vs 1 → 6, 1 vs 5 → 5. Result <code>(8, 7, 6, 5)</code>.</p></details>
+ <details><summary>2. Why does <code>X / np.linalg.norm(X, axis=1)</code> fail for a (1000, 768) X, and what are two fixes?</summary><p>The norm is (1000,), lined up against 768 from the right. Fix with <code>keepdims=True</code> or <code>[:, None]</code>.</p></details>
+
+<div class="lab" data-id="n4">
+ <h4>Exercise n4 · Broadcasting: standardise features <span class="tag core">CORE</span> <span class="mins">about 20 min</span></h4>
+ <p>Write <code>standardize(X)</code>: for a 2-D array (rows = samples, columns = features) subtract each <b>column's</b> mean and divide by its standard deviation, so every column has mean 0 and std 1. Columns with std 0 become all zeros (not NaN). No loops: the (n, d) array minus a (d,) array broadcasts row by row. Also return the means and stds (you'll need them to transform new data the same way: never recompute them on test data!). Then <code>apply_standardize(X, means, stds)</code>.</p>
+ <textarea class="ed" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Code editor for exercise n4">import numpy as np
+
+def standardize(X):
+    # return Z, means, stds
+    raise NotImplementedError
+
+def apply_standardize(X, means, stds):
+    raise NotImplementedError
+
+# ---------- tests: leave these below, press Run ----------
+import numpy as np
+X = np.array([[1.0, 10, 5], [2, 20, 5], [3, 30, 5], [4, 40, 5]])
+Z, m, s = standardize(X)
+assert np.allclose(Z.mean(axis=0), 0) and np.allclose(Z[:, :2].std(axis=0), 1)
+assert np.all(Z[:, 2] == 0), &quot;constant column -&gt; zeros, no NaN&quot;
+assert not np.isnan(Z).any()
+new = np.array([[5.0, 50, 5]])
+assert np.allclose(apply_standardize(new, m, s), [[(5 - 2.5) / s[0], (50 - 25) / s[1], 0]])
+print(&quot;✅ n4 passed&quot;)
+</textarea>
+ <div class="btns"><button class="btn pri run">Run tests</button><button class="btn reset">Reset</button><button class="btn copy" data-l="Copy code">Copy code</button><span class="status" aria-live="polite"></span></div>
+ <pre class="out" aria-live="polite"></pre>
+ <details><summary>Show solution (try for 20 minutes first)</summary>
+  <div class="btns"><button class="btn copysol" data-l="Copy solution">Copy solution</button></div>
+  <pre class="sol"><code>import numpy as np
+
+def standardize(X):
+    means = X.mean(axis=0)
+    stds = X.std(axis=0)
+    return apply_standardize(X, means, stds), means, stds
+
+def apply_standardize(X, means, stds):
+    safe = np.where(stds == 0, 1.0, stds)
+    return (X - means) / safe
+</code></pre>
+ </details>
+</div>
+
+<div class="lab" data-id="n5">
+ <h4>Exercise n5 · Pairwise distances without a single loop <span class="tag stretch">STRETCH</span> <span class="mins">about 40 min</span></h4>
+ <p>k-NN search, clustering and dedup all need the distance between every pair of vectors. Write two versions of <code>pairwise_sq_dists(A, B)</code> returning an (n, m) array of squared Euclidean distances: (1) <code>by_broadcast</code>: <code>A[:, None, :] - B[None, :, :]</code> makes an (n, m, d) cube, square, sum over the last axis. Simple, but uses n·m·d memory. (2) <code>by_expansion</code>: use the identity ‖a − b‖² = ‖a‖² + ‖b‖² − 2·a·b, so only an (n, m) matrix is ever built: <code>(A**2).sum(1)[:, None] + (B**2).sum(1)[None, :] - 2 * A @ B.T</code>. Clip tiny negatives (floating-point error) to 0. Then <code>nearest(A, B)</code> → index of the closest row of B for each row of A.</p>
+<p>Memory check: n = m = 10,000, d = 768, float32. The cube is 10⁴ × 10⁴ × 768 × 4 bytes ≈ 307 GB. The expansion needs 10⁴ × 10⁴ × 4 bytes = 400 MB.</p>
+ <textarea class="ed" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Code editor for exercise n5">import numpy as np
+
+def by_broadcast(A, B):
+    raise NotImplementedError
+
+def by_expansion(A, B):
+    raise NotImplementedError
+
+def nearest(A, B):
+    raise NotImplementedError
+
+# ---------- tests: leave these below, press Run ----------
+import numpy as np
+rng = np.random.default_rng(0)
+A, B = rng.normal(size=(50, 16)), rng.normal(size=(40, 16))
+d1, d2 = by_broadcast(A, B), by_expansion(A, B)
+assert d1.shape == (50, 40) and np.allclose(d1, d2)
+assert (d2 &gt;= 0).all()
+manual = sum((A[3, k] - B[7, k]) ** 2 for k in range(16))
+assert np.isclose(d1[3, 7], manual)
+B2 = np.vstack([B, A[10] + 1e-3])
+assert nearest(A[10:11], B2)[0] == 40
+print(&quot;✅ n5 passed&quot;)
+</textarea>
+ <div class="btns"><button class="btn pri run">Run tests</button><button class="btn reset">Reset</button><button class="btn copy" data-l="Copy code">Copy code</button><span class="status" aria-live="polite"></span></div>
+ <pre class="out" aria-live="polite"></pre>
+ <details><summary>Show solution (try for 20 minutes first)</summary>
+  <div class="btns"><button class="btn copysol" data-l="Copy solution">Copy solution</button></div>
+  <pre class="sol"><code>import numpy as np
+
+def by_broadcast(A, B):
+    diff = A[:, None, :] - B[None, :, :]
+    return (diff ** 2).sum(axis=-1)
+
+def by_expansion(A, B):
+    d = (A ** 2).sum(1)[:, None] + (B ** 2).sum(1)[None, :] - 2 * A @ B.T
+    return np.maximum(d, 0)
+
+def nearest(A, B):
+    return by_expansion(A, B).argmin(axis=1)
+</code></pre>
+ </details>
+</div>
+
+<div class="lab" data-id="n6">
+ <h4>Exercise n6 · k-means clustering of embeddings, fully vectorised <span class="tag boss">BOSS</span> <span class="mins">about 60 min</span></h4>
+ <p>Cluster vectors into k groups (used for topic discovery, dataset dedup, IVF vector indexes). Algorithm: (1) pick k distinct starting rows with <code>rng.choice(n, k, replace=False)</code>; (2) assign each point to its nearest centroid (your <code>by_expansion</code> idea + <code>argmin</code>); (3) move each centroid to the mean of its points (an empty cluster keeps its old centroid); (4) repeat until assignments stop changing or <code>iters</code> is reached. Return <code>(centroids, labels, inertia)</code> where inertia = total squared distance of points to their centroid. Only the loop over iterations (and optionally over k for the update) is allowed; no loops over points. Bonus inside the same function: run <code>n_init</code> times with different seeds from <code>rng</code> and keep the lowest inertia.</p>
+ <textarea class="ed" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Code editor for exercise n6">import numpy as np
+
+def kmeans(X, k, iters=100, n_init=3, seed=0):
+    rng = np.random.default_rng(seed)
+    raise NotImplementedError
+
+# ---------- tests: leave these below, press Run ----------
+import numpy as np
+rng = np.random.default_rng(42)
+centers = np.array([[0, 0], [10, 10], [-10, 10]], dtype=float)
+X = np.vstack([c + rng.normal(scale=0.5, size=(60, 2)) for c in centers])
+C, labels, inertia = kmeans(X, 3, seed=1)
+assert C.shape == (3, 2) and labels.shape == (180,)
+found = sorted(map(tuple, np.round(C)))
+assert found == sorted(map(tuple, centers)), found
+for g in range(3):
+    assert len(set(labels[g * 60:(g + 1) * 60])) == 1, &quot;each blob should be one cluster&quot;
+assert inertia &lt; 180 * 0.5 ** 2 * 2 * 1.5, inertia
+print(&quot;inertia&quot;, round(inertia, 1))
+print(&quot;✅ n6 passed&quot;)
+</textarea>
+ <div class="btns"><button class="btn pri run">Run tests</button><button class="btn reset">Reset</button><button class="btn copy" data-l="Copy code">Copy code</button><span class="status" aria-live="polite"></span></div>
+ <pre class="out" aria-live="polite"></pre>
+ <details><summary>Show solution (try for 20 minutes first)</summary>
+  <div class="btns"><button class="btn copysol" data-l="Copy solution">Copy solution</button></div>
+  <pre class="sol"><code>import numpy as np
+
+def _sqd(A, B):
+    return np.maximum((A ** 2).sum(1)[:, None] + (B ** 2).sum(1)[None, :] - 2 * A @ B.T, 0)
+
+def _one(X, k, iters, rng):
+    C = X[rng.choice(len(X), k, replace=False)].copy()
+    labels = None
+    for _ in range(iters):
+        new = _sqd(X, C).argmin(axis=1)
+        if labels is not None and np.array_equal(new, labels):
+            break
+        labels = new
+        for j in range(k):
+            members = X[labels == j]
+            if len(members):
+                C[j] = members.mean(axis=0)
+    inertia = float(_sqd(X, C)[np.arange(len(X)), labels].sum())
+    return C, labels, inertia
+
+def kmeans(X, k, iters=100, n_init=3, seed=0):
+    rng = np.random.default_rng(seed)
+    best = None
+    for _ in range(n_init):
+        res = _one(X, k, iters, rng)
+        if best is None or res[2] &lt; best[2]:
+            best = res
+    return best
+</code></pre>
+ </details>
+</div>
+</div></section>
+
+<!-- ================= PART 4 ================= -->
+<section class="band" id="p4"><div class="wrap">
+ <h2>Part 4 · Reductions, sorting and evaluation metrics</h2>
+<pre><code>s.sum(), s.mean(), s.std(), s.var(), s.min(), s.max()      # whole array
+s.mean(axis=0)                                              # per column
+np.median(s), np.percentile(s, [50, 95, 99])                # robust stats (latency!)
+s.argmax(), s.argmin()                                      # index of the best
+np.argsort(-scores)[:k]                                     # top-k by full sort: O(n log n)
+np.argpartition(-scores, k)[:k]                             # top-k UNSORTED in O(n), then sort those k
+np.cumsum(p), np.diff(x)                                    # running total, neighbour differences
+np.unique(labels, return_counts=True)                       # value counts
+np.bincount(ids, minlength=V)                               # counts for non-negative ints (token frequencies)
+np.bincount(ids, weights=costs)                             # sum of costs per id: "GROUP BY id"
+np.add.at(M, (rows, cols), 1)                               # scatter-add that handles repeated indices
+np.isnan(x).any(); np.nanmean(x)                            # missing values
+np.clip(x, 0, 1); np.round(x, 3)
+np.allclose(a, b)                                           # compare floats in tests, never ==</code></pre>
+ <p>SQL bridge: <code>np.bincount(group_ids, weights=values)</code> is <code>SELECT SUM(value) … GROUP BY group_id</code>, and a boolean mask is a <code>WHERE</code>. Pandas (Module 4) wraps these in friendlier syntax, but this is what it does underneath.</p>
+ <h3>Metrics you'll compute on every AI project</h3>
+ <div class="scroll"><table>
+  <tr><th>Metric</th><th>Formula</th><th>Used for</th></tr>
+  <tr><td>Accuracy</td><td>correct ÷ total</td><td>Classifiers with balanced classes</td></tr>
+  <tr><td>Precision</td><td>TP ÷ (TP + FP): of what I flagged, how much was right</td><td>When false alarms are costly (blocking a user's payment)</td></tr>
+  <tr><td>Recall</td><td>TP ÷ (TP + FN): of what was there, how much I found</td><td>When misses are costly (fraud, PII detection)</td></tr>
+  <tr><td>F1</td><td>2PR ÷ (P + R)</td><td>One number balancing both; macro-F1 averages over classes so small classes count</td></tr>
+  <tr><td>Recall@k</td><td>share of queries whose right document is in the top k</td><td>RAG retrieval: did the answer even reach the LLM?</td></tr>
+  <tr><td>MRR</td><td>mean of 1 ÷ rank of the first right document</td><td>Retrieval ranking quality</td></tr>
+ </table></div>
+ <p>Worked example: a PII detector sees 1,000 messages, 50 contain PII. It flags 60; 45 of them really have PII. Precision = 45 ÷ 60 = 0.75. Recall = 45 ÷ 50 = 0.90. Accuracy = (45 + 935) ÷ 1,000 = 0.98, which looks great only because 95% of messages are easy negatives. That's why accuracy misleads on imbalanced data.</p>
+ <div class="jb"><b>Jargon buster</b> <b>Reduction</b>: an operation that collapses an axis (sum, mean, max). <b>TP/FP/FN</b>: true positive, false positive, false negative. <b>Confusion matrix</b>: counts of (true class, predicted class). <b>Macro average</b>: average over classes, each class equal.</div>
+
+<div class="lab" data-id="n7">
+ <h4>Exercise n7 · A confusion matrix for an LLM classifier <span class="tag core">CORE</span> <span class="mins">about 30 min</span></h4>
+ <p>Your LLM labels support tickets into classes 0..C−1. Given integer arrays <code>y_true</code> and <code>y_pred</code>, write <code>confusion(y_true, y_pred, n_classes)</code> → a C×C int array where row = true class, column = predicted class, <b>without a Python loop</b>: use <code>np.add.at(M, (y_true, y_pred), 1)</code> or <code>np.bincount(y_true * C + y_pred, minlength=C*C).reshape(C, C)</code>. Then <code>scores(M)</code> → dict with <code>accuracy</code> (diagonal ÷ total), and arrays <code>precision</code> (diagonal ÷ column sums) and <code>recall</code> (diagonal ÷ row sums), using 0 where a denominator is 0, and <code>macro_f1</code> (mean of per-class F1 = 2PR/(P+R), 0 when P+R = 0).</p>
+<p>Worked example: precision for class "refund" = of everything the model <i>called</i> refund, how much really was (column). Recall = of all real refunds, how many it found (row).</p>
+ <textarea class="ed" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Code editor for exercise n7">import numpy as np
+
+def confusion(y_true, y_pred, n_classes):
+    raise NotImplementedError
+
+def scores(M):
+    raise NotImplementedError
+
+# ---------- tests: leave these below, press Run ----------
+import numpy as np
+yt = np.array([0, 0, 0, 1, 1, 2, 2, 2, 2, 0])
+yp = np.array([0, 0, 1, 1, 1, 2, 2, 0, 2, 0])
+M = confusion(yt, yp, 4)
+assert M.tolist() == [[3, 1, 0, 0], [0, 2, 0, 0], [1, 0, 3, 0], [0, 0, 0, 0]], M.tolist()
+s = scores(M)
+assert s[&quot;accuracy&quot;] == 0.8
+assert np.allclose(s[&quot;precision&quot;], [0.75, 2/3, 1.0, 0.0]) and np.allclose(s[&quot;recall&quot;], [0.75, 1.0, 0.75, 0.0])
+f1 = [0.75, 0.8, 6/7, 0.0]
+assert np.isclose(s[&quot;macro_f1&quot;], np.mean(f1)), s[&quot;macro_f1&quot;]
+print(&quot;✅ n7 passed&quot;)
+</textarea>
+ <div class="btns"><button class="btn pri run">Run tests</button><button class="btn reset">Reset</button><button class="btn copy" data-l="Copy code">Copy code</button><span class="status" aria-live="polite"></span></div>
+ <pre class="out" aria-live="polite"></pre>
+ <details><summary>Show solution (try for 20 minutes first)</summary>
+  <div class="btns"><button class="btn copysol" data-l="Copy solution">Copy solution</button></div>
+  <pre class="sol"><code>import numpy as np
+
+def confusion(y_true, y_pred, n_classes):
+    M = np.zeros((n_classes, n_classes), dtype=np.int64)
+    np.add.at(M, (y_true, y_pred), 1)
+    return M
+
+def _div(a, b):
+    a, b = np.asarray(a, dtype=float), np.asarray(b, dtype=float)
+    return np.divide(a, b, out=np.zeros_like(a), where=b != 0)
+
+def scores(M):
+    tp = np.diag(M)
+    precision = _div(tp, M.sum(axis=0))
+    recall = _div(tp, M.sum(axis=1))
+    f1 = _div(2 * precision * recall, precision + recall)
+    return {&quot;accuracy&quot;: float(tp.sum() / M.sum()), &quot;precision&quot;: precision,
+            &quot;recall&quot;: recall, &quot;macro_f1&quot;: float(f1.mean())}
+</code></pre>
+ </details>
+</div>
+
+<div class="lab" data-id="n8">
+ <h4>Exercise n8 · Retrieval metrics: recall@k and MRR <span class="tag stretch">STRETCH</span> <span class="mins">about 35 min</span></h4>
+ <p>To evaluate a RAG retriever, you run Q queries against N documents and get a score matrix <code>S</code> (Q × N, higher = more relevant). Each query has exactly one correct document, <code>gold[q]</code>. Write, without loops over queries: <code>rank_of_gold(S, gold)</code> → the 1-based rank of the gold doc for each query (rank = 1 + number of docs with a <b>strictly higher</b> score; hint: <code>S[np.arange(Q), gold]</code> picks each query's gold score, then compare with <code>[:, None]</code>), <code>recall_at_k(ranks, k)</code> (share with rank ≤ k) and <code>mrr(ranks)</code> (mean of 1/rank).</p>
+<p>Worked example: ranks [1, 3, 2, 10]: recall@1 = 1/4, recall@3 = 3/4, MRR = (1 + 1/3 + 1/2 + 1/10) ÷ 4 = 0.4833.</p>
+ <textarea class="ed" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Code editor for exercise n8">import numpy as np
+
+def rank_of_gold(S, gold):
+    raise NotImplementedError
+
+def recall_at_k(ranks, k):
+    raise NotImplementedError
+
+def mrr(ranks):
+    raise NotImplementedError
+
+# ---------- tests: leave these below, press Run ----------
+import numpy as np
+S = np.array([[0.9, 0.1, 0.3, 0.2],
+              [0.5, 0.6, 0.4, 0.7],
+              [0.2, 0.8, 0.1, 0.3]])
+gold = np.array([0, 2, 3])
+r = rank_of_gold(S, gold)
+assert r.tolist() == [1, 4, 2], r
+assert recall_at_k([1, 3, 2, 10], 1) == 0.25 and recall_at_k([1, 3, 2, 10], 3) == 0.75
+assert round(mrr([1, 3, 2, 10]), 4) == 0.4833
+print(&quot;✅ n8 passed&quot;)
+</textarea>
+ <div class="btns"><button class="btn pri run">Run tests</button><button class="btn reset">Reset</button><button class="btn copy" data-l="Copy code">Copy code</button><span class="status" aria-live="polite"></span></div>
+ <pre class="out" aria-live="polite"></pre>
+ <details><summary>Show solution (try for 20 minutes first)</summary>
+  <div class="btns"><button class="btn copysol" data-l="Copy solution">Copy solution</button></div>
+  <pre class="sol"><code>import numpy as np
+
+def rank_of_gold(S, gold):
+    gold_scores = S[np.arange(len(S)), gold]
+    return 1 + (S &gt; gold_scores[:, None]).sum(axis=1)
+
+def recall_at_k(ranks, k):
+    return float((np.asarray(ranks) &lt;= k).mean())
+
+def mrr(ranks):
+    return float((1.0 / np.asarray(ranks)).mean())
+</code></pre>
+ </details>
+</div>
+</div></section>
+
+<!-- ================= PART 5 ================= -->
+<section class="band alt" id="p5"><div class="wrap">
+ <h2>Part 5 · The maths inside a language model, in NumPy</h2>
+ <h3>Matrix multiplication in one picture</h3>
+ <p><code>A @ B</code> with A (m × k) and B (k × n) gives (m × n): entry [i, j] is the dot product of row i of A and column j of B. The inner sizes must match (k). In a neural network layer, <code>X @ W</code> takes a batch of inputs X (batch × in) and weights W (in × out) and produces (batch × out): every output is a weighted sum of all inputs. A transformer is mostly this, repeated.</p>
+<pre><code>q = np.array([1.0, 0.0])            # a query embedding
+D = np.array([[1.0, 1.0],           # 3 document embeddings
+              [0.0, 1.0],
+              [2.0, 0.0]])
+D @ q                               # [1. 0. 2.]  one dot product per document, in one operation
+np.linalg.norm(D, axis=1)           # [1.414 1. 2.]
+np.einsum("nd,d-&gt;n", D, q)          # same as D @ q, written as index notation
+np.einsum("bhtd,bhsd-&gt;bhts", Q, K)  # attention scores for every batch and head</code></pre>
+ <h3>Softmax and temperature</h3>
+ <div class="fig">
+  <div style="padding:14px">
+   <label for="tSl">Temperature: <span id="tV"></span></label><input type="range" id="tSl" min="0.1" max="3" step="0.05" value="1">
+   <label for="pSl">top_p: <span id="pV"></span></label><input type="range" id="pSl" min="0.05" max="1" step="0.05" value="1">
+   <div id="tBars" class="bars"></div>
+  </div>
+  <div class="cap">Next-token probabilities after "The capital of India is" (sample logits). Dividing logits by a small temperature exaggerates gaps (nearly greedy); a large one flattens them (more random). top_p then drops the long tail (grey) and renormalises what's left. You implement this in n12.</div>
+ </div>
+ <h3>Attention, step by step</h3>
+ <p>Each token produces three vectors: a <b>query</b> ("what am I looking for?"), a <b>key</b> ("what do I contain?") and a <b>value</b> ("what I'll pass on"). Scores = Q Kᵀ ÷ √d: how well each query matches each key. Softmax per row turns scores into weights that sum to 1. Output = weights @ V: each token's new vector is a weighted mix of the values it attends to. In a decoder (GPT), a <b>causal mask</b> stops a token from attending to later tokens, so the model can't cheat by reading the answer.</p>
+ <div class="fig">
+  <div style="padding:14px"><div id="attGrid" class="attgrid"></div>
+   <div class="btns"><button class="btn" id="attToggle">Turn causal mask off</button></div></div>
+  <div class="cap">Attention weights for a 6-token sentence (sample values; darker = more attention). Row = the token doing the looking. With the causal mask, everything above the diagonal is exactly 0.</div>
+ </div>
+ <div class="jb"><b>Jargon buster</b> <b>Logits</b>: raw scores before softmax. <b>Softmax</b>: turns scores into probabilities. <b>Cross-entropy</b>: −log(probability of the right answer), averaged: the loss LLMs are trained to minimise. <b>Temperature</b>: divides logits to sharpen or flatten. <b>Nucleus (top-p) sampling</b>: sample only from the smallest set of tokens covering p of the probability. <b>Q, K, V</b>: query, key, value projections. <b>Head</b>: one of several attention computations run in parallel on slices of the vector.</div>
+ <h3>Predict the answer</h3>
+ <details><summary>1. A model assigns the right next token probability 0.25 every time. What's its cross-entropy loss, and its "perplexity" (= e<sup>loss</sup>)?</summary><p>Loss = −ln(0.25) ≈ 1.386. Perplexity = 4: it's as unsure as choosing uniformly among 4 tokens. A random model over a 50,000-token vocabulary has perplexity 50,000.</p></details>
+ <details><summary>2. Self-attention over T tokens builds a T × T score matrix per head. What happens to memory when context goes from 8k to 128k tokens?</summary><p>(128k ÷ 8k)² = 256× more score entries per head and layer. That quadratic cost is why long context is expensive, and why tricks like FlashAttention (never storing the full matrix) exist.</p></details>
+
+<div class="lab" data-id="n9">
+ <h4>Exercise n9 · Softmax, log-softmax and cross-entropy (numerically stable) <span class="tag core">CORE</span> <span class="mins">about 30 min</span></h4>
+ <p>Every language model ends with these three. <b>Softmax</b> turns scores (logits) into probabilities: <code>exp(z) / sum(exp(z))</code>. Naively, <code>exp(1000)</code> overflows to <code>inf</code> and you get NaN. Fix: subtract the max first (it doesn't change the answer, because it multiplies top and bottom by the same constant). Write <code>softmax(z, axis=-1)</code>, <code>log_softmax(z, axis=-1)</code> (= z − max − log(sum(exp(z − max))): the "log-sum-exp trick") and <code>cross_entropy(logits, targets)</code>: the mean over rows of −log_softmax(logits)[row, target], the training loss of every LLM. Use <code>keepdims=True</code>.</p>
+<p>Worked example: logits [2, 1, 0]. exp → [7.389, 2.718, 1.0], sum 11.107, softmax ≈ [0.665, 0.245, 0.090]. If the correct token is index 0, loss = −ln(0.665) ≈ 0.408.</p>
+ <textarea class="ed" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Code editor for exercise n9">import numpy as np
+
+def softmax(z, axis=-1):
+    raise NotImplementedError
+
+def log_softmax(z, axis=-1):
+    raise NotImplementedError
+
+def cross_entropy(logits, targets):
+    raise NotImplementedError
+
+# ---------- tests: leave these below, press Run ----------
+import numpy as np
+p = softmax(np.array([2.0, 1.0, 0.0]))
+assert np.allclose(p, [0.66524, 0.24473, 0.09003], atol=1e-5) and np.isclose(p.sum(), 1)
+big = softmax(np.array([[1000.0, 1000.0], [0.0, -1000.0]]))
+assert not np.isnan(big).any() and np.allclose(big[0], [0.5, 0.5]) and np.isclose(big[1, 0], 1.0)
+assert np.allclose(log_softmax(np.array([2.0, 1.0, 0.0])), np.log(p))
+assert np.isclose(cross_entropy(np.array([[2.0, 1.0, 0.0]]), np.array([0])), 0.40761, atol=1e-5)
+uniform = cross_entropy(np.zeros((4, 50_000)), np.array([1, 2, 3, 4]))
+assert np.isclose(uniform, np.log(50_000)), &quot;a model that knows nothing scores ln(vocab) = 10.82&quot;
+print(&quot;✅ n9 passed&quot;)
+</textarea>
+ <div class="btns"><button class="btn pri run">Run tests</button><button class="btn reset">Reset</button><button class="btn copy" data-l="Copy code">Copy code</button><span class="status" aria-live="polite"></span></div>
+ <pre class="out" aria-live="polite"></pre>
+ <details><summary>Show solution (try for 20 minutes first)</summary>
+  <div class="btns"><button class="btn copysol" data-l="Copy solution">Copy solution</button></div>
+  <pre class="sol"><code>import numpy as np
+
+def softmax(z, axis=-1):
+    z = z - z.max(axis=axis, keepdims=True)
+    e = np.exp(z)
+    return e / e.sum(axis=axis, keepdims=True)
+
+def log_softmax(z, axis=-1):
+    z = z - z.max(axis=axis, keepdims=True)
+    return z - np.log(np.exp(z).sum(axis=axis, keepdims=True))
+
+def cross_entropy(logits, targets):
+    lp = log_softmax(logits, axis=-1)
+    return float(-lp[np.arange(len(targets)), targets].mean())
+</code></pre>
+ </details>
+</div>
+
+<div class="lab" data-id="n10">
+ <h4>Exercise n10 · Batch top-k cosine search with argpartition <span class="tag stretch">STRETCH</span> <span class="mins">about 35 min</span></h4>
+ <p>Upgrade Module 1's pure-Python vector search. <code>topk_cosine(Q, D, k)</code>: Q is (q, d) query vectors, D is (n, d) documents. L2-normalise both (guard zero rows), compute all similarities with one matrix product <code>Qn @ Dn.T</code> (q × n), then get the top k per row with <code>np.argpartition</code> (O(n) instead of a full O(n log n) sort), and finally sort just those k by score. Return <code>(idx, scores)</code>, both (q, k), best first.</p>
+ <textarea class="ed" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Code editor for exercise n10">import numpy as np
+
+def topk_cosine(Q, D, k):
+    raise NotImplementedError
+
+# ---------- tests: leave these below, press Run ----------
+import numpy as np
+rng = np.random.default_rng(3)
+D = rng.normal(size=(1000, 32))
+Q = D[[5, 500]] + rng.normal(scale=0.01, size=(2, 32))
+idx, sc = topk_cosine(Q, D, 5)
+assert idx.shape == (2, 5) and idx[0, 0] == 5 and idx[1, 0] == 500
+assert (np.diff(sc, axis=1) &lt;= 1e-12).all(), &quot;sorted best first&quot;
+full = np.argsort(-(Q / np.linalg.norm(Q, axis=1, keepdims=True)) @ (D / np.linalg.norm(D, axis=1, keepdims=True)).T, axis=1)[:, :5]
+assert (idx == full).all()
+print(&quot;✅ n10 passed&quot;)
+</textarea>
+ <div class="btns"><button class="btn pri run">Run tests</button><button class="btn reset">Reset</button><button class="btn copy" data-l="Copy code">Copy code</button><span class="status" aria-live="polite"></span></div>
+ <pre class="out" aria-live="polite"></pre>
+ <details><summary>Show solution (try for 20 minutes first)</summary>
+  <div class="btns"><button class="btn copysol" data-l="Copy solution">Copy solution</button></div>
+  <pre class="sol"><code>import numpy as np
+
+def _unit(X):
+    n = np.linalg.norm(X, axis=1, keepdims=True)
+    return X / np.where(n == 0, 1, n)
+
+def topk_cosine(Q, D, k):
+    S = _unit(Q) @ _unit(D).T
+    part = np.argpartition(-S, k - 1, axis=1)[:, :k]
+    part_scores = np.take_along_axis(S, part, axis=1)
+    order = np.argsort(-part_scores, axis=1)
+    idx = np.take_along_axis(part, order, axis=1)
+    return idx, np.take_along_axis(S, idx, axis=1)
+</code></pre>
+ </details>
+</div>
+
+<div class="lab" data-id="n11">
+ <h4>Exercise n11 · Scaled dot-product attention with a causal mask <span class="tag boss">BOSS</span> <span class="mins">about 60 min</span></h4>
+ <p>The heart of every transformer, in 10 lines of NumPy. Given Q (T × d), K (T × d), V (T × dv): scores = Q Kᵀ ÷ √d (T × T: how much each position "looks at" each other position); with <code>causal=True</code>, position i may only look at positions ≤ i, so set the upper triangle (<code>np.triu(..., k=1)</code>) to <code>-np.inf</code> before softmax; weights = softmax over the last axis; output = weights @ V. Return <code>(output, weights)</code>. Also support a <b>batch and heads</b> version: inputs of shape (B, H, T, d) must work unchanged if you use <code>swapaxes(-1, -2)</code> instead of <code>.T</code> and <code>@</code> (which broadcasts over leading axes). Then <code>multi_head(X, Wq, Wk, Wv, Wo, n_heads)</code> for X (T × D): project, split D into heads (reshape to (T, H, D/H) then transpose to (H, T, D/H)), attend causally, merge back to (T, D), project with Wo.</p>
+<p>Why ÷ √d? Dot products of random d-dim vectors have variance ≈ d, so for d = 128 scores are around ±11 and softmax becomes almost one-hot. Dividing by √d brings the variance back to ~1.</p>
+ <textarea class="ed" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Code editor for exercise n11">import numpy as np
+
+def attention(Q, K, V, causal=False):
+    raise NotImplementedError
+
+def multi_head(X, Wq, Wk, Wv, Wo, n_heads):
+    raise NotImplementedError
+
+# ---------- tests: leave these below, press Run ----------
+import numpy as np
+rng = np.random.default_rng(0)
+T, d = 4, 8
+Q, K, V = rng.normal(size=(3, T, d))
+out, w = attention(Q, K, V, causal=True)
+assert out.shape == (T, d) and np.allclose(w.sum(-1), 1)
+assert np.allclose(np.triu(w, k=1), 0), &quot;no peeking at the future&quot;
+assert np.allclose(out[0], V[0]), &quot;first token can only attend to itself&quot;
+Qb = rng.normal(size=(2, 3, T, d)); Kb = rng.normal(size=(2, 3, T, d)); Vb = rng.normal(size=(2, 3, T, 5))
+ob, wb = attention(Qb, Kb, Vb, causal=True)
+assert ob.shape == (2, 3, T, 5)
+o11, _ = attention(Qb[1, 2], Kb[1, 2], Vb[1, 2], causal=True)
+assert np.allclose(ob[1, 2], o11)
+D, H = 16, 4
+X = rng.normal(size=(T, D)); Ws = [rng.normal(size=(D, D)) / 4 for _ in range(4)]
+Y = multi_head(X, *Ws, n_heads=H)
+assert Y.shape == (T, D)
+Y2 = multi_head(np.vstack([X, rng.normal(size=(1, D))]), *Ws, n_heads=H)
+assert np.allclose(Y2[:T], Y), &quot;causal: adding a future token must not change earlier outputs&quot;
+print(&quot;✅ n11 passed&quot;)
+</textarea>
+ <div class="btns"><button class="btn pri run">Run tests</button><button class="btn reset">Reset</button><button class="btn copy" data-l="Copy code">Copy code</button><span class="status" aria-live="polite"></span></div>
+ <pre class="out" aria-live="polite"></pre>
+ <details><summary>Show solution (try for 20 minutes first)</summary>
+  <div class="btns"><button class="btn copysol" data-l="Copy solution">Copy solution</button></div>
+  <pre class="sol"><code>import numpy as np
+
+def _softmax(z):
+    z = z - z.max(axis=-1, keepdims=True)
+    e = np.exp(z)
+    return e / e.sum(axis=-1, keepdims=True)
+
+def attention(Q, K, V, causal=False):
+    d = Q.shape[-1]
+    scores = Q @ K.swapaxes(-1, -2) / np.sqrt(d)
+    if causal:
+        T = scores.shape[-1]
+        scores = np.where(np.triu(np.ones((T, T), dtype=bool), k=1), -np.inf, scores)
+    w = _softmax(scores)
+    return w @ V, w
+
+def multi_head(X, Wq, Wk, Wv, Wo, n_heads):
+    T, D = X.shape
+    h = D // n_heads
+    def split(M):
+        return M.reshape(T, n_heads, h).transpose(1, 0, 2)
+    out, _ = attention(split(X @ Wq), split(X @ Wk), split(X @ Wv), causal=True)
+    return out.transpose(1, 0, 2).reshape(T, D) @ Wo
+</code></pre>
+ </details>
+</div>
+
+<div class="lab" data-id="n12">
+ <h4>Exercise n12 · Temperature and top-p sampling <span class="tag stretch">STRETCH</span> <span class="mins">about 35 min</span></h4>
+ <p>This is what <code>temperature</code> and <code>top_p</code> in the API really do. Write <code>sample(logits, temperature, top_p, rng)</code>: if temperature is 0, return the argmax (greedy). Otherwise divide logits by temperature, softmax, then <b>nucleus</b> filtering: sort probabilities descending, keep the smallest set whose cumulative probability reaches <code>top_p</code> (always at least one token), renormalise, and draw one index with <code>rng.choice(len, p=...)</code>. Return the original token index. Also write <code>probs_after(logits, temperature, top_p)</code> that returns the final probability vector over all tokens (zeros for removed ones), so you can see the effect.</p>
+<p>Worked example: probs [0.5, 0.3, 0.15, 0.05], top_p 0.8 → cumulative 0.5, 0.8 → keep tokens 0 and 1 → renormalise to [0.625, 0.375, 0, 0].</p>
+ <textarea class="ed" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Code editor for exercise n12">import numpy as np
+
+def probs_after(logits, temperature, top_p):
+    raise NotImplementedError
+
+def sample(logits, temperature, top_p, rng):
+    raise NotImplementedError
+
+# ---------- tests: leave these below, press Run ----------
+import numpy as np
+lg = np.log(np.array([0.5, 0.3, 0.15, 0.05]))
+assert np.allclose(probs_after(lg, 1.0, 0.8), [0.625, 0.375, 0, 0])
+assert np.allclose(probs_after(lg, 1.0, 1.0), [0.5, 0.3, 0.15, 0.05])
+assert np.allclose(probs_after(lg, 1.0, 0.1), [1, 0, 0, 0])
+hot, cold = probs_after(lg, 2.0, 1.0), probs_after(lg, 0.5, 1.0)
+assert hot[0] &lt; 0.5 &lt; cold[0], &quot;low temperature sharpens, high temperature flattens&quot;
+assert sample(lg, 0, 1.0, None) == 0
+rng = np.random.default_rng(0)
+draws = np.array([sample(lg, 1.0, 0.8, rng) for _ in range(4000)])
+assert set(draws.tolist()) == {0, 1} and abs((draws == 0).mean() - 0.625) &lt; 0.03
+print(&quot;✅ n12 passed&quot;)
+</textarea>
+ <div class="btns"><button class="btn pri run">Run tests</button><button class="btn reset">Reset</button><button class="btn copy" data-l="Copy code">Copy code</button><span class="status" aria-live="polite"></span></div>
+ <pre class="out" aria-live="polite"></pre>
+ <details><summary>Show solution (try for 20 minutes first)</summary>
+  <div class="btns"><button class="btn copysol" data-l="Copy solution">Copy solution</button></div>
+  <pre class="sol"><code>import numpy as np
+
+def probs_after(logits, temperature, top_p):
+    logits = np.asarray(logits, dtype=float)
+    if temperature == 0:
+        p = np.zeros_like(logits); p[logits.argmax()] = 1.0
+        return p
+    z = logits / temperature
+    z -= z.max()
+    p = np.exp(z); p /= p.sum()
+    order = np.argsort(-p, kind=&quot;stable&quot;)
+    cum = np.cumsum(p[order])
+    keep_n = int(np.searchsorted(cum, top_p - 1e-12) + 1)
+    keep = order[:keep_n]
+    out = np.zeros_like(p)
+    out[keep] = p[keep] / p[keep].sum()
+    return out
+
+def sample(logits, temperature, top_p, rng):
+    if temperature == 0:
+        return int(np.argmax(logits))
+    p = probs_after(logits, temperature, top_p)
+    return int(rng.choice(len(p), p=p))
+</code></pre>
+ </details>
+</div>
+</div></section>
+
+<!-- ================= PART 6 ================= -->
+<section class="band" id="p6"><div class="wrap">
+ <h2>Part 6 · Randomness, statistics and speed</h2>
+<pre><code>rng = np.random.default_rng(42)        # the modern API: one generator object, seeded = reproducible
+rng.random(3)                          # uniform [0, 1)
+rng.normal(0, 1, size=(2, 3))          # Gaussian
+rng.integers(0, 10, size=5)            # ints in [0, 10)
+rng.choice(100, size=10, replace=False)   # 10 distinct indices: sample an eval subset
+rng.permutation(n)                     # shuffled indices: train/test split
+# avoid the legacy global np.random.seed(...) / np.random.rand(...) in new code</code></pre>
+ <p>Seeds matter for AI work: an eval that samples 200 questions, or a train/test split, must be reproducible, or you can't tell whether a change helped. Pass a <code>rng</code> into functions instead of creating one inside, so tests can control it (the dependency-injection habit from Module 2).</p>
+ <h3>Is the difference real? The bootstrap</h3>
+ <p>An eval score is an estimate from a sample of questions. If you'd picked different questions you'd get a different number. The <b>bootstrap</b> simulates "different questions" by resampling your questions with replacement thousands of times. The spread of the resampled scores tells you how much the number wobbles. <b>Paired</b> bootstrap resamples the same question indices for A and B, which removes the noise from question difficulty and makes the test much more sensitive. Module 5 goes deeper into statistics.</p>
+ <h3>Making array code fast</h3>
+ <ol>
+  <li><b>No Python loops over elements.</b> If you write <code>for i in range(len(arr))</code>, there's almost always a vectorised form (n14 measures the difference).</li>
+  <li><b>Watch intermediate sizes.</b> <code>A[:, None, :] - B[None]</code> can allocate gigabytes; the expansion trick in n5 avoids it. Process big matrices in chunks of rows.</li>
+  <li><b>Use float32</b> for embeddings: half the memory and bandwidth, and BLAS (the matrix-multiply library) runs faster.</li>
+  <li><b>In-place operations</b> (<code>x *= 2</code>, <code>np.add(a, b, out=a)</code>) avoid new allocations in hot loops.</li>
+  <li><b>Save arrays natively</b>: <code>np.save("emb.npy", X)</code> / <code>np.load("emb.npy", mmap_mode="r")</code>. Memory-mapping reads only the parts you touch, so a 20 GB index opens instantly.</li>
+  <li><b>When NumPy isn't enough</b>: FAISS or a vector database for big similarity search, PyTorch or JAX for GPUs and gradients, Numba to compile a loop you can't vectorise.</li>
+ </ol>
+ <div class="jb"><b>Jargon buster</b> <b>Seed</b>: starting value that makes random numbers reproducible. <b>Bootstrap</b>: estimating uncertainty by resampling your data. <b>Confidence interval</b>: a range that would contain the true value in 95% of repeated experiments. <b>BLAS</b>: the optimised linear-algebra library under <code>@</code>. <b>Memory map</b>: treat a file on disk as an array without loading it all.</div>
+
+<div class="lab" data-id="n13">
+ <h4>Exercise n13 · Is prompt B really better? A bootstrap confidence interval <span class="tag stretch">STRETCH</span> <span class="mins">about 35 min</span></h4>
+ <p>You scored 200 eval questions with prompt A and prompt B (1 = correct, 0 = wrong, same questions). B's mean is higher, but is that luck? The <b>paired bootstrap</b>: resample question indices with replacement many times, and each time compute mean(B) − mean(A) on that resample. The middle 95% of those differences is a 95% confidence interval. If it excludes 0, B is very likely better. Write <code>paired_bootstrap(a, b, n_boot, rng)</code> → <code>(diff, low, high)</code> using a single (n_boot × n) index matrix from <code>rng.integers</code> and <code>np.percentile(..., [2.5, 97.5])</code>. No loop over resamples.</p>
+ <textarea class="ed" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Code editor for exercise n13">import numpy as np
+
+def paired_bootstrap(a, b, n_boot, rng):
+    raise NotImplementedError
+
+# ---------- tests: leave these below, press Run ----------
+import numpy as np
+rng = np.random.default_rng(1)
+a = (rng.random(200) &lt; 0.70).astype(int)
+b = a.copy(); flip = rng.choice(200, 30, replace=False); b[flip] = 1
+d, lo, hi = paired_bootstrap(a, b, 5000, np.random.default_rng(2))
+assert lo &gt; 0 and lo &lt; d &lt; hi, (d, lo, hi)
+same = paired_bootstrap(a, a, 2000, np.random.default_rng(3))
+assert same == (0.0, 0.0, 0.0)
+noisy_b = (rng.random(200) &lt; 0.71).astype(int)
+d2, lo2, hi2 = paired_bootstrap(a, noisy_b, 5000, np.random.default_rng(4))
+assert lo2 &lt; 0 &lt; hi2, &quot;a 1-point difference on 200 unrelated samples is not significant&quot;
+print(f&quot;B-A = {d:.3f}, 95% CI [{lo:.3f}, {hi:.3f}]&quot;)
+print(&quot;✅ n13 passed&quot;)
+</textarea>
+ <div class="btns"><button class="btn pri run">Run tests</button><button class="btn reset">Reset</button><button class="btn copy" data-l="Copy code">Copy code</button><span class="status" aria-live="polite"></span></div>
+ <pre class="out" aria-live="polite"></pre>
+ <details><summary>Show solution (try for 20 minutes first)</summary>
+  <div class="btns"><button class="btn copysol" data-l="Copy solution">Copy solution</button></div>
+  <pre class="sol"><code>import numpy as np
+
+def paired_bootstrap(a, b, n_boot, rng):
+    a, b = np.asarray(a, dtype=float), np.asarray(b, dtype=float)
+    n = len(a)
+    idx = rng.integers(0, n, size=(n_boot, n))
+    diffs = b[idx].mean(axis=1) - a[idx].mean(axis=1)
+    low, high = np.percentile(diffs, [2.5, 97.5])
+    return float(b.mean() - a.mean()), float(low), float(high)
+</code></pre>
+ </details>
+</div>
+
+<div class="lab" data-id="n14">
+ <h4>Exercise n14 · Vectorise a slow billing loop (and prove the speedup) <span class="tag boss">BOSS</span> <span class="mins">about 45 min</span></h4>
+ <p><code>bill_slow</code> below is how a C# developer's first Python looks (it would be fast in C#, where loops are compiled; in Python each iteration is interpreted): a loop over a million log rows with a dict lookup per row. Write <code>bill_fast(model_idx, inp, out, price_in, price_out)</code> that returns the identical per-row costs with <b>no Python loop</b>: <code>price_in[model_idx]</code> (fancy indexing) looks up every row's price at once. Then <code>cost_by_model(model_idx, costs, n_models)</code> using <code>np.bincount(..., weights=...)</code>. The test checks equal results and at least a 10× speedup.</p>
+ <textarea class="ed" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Code editor for exercise n14">import numpy as np
+
+def bill_slow(model_idx, inp, out, price_in, price_out):
+    res = np.zeros(len(model_idx))
+    for k in range(len(model_idx)):            # index NumPy arrays one element at a time: slow
+        m = model_idx[k]
+        res[k] = inp[k] / 1e6 * price_in[m] + out[k] / 1e6 * price_out[m]
+    return res
+
+def bill_fast(model_idx, inp, out, price_in, price_out):
+    raise NotImplementedError
+
+def cost_by_model(model_idx, costs, n_models):
+    raise NotImplementedError
+
+# ---------- tests: leave these below, press Run ----------
+import numpy as np, time
+rng = np.random.default_rng(0)
+N = 300_000
+mi = rng.integers(0, 3, N); inp = rng.integers(10, 5000, N); out = rng.integers(1, 800, N)
+pin, pout = [0.10, 1.25, 3.0], [0.50, 10.0, 15.0]
+t0 = time.perf_counter(); slow = bill_slow(mi, inp, out, pin, pout); t1 = time.perf_counter()
+fast = bill_fast(mi, inp, out, pin, pout); t2 = time.perf_counter()
+assert np.allclose(slow, fast)
+speed = (t1 - t0) / max(t2 - t1, 1e-9)
+print(f&quot;loop {t1 - t0:.3f}s, vectorised {t2 - t1:.4f}s, {speed:.0f}x faster&quot;)
+assert speed &gt; 10, speed
+tot = cost_by_model(mi, fast, 3)
+assert np.isclose(tot.sum(), fast.sum()) and np.isclose(tot[1], fast[mi == 1].sum())
+print(&quot;✅ n14 passed&quot;)
+</textarea>
+ <div class="btns"><button class="btn pri run">Run tests</button><button class="btn reset">Reset</button><button class="btn copy" data-l="Copy code">Copy code</button><span class="status" aria-live="polite"></span></div>
+ <pre class="out" aria-live="polite"></pre>
+ <details><summary>Show solution (try for 20 minutes first)</summary>
+  <div class="btns"><button class="btn copysol" data-l="Copy solution">Copy solution</button></div>
+  <pre class="sol"><code>import numpy as np
+
+def bill_slow(model_idx, inp, out, price_in, price_out):
+    res = np.zeros(len(model_idx))
+    for k in range(len(model_idx)):            # index NumPy arrays one element at a time: slow
+        m = model_idx[k]
+        res[k] = inp[k] / 1e6 * price_in[m] + out[k] / 1e6 * price_out[m]
+    return res
+
+def bill_fast(model_idx, inp, out, price_in, price_out):
+    price_in, price_out = np.asarray(price_in), np.asarray(price_out)
+    return inp / 1e6 * price_in[model_idx] + out / 1e6 * price_out[model_idx]
+
+def cost_by_model(model_idx, costs, n_models):
+    return np.bincount(model_idx, weights=costs, minlength=n_models)
+</code></pre>
+ </details>
+</div>
+</div></section>
+
+<!-- ================= CAPSTONE ================= -->
+<section class="band alt" id="cap"><div class="wrap">
+ <h2>Capstone · TF-IDF search engine with evaluation</h2>
+ <p><b>TF-IDF</b> scores a word in a document by how often it appears there (term frequency, TF) times how rare it is across all documents (inverse document frequency, IDF). "refund" in a support FAQ is informative; "the" isn't. Worked example with 6 documents where "refund" appears in 2: IDF = ln((1 + 6) ÷ (1 + 2)) + 1 = ln(2.33) + 1 ≈ 1.85. A word in every document gets ln(7 ÷ 7) + 1 = 1, the minimum. Each document becomes a long sparse vector (one column per vocabulary word), normalised to length 1, so cosine similarity is a plain dot product, the same as with neural embeddings.</p>
+
+<div class="lab" data-id="cap3">
+ <h4>Exercise cap3 · Capstone: a semantic-ish search engine from scratch with TF-IDF <span class="tag boss">BOSS</span> <span class="mins">about 120 min</span></h4>
+ <p>Before neural embeddings, search used <b>TF-IDF vectors</b>, and they're still a strong baseline (and half of "hybrid search"). Build one with NumPy only:</p>
+<ol>
+<li><code>tokenize(text)</code>: lower-case, <code>re.findall(r"[a-z0-9]+", ...)</code>.</li>
+<li><code>class TfidfIndex</code> with <code>fit(docs)</code>: build <code>self.vocab</code> (word → column, sorted words), a count matrix C (n_docs × V) filled <b>without a per-word Python loop</b> (collect row and column indices for all tokens, then <code>np.add.at</code>), term frequency TF = C ÷ row length (guard empty docs), IDF = <code>log((1 + n) / (1 + df)) + 1</code> where df = number of docs containing the word, X = TF × IDF, then L2-normalise rows. Store X.</li>
+<li><code>transform(texts)</code>: same for new texts with the fitted vocab and IDF (unknown words ignored).</li>
+<li><code>search(query, k)</code>: cosine scores = X @ q, return a list of <code>(doc_index, score rounded to 4)</code> best first, skipping zero scores.</li>
+<li><code>evaluate(index, queries, gold, k)</code>: recall@k and MRR using your n8 logic on the full score matrix.</li>
+</ol>
+ <textarea class="ed" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Code editor for exercise cap3">import re
+import numpy as np
+
+def tokenize(text):
+    raise NotImplementedError
+
+class TfidfIndex:
+    def fit(self, docs):
+        raise NotImplementedError
+
+    def transform(self, texts):
+        raise NotImplementedError
+
+    def search(self, query, k=3):
+        raise NotImplementedError
+
+def evaluate(index, queries, gold, k):
+    raise NotImplementedError
+
+# ---------- tests: leave these below, press Run ----------
+import numpy as np
+docs = [
+    &quot;How to request a refund for a damaged product&quot;,
+    &quot;Shipping times for international orders and customs&quot;,
+    &quot;Reset your password and enable two factor authentication&quot;,
+    &quot;Refund policy: refunds are issued within 7 days&quot;,
+    &quot;Track your order and shipping status online&quot;,
+    &quot;&quot;,
+]
+idx = TfidfIndex().fit(docs)
+assert idx.X.shape == (6, len(idx.vocab)) and np.allclose(np.linalg.norm(idx.X[:5], axis=1), 1)
+assert not np.isnan(idx.X).any()
+df_refund = sum(&quot;refund&quot; in tokenize(d) for d in docs)
+assert np.isclose(idx.idf[idx.vocab[&quot;refund&quot;]], np.log(7 / (1 + df_refund)) + 1)
+top = idx.search(&quot;refund damaged item&quot;, k=2)
+assert top[0][0] == 0 and top[1][0] == 3, top
+assert idx.search(&quot;zebra&quot;) == []
+m = evaluate(idx, [&quot;password reset&quot;, &quot;where is my order shipping&quot;, &quot;refund days policy&quot;], [2, 4, 3], k=1)
+assert m == {&quot;recall@k&quot;: 1.0, &quot;mrr&quot;: 1.0}, m
+print(top)
+print(&quot;✅ capstone passed: you just built the retrieval half of RAG with arrays.&quot;)
+</textarea>
+ <div class="btns"><button class="btn pri run">Run tests</button><button class="btn reset">Reset</button><button class="btn copy" data-l="Copy code">Copy code</button><span class="status" aria-live="polite"></span></div>
+ <pre class="out" aria-live="polite"></pre>
+ <details><summary>Show solution (try for 20 minutes first)</summary>
+  <div class="btns"><button class="btn copysol" data-l="Copy solution">Copy solution</button></div>
+  <pre class="sol"><code>import re
+import numpy as np
+
+def tokenize(text):
+    return re.findall(r&quot;[a-z0-9]+&quot;, text.lower())
+
+def _l2(X):
+    n = np.linalg.norm(X, axis=1, keepdims=True)
+    return X / np.where(n == 0, 1, n)
+
+class TfidfIndex:
+    def _counts(self, texts):
+        rows, cols = [], []
+        for i, t in enumerate(texts):
+            ids = [self.vocab[w] for w in tokenize(t) if w in self.vocab]
+            rows += [i] * len(ids)
+            cols += ids
+        C = np.zeros((len(texts), len(self.vocab)))
+        np.add.at(C, (np.array(rows, dtype=int), np.array(cols, dtype=int)), 1)
+        return C
+
+    def _weigh(self, C):
+        lengths = C.sum(axis=1, keepdims=True)
+        tf = C / np.where(lengths == 0, 1, lengths)
+        return _l2(tf * self.idf)
+
+    def fit(self, docs):
+        self.vocab = {w: j for j, w in enumerate(sorted({w for d in docs for w in tokenize(d)}))}
+        C = self._counts(docs)
+        n = len(docs)
+        df = (C &gt; 0).sum(axis=0)
+        self.idf = np.log((1 + n) / (1 + df)) + 1
+        self.X = self._weigh(C)
+        return self
+
+    def transform(self, texts):
+        return self._weigh(self._counts(texts))
+
+    def search(self, query, k=3):
+        s = self.X @ self.transform([query])[0]
+        order = np.argsort(-s, kind=&quot;stable&quot;)[:k]
+        return [(int(i), round(float(s[i]), 4)) for i in order if s[i] &gt; 0]
+
+def evaluate(index, queries, gold, k):
+    S = index.transform(queries) @ index.X.T
+    gold = np.asarray(gold)
+    ranks = 1 + (S &gt; S[np.arange(len(S)), gold][:, None]).sum(axis=1)
+    return {&quot;recall@k&quot;: float((ranks &lt;= k).mean()), &quot;mrr&quot;: float((1 / ranks).mean())}
+</code></pre>
+ </details>
+</div>
+ <h3>Take it further (no solution given)</h3>
+ <ol>
+  <li>Replace TF-IDF with real embeddings (<code>text-embedding-3-small</code> via the API, cached with <code>np.save</code>) and compare recall@k and MRR on 30 questions you write. Bootstrap the difference (n13).</li>
+  <li><b>Hybrid search</b>: combine both rankings with Reciprocal Rank Fusion: score = Σ 1 ÷ (60 + rank). Does it beat both?</li>
+  <li>Implement BM25 (TF-IDF's stronger cousin with length normalisation and term saturation) and compare.</li>
+  <li>Make the count matrix sparse with <code>scipy.sparse.csr_matrix</code> and index 100,000 documents. Measure memory before and after.</li>
+ </ol>
+</div></section>
+
+<!-- ================= INTERVIEW ================= -->
+<section class="band" id="interview"><div class="wrap">
+ <h2>Interview drill</h2>
+ <details><summary>1. Why is NumPy so much faster than Python lists for numerical work?</summary><p>Contiguous typed memory instead of pointers to boxed objects; loops run in compiled C with no per-element type checks; SIMD and cache-friendly access; optimised BLAS for linear algebra. Python's overhead is paid once per operation instead of once per element.</p></details>
+ <details><summary>2. Explain broadcasting and give a bug it can cause.</summary><p>Shapes are aligned from the right; equal or size-1 dimensions are compatible; size-1 dimensions are virtually stretched. Bug: subtracting a (n,) array from an (n, 1) array yields an (n, n) matrix instead of an error, silently producing wrong results and huge memory use.</p></details>
+ <details><summary>3. How would you find the top-10 most similar documents to 1,000 queries among 5 million embeddings?</summary><p>Normalise once; compute similarities in chunks of documents with a matrix product (1,000 × chunk) and keep a running top-10 per query using argpartition, so memory stays bounded. At that scale, use an approximate nearest-neighbour index (FAISS IVF/HNSW, or a vector DB) and float16/int8 storage, then re-rank exact candidates.</p></details>
+ <details><summary>4. Why subtract the max in softmax?</summary><p>exp of large logits overflows to inf, giving NaN. Softmax is unchanged by adding a constant to all logits, so subtracting the max keeps every exponent ≤ 0 and the largest term equal to 1.</p></details>
+ <details><summary>5. What's the time and memory complexity of self-attention, and why does it matter?</summary><p>O(T²·d) time and O(T²) memory per head for the score matrix. Doubling the context length quadruples that cost: the reason for KV caches, FlashAttention, sliding-window and other efficient-attention methods.</p></details>
+ <details><summary>6. Accuracy is 98% on your fraud classifier. Is it good?</summary><p>Not necessarily: if 2% of transactions are fraud, predicting "not fraud" always gets 98%. Look at precision, recall and the confusion matrix, choose a threshold by business cost, and report confidence intervals.</p></details>
+</div></section>
+
+<!-- ================= QUIZ ================= -->
+<section class="band alt" id="quiz"><div class="wrap">
+ <h2>Final quiz: reasoning, not recall</h2>
+ <details><summary>1. You have 2 million chunks embedded at 1,536 dimensions. Memory in float32? In int8? Which one fits on a 16 GB server with room for the app?</summary><p>float32: 2×10⁶ × 1,536 × 4 = 12.3 GB (tight; probably not with the OS and app). int8: 3.1 GB (fits comfortably), with a small accuracy loss usually recovered by re-scoring the top candidates in float32 from disk.</p></details>
+ <details><summary>2. <code>scores.shape</code> is (32, 1000). You need each query's best document. Which call: <code>scores.argmax(axis=0)</code> or <code>axis=1</code>? What shape comes out?</summary><p><code>axis=1</code> collapses the 1,000 documents, giving (32,): one index per query. <code>axis=0</code> would give, for each document, its best query.</p></details>
+ <details><summary>3. Two retrievers: MRR 0.61 vs 0.64 on 50 questions. Your manager wants to ship the second. What do you compute first, and what result would change your recommendation?</summary><p>A paired bootstrap CI of the MRR difference. If the interval includes 0 (likely with 50 questions), the improvement isn't established: get more eval questions or weigh other factors (cost, latency) instead.</p></details>
+ <details><summary>4. In n11 the first output row equals V[0] exactly with a causal mask. Why?</summary><p>Token 0 can only attend to itself, so its single softmax weight is 1 and its output is 1 × V[0].</p></details>
+ <details><summary>5. Temperature 0 in the API is "deterministic", yet you sometimes get different outputs. Give one reason related to this module.</summary><p>Floating-point arithmetic isn't associative: GPU kernels that sum in different orders (depending on batching with other users' requests) produce tiny logit differences, which can flip an argmax between two near-tied tokens, after which the whole continuation diverges.</p></details>
+</div></section>
+
+<section class="band"><div class="wrap">
+ <h2>What's next</h2>
+ <div class="links"><a href="/python-ai/module4/">Module 4: Pandas →</a></div>
+ <p><b>Module 4 · Pandas</b>: DataFrames for logs, eval results and datasets: loading, cleaning, joins, group-bys, time series and the cost and latency reports your team will ask for weekly.</p>
+ <div class="foot">next → quiz me on broadcasting · explain simpler: attention · review my code · start module 4</div>
+ <p style="margin-top:18px">You just wrote softmax, cross-entropy, sampling and multi-head attention by hand. Most people who call LLM APIs have never seen those insides. You now have, and it'll make every later topic, from embeddings to fine-tuning, easier to reason about.</p>
+</div></section>
+<script>
+{
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+/* ---------- pacing bars ---------- */
+const pace = [["1 The ndarray",1.5,0.5],["2 Indexing & axes",1.5,1.2],["3 Broadcasting",1.5,2.3],["4 Reductions & metrics",1.5,1.3],["5 Model maths",2.5,3.5],["6 Random & speed",1.5,1.6],["Capstone",0,2.5]];
+const maxH = Math.max(...pace.map(p => p[1] + p[2]));
+$("pace").innerHTML = pace.map(([n,a,b]) => `<div><span>${n}</span><span style="display:flex;gap:2px"><i style="width:${a/maxH*100}%"></i><i class="s" style="width:${b/maxH*100}%"></i></span><span>${(a+b).toFixed(1)} h</span></div>`).join("");
+
+/* ---------- broadcasting explorer ---------- */
+function bgrid(r, c, R, C, cls){
+  let h = `<div class="bgrid" style="grid-template-columns:repeat(${C},26px)">`;
+  for (let i = 0; i < R; i++) for (let j = 0; j < C; j++) h += `<i class="${cls || ((i < r && j < c) ? "" : "v")}"></i>`;
+  return h + "</div>";
+}
+function as2(s){ return s.length === 0 ? [1,1] : s.length === 1 ? [1, s[0]] : s; }
+function drawBC(){
+  const [sa, sb] = $("bcPick").value.split("|").map(x => x.split(",").map(Number));
+  const A = as2(sa), B = as2(sb.length === 1 && sb[0] === 1 && sa.length === 1 ? [] : sb);
+  const ok = [0, 1].every(k => A[k] === B[k] || A[k] === 1 || B[k] === 1);
+  const R = Math.max(A[0], B[0]), C = Math.max(A[1], B[1]);
+  const fmt = s => "(" + s.join(", ") + (s.length === 1 ? ",)" : ")");
+  let h = `<div>${ok ? bgrid(A[0], A[1], R, C) : bgrid(A[0], A[1], A[0], A[1])}<div class="blab">${fmt(sa)}</div></div><span class="bop">+</span>`;
+  h += `<div>${ok ? bgrid(B[0], B[1], R, C) : bgrid(B[0], B[1], B[0], B[1])}<div class="blab">${sb.length === 1 && sb[0] === 1 && sa.length === 1 ? "scalar ()" : fmt(sb)}</div></div><span class="bop">=</span>`;
+  h += ok ? `<div>${bgrid(R, C, R, C, "r")}<div class="blab">(${R === 1 && sa.length === 1 ? C + "," : R + ", " + C})</div></div>` : `<div class="bop" style="color:var(--bad)">✗</div>`;
+  $("bcView").innerHTML = h;
+  $("bcMsg").textContent = ok ? `compatible: right-aligned dims match or are 1 → result shape (${R === 1 && sa.length === 1 ? C + "," : R + ", " + C})` : `ValueError: operands could not be broadcast together with shapes ${fmt(sa)} ${fmt(sb)}  (3 vs 4 on the right). Fix: b[:, None]`;
+}
+$("bcPick").addEventListener("change", drawBC); drawBC();
+
+/* ---------- memory layout ---------- */
+(() => {
+  let g = "", m = "";
+  for (let i = 0; i < 3; i++) for (let j = 0; j < 4; j++) {
+    const v = i * 4 + j + 1, x = 10 + j * 40, y = 32 + i * 36;
+    g += `<rect x="${x}" y="${y}" width="36" height="32" rx="4" fill="${i === 1 ? "var(--y)" : "var(--pl2)"}" stroke="var(--line)"/><text x="${x + 18}" y="${y + 21}" text-anchor="middle" ${i === 1 ? 'style="fill:#141414"' : ""}>${v}</text>`;
+    const mx = 10 + (i * 4 + j) * 33;
+    m += `<rect x="${mx}" y="172" width="31" height="30" rx="3" fill="${i === 1 ? "var(--y)" : "var(--pl2)"}" stroke="var(--line)"/><text x="${mx + 15.5}" y="192" text-anchor="middle" ${i === 1 ? 'style="fill:#141414"' : ""}>${v}</text>`;
+  }
+  m += `<text x="10" y="222" font-size="11" fill="var(--mut)">byte 0</text><text x="142" y="222" font-size="11" fill="var(--mut)">byte 32 (row 1 starts)</text>`;
+  document.getElementById("gridCells").innerHTML = g; document.getElementById("memCells").innerHTML = m;
+})();
+
+/* ---------- axis demo ---------- */
+const AX = [[0,1,2,3],[4,5,6,7],[8,9,10,11]];
+function drawAxis(mode){
+  let t = "<table>";
+  AX.forEach(r => { t += "<tr>" + r.map(v => `<td class="${mode !== null ? "hl" : ""}">${v}</td>`).join("") + "</tr>"; });
+  t += "</table>";
+  let res = "", arrow = "";
+  if (mode === "0") { res = "[" + [0,1,2,3].map(j => AX.reduce((s, r) => s + r[j], 0)).join(", ") + "]  shape (4,)"; arrow = "↓ add down each column (rows disappear)"; }
+  else if (mode === "1") { res = "[" + AX.map(r => r.reduce((a, b) => a + b, 0)).join(", ") + "]  shape (3,)"; arrow = "→ add across each row (columns disappear)"; }
+  else if (mode === "n") { res = "66  shape ()"; arrow = "everything"; }
+  else { res = "x = np.arange(12).reshape(3, 4)  shape (3, 4)"; }
+  $("axisDemo").innerHTML = t + `<div><div style="color:var(--mut)">${arrow}</div><div class="res" style="margin-top:6px">${res}</div></div>`;
+}
+document.querySelectorAll("[data-ax]").forEach(b => b.addEventListener("click", () => drawAxis(b.dataset.ax)));
+drawAxis(null);
+
+/* ---------- temperature / top-p bars ---------- */
+const toks = [["New Delhi", 6.0], ["Delhi", 5.1], ["a", 3.2], ["located", 2.6], ["Mumbai", 1.9], ["the", 1.5], ["home", 0.8]];
+function drawT(){
+  const T = +$("tSl").value, P = +$("pSl").value;
+  $("tV").textContent = T.toFixed(2); $("pV").textContent = P.toFixed(2);
+  const z = toks.map(t => t[1] / T), mx = Math.max(...z), e = z.map(v => Math.exp(v - mx)), s = e.reduce((a, b) => a + b, 0);
+  const p = e.map(v => v / s);
+  const order = p.map((v, i) => i).sort((a, b) => p[b] - p[a]);
+  let cum = 0; const keep = new Set();
+  for (const i of order) { keep.add(i); cum += p[i]; if (cum >= P - 1e-12) break; }
+  const ks = [...keep].reduce((a, i) => a + p[i], 0);
+  $("tBars").innerHTML = toks.map((t, i) => { const q = keep.has(i) ? p[i] / ks : 0; return `<div class="bar ${keep.has(i) ? "" : "off"}"><span>${t[0]}</span><i style="width:${(keep.has(i) ? q : p[i]) * 100}%"></i><span>${(q * 100).toFixed(1)}%</span></div>`; }).join("");
+}
+$("tSl").addEventListener("input", drawT); $("pSl").addEventListener("input", drawT); drawT();
+
+/* ---------- attention grid ---------- */
+const words = ["The", "bank", "raised", "its", "interest", "rates"];
+const raw = [[2,0,0,0,0,0],[1.2,2,0.3,0.1,0.9,0.6],[0.4,1.8,1.5,0.2,0.7,1.2],[0.3,2.2,0.4,1,0.2,0.3],[0.2,1.4,0.8,0.5,1.6,1.9],[0.1,1.6,1.2,0.3,2.1,1.5]];
+let causal = true;
+function drawAtt(){
+  let h = `<div class="lab2"></div>` + words.map(w => `<div class="top">${w}</div>`).join("");
+  raw.forEach((row, i) => {
+    const z = row.map((v, j) => (causal && j > i) ? -Infinity : v), mx = Math.max(...z), e = z.map(v => Math.exp(v - mx)), s = e.reduce((a, b) => a + b, 0);
+    h += `<div class="lab2">${words[i]}</div>` + e.map(v => { const w = v / s; return `<div style="background:color-mix(in srgb, var(--ink) ${Math.round(6 + w * 94)}%, transparent);color:${w > 0.45 ? "var(--bg)" : "var(--ink)"}" title="${w.toFixed(2)}">${w.toFixed(2)}</div>`; }).join("");
+  });
+  $("attGrid").innerHTML = h;
+  $("attToggle").textContent = causal ? "Turn causal mask off" : "Turn causal mask on";
+}
+$("attToggle").addEventListener("click", () => { causal = !causal; drawAtt(); });
+drawAtt();
+
+/* ---------- exercises: editor + Pyodide runner ---------- */
+const store = {
+  get(k){ try { return localStorage.getItem(k); } catch { return null; } },
+  set(k, v){ try { localStorage.setItem(k, v); } catch {} },
+  del(k){ try { localStorage.removeItem(k); } catch {} }
+};
+let pyPromise = null;
+function loadPy(){
+  if (!pyPromise) pyPromise = new Promise((res, rej) => {
+    const base = "https://cdn.jsdelivr.net/pyodide/v0.26.4/full/";
+    const s = document.createElement("script");
+    s.src = base + "pyodide.js";
+    s.onload = () => loadPyodide({ indexURL: base }).then(res, rej);
+    s.onerror = () => rej(new Error("Could not download Python. Run the code on your machine instead (copy it into a .py file)."));
+    document.head.appendChild(s);
+  }).catch(e => { pyPromise = null; throw e; });
+  return pyPromise;
+}
+let busy = false;
+async function runLab(lab){
+  if (busy) return;
+  const ed = lab.querySelector(".ed"), out = lab.querySelector(".out"), st = lab.querySelector(".status");
+  busy = true; out.className = "out show"; out.textContent = "";
+  st.textContent = pyPromise ? "running…" : "loading Python (about 10 MB, first time only)…";
+  let text = "";
+  try {
+    const py = await loadPy();
+    st.textContent = "running…";
+    await new Promise(r => setTimeout(r, 20));
+    py.setStdout({ batched: s => { text += s + "\n"; } });
+    py.setStderr({ batched: s => { text += s + "\n"; } });
+    let code = ed.value;
+    const usesAsync = /asyncio\.run\(/.test(code);
+    if (usesAsync) code = code.replace(/^asyncio\.run\(/gm, "await (");
+    if (/^\s*(from|import)\s+(numpy|pandas|pydantic|matplotlib|scipy)/m.test(code)) { st.textContent = "loading libraries (first time only)…"; await py.loadPackagesFromImports(code); st.textContent = "running…"; }
+    const ns = py.globals.get("dict")();
+    try {
+      if (usesAsync) await py.runPythonAsync(code, { globals: ns }); else py.runPython(code, { globals: ns });
+      out.classList.add(text.includes("✅") ? "ok" : "show");
+    } catch (e) {
+      const lines = String(e.message).split("\n").filter(l => !l.includes("/lib/python3") || l.includes("<exec>"));
+      const tb = lines.filter(l => !/_pyodide|pyodide\/|^\s+\^+$|\.run\(globals|coroutine = eval/.test(l)).slice(-14).join("\n");
+      text += "\n" + tb.replace(/File "<exec>"/g, "your code");
+      out.classList.add("err");
+    } finally { ns.destroy(); }
+    st.textContent = out.classList.contains("err") ? "not yet: read the last line of the error" : (text.includes("✅") ? "passed" : "ran");
+  } catch (e) {
+    text = e.message; st.textContent = ""; out.classList.add("err");
+  }
+  out.textContent = text.trim() || "(no output)";
+  busy = false;
+}
+async function copyText(btn, txt){
+  try { await navigator.clipboard.writeText(txt); btn.textContent = "Copied"; }
+  catch { btn.textContent = "Select and copy manually"; }
+  setTimeout(() => btn.textContent = btn.dataset.l, 1500);
+}
+for (const lab of document.querySelectorAll(".lab[data-id]")) {
+  const id = lab.dataset.id, ed = lab.querySelector(".ed"), key = "pyai-m1-" + id;
+  const orig = ed.value;
+  const saved = store.get(key); if (saved) ed.value = saved;
+  const fit = () => { ed.style.height = "auto"; ed.style.height = Math.min(ed.scrollHeight + 4, 640) + "px"; };
+  fit();
+  ed.addEventListener("input", () => { store.set(key, ed.value); fit(); });
+  ed.addEventListener("keydown", e => {
+    if (e.key === "Tab" && !e.shiftKey) { e.preventDefault(); ed.setRangeText("    ", ed.selectionStart, ed.selectionEnd, "end"); store.set(key, ed.value); }
+    if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); runLab(lab); }
+  });
+  lab.querySelector(".run").addEventListener("click", () => runLab(lab));
+  lab.querySelector(".reset").addEventListener("click", () => { ed.value = orig; store.del(key); fit(); lab.querySelector(".out").className = "out"; lab.querySelector(".status").textContent = ""; });
+  const cb = lab.querySelector(".copy"); cb.addEventListener("click", () => copyText(cb, ed.value));
+  const sb = lab.querySelector(".copysol"); sb.addEventListener("click", () => copyText(sb, lab.querySelector(".sol code").textContent));
+}
+}
+</script>
+<script src="/assets/site.js" defer></script>
+</body></html>

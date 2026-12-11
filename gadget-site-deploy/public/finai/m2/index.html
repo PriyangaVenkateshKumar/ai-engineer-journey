@@ -1,0 +1,2546 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FinAI Lab · 2 · Structured outputs: DocuFlow, back-office documents</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* VOICE a trading-desk workbook: calm, exact, a lot to do
+   IDEA every class is a station on the road from chatbot to a shipped agent
+   COLOUR stone ground, black ink, white panels, deep teal accents
+   TYPE Schibsted Grotesk 500/700, JetBrains Mono for code */
+:root{color-scheme:light dark;--bg:light-dark(#e7e4df,#171513);--pn:light-dark(#ffffff,#211f1c);--ink:light-dark(#141414,#ecebe6);--mut:light-dark(#57534e,#a8a29e);--line:light-dark(#cfcac2,#3a3632);--br:light-dark(#0b6e5f,#4cc7a8);--bri:light-dark(#ffffff,#08201b);--ok:light-dark(#1e7a3c,#6ad08a);--soft:light-dark(#f4f2ee,#1c1a18)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16.5px/1.6 "Schibsted Grotesk",system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(28px,4vw,56px) max(5vw,16px)}
+.alt{background:var(--soft)}
+.wrap{max-width:1180px;margin:0 auto}
+h1{font-size:clamp(34px,5vw,52px);line-height:1.05;letter-spacing:-.02em;margin:.1em 0 .25em;text-wrap:balance}
+h2{font-size:clamp(25px,3.2vw,34px);line-height:1.12;letter-spacing:-.01em;margin:.2em 0 .5em;text-wrap:balance}
+h3{font-size:20px;margin:1.5em 0 .35em}
+p,li{max-width:78ch}
+p{margin:.55em 0}
+a{color:inherit;text-decoration-thickness:1px;text-underline-offset:3px}
+a:hover{color:var(--br)}
+code,pre,.mono{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:14px}
+:not(pre)>code{background:var(--pn);border:1px solid var(--line);padding:0 5px;border-radius:4px;font-size:.88em;overflow-wrap:anywhere}
+pre{overflow-x:auto;background:var(--pn);border:1px solid var(--line);border-radius:8px;padding:14px;line-height:1.5;margin:10px 0;tab-size:4}
+pre.small{font-size:13px;white-space:pre-wrap}
+ol,ul{padding-left:1.35em}li{margin:.3em 0}
+.meta,.pmeta{display:flex;flex-wrap:wrap;gap:6px 18px;align-items:center;color:var(--mut);font-size:15px}
+.pid{background:var(--br);color:var(--bri);font-weight:700;padding:2px 10px;border-radius:4px}
+.done{display:inline-flex;gap:6px;align-items:center;font-weight:500;color:var(--ink);cursor:pointer;min-height:44px}
+.done input{width:20px;height:20px;accent-color:var(--br)}
+.jb{border-left:4px solid var(--br);background:var(--pn);padding:10px 14px;margin:14px 0;border-radius:0 8px 8px 0}
+.trap{border:1px solid var(--br);background:var(--pn);padding:10px 14px;margin:14px 0;border-radius:8px}
+.why{color:var(--mut);font-size:15px}
+.links{display:flex;gap:10px;flex-wrap:wrap;margin:14px 0}.links a.btn{text-decoration:none;display:inline-flex;align-items:center}
+details{border:1px solid var(--line);border-radius:8px;padding:10px 14px;margin:8px 0;background:var(--pn)}
+summary{cursor:pointer;font-weight:500;min-height:28px}
+details.sol{border:2px solid var(--ink)}
+details.sol>summary{font-weight:700}
+.fig{border:1px solid var(--line);border-radius:10px;background:var(--pn);margin:16px 0;overflow:hidden}
+.fig svg{display:block;width:100%;height:auto}
+.fig svg text{font-family:"Schibsted Grotesk",system-ui,sans-serif;fill:var(--ink);font-size:15px}
+.fig svg .sm{font-size:13px;fill:var(--mut)}
+.fig svg .b{font-weight:700}
+.fig svg .mono{font-family:"JetBrains Mono",monospace;font-size:13px}
+.fig svg .fb{fill:var(--soft);stroke:var(--line)}
+.fig svg .fy{fill:var(--br)}
+.fig svg .fbk{fill:var(--ink)}
+.fig svg .yi{fill:var(--bri)}
+.fig svg .lt,.fig svg .lt.sm{fill:var(--bg)}
+.fig svg rect.last,.tbody .fig svg rect.last{fill:var(--ink);stroke:none}
+.fig svg rect.first,.tbody .fig svg rect.first{fill:var(--soft);stroke:var(--ink)}
+.fig svg .ft.lt{fill:var(--pn)}
+.fig svg .fa{stroke:var(--mut);stroke-width:1.6;fill:none}
+.fig svg .ahd{fill:var(--mut)}
+.fig svg .cut{stroke:var(--br);stroke-width:2.5;stroke-dasharray:6 4}
+.fig svg .wv{fill:var(--mut)}
+.fig .pad{padding:14px}
+.cap{padding:9px 14px;border-top:1px solid var(--line);font-size:15px;color:var(--mut)}
+.cmp{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;margin:12px 0}
+.cmp h5{margin:0 0 4px;font-size:14px;color:var(--mut)}
+.cmp pre{margin:0}
+@media(max-width:700px){.cmp{grid-template-columns:1fr}}
+.ctl{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(190px,100%),1fr));gap:12px;margin:0 0 12px}
+label{font-weight:500;font-size:15px}
+.ctl label{display:block;margin-bottom:4px}
+.inl{display:inline-flex;gap:6px;align-items:center;min-height:44px}
+input[type=range]{width:100%;accent-color:var(--br);height:28px}
+select.sel{width:100%;font:16px "Schibsted Grotesk",sans-serif;padding:9px;border:1px solid var(--line);border-radius:6px;background:var(--pn);color:var(--ink);min-height:44px}
+.btns{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
+.btn{font:500 15px "Schibsted Grotesk",sans-serif;padding:8px 14px;border:1px solid var(--ink);border-radius:6px;background:var(--pn);color:var(--ink);cursor:pointer;min-height:44px}
+.btn.pri{background:var(--ink);color:var(--pn)}
+.btn.sm{min-height:34px;padding:4px 10px;font-size:14px}
+.btn:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible,summary:focus-visible{outline:3px solid var(--br);outline-offset:2px}
+.file{margin:12px 0}
+.fh{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;background:var(--ink);color:var(--pn);padding:5px 6px 5px 12px;border-radius:8px 8px 0 0}
+.fh .btn{background:var(--pn);color:var(--ink);border-color:var(--pn)}
+.file pre{margin:0;border-radius:0 0 8px 8px;max-height:560px}
+.file.s .fh{background:var(--br)}
+.tocwrap{background:var(--bg);border-bottom:1px solid var(--line)}
+.toc{display:flex;gap:8px;overflow-x:auto;padding:8px max(5vw,16px)}
+.toc a{flex:none;padding:7px 13px;border:1px solid var(--line);border-radius:18px;text-decoration:none;font-size:14px;background:var(--pn)}
+.toc a.ok{border-color:var(--ok);color:var(--ok)}
+@media(min-width:900px){.tocwrap{position:sticky;top:0;z-index:5}}
+.reads li{margin:.5em 0}
+table{border-collapse:collapse;width:100%;font-size:15px;background:var(--pn)}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:700}
+td.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.scroll{overflow-x:auto}
+.bars{display:grid;gap:6px}
+.bar{display:grid;grid-template-columns:8.5em minmax(0,1fr) 6.5em;gap:10px;align-items:center;font-size:15px}
+.bar i{display:block;height:18px;background:var(--ink);border-radius:3px;transition:width .25s;min-width:2px}
+.bar.hl i{background:var(--br)}
+.bar span:last-child{text-align:right;font:13px "JetBrains Mono",monospace;white-space:nowrap}
+.fcrow{display:grid;grid-template-columns:7.5em minmax(0,1fr);gap:10px;margin:5px 0;font-size:15px}
+.chview{font-size:14px;line-height:1.7;max-height:330px;overflow:auto;border:1px solid var(--line);border-radius:6px;padding:10px;background:var(--bg)}
+.chview span{border-radius:3px;padding:1px 0}
+.chview .c0{background:color-mix(in srgb,var(--ink) 9%,transparent)}
+.chview .c1{background:color-mix(in srgb,var(--ink) 20%,transparent)}
+.chview .ov{background:var(--br);color:var(--bri)}
+.chview .brk{display:inline-block;width:2px;height:1.1em;background:var(--ink);vertical-align:-2px;margin:0 3px}
+.mrstage{display:grid;gap:10px;min-height:170px}
+.mrrow{display:flex;flex-wrap:wrap;gap:6px;justify-content:center}
+.mrrow i{display:block;width:44px;height:26px;border-radius:4px;background:var(--soft);border:1px solid var(--line);transition:background .3s,transform .3s}
+.mrrow i.y{background:var(--br);border-color:var(--br)}
+.mrrow i.k{background:var(--ink);width:120px}
+.mrrow i.hide{opacity:.15}
+/* theory chapters */
+details.theory{border:2px solid var(--ink);border-radius:12px;padding:0;margin:26px 0;background:var(--pn)}
+details.theory>summary{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;padding:14px clamp(14px,2.5vw,26px);font-size:clamp(19px,2.2vw,23px);font-weight:700;list-style:none}
+details.theory>summary::-webkit-details-marker{display:none}
+details.theory>summary::after{content:"Hide chapter";margin-left:auto;font:500 14px "Schibsted Grotesk",sans-serif;border:1px solid var(--ink);border-radius:6px;padding:4px 10px}
+details.theory:not([open])>summary::after{content:"Open chapter"}
+.tpill{background:var(--ink);color:var(--pn);font-size:13px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;padding:3px 10px;border-radius:4px}
+.tbody{padding:0 clamp(14px,2.5vw,26px) 18px;border-top:1px solid var(--line)}
+.tnav{display:flex;flex-wrap:wrap;gap:6px;margin:14px 0 4px}
+.tnav a{font-size:14px;padding:5px 11px;border:1px solid var(--line);border-radius:16px;text-decoration:none;background:var(--soft)}
+.tbody h4{font-size:19px;margin:1.6em 0 .4em;padding-top:.9em;border-top:1px dashed var(--line)}
+.tbody h4 .tn{color:var(--br);margin-right:.4em}
+.tbody h5{font-size:16px;margin:1.1em 0 .3em}
+.tbody .fig{background:var(--bg)}
+.tbody .fig svg .fb{fill:var(--pn)}
+dl.jarg{display:grid;grid-template-columns:minmax(8em,max-content) minmax(0,1fr);gap:6px 14px;margin:12px 0;padding:12px 14px;background:var(--soft);border-radius:8px}
+dl.jarg dt{font-weight:700}dl.jarg dd{margin:0}
+@media(max-width:600px){dl.jarg{grid-template-columns:1fr}dl.jarg dd{margin-bottom:6px}}
+.kid{border-left:4px solid var(--ok);background:var(--soft);padding:10px 14px;margin:14px 0;border-radius:0 8px 8px 0}
+.cases{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(320px,100%),1fr));gap:12px;margin:12px 0}
+.case{border:1px solid var(--line);border-radius:10px;padding:12px 16px;background:var(--soft)}
+.case .tag{display:block;color:var(--br);font-size:12.5px;font-weight:700;letter-spacing:.05em;text-transform:uppercase}
+.case b.who{display:block;font-size:17px;margin:2px 0 4px}
+.case p{font-size:15.5px}
+.case .lesson{border-top:1px solid var(--line);margin-top:8px;padding-top:6px;font-size:15px}
+.math{font-family:"JetBrains Mono",monospace;font-size:14px;background:var(--soft);border:1px solid var(--line);border-radius:8px;padding:10px 14px;margin:10px 0;white-space:pre-wrap;line-height:1.65;overflow-x:auto}
+.tq li{margin:.55em 0}
+@media(max-width:700px){.tbody .fig{overflow-x:auto}.tbody .fig svg{min-width:720px}.tbody .fig .cap{position:sticky;left:0;max-width:calc(100vw - 80px)}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+.map{position:relative}
+.mapin{overflow-x:auto}.mapin svg{min-width:760px}
+.map svg .st{cursor:pointer}
+.map svg .st rect{fill:var(--pn);stroke:var(--ink);stroke-width:1.2;transition:fill .2s}
+.map svg .st:hover rect,.map svg .st:focus rect{fill:var(--soft);stroke:var(--br);stroke-width:2.5}
+.map svg .st.fut rect{stroke-dasharray:5 4;stroke:var(--mut)}
+.map svg .st.ok rect{stroke:var(--ok);stroke-width:2.5}
+.map svg .st text.num{font-weight:700;fill:var(--br)}
+.map svg .lane{fill:none;stroke:var(--line);stroke-width:10;stroke-linecap:round}
+.map svg .lanet{font-size:13px;fill:var(--mut);font-weight:700;letter-spacing:.02em}
+.nums{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(11em,100%),1fr));gap:10px;margin:14px 0}
+.nums div{border:1px solid var(--line);border-radius:8px;padding:10px 14px;background:var(--pn)}
+.nums b{display:block;font-size:clamp(24px,3vw,32px);line-height:1.1;white-space:nowrap}
+.nums span{color:var(--mut);font-size:14px}
+.steps{counter-reset:s;list-style:none;padding:0}
+.steps li{counter-increment:s;position:relative;padding-left:2.6em;margin:.7em 0}
+.steps li::before{content:counter(s);position:absolute;left:0;top:0;width:1.8em;height:1.8em;border-radius:50%;background:var(--ink);color:var(--pn);display:flex;align-items:center;justify-content:center;font-weight:700;font-size:14px}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mut)}.stack td:empty{display:none}.bar{grid-template-columns:6.5em minmax(0,1fr) 5.5em}}
+</style><script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script></head><body>
+<section class="band"><div class="wrap">
+<div class="meta"><a href="../">FinAI Lab</a><span>Class 2 of 10</span><span>7 labs · about 18 hours of labs + the theory chapter</span><span>51 offline tests</span></div>
+<h1>Structured outputs: DocuFlow, back-office documents</h1>
+<p class="lead" style="font-size:19px">Turn messy documents into validated, typed data: strict structured outputs, Pydantic contracts, vision for scans, the Batch API and accuracy reports.</p>
+<div class="jb"><b>Why this domain.</b> Invoices, resumes and claim forms have messy layouts, tables and scans, and the code downstream needs exact fields. If a field is wrong, money moves to the wrong place.</div>
+<h3>Read first (already in your other courses)</h3><ul class="reads"><li><a href="https://my-useful-gadget.web.app/agentic-ai/ch02/">Agentic AI · Ch 2: Tool calling and typed contracts</a> <span class="why">Pydantic basics</span></li><li><a href="https://my-useful-gadget.web.app/sumlab/part2/#p09">SumLab · P09 Meeting notes to JSON</a> <span class="why">your first structured output</span></li></ul>
+<div class="links"><span id="dlWrap"><button class="btn pri" id="dlBtn" data-zip="finai-m2.zip" data-href="../finai-m2.zip">Download finai-m2.zip</button> <span class="why" id="dlMsg"></span></span>
+<a class="btn" href="../m1/">← Chatbot</a>
+<a class="btn" href="../m3/">RAG →</a></div>
+<p class="why">Unzip it into your <code>finai</code> folder (it adds this class's lab folders next to the ones you already have). First time? Follow the setup in Class 0.</p>
+</div></section><div class="tocwrap"><nav class="toc scroll"><a href="#theory">Theory</a><a href="#m2l1">2.1 GST invoice to JSON</a><a href="#m2l2">2.2 Resume parser</a><a href="#m2l3">2.3 Scanned claim forms</a><a href="#m2l4">2.4 Batch API</a><a href="#m2l5">2.5 Accuracy report</a><a href="#m2l6">2.6 → MarketMind earnings</a><a href="#m2l7">2.7 Extraction service</a><a href="#wrap">Wrap-up</a></nav></div><section class="band alt" id="theory"><div class="wrap"><details class="theory" open><summary><span class="tpill">Theory chapter</span>From free text to typed data you can trust</summary><div class="tbody"><nav class="tnav"><a href="#t2-why">Why free text breaks code</a><a href="#t2-levels">Three levels of JSON</a><a href="#t2-cd">Constrained decoding</a><a href="#t2-schema">Designing the schema</a><a href="#t2-truth">Shape is not truth</a><a href="#t2-docs">Getting text out of documents</a><a href="#t2-vision">Vision and confidence</a><a href="#t2-batch">Batch economics</a><a href="#t2-acc">Measuring accuracy</a><a href="#t2-repair">Validate and repair</a><a href="#t2-fin">Finance numbers</a><a href="#t2-prod">Production lens</a><a href="#t2-quiz">Test yourself</a></nav>
+
+<p>In Class 1 the model's output went to a person, who can read around a typo or an odd sentence. In this class the output goes to <b>code</b>: an accounts-payable system, a hiring database, a claims engine, a stock screener. Code can't "read around" anything. It needs exact fields with exact types, every single time. This chapter explains how modern APIs force a model to produce valid JSON, why valid JSON is still not correct data, and how real back offices measure and fix the gap.</p>
+
+<dl class="jarg">
+<dt>Structured output</dt><dd>Model output that follows a schema you define (field names, types, allowed values).</dd>
+<dt>JSON Schema</dt><dd>A standard JSON document that describes the shape of other JSON. Pydantic writes it for you.</dd>
+<dt>Constrained decoding</dt><dd>While the model writes, the server blocks any next token that would break the schema.</dd>
+<dt>Strict mode</dt><dd>OpenAI's setting that guarantees the output matches your schema exactly.</dd>
+<dt>Refusal</dt><dd>The model declining to answer; with structured outputs it arrives as a separate field, not as broken JSON.</dd>
+<dt>Validation</dt><dd>Checking meaning, not shape: totals add up, dates make sense, IDs have valid check digits.</dd>
+<dt>Precision / recall</dt><dd>When the system answers, how often it's right / of the values that exist, how many it finds.</dd>
+<dt>STP</dt><dd>Straight-through processing: documents handled with no human touch.</dd>
+</dl>
+
+<h4 id="t2-why"><span class="tn">2.1</span>Why free text breaks code</h4>
+<p>Ask a chat model "what's the total on this invoice?" and you may get any of these:</p>
+<div class="math">"The total is ₹24,131."
+"₹24,131.00"
+"Total: 24131 (including 18% GST)"
+"The invoice total comes to twenty-four thousand one hundred thirty-one rupees."
+"I think the total is ₹24,131, but the tax looks wrong."</div>
+<p>All five are fine for a human. For code, each needs different parsing, and the sixth variant (the one you didn't think of) breaks production at 2 a.m. The fix is to stop asking for prose: ask for <b>data in a contract</b>, like <code>{"total": 24131.00}</code>, and make the API enforce the contract.</p>
+<div class="kid"><b>The form vs the letter.</b> If you ask 100 people to write you a letter with their address, you get 100 layouts. If you hand them a form with boxes ("Pincode: ☐☐☐☐☐☐"), you get 100 pincodes in the same place. A schema is the form. Structured outputs is a form where the pen physically refuses to write outside the boxes.</div>
+
+<h4 id="t2-levels"><span class="tn">2.2</span>Three levels of "give me JSON"</h4>
+<table><tr><th>Level</th><th>How</th><th>What's guaranteed</th><th>What still goes wrong</th></tr>
+<tr><td>1. Ask nicely</td><td>"Reply only in JSON with keys …" in the prompt</td><td>Nothing</td><td>Extra prose, code fences, missing keys, trailing commas. Typically works most of the time, which is the dangerous part.</td></tr>
+<tr><td>2. JSON mode</td><td>API setting: output must be valid JSON</td><td>It parses</td><td>Wrong keys, missing keys, wrong types (<code>"24,131"</code> as a string).</td></tr>
+<tr><td>3. Strict structured outputs</td><td>You send a JSON Schema with <code>strict: true</code> (the SDK's <code>parse(..., text_format=Invoice)</code>)</td><td>It parses <i>and</i> matches the schema: every key, every type, only allowed enum values</td><td>The <i>values</i> can still be wrong. That's what the rest of this chapter is about.</td></tr></table>
+<p>Use level 3 whenever the provider supports it. In this course <code>llm.parse(prompt, Invoice)</code> is level 3 with the real <code>OpenAILLM</code> (see <code>common/openai_llm.py</code>), and the <code>FakeLLM</code> imitates it by validating with Pydantic.</p>
+
+<h4 id="t2-cd"><span class="tn">2.3</span>Constrained decoding, simply explained</h4>
+<p>Remember from GenAI Foundations: a model writes one token at a time, picking from a probability list over its whole vocabulary. Constrained decoding adds one step: before picking, the server turns your schema into a grammar and <b>masks out</b> every token that couldn't come next in valid output. The model can only choose among what's left.</p>
+<div class="fig"><svg viewBox="0 0 1000 300" role="img" aria-label="Constrained decoding: tokens that would break the schema are masked out before the model picks">
+<text x="20" y="30" class="b">Output so far:</text><text x="190" y="30" class="mono">{"total": </text>
+<text x="20" y="72" class="b">Model's top guesses</text>
+<rect x="20" y="88" width="150" height="34" rx="6" class="fb"/><text x="95" y="110" text-anchor="middle" class="mono">"₹</text>
+<rect x="180" y="88" width="150" height="34" rx="6" class="fb first"/><text x="255" y="110" text-anchor="middle" class="mono">24</text>
+<rect x="340" y="88" width="150" height="34" rx="6" class="fb"/><text x="415" y="110" text-anchor="middle" class="mono">The</text>
+<rect x="500" y="88" width="150" height="34" rx="6" class="fb first"/><text x="575" y="110" text-anchor="middle" class="mono">2</text>
+<rect x="660" y="88" width="150" height="34" rx="6" class="fb"/><text x="735" y="110" text-anchor="middle" class="mono">null</text>
+<text x="850" y="100" class="b">Schema says:</text><text x="850" y="122" class="sm">total is a number</text>
+<line x1="95" y1="125" x2="95" y2="188" class="cut"/><line x1="415" y1="125" x2="415" y2="188" class="cut"/><line x1="735" y1="125" x2="735" y2="188" class="cut"/>
+<text x="95" y="210" text-anchor="middle" class="sm">masked (string)</text><text x="415" y="210" text-anchor="middle" class="sm">masked (prose)</text><text x="735" y="210" text-anchor="middle" class="sm">masked (not nullable)</text>
+<text x="255" y="210" text-anchor="middle" class="sm">allowed</text><text x="575" y="210" text-anchor="middle" class="sm">allowed</text>
+<rect x="180" y="236" width="470" height="40" rx="8" class="fb last"/><text x="415" y="262" text-anchor="middle" class="b lt">model picks the best allowed token: 24</text>
+</svg><div class="cap">At every step, only tokens that keep the output valid are allowed. The model can't produce broken JSON, but it can still pick the wrong digits.</div></div>
+<p>Two consequences worth remembering:</p>
+<ul>
+<li>The first call with a new schema can be a little slower, because the provider builds and caches the grammar. Later calls reuse it.</li>
+<li>Constraints guarantee <b>shape</b>, never <b>truth</b>. If the model misreads 24,131 as 24,181, the mask happily allows it: it's a valid number.</li>
+</ul>
+<div class="jb"><b>.NET bridge.</b> It's like the difference between deserialising untrusted JSON with <code>JsonSerializer</code> (might throw) and generating it from a typed object (can't be malformed). Strict mode makes the model behave like the second.</div>
+
+<h4 id="t2-schema"><span class="tn">2.4</span>Designing the schema: the rules that bite</h4>
+<p>OpenAI's strict mode supports a subset of JSON Schema. The practical rules (Lab 2.2 and 2.4 make you check them in code):</p>
+<ul>
+<li><b>Every field is required.</b> "Might be missing" is written as <code>email: str | None</code> with <b>no default</b>. The model must output the key and may output <code>null</code>. In C# terms: <code>string? Email</code> that's always present in the JSON.</li>
+<li><b>No extra keys</b>: every object needs <code>"additionalProperties": false</code>. The SDK's <code>parse()</code> adds it for you; when you write raw requests (Batch API, Lab 2.4) you add it yourself.</li>
+<li><b>Enums</b> for closed sets: <code>Literal["health", "motor", "travel"]</code> or an <code>Enum</code>. The model can't invent "vehicle".</li>
+<li><b>Refusals as data</b>: either the API's separate refusal field, or your own branch like <code>kind: "not_a_resume"</code>. Never let "I can't help with that" end up inside a field.</li>
+<li><b>Field order matters a little</b>: the model writes fields in schema order, so put things it should read first (like <code>doc_type</code>) before things that depend on them.</li>
+<li><b>Names and descriptions are prompts.</b> <code>place_of_supply</code> with the description "2-digit GST state code" works far better than <code>pos</code>.</li>
+</ul>
+<div class="math">Bad:  class Invoice(BaseModel):            Good: class Invoice(BaseModel):
+          total: float = 0                          total: Decimal
+          buyer: str = ""                            buyer_gstin: str | None
+          misc: dict                                 lines: list[LineItem]
+  default → not required (strict rejects)      every field required, nullable where real
+  "" hides "missing" from your checks           None means "not on the document"
+  free-form dict → additionalProperties        nested model instead of a bag of keys</div>
+
+<h4 id="t2-truth"><span class="tn">2.5</span>Shape is not truth: business validation</h4>
+<p>After the schema, the second line of defence is code that knows the business. For a GST invoice (Lab 2.1):</p>
+<ol>
+<li><b>Check digits</b>: the GSTIN's last character is computed from the first 14 (Luhn mod 36). A misread character almost always breaks it. Use <code>python-stdnum</code>; never hand-roll check digits.</li>
+<li><b>Arithmetic</b>: quantity × rate = line value; lines add up to taxable value; tax = Σ line × rate; taxable + tax = total, within a rupee of round-off.</li>
+<li><b>Domain rules</b>: same state → CGST + SGST; different state → IGST. Rates only from the legal set, and 12% / 28% invoices dated after GST 2.0 (22 September 2025) are suspicious.</li>
+<li><b>Sanity</b>: no future dates, no negative amounts.</li>
+</ol>
+<p><b>Copy, don't compute.</b> This is the most important prompt rule in extraction. If the supplier printed a wrong total, you want the <i>printed</i> number extracted so your check catches it. A "helpful" model that fixes the total hides the supplier's error, and accounts payable pays the wrong amount without anyone noticing.</p>
+<div class="kid"><b>The honest photocopier.</b> You want a photocopier, not an editor. If the original has a mistake, the copy must have the same mistake, so the checker downstream can circle it in red.</div>
+<p><b>Money is Decimal.</b> In binary floating point, 0.1 + 0.2 = 0.30000000000000004. Ledgers use decimal types (<code>decimal</code> in C#, <code>Decimal</code> in Python) so ₹1,840.50 stays exactly ₹1,840.50.</p>
+
+<h4 id="t2-docs"><span class="tn">2.6</span>Getting text out of documents</h4>
+<p>Before any model sees a document, you choose how to turn it into input. The choice often matters more than the model.</p>
+<table><tr><th>Document</th><th>Tool</th><th>Good for</th><th>Watch out</th></tr>
+<tr><td>Digital PDF, simple</td><td><code>pypdf</code></td><td>Fast, no extra dependencies</td><td>Tables come out as jumbled lines; column order lost</td></tr>
+<tr><td>Digital PDF with tables</td><td><code>pymupdf4llm</code> (Markdown output), Docling</td><td>Tables become Markdown tables; headings kept</td><td>Heavier installs; check licences for commercial use</td></tr>
+<tr><td>Scan or phone photo</td><td>Vision model (image in, schema out)</td><td>Handwriting, stamps, layout understanding</td><td>Cost per image; needs confidence and review</td></tr>
+<tr><td>Spreadsheet, HTML</td><td>pandas, BeautifulSoup</td><td>Already structured: don't send it to a model at all</td><td>Using an LLM where a parser works is slow and costly</td></tr></table>
+<p>Rule of thumb: <b>the less work you leave to the model, the more accurate and cheaper it is.</b> A results table converted to clean Markdown (Lab 2.6) is easy; the same table as a jumble of PDF text lines invites column mix-ups like taking last quarter as last year.</p>
+
+<h4 id="t2-vision"><span class="tn">2.7</span>Vision models, confidence and the review queue</h4>
+<p>A vision model reads an image directly: printed text, handwriting, check boxes, stamps. You send the image as a base64 data URL alongside your text prompt and get your schema back. The <code>detail</code> setting decides how much of the image the model looks at: low detail is cheap and fine for "is this a claim form?"; high detail is needed for small handwriting.</p>
+<p>The model can still misread. So for scanned documents each field carries a <b>confidence</b> (0 to 1) and a <b>legible</b> flag, and a rules engine decides the route:</p>
+<div class="fig"><svg viewBox="0 0 1000 220" role="img" aria-label="Claim routing: vision extraction, then rules split claims into auto, review and reject">
+<defs><marker id="m2a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" class="ahd"/></marker></defs>
+<rect x="20" y="80" width="150" height="60" rx="8" class="fb"/><text x="95" y="106" text-anchor="middle" class="b">Photo / scan</text><text x="95" y="126" text-anchor="middle" class="sm">type + size check</text>
+<line x1="172" y1="110" x2="218" y2="110" class="fa" marker-end="url(#m2a)"/>
+<rect x="220" y="80" width="190" height="60" rx="8" class="fb"/><text x="315" y="106" text-anchor="middle" class="b">Vision + schema</text><text x="315" y="126" text-anchor="middle" class="sm">value · confidence · legible</text>
+<line x1="412" y1="110" x2="458" y2="110" class="fa" marker-end="url(#m2a)"/>
+<rect x="460" y="80" width="190" height="60" rx="8" class="fb last"/><text x="555" y="106" text-anchor="middle" class="b lt">Rules</text><text x="555" y="126" text-anchor="middle" class="sm lt">policy · dates · amounts</text>
+<line x1="652" y1="100" x2="738" y2="40" class="fa" marker-end="url(#m2a)"/><line x1="652" y1="110" x2="738" y2="110" class="fa" marker-end="url(#m2a)"/><line x1="652" y1="120" x2="738" y2="180" class="fa" marker-end="url(#m2a)"/>
+<rect x="740" y="16" width="240" height="46" rx="8" class="fb first"/><text x="860" y="44" text-anchor="middle">auto: paid without a human</text>
+<rect x="740" y="88" width="240" height="46" rx="8" class="fb first"/><text x="860" y="116" text-anchor="middle">review queue (by priority)</text>
+<rect x="740" y="158" width="240" height="46" rx="8" class="fb first"/><text x="860" y="186" text-anchor="middle">reject: no active policy</text>
+</svg><div class="cap">Lab 2.3's pipeline. The share of claims going "auto" is the STP rate, the number insurance operations teams watch most.</div></div>
+<p><b>Is the confidence honest?</b> A model's self-reported confidence is a hint, not a probability. You find out by <b>calibration</b>: label a sample, group fields by confidence, and check accuracy per group. If fields marked 0.9 are right only 70% of the time, raise your threshold. Choose thresholds from data, never by feel.</p>
+<p><b>Security note.</b> Never trust a file's name or the browser's content type; check the first bytes ("magic numbers"). A file named <code>claim.png</code> can be a PDF, or an executable.</p>
+
+<h4 id="t2-batch"><span class="tn">2.8</span>Batch economics</h4>
+<p>Many document jobs have no one waiting: last month's receipts, a backlog of contracts, nightly re-extraction after a prompt change. OpenAI's Batch API takes a JSONL file of up to 50,000 requests (200 MB), finishes within 24 hours, and costs <b>50% less</b>, with separate, much larger rate limits.</p>
+<div class="math">Job: 2,000,000 receipts a month, 700 input + 150 output tokens each, example prices $0.10 / $0.40 per million
+per receipt  = 700 × 0.10/1e6 + 150 × 0.40/1e6 = $0.00007 + $0.00006 = $0.00013
+synchronous  = 2,000,000 × 0.00013 = $260 a month
+batch        = $130 a month
+Files needed = 2,000,000 / 50,000 = 40 batches (if each stays under 200 MB)</div>
+<p>The engineering that matters: a unique <code>custom_id</code> on every line, results matched by id (they come back in any order), an error file for failures, a "missing" check so nothing silently disappears, and retries only for errors that can succeed next time (429, 5xx, expired), with the rest dead-lettered for a human.</p>
+
+<h4 id="t2-acc"><span class="tn">2.9</span>Measuring accuracy the way finance accepts</h4>
+<p>"It looks right on the five I tried" is how extraction projects fail in month two. You need a <b>gold set</b>: documents labelled by hand, field by field. Then for each field count:</p>
+<div class="math">TP  model gave a value, and it's right
+FP  model gave a value, and it's wrong (or there should be none)
+FN  there was a value, and the model missed it or got it wrong
+
+precision = TP / (TP + FP)        recall = TP / (TP + FN)        F1 = 2PR / (P + R)
+
+Example (Lab 2.5, buyer_gstin, run_b): TP 8, FP 3, FN 2
+precision = 8/11 = 0.727    recall = 8/10 = 0.800    F1 = 2 × 0.727 × 0.8 / 1.527 = 0.762</div>
+<p>Three habits make the numbers trustworthy:</p>
+<ul>
+<li><b>Normalise before comparing</b>: upper-case GSTINs, money within a paisa, dates as ISO. Otherwise you "fix" errors that aren't errors.</li>
+<li><b>Look at the errors, not just the score.</b> In Lab 2.5 the swap check shows run_b puts the supplier's GSTIN in the buyer field: a prompt fix, found in seconds by reading three rows.</li>
+<li><b>Mind the sample size.</b> On 12 documents, one error moves a score by 8 points. Grow the gold set over time; 100 to 300 labelled documents per type is a common practical target before trusting small differences.</li>
+</ul>
+<p>Business owners care about a second number too: the <b>exact-document rate</b> (every field right). A 98% field accuracy over 10 fields can still mean only about 82% of documents are fully right (0.98<sup>10</sup> ≈ 0.82), and each of the others may need a human.</p>
+
+<h4 id="t2-repair"><span class="tn">2.10</span>Validate and repair: the service pattern</h4>
+<p>When output fails a check, a blind retry wastes money: the model doesn't know what went wrong. A <b>repair</b> prompt sends the document, the previous answer and the exact problems ("total must be positive", "total: Input should be a valid number"), and asks for a fix. Format slips are usually fixed in one round.</p>
+<p>But be careful what you ask the model to "repair". If the <i>document</i> is wrong (the supplier's total doesn't add up), a repair prompt pressures the model to invent a consistent number. Production services separate <b>format errors</b> (repair) from <b>document errors</b> (send to a human) — Lab 2.7's BOSS+ task.</p>
+<p>Wrapping it all in one service (schema registry, repair loop, content-hash cache, 413 for oversized input, 422 with reasons) means the next team that needs purchase orders or bank statements writes a schema and three validators, not a new system.</p>
+
+<h4 id="t2-fin"><span class="tn">2.11</span>Finance numbers: reading Indian results correctly</h4>
+<ul>
+<li><b>Units</b>: Indian results are usually in ₹ crore (1 crore = 10 million = 100 lakh). A model that outputs ₹12,486 million instead of ₹1,248.6 crore is "right" and breaks every chart. Fix the unit in the schema name (<code>revenue_cr</code>).</li>
+<li><b>Fiscal year</b>: April to March. Q1 = Apr-Jun, Q2 = Jul-Sep, Q3 = Oct-Dec, Q4 = Jan-Mar, and FY26 ends in March 2026.</li>
+<li><b>Comparisons</b>: YoY compares with the same quarter last year (seasonality cancels out); QoQ compares with the previous quarter. Results tables usually show both, side by side, which is exactly where models mix them up.</li>
+<li><b>Invariants</b>: segments add up to revenue; EBITDA ≤ revenue; PAT ÷ shares ≈ EPS. PAT above EBITDA is possible (large other income or one-off gains) but rare enough to flag.</li>
+<li><b>Grounded briefs</b>: every number in a generated brief must appear in the sources. A simple number check (Lab 2.6) catches most invented or rounded figures before an analyst sees them.</li>
+</ul>
+
+<h4 id="t2-prod"><span class="tn">2.12</span>Production lens</h4>
+<div class="cases">
+<div class="case"><span class="tag">Fraud</span><b class="who">The invoice with new bank details</b><p>A common business-email-compromise pattern: a supplier's real invoice arrives with the bank account changed. An extractor that copies the account perfectly is "accurate" and still pays a fraudster.</p><div class="lesson">Lesson: compare extracted bank details against the supplier master record; any change goes to a human with a call-back check.</div></div>
+<div class="case"><span class="tag">Silent drift</span><b class="who">The supplier who changed templates</b><p>A large supplier redesigns its invoice; a column moves. Field accuracy for that supplier drops overnight while the overall average barely moves.</p><div class="lesson">Lesson: track accuracy and review rate per document source, and alert on sudden changes, not just on the global average.</div></div>
+<div class="case"><span class="tag">Fairness</span><b class="who">Resume screening</b><p>Automated resume screening has a history of learning bias from past hiring data. Extraction itself can drift too, for example reading some names or colleges less reliably than others.</p><div class="lesson">Lesson: screen on a blind view, audit outcomes by group (Class 7), and keep a human decision for anything that affects a person's job.</div></div>
+</div>
+<p><b>Production checklist items this class moves forward:</b> data contracts (schemas), validation, evaluation with a gold set, cost (batch, caching), human-in-the-loop (review queues), security (file sniffing, size limits) and PII minimisation (blind view).</p>
+
+<h4 id="t2-quiz"><span class="tn">2.13</span>Test yourself</h4>
+<ol class="tq">
+<li>Strict mode is on and the output parses. Name two ways the data can still be wrong. <button class="btn sm" data-ans="q2a1">Show answer</button><div id="q2a1" hidden>A misread value (24,181 for 24,131) that is still a valid number; a value in the wrong field (supplier GSTIN in the buyer field); a "helpful" computed value instead of the printed one; a wrong unit (million vs crore).</div></li>
+<li>Why does <code>email: str | None = None</code> fail in strict mode, and what's the fix? <button class="btn sm" data-ans="q2a2">Show answer</button><div id="q2a2" hidden>A default makes the field not "required" in the JSON schema, and strict mode needs every field required. Write <code>email: str | None</code> with no default: required key, nullable value.</div></li>
+<li>An invoice prints total ₹9,812 but taxable + tax is ₹9,912. What should the extractor output, and why? <button class="btn sm" data-ans="q2a3">Show answer</button><div id="q2a3" hidden>9,812, exactly as printed. The check then flags <code>total</code> and the invoice goes to review. If the model "corrects" it, the supplier's error is hidden.</div></li>
+<li>Gold has a value for 10 documents. The model gets 7 of them right, 2 wrong and outputs null for 1. It also outputs a value for one document where gold has none. What are the precision and recall? <button class="btn sm" data-ans="q2a4">Show answer</button><div id="q2a4" hidden>TP = 7. FP = 2 wrong + 1 extra = 3. FN = 2 wrong + 1 missed = 3. Precision = 7/10 = 0.70, recall = 7/10 = 0.70. The 2 wrong values count against both.</div></li>
+<li>A job extracts 500,000 documents at 2,000 input and 300 output tokens with example prices $0.10/$0.40. Sync vs batch cost? <button class="btn sm" data-ans="q2a5">Show answer</button><div id="q2a5" hidden>Per document: 2,000 × 0.10/1e6 + 300 × 0.40/1e6 = $0.0002 + $0.00012 = $0.00032. × 500,000 = $160 synchronous, $80 in batch.</div></li>
+<li>A results table shows Q2 FY26, Q1 FY26 and Q2 FY25. Revenue 1,248.6, 1,190.2 and 1,102.5. What are QoQ and YoY growth? <button class="btn sm" data-ans="q2a6">Show answer</button><div id="q2a6" hidden>QoQ = 1,248.6/1,190.2 − 1 = 4.9%. YoY = 1,248.6/1,102.5 − 1 = 13.3%.</div></li>
+</ol>
+<h5>Interview questions</h5>
+<ul>
+<li>"Design an invoice-processing pipeline for 50,000 invoices a day from 3,000 suppliers." (Parsing choice per format, schema, strict outputs, business checks, supplier master and bank-detail checks, review queue, per-supplier accuracy monitoring, batch for backlogs, cost per invoice.)</li>
+<li>"How do you know your extraction is good enough to go live?" (Gold set, field-level P/R, exact-document rate, error analysis, thresholds agreed with the business, shadow mode before automation, monitoring after.)</li>
+<li>"When would you not use an LLM for extraction?" (Structured sources like spreadsheets, APIs, e-invoice JSON, fixed templates where a parser is cheaper and exact.)</li>
+</ul>
+</div></details></div></section><section class="band proj" id="m2l1"><div class="wrap"><div class="pmeta"><span class="pid">Lab 2.1</span><span>CORE + STRETCH + BOSS</span><span>about 150 min</span><span>live run: about $0.0006 per invoice (1,200 tokens in, 400 out)</span><span>libraries: pydantic, structured outputs (llm.parse), python-stdnum, decimal</span><label class="done"><input type="checkbox" data-done="m2l1"> done</label></div><h2>GST invoice to JSON: a Pydantic contract, an extraction prompt that copies instead of computing, and nine business checks</h2><p><b>Goal:</b> DocuFlow's first job is accounts payable. Suppliers send GST invoices in every layout you can imagine; the finance system needs exact fields: who billed us, for what, how much tax, which kind of tax. You'll extract an invoice into a typed <code>Invoice</code> model with <code>llm.parse</code> (OpenAI structured outputs under the hood), then run checks that catch both <i>model mistakes</i> and <i>supplier mistakes</i> (a wrong total is the supplier's error, and your bot must flag it, not "fix" it).</p>
+<div class="jb"><b>.NET bridge.</b> <code>Invoice</code> is your DTO with DataAnnotations; <code>llm.parse</code> is <code>JsonSerializer.Deserialize&lt;Invoice&gt;</code> with a schema the model is forced to follow. The business checks are a FluentValidation <code>AbstractValidator&lt;Invoice&gt;</code>: types are guaranteed by the schema, meaning is not.</div>
+<div class="jb"><b>Jargon buster.</b> <b>GSTIN</b>: 15-character GST registration number: 2-digit state code, the 10-character PAN, an entity number, the letter Z, and a check character. <b>HSN</b>: the product classification code (4, 6 or 8 digits). <b>Place of supply</b>: the state where tax is due. Same state as the supplier → <b>CGST + SGST</b> (split half and half); different state → <b>IGST</b> (one tax).</div>
+<div class="fig flow"><svg viewBox="0 0 1000 96" role="img" aria-label="Pipeline: invoice text then llm.parse(Invoice) then Pydantic checks types then business checks: GSTIN, HSN, rates, maths, tax type then ok or review queue"><defs><marker id="ahm2l1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" class="ahd"/></marker></defs><rect x="0.0" y="18" width="179.2" height="60" rx="8" class="fb first"/><text x="89.6" y="53.0" text-anchor="middle" class="ft">invoice text</text><line x1="181.2" y1="48" x2="202.2" y2="48" class="fa" marker-end="url(#ahm2l1)"/><rect x="205.2" y="18" width="179.2" height="60" rx="8" class="fb"/><text x="294.8" y="53.0" text-anchor="middle" class="ft">llm.parse(Invoice)</text><line x1="386.4" y1="48" x2="407.4" y2="48" class="fa" marker-end="url(#ahm2l1)"/><rect x="410.4" y="18" width="179.2" height="60" rx="8" class="fb"/><text x="500.0" y="44.5" text-anchor="middle" class="ft">Pydantic checks</text><text x="500.0" y="61.5" text-anchor="middle" class="ft">types</text><line x1="591.6" y1="48" x2="612.6" y2="48" class="fa" marker-end="url(#ahm2l1)"/><rect x="615.6" y="18" width="179.2" height="60" rx="8" class="fb"/><text x="705.2" y="36.0" text-anchor="middle" class="ft">business checks:</text><text x="705.2" y="53.0" text-anchor="middle" class="ft">GSTIN, HSN, rates,</text><text x="705.2" y="70.0" text-anchor="middle" class="ft">maths, tax type</text><line x1="796.8" y1="48" x2="817.8" y2="48" class="fa" marker-end="url(#ahm2l1)"/><rect x="820.8" y="18" width="179.2" height="60" rx="8" class="fb last"/><text x="910.4" y="53.0" text-anchor="middle" class="ft lt">ok or review queue</text></svg><div class="cap">The model reads; your code checks. A wrong field never reaches accounts payable silently.</div></div>
+<h3>Worked example: invoice SOS/25-26/0412 (<code>data/docuflow/inv_001_intra.txt</code>)</h3>
+<div class="math">lines: 20 × 260 = 5,200   5 × 450 = 2,250   2 × 6,500 = 13,000   sum = 20,450  ✓
+tax:   20,450 × 18% = 3,681.00  → intra-state (29 = 29), so CGST 1,840.50 + SGST 1,840.50  ✓
+total: 20,450 + 3,681 = 24,131.00  ✓
+supplier GSTIN 29AAKCS4821M1ZS: state 29 (Karnataka), PAN AAKCS4821M, check char S  ✓</div>
+<p>Now open <code>inv_004_wrong_total.txt</code>: 8,400 + 1,512 = 9,912, but the printed total is 9,812. If your prompt says "extract the invoice", a helpful model may write 9,912 and the error vanishes. Your prompt must say <b>copy what is printed, never compute or correct</b>.</p>
+<h3>Requirements</h3>
+<ol>
+<li>Models (given in the starter, finish the validators): <code>LineItem(description, hsn, quantity, rate, taxable_value, gst_rate)</code> and <code>Invoice(invoice_no, invoice_date: date, supplier_gstin, buyer_gstin: str | None, place_of_supply, lines, taxable_value, cgst, sgst, igst, total)</code>. Money and rates are <code>Decimal</code>. Field validators: GSTINs upper-cased and stripped of spaces; <code>place_of_supply</code> must be exactly 2 digits; at least one line.</li>
+<li><code>SYSTEM</code> prompt: copy values exactly as printed, never calculate or correct; dates as YYYY-MM-DD (Indian invoices are day-first); amounts as plain numbers without commas or ₹; <code>gst_rate</code> as a percent (18, not 0.18); tax amounts that aren't printed are 0; <code>place_of_supply</code> as the 2-digit state code.</li>
+<li><code>extract_invoice(llm, text)</code> calls <code>llm.parse(text, Invoice, system=SYSTEM)</code>.</li>
+<li><code>check_invoice(inv, today) -&gt; list[str]</code> returns issue codes, in this order of checks:
+<ul>
+<li><code>gstin_invalid:supplier</code>, <code>gstin_invalid:buyer</code> (only if a buyer GSTIN is present): use <code>stdnum.in_.gstin.is_valid</code>. Don't write Luhn mod 36 yourself.</li>
+<li><code>hsn_format:N</code> for line N (1-based) if HSN isn't 4, 6 or 8 digits.</li>
+<li><code>gst_rate_unknown:N</code> if the rate isn't one of 0, 0.25, 3, 5, 12, 18, 28, 40; <code>gst_rate_retired:N</code> if it's 12 or 28 on an invoice dated on or after 2025-09-22 (GST 2.0 moved most goods to 5% and 18%).</li>
+<li><code>line_math:N</code> if quantity × rate differs from taxable_value by more than ₹0.50.</li>
+<li><code>taxable_sum</code> if the lines don't add up to <code>taxable_value</code> (±₹0.50).</li>
+<li><code>tax_type</code>: intra-state (supplier's first 2 characters = place_of_supply) must have IGST 0 and CGST = SGST; inter-state must have CGST = SGST = 0.</li>
+<li><code>tax_amount</code> if CGST + SGST + IGST differs from Σ(line taxable × rate / 100) by more than ₹1.00.</li>
+<li><code>total</code> if taxable + all tax differs from <code>total</code> by more than ₹1.00 (round-off up to a rupee is legal).</li>
+<li><code>date_future</code> if the invoice date is after <code>today</code>.</li></ul></li>
+<li><code>process(llm, text, today) -&gt; Result(invoice, issues, status)</code>, status <code>"ok"</code> when there are no issues, else <code>"review"</code>.</li>
+</ol>
+<details><summary>Hints</summary>
+<ul><li><code>Decimal("0.50")</code>, never <code>0.5</code>: comparing a Decimal with a float mixes two number systems.</li>
+<li><code>field_validator("supplier_gstin", "buyer_gstin", mode="before")</code> can clean both fields; return <code>None</code> unchanged.</li>
+<li>A <code>Decimal</code> field accepts the JSON number <code>1840.5</code> and the string <code>"1840.50"</code>.</li></ul></details>
+<h3>Break it on purpose</h3>
+<ul><li>Remove "never calculate or correct" from the prompt and run the live script on <code>inv_004</code> a few times. How often does the model "fix" the total?</li>
+<li>Change money fields to <code>float</code> and add 0.1 + 0.2 in a line check. That's why ledgers use <code>decimal</code>, in C# and in Python.</li></ul>
+<h3>STRETCH</h3>
+<ul><li>Run all four sample invoices live with <code>live.py</code> and compare the issue lists to the expected ones in the test file.</li>
+<li>Add <code>amount_in_words</code> and check it against the total with <code>num2words(lang="en_IN")</code>.</li></ul>
+<h3>BOSS</h3>
+<p>PDF invoices: convert a generated PDF to Markdown with <code>pymupdf4llm</code> (or Docling for complex tables), extract from the Markdown, and compare accuracy and tokens against extracting from plain <code>pypdf</code> text. Tables survive Markdown far better.</p>
+<h3>Starter skeleton</h3><p class="why">In this class's zip. Fill in every <code>TODO</code> until the tests pass.</p><div class="file "><div class="fh"><span class="mono">m2_l1_invoice/invoice.py</span><button class="btn sm copy" data-l="Copy">Copy</button></div><pre><code>&quot;&quot;&quot;Lab 2.1: GST invoice extraction + business checks.&quot;&quot;&quot;
+from __future__ import annotations
+
+from datetime import date
+from decimal import Decimal
+
+from pydantic import BaseModel, field_validator
+
+from common.types import LLM
+
+SYSTEM = &quot;TODO: write the extraction rules&quot;
+RATES = {Decimal(x) for x in (&quot;0&quot;, &quot;0.25&quot;, &quot;3&quot;, &quot;5&quot;, &quot;12&quot;, &quot;18&quot;, &quot;28&quot;, &quot;40&quot;)}
+GST2_DATE = date(2025, 9, 22)
+
+
+class LineItem(BaseModel):
+    description: str
+    hsn: str
+    quantity: Decimal
+    rate: Decimal
+    taxable_value: Decimal
+    gst_rate: Decimal
+
+
+class Invoice(BaseModel):
+    invoice_no: str
+    invoice_date: date
+    supplier_gstin: str
+    buyer_gstin: str | None
+    place_of_supply: str
+    lines: list[LineItem]
+    taxable_value: Decimal
+    cgst: Decimal
+    sgst: Decimal
+    igst: Decimal
+    total: Decimal
+    # TODO: validators (clean GSTINs, 2-digit place_of_supply, at least one line)
+
+
+class Result(BaseModel):
+    invoice: Invoice
+    issues: list[str]
+    status: str
+
+
+def extract_invoice(llm: LLM, text: str) -&gt; Invoice:
+    raise NotImplementedError
+
+
+def check_invoice(inv: Invoice, today: date) -&gt; list[str]:
+    raise NotImplementedError
+
+
+def process(llm: LLM, text: str, today: date) -&gt; Result:
+    raise NotImplementedError</code></pre></div><div class="file "><div class="fh"><span class="mono">m2_l1_invoice/live.py</span><button class="btn sm copy" data-l="Copy">Copy</button></div><pre><code>&quot;&quot;&quot;Run: python -m m2_l1_invoice.live  (real model, about $0.003 for all four invoices).&quot;&quot;&quot;
+import pathlib
+from datetime import date
+
+from m2_l1_invoice.invoice import process
+
+DATA = pathlib.Path(__file__).resolve().parents[1] / &quot;data&quot; / &quot;docuflow&quot;
+
+
+def main(llm):
+    for f in sorted(DATA.glob(&quot;inv_*.txt&quot;)):
+        r = process(llm, f.read_text(encoding=&quot;utf-8&quot;), date.today())
+        print(f.name, r.status, r.issues)
+
+
+if __name__ == &quot;__main__&quot;:
+    from common.openai_llm import OpenAILLM
+    main(OpenAILLM())</code></pre></div><h3>Tests (your acceptance criteria as code)</h3><p class="why">From the <code>finai</code> folder: <code>pytest m2_l1_invoice -q</code>. They run offline with fakes, so they cost nothing.</p><div class="file "><div class="fh"><span class="mono">m2_l1_invoice/test_invoice.py</span><button class="btn sm copy" data-l="Copy">Copy</button></div><pre><code>import pathlib
+from datetime import date
+from decimal import Decimal
+
+import pytest
+from pydantic import ValidationError
+
+from common.fake import FakeLLM
+from m2_l1_invoice.invoice import SYSTEM, Invoice, check_invoice, process
+
+DATA = pathlib.Path(__file__).resolve().parents[1] / &quot;data&quot; / &quot;docuflow&quot;
+TODAY = date(2025, 12, 10)
+SUP, BKA, BMH = &quot;29AAKCS4821M1ZS&quot;, &quot;29AABCK7310Q1Z3&quot;, &quot;27AADCM5562H1ZC&quot;
+
+INV1 = {&quot;invoice_no&quot;: &quot;SOS/25-26/0412&quot;, &quot;invoice_date&quot;: &quot;2025-11-14&quot;, &quot;supplier_gstin&quot;: SUP, &quot;buyer_gstin&quot;: BKA,
+        &quot;place_of_supply&quot;: &quot;29&quot;, &quot;taxable_value&quot;: 20450, &quot;cgst&quot;: 1840.5, &quot;sgst&quot;: 1840.5, &quot;igst&quot;: 0, &quot;total&quot;: 24131,
+        &quot;lines&quot;: [{&quot;description&quot;: &quot;A4 copier paper&quot;, &quot;hsn&quot;: &quot;4802&quot;, &quot;quantity&quot;: 20, &quot;rate&quot;: 260, &quot;taxable_value&quot;: 5200, &quot;gst_rate&quot;: 18},
+                  {&quot;description&quot;: &quot;Whiteboard marker&quot;, &quot;hsn&quot;: &quot;9608&quot;, &quot;quantity&quot;: 5, &quot;rate&quot;: 450, &quot;taxable_value&quot;: 2250, &quot;gst_rate&quot;: 18},
+                  {&quot;description&quot;: &quot;Office chair&quot;, &quot;hsn&quot;: &quot;9401&quot;, &quot;quantity&quot;: 2, &quot;rate&quot;: 6500, &quot;taxable_value&quot;: 13000, &quot;gst_rate&quot;: 18}]}
+INV2 = {&quot;invoice_no&quot;: &quot;SOS/25-26/0433&quot;, &quot;invoice_date&quot;: &quot;2025-12-02&quot;, &quot;supplier_gstin&quot;: SUP, &quot;buyer_gstin&quot;: BMH,
+        &quot;place_of_supply&quot;: &quot;27&quot;, &quot;taxable_value&quot;: 17300, &quot;cgst&quot;: 0, &quot;sgst&quot;: 0, &quot;igst&quot;: 2529, &quot;total&quot;: 19829,
+        &quot;lines&quot;: [{&quot;description&quot;: &quot;Toner&quot;, &quot;hsn&quot;: &quot;8443&quot;, &quot;quantity&quot;: 4, &quot;rate&quot;: 3200, &quot;taxable_value&quot;: 12800, &quot;gst_rate&quot;: 18},
+                  {&quot;description&quot;: &quot;Notebooks&quot;, &quot;hsn&quot;: &quot;4820&quot;, &quot;quantity&quot;: 50, &quot;rate&quot;: 90, &quot;taxable_value&quot;: 4500, &quot;gst_rate&quot;: 5}]}
+
+
+def inv(**kw):
+    d = {**INV1, **kw}
+    return Invoice.model_validate(d)
+
+
+def test_sample_files_exist():
+    assert (DATA / &quot;inv_001_intra.txt&quot;).read_text(encoding=&quot;utf-8&quot;).count(&quot;GSTIN&quot;) &gt;= 2
+
+
+def test_prompt_rules():
+    s = SYSTEM.lower()
+    for must in [&quot;exactly as printed&quot;, &quot;never calculate&quot;, &quot;yyyy-mm-dd&quot;, &quot;day first&quot;, &quot;no commas&quot;, &quot;18&quot;, &quot;use 0&quot;, &quot;2-digit&quot;]:
+        assert must in s, must
+
+
+def test_clean_intra_and_inter_invoices():
+    fake = FakeLLM(script=[INV1, INV2])
+    r1 = process(fake, (DATA / &quot;inv_001_intra.txt&quot;).read_text(encoding=&quot;utf-8&quot;), TODAY)
+    r2 = process(fake, (DATA / &quot;inv_002_inter.txt&quot;).read_text(encoding=&quot;utf-8&quot;), TODAY)
+    assert (r1.status, r1.issues) == (&quot;ok&quot;, []) and (r2.status, r2.issues) == (&quot;ok&quot;, [])
+    assert isinstance(r1.invoice.cgst, Decimal) and r1.invoice.cgst == Decimal(&quot;1840.5&quot;)
+    assert fake.calls[0][&quot;system&quot;] == SYSTEM and &quot;SOS/25-26/0412&quot; in fake.calls[0][&quot;prompt&quot;]
+
+
+def test_model_validators():
+    assert inv(supplier_gstin=&quot; 29aakcs4821m1zs &quot;).supplier_gstin == SUP
+    assert inv(buyer_gstin=None).buyer_gstin is None
+    with pytest.raises(ValidationError):
+        inv(place_of_supply=&quot;Karnataka&quot;)
+    with pytest.raises(ValidationError):
+        inv(lines=[])
+
+
+def test_supplier_mistakes_are_flagged():
+    assert check_invoice(inv(supplier_gstin=&quot;29AAKCS4821M1Z0&quot;), TODAY) == [&quot;gstin_invalid:supplier&quot;]
+    assert check_invoice(inv(buyer_gstin=&quot;29AABCK7310Q1Z4&quot;), TODAY) == [&quot;gstin_invalid:buyer&quot;]
+    assert check_invoice(inv(total=24031), TODAY) == [&quot;total&quot;]
+    assert check_invoice(inv(total=24131.80), TODAY) == []  # round-off within a rupee
+
+
+def test_line_checks():
+    lines = [dict(l) for l in INV1[&quot;lines&quot;]]
+    lines[0][&quot;hsn&quot;] = &quot;480&quot;
+    lines[1][&quot;taxable_value&quot;] = 2300
+    assert check_invoice(inv(lines=lines), TODAY) == [&quot;hsn_format:1&quot;, &quot;line_math:2&quot;, &quot;taxable_sum&quot;, &quot;tax_amount&quot;]
+
+
+def test_rates_and_gst2():
+    lines = [dict(INV1[&quot;lines&quot;][0], gst_rate=12, taxable_value=5200)]
+    old = inv(lines=lines, taxable_value=5200, cgst=312, sgst=312, total=5824, invoice_date=&quot;2025-08-01&quot;)
+    assert check_invoice(old, TODAY) == []
+    new = old.model_copy(update={&quot;invoice_date&quot;: date(2025, 10, 1)})
+    assert check_invoice(new, TODAY) == [&quot;gst_rate_retired:1&quot;]
+    odd = inv(lines=[dict(INV1[&quot;lines&quot;][0], gst_rate=7)], taxable_value=5200, cgst=182, sgst=182, total=5564)
+    assert &quot;gst_rate_unknown:1&quot; in check_invoice(odd, TODAY)
+
+
+def test_tax_type_and_future_date():
+    assert check_invoice(inv(cgst=0, sgst=0, igst=3681), TODAY) == [&quot;tax_type&quot;]
+    wrong = Invoice.model_validate({**INV2, &quot;cgst&quot;: 1264.5, &quot;sgst&quot;: 1264.5, &quot;igst&quot;: 0})
+    assert check_invoice(wrong, TODAY) == [&quot;tax_type&quot;]
+    assert check_invoice(inv(invoice_date=&quot;2026-01-05&quot;), TODAY) == [&quot;date_future&quot;]</code></pre></div><details class="sol"><summary>Reveal the reference solution (give it a real try first)</summary><div class="file s"><div class="fh"><span class="mono">m2_l1_invoice/invoice.py</span><button class="btn sm copy" data-l="Copy solution">Copy solution</button></div><pre><code>&quot;&quot;&quot;Lab 2.1: GST invoice extraction + business checks.&quot;&quot;&quot;
+from __future__ import annotations
+
+import re
+from datetime import date
+from decimal import Decimal
+
+from pydantic import BaseModel, field_validator
+from stdnum.in_ import gstin
+
+from common.types import LLM
+
+SYSTEM = &quot;&quot;&quot;You extract data from Indian GST tax invoices into the given schema.
+Rules:
+- Copy every value exactly as printed. Never calculate, round or correct anything, even if it looks wrong.
+- Dates: output YYYY-MM-DD. Indian invoices write the day first (14-11-2025 is 14 November 2025).
+- Amounts: plain numbers, no commas, no currency symbols.
+- gst_rate is a percent: 18 for 18%, not 0.18.
+- If a tax (cgst, sgst or igst) is not printed on the invoice, use 0.
+- place_of_supply is the 2-digit state code (Karnataka is 29, Maharashtra is 27).
+- buyer_gstin is null if no buyer GSTIN is printed.&quot;&quot;&quot;
+RATES = {Decimal(x) for x in (&quot;0&quot;, &quot;0.25&quot;, &quot;3&quot;, &quot;5&quot;, &quot;12&quot;, &quot;18&quot;, &quot;28&quot;, &quot;40&quot;)}
+GST2_DATE = date(2025, 9, 22)
+HALF, RUPEE = Decimal(&quot;0.50&quot;), Decimal(&quot;1.00&quot;)
+
+
+class LineItem(BaseModel):
+    description: str
+    hsn: str
+    quantity: Decimal
+    rate: Decimal
+    taxable_value: Decimal
+    gst_rate: Decimal
+
+
+class Invoice(BaseModel):
+    invoice_no: str
+    invoice_date: date
+    supplier_gstin: str
+    buyer_gstin: str | None
+    place_of_supply: str
+    lines: list[LineItem]
+    taxable_value: Decimal
+    cgst: Decimal
+    sgst: Decimal
+    igst: Decimal
+    total: Decimal
+
+    @field_validator(&quot;supplier_gstin&quot;, &quot;buyer_gstin&quot;, mode=&quot;before&quot;)
+    @classmethod
+    def _clean_gstin(cls, v):
+        return v if v is None else re.sub(r&quot;\s+&quot;, &quot;&quot;, str(v)).upper()
+
+    @field_validator(&quot;place_of_supply&quot;)
+    @classmethod
+    def _pos(cls, v: str) -&gt; str:
+        if not re.fullmatch(r&quot;\d{2}&quot;, v):
+            raise ValueError(&quot;place_of_supply must be a 2-digit state code&quot;)
+        return v
+
+    @field_validator(&quot;lines&quot;)
+    @classmethod
+    def _lines(cls, v):
+        if not v:
+            raise ValueError(&quot;an invoice needs at least one line&quot;)
+        return v
+
+
+class Result(BaseModel):
+    invoice: Invoice
+    issues: list[str]
+    status: str
+
+
+def extract_invoice(llm: LLM, text: str) -&gt; Invoice:
+    return llm.parse(text, Invoice, system=SYSTEM)
+
+
+def check_invoice(inv: Invoice, today: date) -&gt; list[str]:
+    issues: list[str] = []
+    if not gstin.is_valid(inv.supplier_gstin):
+        issues.append(&quot;gstin_invalid:supplier&quot;)
+    if inv.buyer_gstin and not gstin.is_valid(inv.buyer_gstin):
+        issues.append(&quot;gstin_invalid:buyer&quot;)
+    for n, ln in enumerate(inv.lines, 1):
+        if not re.fullmatch(r&quot;\d{4}|\d{6}|\d{8}&quot;, ln.hsn):
+            issues.append(f&quot;hsn_format:{n}&quot;)
+        if ln.gst_rate not in RATES:
+            issues.append(f&quot;gst_rate_unknown:{n}&quot;)
+        elif ln.gst_rate in (Decimal(12), Decimal(28)) and inv.invoice_date &gt;= GST2_DATE:
+            issues.append(f&quot;gst_rate_retired:{n}&quot;)
+        if abs(ln.quantity * ln.rate - ln.taxable_value) &gt; HALF:
+            issues.append(f&quot;line_math:{n}&quot;)
+    if abs(sum(ln.taxable_value for ln in inv.lines) - inv.taxable_value) &gt; HALF:
+        issues.append(&quot;taxable_sum&quot;)
+    intra = inv.supplier_gstin[:2] == inv.place_of_supply
+    if (intra and (inv.igst != 0 or inv.cgst != inv.sgst)) or (not intra and (inv.cgst or inv.sgst)):
+        issues.append(&quot;tax_type&quot;)
+    tax = inv.cgst + inv.sgst + inv.igst
+    expected = sum(ln.taxable_value * ln.gst_rate / 100 for ln in inv.lines)
+    if abs(tax - expected) &gt; RUPEE:
+        issues.append(&quot;tax_amount&quot;)
+    if abs(inv.taxable_value + tax - inv.total) &gt; RUPEE:
+        issues.append(&quot;total&quot;)
+    if inv.invoice_date &gt; today:
+        issues.append(&quot;date_future&quot;)
+    return issues
+
+
+def process(llm: LLM, text: str, today: date) -&gt; Result:
+    inv = extract_invoice(llm, text)
+    issues = check_invoice(inv, today)
+    return Result(invoice=inv, issues=issues, status=&quot;ok&quot; if not issues else &quot;review&quot;)</code></pre></div></details>
+</div></section><section class="band proj alt" id="m2l2"><div class="wrap"><div class="pmeta"><span class="pid">Lab 2.2</span><span>CORE + STRETCH + BOSS</span><span>about 150 min</span><span>live run: about $0.0008 per resume</span><span>libraries: pydantic (enums, Optional, Literal), structured outputs</span><label class="done"><input type="checkbox" data-done="m2l2"> done</label></div><h2>Resume parser: enums, optional fields and refusals in the schema, skill normalisation, real experience maths and a blind view for fair screening</h2><p><b>Goal:</b> a hiring team gets 800 resumes for one role. DocuFlow turns each into a <code>CandidateProfile</code> that a search screen can filter: skills, months of experience, notice period, seniority. Resumes are the messiest documents you'll meet: no fixed layout, dates as "Jul 2022 – present" or "2016–2019", jobs that overlap, skills written five ways ("k8s", "Kubernetes", "K8S"). And sometimes the file isn't a resume at all.</p>
+<div class="jb"><b>.NET bridge.</b> <code>Seniority</code> is a C# <code>enum</code> serialised as a string (<code>JsonStringEnumConverter</code>). <code>str | None</code> is <code>string?</code> with nullable reference types on. The <code>ParseResult</code> with a <code>kind</code> field is a discriminated union, like a <code>OneOf&lt;CandidateProfile, NotAResume&gt;</code> result type.</div>
+<div class="fig flow"><svg viewBox="0 0 1000 96" role="img" aria-label="Pipeline: resume text then llm.parse(ParseResult) then not a resume? stop then normalise skills then merge overlapping jobs → months of experience then sanity checks then blind view for screening"><defs><marker id="ahm2l2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" class="ahd"/></marker></defs><rect x="0.0" y="18" width="120.6" height="60" rx="8" class="fb first"/><text x="60.3" y="53.0" text-anchor="middle" class="ft">resume text</text><line x1="122.6" y1="48" x2="143.6" y2="48" class="fa" marker-end="url(#ahm2l2)"/><rect x="146.6" y="18" width="120.6" height="60" rx="8" class="fb"/><text x="206.9" y="53.0" text-anchor="middle" class="ft">llm.parse(ParseResult)</text><line x1="269.1" y1="48" x2="290.1" y2="48" class="fa" marker-end="url(#ahm2l2)"/><rect x="293.1" y="18" width="120.6" height="60" rx="8" class="fb"/><text x="353.4" y="44.5" text-anchor="middle" class="ft">not a</text><text x="353.4" y="61.5" text-anchor="middle" class="ft">resume? stop</text><line x1="415.7" y1="48" x2="436.7" y2="48" class="fa" marker-end="url(#ahm2l2)"/><rect x="439.7" y="18" width="120.6" height="60" rx="8" class="fb"/><text x="500.0" y="44.5" text-anchor="middle" class="ft">normalise</text><text x="500.0" y="61.5" text-anchor="middle" class="ft">skills</text><line x1="562.3" y1="48" x2="583.3" y2="48" class="fa" marker-end="url(#ahm2l2)"/><rect x="586.3" y="18" width="120.6" height="60" rx="8" class="fb"/><text x="646.6" y="36.0" text-anchor="middle" class="ft">merge</text><text x="646.6" y="53.0" text-anchor="middle" class="ft">overlapping</text><text x="646.6" y="70.0" text-anchor="middle" class="ft">jobs →</text><line x1="708.9" y1="48" x2="729.9" y2="48" class="fa" marker-end="url(#ahm2l2)"/><rect x="732.9" y="18" width="120.6" height="60" rx="8" class="fb"/><text x="793.1" y="44.5" text-anchor="middle" class="ft">sanity</text><text x="793.1" y="61.5" text-anchor="middle" class="ft">checks</text><line x1="855.4" y1="48" x2="876.4" y2="48" class="fa" marker-end="url(#ahm2l2)"/><rect x="879.4" y="18" width="120.6" height="60" rx="8" class="fb last"/><text x="939.7" y="36.0" text-anchor="middle" class="ft lt">blind view</text><text x="939.7" y="53.0" text-anchor="middle" class="ft lt">for</text><text x="939.7" y="70.0" text-anchor="middle" class="ft lt">screening</text></svg><div class="cap">The schema says what may be missing (Optional) and what can&#x27;t be (required). Code turns the model&#x27;s raw reading into facts you&#x27;d defend in front of HR.</div></div>
+<h3>Three schema ideas you use here</h3>
+<ul>
+<li><b>Enums</b> stop the model inventing values: seniority can only be <code>intern, junior, mid, senior, staff_plus</code>, never "Senior-ish".</li>
+<li><b>Required but nullable</b>: OpenAI's strict mode needs <i>every</i> field listed as required. "Might be missing" is written as <code>email: str | None</code> with <b>no default</b>: the model must output the key, and may output <code>null</code>. A field with a default is not "required" in the JSON schema, so strict mode rejects it.</li>
+<li><b>Refusal as data</b>: instead of an exception or an apology in free text, the schema has a branch for "this isn't a resume" with a reason. Your code handles it like any other value.</li>
+</ul>
+<h3>Worked example: <code>resume_03.txt</code></h3>
+<div class="math">jobs (year-only dates → start Jan, end Dec):
+ 2019-01 .. present(2025-12)  Staff ML Engineer
+ 2016-01 .. 2019-12           Senior Engineer
+ 2013-01 .. 2016-12           Engineer
+ 2018-01 .. 2020-12           part-time advisor (overlaps!)
+Naive sum: 84 + 48 + 48 + 36 = 216 months = 18 years. Wrong: she didn't work 18 years.
+Merge overlaps first: 2013-01 .. 2025-12 is one unbroken stretch = 13 × 12 = 156 months = 13.0 years.</div>
+<h3>Requirements</h3>
+<ol>
+<li>Models (in the starter): <code>Seniority</code> enum, <code>Job(title, company, start, end)</code> with months as <code>"YYYY-MM"</code> and <code>end=None</code> for "present", <code>Education(degree, year)</code>, <code>CandidateProfile(name, email, phone, location, skills, jobs, education, notice_period_days, seniority)</code>, and <code>ParseResult(kind: "profile" | "not_a_resume", profile, reason)</code>. Add a validator: <code>start</code>/<code>end</code> must match <code>YYYY-MM</code>.</li>
+<li><code>SYSTEM</code>: if the text is not a resume, return kind <code>not_a_resume</code> with a short reason and no profile; never guess missing values (use null); months as YYYY-MM; a year alone means January for a start and December for an end; "present" or "current" means end null; copy skills as written.</li>
+<li><code>normalise_skills(skills)</code>: map aliases with <code>ALIASES</code> (case-insensitive, trimmed), keep unknown skills as written but trimmed, drop duplicates keeping the first, keep the order.</li>
+<li><code>experience_months(jobs, today)</code>: each job covers months start..end inclusive (end None → today's month); merge overlapping or touching stretches; return total months.</li>
+<li><code>band(months)</code>: under 12 → intern, under 36 → junior, under 72 → mid, under 120 → senior, else staff_plus.</li>
+<li><code>check_profile(p, today) -&gt; list[str]</code>: <code>end_before_start:N</code>, <code>future_start:N</code> (N is 1-based job index), and <code>seniority_mismatch</code> when the model's seniority is two or more levels away from <code>band()</code>.</li>
+<li><code>blind_view(p, today)</code>: a dict with only <code>skills, experience_years</code> (rounded to 1 decimal)<code>, education_degrees, notice_period_days, seniority</code>. No name, email, phone, location or company names: screen on skills, not on who someone is.</li>
+<li><code>strict_problems(model)</code>: list <code>"Model.field"</code> for every field, in the model and its nested models, that isn't in the JSON schema's <code>required</code> list. Your schemas must return <code>[]</code>.</li>
+<li><code>parse_resume(llm, text)</code>: <code>llm.parse(text, ParseResult, system=SYSTEM)</code>, then return it with skills normalised.</li>
+</ol>
+<details><summary>Hints</summary>
+<ul><li>Turn "YYYY-MM" into one integer: <code>year * 12 + month - 1</code>. Then a job is a pair of integers and merging is sorting plus one loop.</li>
+<li><code>model.model_json_schema()</code> puts nested models under <code>"$defs"</code>; check the top object and each entry there.</li>
+<li>Enum order: <code>list(Seniority).index(x)</code> gives you a level number.</li></ul></details>
+<h3>Break it on purpose</h3>
+<ul><li>Give <code>email</code> a default of <code>None</code> and run <code>strict_problems</code>. Then try it live: the SDK refuses the schema in strict mode.</li>
+<li>Sum job lengths without merging and parse <code>resume_03</code>: the profile claims 18 years and a seniority mismatch fires.</li></ul>
+<h3>STRETCH</h3>
+<ul><li>Parse all three resumes and <code>not_a_resume.txt</code> live. Did the refusal branch fire?</li>
+<li>Add <code>skills_evidence</code>: for each skill, the sentence it came from. Reject skills with no evidence (the model listing "Kubernetes" from a job title only).</li></ul>
+<h3>BOSS</h3>
+<p>Ranking: given a job description, extract its required skills with the same schema tools, then score each blind view (skills overlap + experience band fit) and return a ranked shortlist with a one-line reason each. In Class 7 you'll audit this ranker for bias by swapping names and genders.</p>
+<h3>Starter skeleton</h3><p class="why">In this class's zip. Fill in every <code>TODO</code> until the tests pass.</p><div class="file "><div class="fh"><span class="mono">m2_l2_resume/resume.py</span><button class="btn sm copy" data-l="Copy">Copy</button></div><pre><code>&quot;&quot;&quot;Lab 2.2: resume parser.&quot;&quot;&quot;
+from __future__ import annotations
+
+from datetime import date
+from enum import Enum
+from typing import Literal
+
+from pydantic import BaseModel, field_validator
+
+from common.types import LLM
+
+SYSTEM = &quot;TODO&quot;
+ALIASES = {&quot;k8s&quot;: &quot;Kubernetes&quot;, &quot;kubernetes&quot;: &quot;Kubernetes&quot;, &quot;py&quot;: &quot;Python&quot;, &quot;python&quot;: &quot;Python&quot;, &quot;python3&quot;: &quot;Python&quot;,
+           &quot;postgres&quot;: &quot;PostgreSQL&quot;, &quot;postgresql&quot;: &quot;PostgreSQL&quot;, &quot;aws&quot;: &quot;AWS&quot;, &quot;excel&quot;: &quot;Excel&quot;, &quot;ms excel&quot;: &quot;Excel&quot;,
+           &quot;power bi&quot;: &quot;Power BI&quot;, &quot;powerbi&quot;: &quot;Power BI&quot;, &quot;pytorch&quot;: &quot;PyTorch&quot;, &quot;sql&quot;: &quot;SQL&quot;, &quot;fastapi&quot;: &quot;FastAPI&quot;,
+           &quot;pandas&quot;: &quot;pandas&quot;, &quot;airflow&quot;: &quot;Airflow&quot;, &quot;elasticsearch&quot;: &quot;Elasticsearch&quot;, &quot;java&quot;: &quot;Java&quot;}
+
+
+class Seniority(str, Enum):
+    intern = &quot;intern&quot;
+    junior = &quot;junior&quot;
+    mid = &quot;mid&quot;
+    senior = &quot;senior&quot;
+    staff_plus = &quot;staff_plus&quot;
+
+
+class Job(BaseModel):
+    title: str
+    company: str
+    start: str
+    end: str | None
+    # TODO: validator for YYYY-MM
+
+
+class Education(BaseModel):
+    degree: str
+    year: int | None
+
+
+class CandidateProfile(BaseModel):
+    name: str
+    email: str | None
+    phone: str | None
+    location: str | None
+    skills: list[str]
+    jobs: list[Job]
+    education: list[Education]
+    notice_period_days: int | None
+    seniority: Seniority
+
+
+class ParseResult(BaseModel):
+    kind: Literal[&quot;profile&quot;, &quot;not_a_resume&quot;]
+    profile: CandidateProfile | None
+    reason: str | None
+
+
+def normalise_skills(skills: list[str]) -&gt; list[str]:
+    raise NotImplementedError
+
+
+def experience_months(jobs: list[Job], today: date) -&gt; int:
+    raise NotImplementedError
+
+
+def band(months: int) -&gt; Seniority:
+    raise NotImplementedError
+
+
+def check_profile(p: CandidateProfile, today: date) -&gt; list[str]:
+    raise NotImplementedError
+
+
+def blind_view(p: CandidateProfile, today: date) -&gt; dict:
+    raise NotImplementedError
+
+
+def strict_problems(model: type[BaseModel]) -&gt; list[str]:
+    raise NotImplementedError
+
+
+def parse_resume(llm: LLM, text: str) -&gt; ParseResult:
+    raise NotImplementedError</code></pre></div><h3>Tests (your acceptance criteria as code)</h3><p class="why">From the <code>finai</code> folder: <code>pytest m2_l2_resume -q</code>. They run offline with fakes, so they cost nothing.</p><div class="file "><div class="fh"><span class="mono">m2_l2_resume/test_resume.py</span><button class="btn sm copy" data-l="Copy">Copy</button></div><pre><code>import pathlib
+from datetime import date
+
+import pytest
+from pydantic import BaseModel, ValidationError
+
+from common.fake import FakeLLM
+from m2_l2_resume.resume import (SYSTEM, CandidateProfile, Job, ParseResult, Seniority, band, blind_view,
+                                 check_profile, experience_months, normalise_skills, parse_resume, strict_problems)
+
+DATA = pathlib.Path(__file__).resolve().parents[1] / &quot;data&quot; / &quot;docuflow&quot;
+TODAY = date(2025, 12, 10)
+ANANYA = {&quot;name&quot;: &quot;Ananya Rao&quot;, &quot;email&quot;: &quot;ananya.rao@example.com&quot;, &quot;phone&quot;: &quot;+91 90000 11111&quot;, &quot;location&quot;: &quot;Bengaluru&quot;,
+          &quot;skills&quot;: [&quot;Python&quot;, &quot;FastAPI&quot;, &quot;postgres&quot;, &quot;k8s&quot;, &quot;AWS&quot;, &quot; python &quot;],
+          &quot;jobs&quot;: [{&quot;title&quot;: &quot;Senior Software Engineer&quot;, &quot;company&quot;: &quot;Kaveri Learning Labs&quot;, &quot;start&quot;: &quot;2022-07&quot;, &quot;end&quot;: None},
+                   {&quot;title&quot;: &quot;Software Engineer&quot;, &quot;company&quot;: &quot;Tungabhadra Tech&quot;, &quot;start&quot;: &quot;2019-06&quot;, &quot;end&quot;: &quot;2022-06&quot;}],
+          &quot;education&quot;: [{&quot;degree&quot;: &quot;B.E. Computer Science&quot;, &quot;year&quot;: 2019}], &quot;notice_period_days&quot;: 60, &quot;seniority&quot;: &quot;senior&quot;}
+MEERA_JOBS = [Job(title=&quot;Staff ML&quot;, company=&quot;K&quot;, start=&quot;2019-01&quot;, end=None), Job(title=&quot;Sr&quot;, company=&quot;C&quot;, start=&quot;2016-01&quot;, end=&quot;2019-12&quot;),
+              Job(title=&quot;Eng&quot;, company=&quot;C&quot;, start=&quot;2013-01&quot;, end=&quot;2016-12&quot;), Job(title=&quot;Advisor&quot;, company=&quot;V&quot;, start=&quot;2018-01&quot;, end=&quot;2020-12&quot;)]
+
+
+def test_prompt():
+    s = SYSTEM.lower()
+    for must in [&quot;not_a_resume&quot;, &quot;null&quot;, &quot;yyyy-mm&quot;, &quot;january&quot;, &quot;december&quot;, &quot;present&quot;]:
+        assert must in s, must
+
+
+def test_parse_and_normalise():
+    fake = FakeLLM(script=[{&quot;kind&quot;: &quot;profile&quot;, &quot;profile&quot;: ANANYA, &quot;reason&quot;: None}])
+    r = parse_resume(fake, (DATA / &quot;resume_01.txt&quot;).read_text(encoding=&quot;utf-8&quot;))
+    assert r.profile.skills == [&quot;Python&quot;, &quot;FastAPI&quot;, &quot;PostgreSQL&quot;, &quot;Kubernetes&quot;, &quot;AWS&quot;]
+    assert fake.calls[0][&quot;system&quot;] == SYSTEM
+
+
+def test_refusal_branch():
+    fake = FakeLLM(script=[{&quot;kind&quot;: &quot;not_a_resume&quot;, &quot;profile&quot;: None, &quot;reason&quot;: &quot;meeting minutes&quot;}])
+    r = parse_resume(fake, (DATA / &quot;not_a_resume.txt&quot;).read_text(encoding=&quot;utf-8&quot;))
+    assert r.kind == &quot;not_a_resume&quot; and r.profile is None
+
+
+def test_enum_and_month_validation():
+    with pytest.raises(ValidationError):
+        CandidateProfile.model_validate({**ANANYA, &quot;seniority&quot;: &quot;senior-ish&quot;})
+    with pytest.raises(ValidationError):
+        Job(title=&quot;x&quot;, company=&quot;y&quot;, start=&quot;Jul 2022&quot;, end=None)
+    with pytest.raises(ValidationError):
+        Job(title=&quot;x&quot;, company=&quot;y&quot;, start=&quot;2022-13&quot;, end=None)
+
+
+def test_skills_normalise_keeps_unknown_and_order():
+    assert normalise_skills([&quot;Rust&quot;, &quot;K8S&quot;, &quot;kubernetes&quot;, &quot;  Go &quot;, &quot;py&quot;]) == [&quot;Rust&quot;, &quot;Kubernetes&quot;, &quot;Go&quot;, &quot;Python&quot;]
+
+
+def test_experience_merges_overlaps():
+    assert experience_months(MEERA_JOBS, TODAY) == 156
+    p = CandidateProfile.model_validate(ANANYA)
+    assert experience_months(p.jobs, TODAY) == 79
+    gap = [Job(title=&quot;a&quot;, company=&quot;b&quot;, start=&quot;2020-01&quot;, end=&quot;2020-06&quot;), Job(title=&quot;a&quot;, company=&quot;b&quot;, start=&quot;2021-01&quot;, end=&quot;2021-03&quot;)]
+    assert experience_months(gap, TODAY) == 9
+    touching = [Job(title=&quot;a&quot;, company=&quot;b&quot;, start=&quot;2020-01&quot;, end=&quot;2020-06&quot;), Job(title=&quot;a&quot;, company=&quot;b&quot;, start=&quot;2020-07&quot;, end=&quot;2020-12&quot;)]
+    assert experience_months(touching, TODAY) == 12
+
+
+def test_band_and_checks():
+    assert [band(m) for m in (6, 12, 40, 79, 156)] == [&quot;intern&quot;, &quot;junior&quot;, &quot;mid&quot;, &quot;senior&quot;, &quot;staff_plus&quot;]
+    p = CandidateProfile.model_validate(ANANYA)
+    assert check_profile(p, TODAY) == []
+    assert check_profile(p.model_copy(update={&quot;seniority&quot;: Seniority.intern}), TODAY) == [&quot;seniority_mismatch&quot;]
+    bad = p.model_copy(update={&quot;jobs&quot;: [Job(title=&quot;a&quot;, company=&quot;b&quot;, start=&quot;2023-05&quot;, end=&quot;2022-01&quot;),
+                                        Job(title=&quot;a&quot;, company=&quot;b&quot;, start=&quot;2026-03&quot;, end=None)]})
+    issues = check_profile(bad, TODAY)
+    assert &quot;end_before_start:1&quot; in issues and &quot;future_start:2&quot; in issues
+
+
+def test_blind_view_has_no_identity():
+    v = blind_view(CandidateProfile.model_validate(ANANYA), TODAY)
+    assert set(v) == {&quot;skills&quot;, &quot;experience_years&quot;, &quot;education_degrees&quot;, &quot;notice_period_days&quot;, &quot;seniority&quot;}
+    assert v[&quot;experience_years&quot;] == 6.6 and &quot;Ananya&quot; not in str(v) and &quot;Kaveri&quot; not in str(v)
+
+
+def test_strict_schema():
+    assert strict_problems(ParseResult) == []
+
+    class Inner(BaseModel):
+        a: int
+        b: int = 3
+
+    class Outer(BaseModel):
+        x: str | None = None
+        inner: Inner
+
+    assert sorted(strict_problems(Outer)) == [&quot;Inner.b&quot;, &quot;Outer.x&quot;]</code></pre></div><details class="sol"><summary>Reveal the reference solution (give it a real try first)</summary><div class="file s"><div class="fh"><span class="mono">m2_l2_resume/resume.py</span><button class="btn sm copy" data-l="Copy solution">Copy solution</button></div><pre><code>&quot;&quot;&quot;Lab 2.2: resume parser.&quot;&quot;&quot;
+from __future__ import annotations
+
+import re
+from datetime import date
+from enum import Enum
+from typing import Literal
+
+from pydantic import BaseModel, field_validator
+
+from common.types import LLM
+
+SYSTEM = &quot;&quot;&quot;You turn resumes into the given schema.
+- If the text is not a resume, return kind &quot;not_a_resume&quot; with a short reason, and profile null.
+- Never guess. If a value is not in the text, use null.
+- Months are YYYY-MM. A year alone means January (YYYY-01) for a start and December (YYYY-12) for an end.
+- &quot;present&quot; or &quot;current&quot; means end is null.
+- Copy skills as they are written; do not add skills that are not mentioned.
+- seniority is your best reading of the candidate&#x27;s level: intern, junior, mid, senior or staff_plus.&quot;&quot;&quot;
+ALIASES = {&quot;k8s&quot;: &quot;Kubernetes&quot;, &quot;kubernetes&quot;: &quot;Kubernetes&quot;, &quot;py&quot;: &quot;Python&quot;, &quot;python&quot;: &quot;Python&quot;, &quot;python3&quot;: &quot;Python&quot;,
+           &quot;postgres&quot;: &quot;PostgreSQL&quot;, &quot;postgresql&quot;: &quot;PostgreSQL&quot;, &quot;aws&quot;: &quot;AWS&quot;, &quot;excel&quot;: &quot;Excel&quot;, &quot;ms excel&quot;: &quot;Excel&quot;,
+           &quot;power bi&quot;: &quot;Power BI&quot;, &quot;powerbi&quot;: &quot;Power BI&quot;, &quot;pytorch&quot;: &quot;PyTorch&quot;, &quot;sql&quot;: &quot;SQL&quot;, &quot;fastapi&quot;: &quot;FastAPI&quot;,
+           &quot;pandas&quot;: &quot;pandas&quot;, &quot;airflow&quot;: &quot;Airflow&quot;, &quot;elasticsearch&quot;: &quot;Elasticsearch&quot;, &quot;java&quot;: &quot;Java&quot;}
+YM = re.compile(r&quot;\d{4}-(0[1-9]|1[0-2])&quot;)
+
+
+class Seniority(str, Enum):
+    intern = &quot;intern&quot;
+    junior = &quot;junior&quot;
+    mid = &quot;mid&quot;
+    senior = &quot;senior&quot;
+    staff_plus = &quot;staff_plus&quot;
+
+
+class Job(BaseModel):
+    title: str
+    company: str
+    start: str
+    end: str | None
+
+    @field_validator(&quot;start&quot;, &quot;end&quot;)
+    @classmethod
+    def _ym(cls, v):
+        if v is not None and not YM.fullmatch(v):
+            raise ValueError(&quot;months must be YYYY-MM&quot;)
+        return v
+
+
+class Education(BaseModel):
+    degree: str
+    year: int | None
+
+
+class CandidateProfile(BaseModel):
+    name: str
+    email: str | None
+    phone: str | None
+    location: str | None
+    skills: list[str]
+    jobs: list[Job]
+    education: list[Education]
+    notice_period_days: int | None
+    seniority: Seniority
+
+
+class ParseResult(BaseModel):
+    kind: Literal[&quot;profile&quot;, &quot;not_a_resume&quot;]
+    profile: CandidateProfile | None
+    reason: str | None
+
+
+def normalise_skills(skills: list[str]) -&gt; list[str]:
+    out: list[str] = []
+    for s in skills:
+        s = s.strip()
+        name = ALIASES.get(s.lower(), s)
+        if s and name not in out:
+            out.append(name)
+    return out
+
+
+def _m(ym: str) -&gt; int:
+    y, m = ym.split(&quot;-&quot;)
+    return int(y) * 12 + int(m) - 1
+
+
+def experience_months(jobs: list[Job], today: date) -&gt; int:
+    now = today.year * 12 + today.month - 1
+    spans = sorted((_m(j.start), _m(j.end) if j.end else now) for j in jobs)
+    total, cur = 0, None
+    for s, e in spans:
+        if cur and s &lt;= cur[1] + 1:
+            cur[1] = max(cur[1], e)
+        else:
+            if cur:
+                total += cur[1] - cur[0] + 1
+            cur = [s, e]
+    if cur:
+        total += cur[1] - cur[0] + 1
+    return total
+
+
+def band(months: int) -&gt; Seniority:
+    for limit, level in [(12, Seniority.intern), (36, Seniority.junior), (72, Seniority.mid), (120, Seniority.senior)]:
+        if months &lt; limit:
+            return level
+    return Seniority.staff_plus
+
+
+def check_profile(p: CandidateProfile, today: date) -&gt; list[str]:
+    issues = []
+    now = today.year * 12 + today.month - 1
+    for n, j in enumerate(p.jobs, 1):
+        if j.end and _m(j.end) &lt; _m(j.start):
+            issues.append(f&quot;end_before_start:{n}&quot;)
+        if _m(j.start) &gt; now:
+            issues.append(f&quot;future_start:{n}&quot;)
+    levels = list(Seniority)
+    if abs(levels.index(p.seniority) - levels.index(band(experience_months(p.jobs, today)))) &gt;= 2:
+        issues.append(&quot;seniority_mismatch&quot;)
+    return issues
+
+
+def blind_view(p: CandidateProfile, today: date) -&gt; dict:
+    return {&quot;skills&quot;: normalise_skills(p.skills),
+            &quot;experience_years&quot;: round(experience_months(p.jobs, today) / 12, 1),
+            &quot;education_degrees&quot;: [e.degree for e in p.education],
+            &quot;notice_period_days&quot;: p.notice_period_days, &quot;seniority&quot;: p.seniority.value}
+
+
+def strict_problems(model: type[BaseModel]) -&gt; list[str]:
+    schema = model.model_json_schema()
+    objects = [(schema.get(&quot;title&quot;, model.__name__), schema)]
+    objects += [(name, d) for name, d in schema.get(&quot;$defs&quot;, {}).items()]
+    out = []
+    for name, obj in objects:
+        req = set(obj.get(&quot;required&quot;, []))
+        out += [f&quot;{name}.{f}&quot; for f in obj.get(&quot;properties&quot;, {}) if f not in req]
+    return out
+
+
+def parse_resume(llm: LLM, text: str) -&gt; ParseResult:
+    r = llm.parse(text, ParseResult, system=SYSTEM)
+    if r.profile:
+        r.profile.skills = normalise_skills(r.profile.skills)
+    return r</code></pre></div></details>
+</div></section><section class="band proj" id="m2l3"><div class="wrap"><div class="pmeta"><span class="pid">Lab 2.3</span><span>CORE + STRETCH + BOSS</span><span>about 150 min</span><span>live run: about $0.002 to $0.01 per page image, depending on model and detail</span><span>libraries: pydantic, vision models (image input + structured output), heapq</span><label class="done"><input type="checkbox" data-done="m2l3"> done</label></div><h2>Scanned claim forms: a vision model reads the image, every field carries a confidence, and a rules engine routes each claim to auto, review or reject</h2><p><b>Goal:</b> an insurer gets claim forms as phone photos and scans: half-printed, half-handwritten, sometimes tilted or blurred. Old-school OCR gives you characters but not meaning ("which number is the policy number?"). A <b>vision model</b> reads the image <i>and</i> fills your schema in one call. But it can misread a 7 as a 1, so every field comes back with a <b>confidence</b> and a <b>legible</b> flag, and a rules engine decides what a human must check.</p>
+<div class="jb"><b>.NET bridge.</b> The router is a rules engine (think <code>NRules</code> or a chain of <code>IClaimRule</code>), and the review queue is a <code>PriorityQueue&lt;Claim, (int priority, long arrival)&gt;</code> from .NET 6. Python's <code>heapq</code> is the same idea.</div>
+<div class="jb"><b>Jargon buster.</b> <b>Sum insured</b>: the most the policy will ever pay. <b>Date of loss</b>: when the accident or illness happened. <b>Straight-through processing</b>: a claim paid with no human touch; insurers track the STP rate as a key metric.</div>
+<div class="fig flow"><svg viewBox="0 0 1000 96" role="img" aria-label="Pipeline: upload then check file type + size then vision model + ClaimForm schema then per-field confidence then rules against the policy table then auto / review queue (by priority) / reject"><defs><marker id="ahm2l3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" class="ahd"/></marker></defs><rect x="0.0" y="18" width="145.0" height="60" rx="8" class="fb first"/><text x="72.5" y="53.0" text-anchor="middle" class="ft">upload</text><line x1="147.0" y1="48" x2="168.0" y2="48" class="fa" marker-end="url(#ahm2l3)"/><rect x="171.0" y="18" width="145.0" height="60" rx="8" class="fb"/><text x="243.5" y="44.5" text-anchor="middle" class="ft">check file type</text><text x="243.5" y="61.5" text-anchor="middle" class="ft">+ size</text><line x1="318.0" y1="48" x2="339.0" y2="48" class="fa" marker-end="url(#ahm2l3)"/><rect x="342.0" y="18" width="145.0" height="60" rx="8" class="fb"/><text x="414.5" y="36.0" text-anchor="middle" class="ft">vision model +</text><text x="414.5" y="53.0" text-anchor="middle" class="ft">ClaimForm</text><text x="414.5" y="70.0" text-anchor="middle" class="ft">schema</text><line x1="489.0" y1="48" x2="510.0" y2="48" class="fa" marker-end="url(#ahm2l3)"/><rect x="513.0" y="18" width="145.0" height="60" rx="8" class="fb"/><text x="585.5" y="44.5" text-anchor="middle" class="ft">per-field</text><text x="585.5" y="61.5" text-anchor="middle" class="ft">confidence</text><line x1="660.0" y1="48" x2="681.0" y2="48" class="fa" marker-end="url(#ahm2l3)"/><rect x="684.0" y="18" width="145.0" height="60" rx="8" class="fb"/><text x="756.5" y="36.0" text-anchor="middle" class="ft">rules against</text><text x="756.5" y="53.0" text-anchor="middle" class="ft">the policy</text><text x="756.5" y="70.0" text-anchor="middle" class="ft">table</text><line x1="831.0" y1="48" x2="852.0" y2="48" class="fa" marker-end="url(#ahm2l3)"/><rect x="855.0" y="18" width="145.0" height="60" rx="8" class="fb last"/><text x="927.5" y="36.0" text-anchor="middle" class="ft lt">auto / review</text><text x="927.5" y="53.0" text-anchor="middle" class="ft lt">queue (by</text><text x="927.5" y="70.0" text-anchor="middle" class="ft lt">priority) /</text></svg><div class="cap">A vision model can read handwriting, but &quot;can read&quot; isn&#x27;t &quot;always right&quot;. Confidence plus rules decide which claims a human must see.</div></div>
+<h3>How an image gets to the model</h3>
+<p>With the Responses API, a user message can hold several content parts. The image goes as a base64 <b>data URL</b>; <code>detail</code> controls how many pixels the model looks at (and so the cost):</p>
+<pre>{"role": "user", "content": [
+  {"type": "input_text",  "text": "Read this claim form into the schema."},
+  {"type": "input_image", "image_url": "data:image/png;base64,iVBORw0KGgo...", "detail": "high"}]}</pre>
+<p><code>common/openai_llm.py</code> already has <code>parse_image()</code> that does this with structured output. You write the safe wrapper and the routing.</p>
+<h3>Worked example: three forms, one policy table</h3>
+<div class="math">Policy HLT-2025-000123: health, sum insured ₹5,00,000, active 2025-04-01 .. 2026-03-31
+
+Form A: amount ₹42,000 conf 0.97, date of loss 2025-11-02, claim 2025-11-20, signed  → auto (priority 3)
+Form B: amount ₹42,000 conf 0.62 (handwritten, smudged)                              → review: low_conf:amount_claimed
+Form C: amount ₹6,20,000 conf 0.95                                                   → review, priority 1:
+                                                            high_value (over ₹2,00,000) + over_sum_insured
+Form D: policy MTR-2024-000777, active until 2025-03-31, loss on 2025-10-10           → reject: policy_not_active</div>
+<h3>Requirements</h3>
+<ol>
+<li><code>sniff_mime(data)</code>: <code>image/png</code> (starts <code>\x89PNG</code>), <code>image/jpeg</code> (<code>\xff\xd8\xff</code>), <code>application/pdf</code> (<code>%PDF</code>), else raise <code>UnsupportedFile</code>. Never trust the file name or the browser's content type. Over <code>MAX_BYTES</code> (20 MB) → <code>UnsupportedFile</code> too.</li>
+<li>Schema: <code>TextField</code>, <code>MoneyField</code> (each <code>value</code> nullable, <code>confidence</code> 0 to 1 validated, <code>legible</code> bool) and <code>ClaimForm(policy_number, claimant_name, claim_type: health | motor | travel, date_of_loss, claim_date, amount_claimed, signature_present)</code>. Dates are TextFields holding YYYY-MM-DD.</li>
+<li><code>read_claim(vision, image_bytes)</code>: sniff the type (PDFs are refused here: <code>UnsupportedFile("convert PDF pages to images first")</code>), then <code>vision.parse_image(PROMPT, image, mime, ClaimForm, system=SYSTEM)</code>. <code>SYSTEM</code> tells the model to give each field a confidence, set legible false and value null if it can't read it, never guess, and use YYYY-MM-DD.</li>
+<li><code>route(form, policies, today) -&gt; Decision(route, reasons, priority)</code>. Reasons, in this order:
+<ul><li><code>missing:&lt;field&gt;</code> if a field's value is null or not legible; <code>low_conf:&lt;field&gt;</code> if confidence &lt; <code>MIN_CONF</code> (0.80). Fields checked in schema order.</li>
+<li><code>unknown_policy</code> if not in <code>policies</code>; <code>policy_not_active</code> if the date of loss is outside start..end; <code>type_mismatch</code> if the form's claim type isn't the policy's product.</li>
+<li><code>date_order</code> if loss is after claim date, or the claim date is after today.</li>
+<li><code>over_sum_insured</code>; <code>high_value</code> above ₹2,00,000; <code>unsigned</code>.</li></ul>
+Route: <code>reject</code> if <code>unknown_policy</code> or <code>policy_not_active</code>; else <code>review</code> if any reason; else <code>auto</code>. Priority: 1 if <code>high_value</code> or <code>over_sum_insured</code>, 2 for other reviews, 3 for auto and reject. Skip policy checks that need a value you don't have.</li>
+<li><code>ReviewQueue</code>: <code>push(claim_id, decision)</code> (only reviews go in), <code>pop()</code> returns the claim id with the lowest priority number, oldest first on ties; <code>len()</code>. <code>stp_rate(decisions)</code> = autos ÷ all.</li>
+</ol>
+<details><summary>Hints</summary>
+<ul><li>Iterate fields with <code>for name in ClaimForm.model_fields</code> and <code>getattr(form, name)</code>; skip the plain bool.</li>
+<li><code>heapq.heappush(self.h, (priority, self.counter, claim_id))</code>, counter going up, keeps arrival order on ties.</li></ul></details>
+<h3>Break it on purpose</h3>
+<ul><li>Drop "never guess" from the prompt and send a deliberately blurred photo live. Does the model invent a confident policy number?</li>
+<li>Rename a PDF to <code>.png</code> and upload it. Your sniffer should still say PDF.</li></ul>
+<h3>STRETCH</h3>
+<ul><li>Photograph a filled-in form (made-up details) on your phone and run it live at <code>detail="low"</code> and <code>"high"</code>. Compare accuracy and input tokens.</li>
+<li>Render PDF pages to PNG with PyMuPDF (<code>page.get_pixmap(dpi=150)</code>) so PDFs are accepted.</li></ul>
+<h3>BOSS</h3>
+<p>Calibration: is a confidence of 0.9 right 90% of the time? Label 30 fields by hand, bucket the model's confidences (0.5-0.7, 0.7-0.9, 0.9-1.0), and plot accuracy per bucket. Pick <code>MIN_CONF</code> from the data, not from a guess.</p>
+<h3>Starter skeleton</h3><p class="why">In this class's zip. Fill in every <code>TODO</code> until the tests pass.</p><div class="file "><div class="fh"><span class="mono">m2_l3_claims/claims.py</span><button class="btn sm copy" data-l="Copy">Copy</button></div><pre><code>&quot;&quot;&quot;Lab 2.3: scanned claim forms.&quot;&quot;&quot;
+from __future__ import annotations
+
+from datetime import date
+from typing import Literal
+
+from pydantic import BaseModel, field_validator
+
+MAX_BYTES = 20 * 1024 * 1024
+MIN_CONF = 0.80
+HIGH_VALUE = 200_000
+SYSTEM = &quot;TODO&quot;
+PROMPT = &quot;Read this insurance claim form into the schema.&quot;
+
+
+class UnsupportedFile(ValueError):
+    pass
+
+
+class TextField(BaseModel):
+    value: str | None
+    confidence: float
+    legible: bool
+
+
+class MoneyField(BaseModel):
+    value: float | None
+    confidence: float
+    legible: bool
+
+
+class ClaimForm(BaseModel):
+    policy_number: TextField
+    claimant_name: TextField
+    claim_type: Literal[&quot;health&quot;, &quot;motor&quot;, &quot;travel&quot;]
+    date_of_loss: TextField
+    claim_date: TextField
+    amount_claimed: MoneyField
+    signature_present: bool
+
+
+class Policy(BaseModel):
+    product: Literal[&quot;health&quot;, &quot;motor&quot;, &quot;travel&quot;]
+    sum_insured: float
+    start: date
+    end: date
+
+
+class Decision(BaseModel):
+    route: Literal[&quot;auto&quot;, &quot;review&quot;, &quot;reject&quot;]
+    reasons: list[str]
+    priority: int
+
+
+def sniff_mime(data: bytes) -&gt; str:
+    raise NotImplementedError
+
+
+def read_claim(vision, image: bytes) -&gt; ClaimForm:
+    raise NotImplementedError
+
+
+def route(form: ClaimForm, policies: dict[str, Policy], today: date) -&gt; Decision:
+    raise NotImplementedError
+
+
+class ReviewQueue:
+    def push(self, claim_id: str, decision: Decision) -&gt; None:
+        raise NotImplementedError
+
+    def pop(self) -&gt; str:
+        raise NotImplementedError
+
+    def __len__(self) -&gt; int:
+        raise NotImplementedError
+
+
+def stp_rate(decisions: list[Decision]) -&gt; float:
+    raise NotImplementedError</code></pre></div><div class="file "><div class="fh"><span class="mono">m2_l3_claims/fake_vision.py</span><button class="btn sm copy" data-l="Copy">Copy</button></div><pre><code>&quot;&quot;&quot;FakeVision (given): a scripted stand-in for OpenAILLM.parse_image in tests.&quot;&quot;&quot;
+from __future__ import annotations
+
+
+class FakeVision:
+    def __init__(self, script):
+        self.script = list(script)
+        self.calls: list[dict] = []
+
+    def parse_image(self, prompt, image, mime, schema, *, system=None, detail=&quot;high&quot;):
+        self.calls.append({&quot;prompt&quot;: prompt, &quot;mime&quot;: mime, &quot;bytes&quot;: len(image), &quot;system&quot;: system})
+        out = self.script.pop(0)
+        return out if isinstance(out, schema) else schema.model_validate(out)</code></pre></div><h3>Tests (your acceptance criteria as code)</h3><p class="why">From the <code>finai</code> folder: <code>pytest m2_l3_claims -q</code>. They run offline with fakes, so they cost nothing.</p><div class="file "><div class="fh"><span class="mono">m2_l3_claims/test_claims.py</span><button class="btn sm copy" data-l="Copy">Copy</button></div><pre><code>from datetime import date
+
+import pytest
+from pydantic import ValidationError
+
+from m2_l3_claims.claims import (SYSTEM, ClaimForm, Decision, Policy, ReviewQueue, UnsupportedFile, read_claim,
+                                 route, sniff_mime, stp_rate)
+from m2_l3_claims.fake_vision import FakeVision
+
+TODAY = date(2025, 12, 10)
+PNG = b&quot;\x89PNG\r\n\x1a\n&quot; + b&quot;0&quot; * 100
+POLICIES = {&quot;HLT-2025-000123&quot;: Policy(product=&quot;health&quot;, sum_insured=500_000, start=date(2025, 4, 1), end=date(2026, 3, 31)),
+            &quot;MTR-2024-000777&quot;: Policy(product=&quot;motor&quot;, sum_insured=300_000, start=date(2024, 4, 1), end=date(2025, 3, 31))}
+
+
+def f(v, c=0.97, legible=True):
+    return {&quot;value&quot;: v, &quot;confidence&quot;: c, &quot;legible&quot;: legible}
+
+
+def form(**kw):
+    base = {&quot;policy_number&quot;: f(&quot;HLT-2025-000123&quot;), &quot;claimant_name&quot;: f(&quot;Asha Raman&quot;), &quot;claim_type&quot;: &quot;health&quot;,
+            &quot;date_of_loss&quot;: f(&quot;2025-11-02&quot;), &quot;claim_date&quot;: f(&quot;2025-11-20&quot;), &quot;amount_claimed&quot;: f(42000),
+            &quot;signature_present&quot;: True}
+    return ClaimForm.model_validate({**base, **kw})
+
+
+def test_sniff():
+    assert sniff_mime(PNG) == &quot;image/png&quot;
+    assert sniff_mime(b&quot;\xff\xd8\xff\xe0rest&quot;) == &quot;image/jpeg&quot;
+    assert sniff_mime(b&quot;%PDF-1.7 ...&quot;) == &quot;application/pdf&quot;
+    with pytest.raises(UnsupportedFile):
+        sniff_mime(b&quot;MZ\x90\x00 an exe&quot;)
+    with pytest.raises(UnsupportedFile):
+        sniff_mime(b&quot;\x89PNG&quot; + b&quot;0&quot; * (20 * 1024 * 1024))
+
+
+def test_read_claim_calls_vision_safely():
+    v = FakeVision([form().model_dump()])
+    out = read_claim(v, PNG)
+    assert out.amount_claimed.value == 42000 and v.calls[0][&quot;mime&quot;] == &quot;image/png&quot; and v.calls[0][&quot;system&quot;] == SYSTEM
+    with pytest.raises(UnsupportedFile):
+        read_claim(v, b&quot;%PDF-1.4&quot;)
+    s = SYSTEM.lower()
+    assert &quot;confidence&quot; in s and &quot;never guess&quot; in s and &quot;legible&quot; in s and &quot;yyyy-mm-dd&quot; in s
+
+
+def test_confidence_must_be_probability():
+    with pytest.raises(ValidationError):
+        form(amount_claimed=f(42000, c=1.4))
+
+
+def test_worked_example_routes():
+    assert route(form(), POLICIES, TODAY) == Decision(route=&quot;auto&quot;, reasons=[], priority=3)
+    b = route(form(amount_claimed=f(42000, c=0.62)), POLICIES, TODAY)
+    assert (b.route, b.reasons, b.priority) == (&quot;review&quot;, [&quot;low_conf:amount_claimed&quot;], 2)
+    c = route(form(amount_claimed=f(620000, c=0.95)), POLICIES, TODAY)
+    assert (c.route, c.reasons, c.priority) == (&quot;review&quot;, [&quot;over_sum_insured&quot;, &quot;high_value&quot;], 1)
+    d = route(form(policy_number=f(&quot;MTR-2024-000777&quot;), claim_type=&quot;motor&quot;, date_of_loss=f(&quot;2025-10-10&quot;)), POLICIES, TODAY)
+    assert d.route == &quot;reject&quot; and d.reasons == [&quot;policy_not_active&quot;]
+
+
+def test_other_reasons():
+    r = route(form(claimant_name=f(None, 0.1, False), signature_present=False), POLICIES, TODAY)
+    assert r.reasons == [&quot;missing:claimant_name&quot;, &quot;unsigned&quot;] and r.route == &quot;review&quot;
+    assert route(form(policy_number=f(&quot;HLT-0000-999999&quot;)), POLICIES, TODAY).reasons == [&quot;unknown_policy&quot;]
+    assert route(form(claim_type=&quot;travel&quot;), POLICIES, TODAY).reasons == [&quot;type_mismatch&quot;]
+    assert route(form(date_of_loss=f(&quot;2025-11-25&quot;)), POLICIES, TODAY).reasons == [&quot;date_order&quot;]
+    assert route(form(claim_date=f(&quot;2026-01-02&quot;)), POLICIES, TODAY).reasons == [&quot;date_order&quot;]
+
+
+def test_unreadable_policy_number_is_review_not_reject():
+    r = route(form(policy_number=f(None, 0.2, False)), POLICIES, TODAY)
+    assert r.route == &quot;review&quot; and r.reasons == [&quot;missing:policy_number&quot;]
+
+
+def test_queue_priority_then_arrival():
+    q = ReviewQueue()
+    q.push(&quot;c1&quot;, Decision(route=&quot;review&quot;, reasons=[&quot;unsigned&quot;], priority=2))
+    q.push(&quot;c2&quot;, Decision(route=&quot;auto&quot;, reasons=[], priority=3))
+    q.push(&quot;c3&quot;, Decision(route=&quot;review&quot;, reasons=[&quot;high_value&quot;], priority=1))
+    q.push(&quot;c4&quot;, Decision(route=&quot;review&quot;, reasons=[&quot;low_conf:x&quot;], priority=2))
+    assert len(q) == 3 and [q.pop(), q.pop(), q.pop()] == [&quot;c3&quot;, &quot;c1&quot;, &quot;c4&quot;]
+    ds = [route(form(), POLICIES, TODAY)] * 3 + [route(form(signature_present=False), POLICIES, TODAY)]
+    assert stp_rate(ds) == 0.75</code></pre></div><details class="sol"><summary>Reveal the reference solution (give it a real try first)</summary><div class="file s"><div class="fh"><span class="mono">m2_l3_claims/claims.py</span><button class="btn sm copy" data-l="Copy solution">Copy solution</button></div><pre><code>&quot;&quot;&quot;Lab 2.3: scanned claim forms.&quot;&quot;&quot;
+from __future__ import annotations
+
+import heapq
+from datetime import date
+from typing import Literal
+
+from pydantic import BaseModel, field_validator
+
+MAX_BYTES = 20 * 1024 * 1024
+MIN_CONF = 0.80
+HIGH_VALUE = 200_000
+SYSTEM = &quot;&quot;&quot;You read scanned insurance claim forms into the given schema.
+- For every field give a confidence from 0 to 1 for how sure you are you read it correctly.
+- If you cannot read a field, set legible false and value null. Never guess a value.
+- Dates as YYYY-MM-DD (forms in India write the day first).
+- Amounts as plain numbers in rupees, without commas.
+- signature_present is true only if a handwritten signature is visible.&quot;&quot;&quot;
+PROMPT = &quot;Read this insurance claim form into the schema.&quot;
+MAGIC = [(b&quot;\x89PNG&quot;, &quot;image/png&quot;), (b&quot;\xff\xd8\xff&quot;, &quot;image/jpeg&quot;), (b&quot;%PDF&quot;, &quot;application/pdf&quot;)]
+
+
+class UnsupportedFile(ValueError):
+    pass
+
+
+class _Conf(BaseModel):
+    confidence: float
+    legible: bool
+
+    @field_validator(&quot;confidence&quot;)
+    @classmethod
+    def _c(cls, v):
+        if not 0 &lt;= v &lt;= 1:
+            raise ValueError(&quot;confidence must be between 0 and 1&quot;)
+        return v
+
+
+class TextField(_Conf):
+    value: str | None
+
+
+class MoneyField(_Conf):
+    value: float | None
+
+
+class ClaimForm(BaseModel):
+    policy_number: TextField
+    claimant_name: TextField
+    claim_type: Literal[&quot;health&quot;, &quot;motor&quot;, &quot;travel&quot;]
+    date_of_loss: TextField
+    claim_date: TextField
+    amount_claimed: MoneyField
+    signature_present: bool
+
+
+class Policy(BaseModel):
+    product: Literal[&quot;health&quot;, &quot;motor&quot;, &quot;travel&quot;]
+    sum_insured: float
+    start: date
+    end: date
+
+
+class Decision(BaseModel):
+    route: Literal[&quot;auto&quot;, &quot;review&quot;, &quot;reject&quot;]
+    reasons: list[str]
+    priority: int
+
+
+def sniff_mime(data: bytes) -&gt; str:
+    if len(data) &gt; MAX_BYTES:
+        raise UnsupportedFile(&quot;file too large&quot;)
+    for magic, mime in MAGIC:
+        if data.startswith(magic):
+            return mime
+    raise UnsupportedFile(&quot;not a PNG, JPEG or PDF&quot;)
+
+
+def read_claim(vision, image: bytes) -&gt; ClaimForm:
+    mime = sniff_mime(image)
+    if mime == &quot;application/pdf&quot;:
+        raise UnsupportedFile(&quot;convert PDF pages to images first&quot;)
+    return vision.parse_image(PROMPT, image, mime, ClaimForm, system=SYSTEM)
+
+
+def _date(f: TextField) -&gt; date | None:
+    try:
+        return date.fromisoformat(f.value) if f.value and f.legible else None
+    except ValueError:
+        return None
+
+
+def route(form: ClaimForm, policies: dict[str, Policy], today: date) -&gt; Decision:
+    reasons: list[str] = []
+    for name in ClaimForm.model_fields:
+        f = getattr(form, name)
+        if not isinstance(f, (TextField, MoneyField)):
+            continue
+        if f.value is None or not f.legible:
+            reasons.append(f&quot;missing:{name}&quot;)
+        elif f.confidence &lt; MIN_CONF:
+            reasons.append(f&quot;low_conf:{name}&quot;)
+    loss, claimed = _date(form.date_of_loss), _date(form.claim_date)
+    amount = form.amount_claimed.value if form.amount_claimed.legible else None
+    pol = policies.get(form.policy_number.value or &quot;&quot;) if form.policy_number.legible else None
+    if form.policy_number.value and form.policy_number.legible:
+        if pol is None:
+            reasons.append(&quot;unknown_policy&quot;)
+        else:
+            if loss and not (pol.start &lt;= loss &lt;= pol.end):
+                reasons.append(&quot;policy_not_active&quot;)
+            if form.claim_type != pol.product:
+                reasons.append(&quot;type_mismatch&quot;)
+    if (loss and claimed and loss &gt; claimed) or (claimed and claimed &gt; today):
+        reasons.append(&quot;date_order&quot;)
+    if pol and amount is not None and amount &gt; pol.sum_insured:
+        reasons.append(&quot;over_sum_insured&quot;)
+    if amount is not None and amount &gt; HIGH_VALUE:
+        reasons.append(&quot;high_value&quot;)
+    if not form.signature_present:
+        reasons.append(&quot;unsigned&quot;)
+    if {&quot;unknown_policy&quot;, &quot;policy_not_active&quot;} &amp; set(reasons):
+        return Decision(route=&quot;reject&quot;, reasons=reasons, priority=3)
+    if reasons:
+        prio = 1 if {&quot;high_value&quot;, &quot;over_sum_insured&quot;} &amp; set(reasons) else 2
+        return Decision(route=&quot;review&quot;, reasons=reasons, priority=prio)
+    return Decision(route=&quot;auto&quot;, reasons=[], priority=3)
+
+
+class ReviewQueue:
+    def __init__(self):
+        self.h: list[tuple[int, int, str]] = []
+        self.counter = 0
+
+    def push(self, claim_id: str, decision: Decision) -&gt; None:
+        if decision.route != &quot;review&quot;:
+            return
+        heapq.heappush(self.h, (decision.priority, self.counter, claim_id))
+        self.counter += 1
+
+    def pop(self) -&gt; str:
+        return heapq.heappop(self.h)[2]
+
+    def __len__(self) -&gt; int:
+        return len(self.h)
+
+
+def stp_rate(decisions: list[Decision]) -&gt; float:
+    return sum(d.route == &quot;auto&quot; for d in decisions) / len(decisions) if decisions else 0.0</code></pre></div></details>
+</div></section><section class="band proj alt" id="m2l4"><div class="wrap"><div class="pmeta"><span class="pid">Lab 2.4</span><span>CORE + STRETCH + BOSS</span><span>about 150 min</span><span>live run: about $0.13 for 2,000 receipts in a batch (vs $0.26 synchronous), example prices</span><span>libraries: OpenAI Batch API (JSONL files), pydantic</span><label class="done"><input type="checkbox" data-done="m2l4"> done</label></div><h2>Batch API: 2,000 receipts at half price, with every failure isolated, explained and retried or dead-lettered</h2><p><b>Goal:</b> finance needs last month's 2,000 expense receipts categorised and totalled by tomorrow morning. Nobody waits on a screen, so you don't need answers in 2 seconds. OpenAI's <b>Batch API</b> takes a file of requests, finishes within a 24-hour window, and charges <b>half</b> the normal price. The catch is engineering: you build the file, results come back in a different order, some requests fail, and you must account for every single one.</p>
+<div class="jb"><b>.NET bridge.</b> This is a background job, like a Hangfire or Azure Functions queue-triggered batch: you enqueue work, poll for status, then reconcile. <code>custom_id</code> is your correlation id. Failed items go to a dead-letter queue, exactly like Azure Service Bus.</div>
+<div class="fig flow"><svg viewBox="0 0 1000 96" role="img" aria-label="Pipeline: 2,000 receipts then one JSONL line each (custom_id + body) then split by 50,000 lines / 200 MB then upload + create batch (24h window) then output + error files then match by custom_id then ok / retry / dead letter"><defs><marker id="ahm2l4" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" class="ahd"/></marker></defs><rect x="0.0" y="18" width="120.6" height="60" rx="8" class="fb first"/><text x="60.3" y="44.5" text-anchor="middle" class="ft">2,000</text><text x="60.3" y="61.5" text-anchor="middle" class="ft">receipts</text><line x1="122.6" y1="48" x2="143.6" y2="48" class="fa" marker-end="url(#ahm2l4)"/><rect x="146.6" y="18" width="120.6" height="60" rx="8" class="fb"/><text x="206.9" y="36.0" text-anchor="middle" class="ft">one JSONL</text><text x="206.9" y="53.0" text-anchor="middle" class="ft">line each</text><text x="206.9" y="70.0" text-anchor="middle" class="ft">(custom_id +</text><line x1="269.1" y1="48" x2="290.1" y2="48" class="fa" marker-end="url(#ahm2l4)"/><rect x="293.1" y="18" width="120.6" height="60" rx="8" class="fb"/><text x="353.4" y="36.0" text-anchor="middle" class="ft">split by</text><text x="353.4" y="53.0" text-anchor="middle" class="ft">50,000 lines</text><text x="353.4" y="70.0" text-anchor="middle" class="ft">/ 200 MB</text><line x1="415.7" y1="48" x2="436.7" y2="48" class="fa" marker-end="url(#ahm2l4)"/><rect x="439.7" y="18" width="120.6" height="60" rx="8" class="fb"/><text x="500.0" y="36.0" text-anchor="middle" class="ft">upload +</text><text x="500.0" y="53.0" text-anchor="middle" class="ft">create batch</text><text x="500.0" y="70.0" text-anchor="middle" class="ft">(24h window)</text><line x1="562.3" y1="48" x2="583.3" y2="48" class="fa" marker-end="url(#ahm2l4)"/><rect x="586.3" y="18" width="120.6" height="60" rx="8" class="fb"/><text x="646.6" y="44.5" text-anchor="middle" class="ft">output +</text><text x="646.6" y="61.5" text-anchor="middle" class="ft">error files</text><line x1="708.9" y1="48" x2="729.9" y2="48" class="fa" marker-end="url(#ahm2l4)"/><rect x="732.9" y="18" width="120.6" height="60" rx="8" class="fb"/><text x="793.1" y="44.5" text-anchor="middle" class="ft">match by</text><text x="793.1" y="61.5" text-anchor="middle" class="ft">custom_id</text><line x1="855.4" y1="48" x2="876.4" y2="48" class="fa" marker-end="url(#ahm2l4)"/><rect x="879.4" y="18" width="120.6" height="60" rx="8" class="fb last"/><text x="939.7" y="44.5" text-anchor="middle" class="ft lt">ok / retry /</text><text x="939.7" y="61.5" text-anchor="middle" class="ft lt">dead letter</text></svg><div class="cap">When nobody is waiting for the answer, don&#x27;t pay for speed. Batch work trades latency (up to 24 hours) for a 50% discount and much higher rate limits.</div></div>
+<h3>The file formats (from OpenAI's Batch guide)</h3>
+<pre>input line : {"custom_id": "rcpt-0001", "method": "POST", "url": "/v1/responses", "body": {...the normal request...}}
+output line: {"id": "batch_req_1", "custom_id": "rcpt-0001", "response": {"status_code": 200, "body": {...response...}}, "error": null}
+error line : {"id": "batch_req_9", "custom_id": "rcpt-0009", "response": null, "error": {"code": "batch_expired", "message": "..."}}</pre>
+<p>Limits: up to 50,000 requests and 200 MB per input file; the completion window is <code>24h</code>. Output lines can come back <b>in any order</b>, so always match by <code>custom_id</code>. Failed requests go to a separate error file (<code>error_file_id</code>).</p>
+<h3>Worked example: is it worth it?</h3>
+<div class="math">2,000 receipts × (700 input + 150 output tokens), example prices $0.10 / $0.40 per million
+synchronous: 2,000 × (700×0.10 + 150×0.40) / 1e6 = 2,000 × 130 / 1e6 = $0.26
+batch (50% off):                                                       $0.13
+At 2 million receipts a month (a mid-size expense platform): $260 vs $130 a month, and no rate-limit fights.</div>
+<h3>Requirements</h3>
+<ol>
+<li><code>build_requests(docs, model, schema, system)</code>: <code>docs</code> is a list of <code>(custom_id, text)</code>. Each line: <code>method "POST"</code>, <code>url "/v1/responses"</code>, body with <code>model</code>, <code>instructions</code>, <code>input</code>, <code>store: false</code> and <code>text.format = {"type": "json_schema", "name": schema.__name__, "schema": strict_schema(schema), "strict": true}</code>. Duplicate custom ids → <code>ValueError</code>.</li>
+<li><code>strict_schema(model)</code>: <code>model.model_json_schema()</code> with <code>"additionalProperties": false</code> added to every object (top level and <code>$defs</code>). Strict mode requires it.</li>
+<li><code>split_batches(lines, max_requests=50_000, max_bytes=200*1024*1024)</code>: returns a list of JSONL strings (one line per request, <code>\n</code>-terminated), each within both limits, order kept.</li>
+<li><code>parse_results(sent_ids, output_jsonl, error_jsonl, schema) -&gt; BatchResult(ok, failed)</code>:
+<ul><li>status 200: find the <code>"message"</code> item in <code>body.output</code>, then its <code>"output_text"</code> part; validate the JSON into <code>schema</code>. A <code>"refusal"</code> part → failed <code>"refusal"</code>; bad JSON or a schema error → <code>"invalid_output"</code>.</li>
+<li>other status → <code>"http_&lt;code&gt;"</code>. Error-file lines → their <code>error.code</code>.</li>
+<li>Any sent id found in neither file → <code>"missing"</code>. Every sent id ends up in exactly one of <code>ok</code> or <code>failed</code>.</li></ul></li>
+<li><code>plan_retry(lines, result) -&gt; (retry_lines, dead_letter)</code>: retry codes <code>http_429, http_500, http_503, batch_expired, missing</code>; everything else is dead-lettered as <code>{custom_id: reason}</code>.</li>
+<li><code>cost(n, tokens_in, tokens_out, price_in, price_out, batch)</code>: dollars, halved when <code>batch</code>.</li>
+</ol>
+<details><summary>Hints</summary>
+<ul><li>Measure bytes with <code>len(line.encode("utf-8"))</code>: ₹ is 3 bytes, not 1.</li>
+<li>Keep a <code>{custom_id: line}</code> dict so a retry resends the exact same request.</li></ul></details>
+<h3>Break it on purpose</h3>
+<ul><li>Zip the output lines with your input list instead of matching on <code>custom_id</code>. Shuffle the output file (the test does) and watch receipts get each other's totals.</li>
+<li>Forget the <code>missing</code> check. Your report says "2,000 processed", but only 1,998 are in the database.</li></ul>
+<h3>STRETCH</h3>
+<ul><li>Run it live with <code>live.py</code> on 50 receipts: upload, create, poll every 60 s, download both files, parse. Note how long it really took.</li>
+<li>Write the batch id and file ids to SQLite so a crash mid-poll can resume instead of paying twice.</li></ul>
+<h3>BOSS</h3>
+<p>Make it a nightly job: pick up new receipts, submit, poll, reconcile, retry once, dead-letter the rest, and email-ready summary text (counts, cost, top 5 categories). Idempotent: running it twice on the same night submits nothing new.</p>
+<h3>Starter skeleton</h3><p class="why">In this class's zip. Fill in every <code>TODO</code> until the tests pass.</p><div class="file "><div class="fh"><span class="mono">m2_l4_batch/batch.py</span><button class="btn sm copy" data-l="Copy">Copy</button></div><pre><code>&quot;&quot;&quot;Lab 2.4: Batch API.&quot;&quot;&quot;
+from __future__ import annotations
+
+from pydantic import BaseModel
+
+RETRYABLE = {&quot;http_429&quot;, &quot;http_500&quot;, &quot;http_503&quot;, &quot;batch_expired&quot;, &quot;missing&quot;}
+
+
+class BatchResult(BaseModel):
+    ok: dict[str, BaseModel]
+    failed: dict[str, str]
+
+
+def strict_schema(model: type[BaseModel]) -&gt; dict:
+    raise NotImplementedError
+
+
+def build_requests(docs: list[tuple[str, str]], model: str, schema: type[BaseModel], system: str) -&gt; list[dict]:
+    raise NotImplementedError
+
+
+def split_batches(lines: list[dict], max_requests: int = 50_000, max_bytes: int = 200 * 1024 * 1024) -&gt; list[str]:
+    raise NotImplementedError
+
+
+def parse_results(sent_ids: list[str], output_jsonl: str, error_jsonl: str, schema: type[BaseModel]) -&gt; BatchResult:
+    raise NotImplementedError
+
+
+def plan_retry(lines: list[dict], result: BatchResult) -&gt; tuple[list[dict], dict[str, str]]:
+    raise NotImplementedError
+
+
+def cost(n: int, tokens_in: int, tokens_out: int, price_in: float, price_out: float, batch: bool) -&gt; float:
+    raise NotImplementedError</code></pre></div><div class="file "><div class="fh"><span class="mono">m2_l4_batch/receipts.py</span><button class="btn sm copy" data-l="Copy">Copy</button></div><pre><code>&quot;&quot;&quot;Synthetic receipts (given). Fictional merchants; seeded, so the same every run.&quot;&quot;&quot;
+from __future__ import annotations
+
+import random
+from typing import Literal
+
+from pydantic import BaseModel
+
+MERCHANTS = [(&quot;Udupi Upahar&quot;, &quot;food&quot;), (&quot;Namma Metro Card Topup&quot;, &quot;travel&quot;), (&quot;Kaveri Stationers&quot;, &quot;office&quot;),
+             (&quot;Cauvery Cabs&quot;, &quot;travel&quot;), (&quot;Malgudi Cafe&quot;, &quot;food&quot;), (&quot;Chennai Print Hub&quot;, &quot;office&quot;), (&quot;Spice Route Mart&quot;, &quot;other&quot;)]
+
+
+class Receipt(BaseModel):
+    merchant: str
+    date: str
+    total: float
+    gst_amount: float | None
+    category: Literal[&quot;food&quot;, &quot;travel&quot;, &quot;office&quot;, &quot;other&quot;]
+
+
+def make_receipts(n: int, seed: int = 11) -&gt; list[tuple[str, str]]:
+    rng = random.Random(seed)
+    out = []
+    for i in range(n):
+        name, _ = rng.choice(MERCHANTS)
+        amt = round(rng.uniform(40, 4000), 2)
+        gst = round(amt * 0.05 / 1.05, 2) if rng.random() &lt; 0.7 else None
+        text = f&quot;{name}\nDate: {rng.randint(1, 28):02d}/11/2025\nTOTAL Rs {amt:,.2f}&quot; + (f&quot;\nincl. GST {gst}&quot; if gst else &quot;&quot;)
+        out.append((f&quot;rcpt-{i:05d}&quot;, text))
+    return out</code></pre></div><div class="file "><div class="fh"><span class="mono">m2_l4_batch/live.py</span><button class="btn sm copy" data-l="Copy">Copy</button></div><pre><code>&quot;&quot;&quot;Run: python -m m2_l4_batch.live  (50 receipts, real Batch API, can take minutes to hours).&quot;&quot;&quot;
+import io
+import json
+import time
+
+from dotenv import load_dotenv
+from openai import OpenAI
+
+from m2_l4_batch.batch import build_requests, parse_results, split_batches
+from m2_l4_batch.receipts import Receipt, make_receipts
+
+SYSTEM = &quot;Extract the receipt into the schema. Copy amounts exactly; category is your best guess.&quot;
+
+if __name__ == &quot;__main__&quot;:
+    load_dotenv()
+    client, docs = OpenAI(), make_receipts(50)
+    lines = build_requests(docs, &quot;gpt-6-luna&quot;, Receipt, SYSTEM)
+    payload = split_batches(lines)[0]
+    f = client.files.create(file=(&quot;batch.jsonl&quot;, io.BytesIO(payload.encode())), purpose=&quot;batch&quot;)
+    b = client.batches.create(input_file_id=f.id, endpoint=&quot;/v1/responses&quot;, completion_window=&quot;24h&quot;)
+    while b.status not in (&quot;completed&quot;, &quot;failed&quot;, &quot;expired&quot;, &quot;cancelled&quot;):
+        print(b.status, b.request_counts)
+        time.sleep(60)
+        b = client.batches.retrieve(b.id)
+    out = client.files.content(b.output_file_id).text if b.output_file_id else &quot;&quot;
+    err = client.files.content(b.error_file_id).text if b.error_file_id else &quot;&quot;
+    r = parse_results([d[0] for d in docs], out, err, Receipt)
+    print(len(r.ok), &quot;ok&quot;, json.dumps(r.failed, indent=1))</code></pre></div><h3>Tests (your acceptance criteria as code)</h3><p class="why">From the <code>finai</code> folder: <code>pytest m2_l4_batch -q</code>. They run offline with fakes, so they cost nothing.</p><div class="file "><div class="fh"><span class="mono">m2_l4_batch/test_batch.py</span><button class="btn sm copy" data-l="Copy">Copy</button></div><pre><code>import json
+import random
+
+import pytest
+
+from m2_l4_batch.batch import build_requests, cost, parse_results, plan_retry, split_batches, strict_schema
+from m2_l4_batch.receipts import Receipt, make_receipts
+
+
+def ok_line(cid, payload):
+    body = {&quot;output&quot;: [{&quot;type&quot;: &quot;reasoning&quot;, &quot;summary&quot;: []},
+                       {&quot;type&quot;: &quot;message&quot;, &quot;content&quot;: [{&quot;type&quot;: &quot;output_text&quot;, &quot;text&quot;: json.dumps(payload)}]}]}
+    return json.dumps({&quot;id&quot;: &quot;b_&quot; + cid, &quot;custom_id&quot;: cid, &quot;response&quot;: {&quot;status_code&quot;: 200, &quot;body&quot;: body}, &quot;error&quot;: None})
+
+
+R = {&quot;merchant&quot;: &quot;Malgudi Cafe&quot;, &quot;date&quot;: &quot;2025-11-03&quot;, &quot;total&quot;: 240.0, &quot;gst_amount&quot;: 11.43, &quot;category&quot;: &quot;food&quot;}
+
+
+def test_requests_shape_and_unique_ids():
+    docs = make_receipts(3)
+    lines = build_requests(docs, &quot;gpt-6-luna&quot;, Receipt, &quot;SYS&quot;)
+    ln = lines[0]
+    assert (ln[&quot;custom_id&quot;], ln[&quot;method&quot;], ln[&quot;url&quot;]) == (&quot;rcpt-00000&quot;, &quot;POST&quot;, &quot;/v1/responses&quot;)
+    b = ln[&quot;body&quot;]
+    assert b[&quot;model&quot;] == &quot;gpt-6-luna&quot; and b[&quot;instructions&quot;] == &quot;SYS&quot; and b[&quot;store&quot;] is False and b[&quot;input&quot;] == docs[0][1]
+    fmt = b[&quot;text&quot;][&quot;format&quot;]
+    assert fmt[&quot;type&quot;] == &quot;json_schema&quot; and fmt[&quot;strict&quot;] is True and fmt[&quot;name&quot;] == &quot;Receipt&quot;
+    assert fmt[&quot;schema&quot;][&quot;additionalProperties&quot;] is False
+    with pytest.raises(ValueError):
+        build_requests([(&quot;a&quot;, &quot;x&quot;), (&quot;a&quot;, &quot;y&quot;)], &quot;m&quot;, Receipt, &quot;s&quot;)
+
+
+def test_strict_schema_nested():
+    from pydantic import BaseModel
+
+    class In(BaseModel):
+        a: int
+
+    class Out(BaseModel):
+        i: In
+
+    s = strict_schema(Out)
+    assert s[&quot;additionalProperties&quot;] is False and s[&quot;$defs&quot;][&quot;In&quot;][&quot;additionalProperties&quot;] is False
+    assert &quot;additionalProperties&quot; not in Out.model_json_schema()  # original untouched
+
+
+def test_split_by_count_and_bytes():
+    lines = build_requests(make_receipts(10), &quot;m&quot;, Receipt, &quot;s&quot;)
+    files = split_batches(lines, max_requests=4)
+    assert [f.count(&quot;\n&quot;) for f in files] == [4, 4, 2]
+    assert json.loads(files[1].splitlines()[0])[&quot;custom_id&quot;] == &quot;rcpt-00004&quot;
+    one = len((json.dumps(lines[0], ensure_ascii=False) + &quot;\n&quot;).encode())
+    files = split_batches(lines, max_bytes=one * 3 + 50)
+    assert all(len(f.encode()) &lt;= one * 3 + 50 for f in files) and sum(f.count(&quot;\n&quot;) for f in files) == 10
+
+
+def test_parse_matches_by_id_and_accounts_for_all():
+    sent = [f&quot;r{i}&quot; for i in range(7)]
+    out = [ok_line(&quot;r0&quot;, R), ok_line(&quot;r1&quot;, dict(R, total=99.5)),
+           json.dumps({&quot;custom_id&quot;: &quot;r2&quot;, &quot;response&quot;: {&quot;status_code&quot;: 429, &quot;body&quot;: {}}, &quot;error&quot;: None}),
+           json.dumps({&quot;custom_id&quot;: &quot;r3&quot;, &quot;response&quot;: {&quot;status_code&quot;: 200, &quot;body&quot;: {&quot;output&quot;: [
+               {&quot;type&quot;: &quot;message&quot;, &quot;content&quot;: [{&quot;type&quot;: &quot;refusal&quot;, &quot;refusal&quot;: &quot;no&quot;}]}]}}, &quot;error&quot;: None}),
+           ok_line(&quot;r4&quot;, {&quot;merchant&quot;: &quot;x&quot;})]
+    random.Random(1).shuffle(out)
+    err = json.dumps({&quot;id&quot;: &quot;b9&quot;, &quot;custom_id&quot;: &quot;r5&quot;, &quot;response&quot;: None, &quot;error&quot;: {&quot;code&quot;: &quot;batch_expired&quot;, &quot;message&quot;: &quot;late&quot;}})
+    r = parse_results(sent, &quot;\n&quot;.join(out), err + &quot;\n&quot;, Receipt)
+    assert r.ok[&quot;r1&quot;].total == 99.5 and r.ok[&quot;r0&quot;].category == &quot;food&quot;
+    assert r.failed == {&quot;r2&quot;: &quot;http_429&quot;, &quot;r3&quot;: &quot;refusal&quot;, &quot;r4&quot;: &quot;invalid_output&quot;, &quot;r5&quot;: &quot;batch_expired&quot;, &quot;r6&quot;: &quot;missing&quot;}
+    assert set(r.ok) | set(r.failed) == set(sent) and not set(r.ok) &amp; set(r.failed)
+
+
+def test_retry_plan():
+    lines = build_requests([(f&quot;r{i}&quot;, &quot;t&quot;) for i in range(4)], &quot;m&quot;, Receipt, &quot;s&quot;)
+    from m2_l4_batch.batch import BatchResult
+    res = BatchResult(ok={}, failed={&quot;r0&quot;: &quot;http_429&quot;, &quot;r1&quot;: &quot;refusal&quot;, &quot;r2&quot;: &quot;missing&quot;, &quot;r3&quot;: &quot;invalid_output&quot;})
+    retry, dead = plan_retry(lines, res)
+    assert [l[&quot;custom_id&quot;] for l in retry] == [&quot;r0&quot;, &quot;r2&quot;] and retry[0] is lines[0]
+    assert dead == {&quot;r1&quot;: &quot;refusal&quot;, &quot;r3&quot;: &quot;invalid_output&quot;}
+
+
+def test_cost_worked_example():
+    assert cost(2000, 700, 150, 0.10, 0.40, batch=False) == pytest.approx(0.26)
+    assert cost(2000, 700, 150, 0.10, 0.40, batch=True) == pytest.approx(0.13)</code></pre></div><details class="sol"><summary>Reveal the reference solution (give it a real try first)</summary><div class="file s"><div class="fh"><span class="mono">m2_l4_batch/batch.py</span><button class="btn sm copy" data-l="Copy solution">Copy solution</button></div><pre><code>&quot;&quot;&quot;Lab 2.4: Batch API.&quot;&quot;&quot;
+from __future__ import annotations
+
+import copy
+import json
+
+from pydantic import BaseModel, ValidationError
+
+RETRYABLE = {&quot;http_429&quot;, &quot;http_500&quot;, &quot;http_503&quot;, &quot;batch_expired&quot;, &quot;missing&quot;}
+
+
+class BatchResult(BaseModel):
+    ok: dict[str, BaseModel]
+    failed: dict[str, str]
+
+
+def strict_schema(model: type[BaseModel]) -&gt; dict:
+    s = copy.deepcopy(model.model_json_schema())
+    for obj in [s, *s.get(&quot;$defs&quot;, {}).values()]:
+        if obj.get(&quot;type&quot;) == &quot;object&quot;:
+            obj[&quot;additionalProperties&quot;] = False
+    return s
+
+
+def build_requests(docs: list[tuple[str, str]], model: str, schema: type[BaseModel], system: str) -&gt; list[dict]:
+    ids = [d[0] for d in docs]
+    if len(ids) != len(set(ids)):
+        raise ValueError(&quot;custom_id values must be unique&quot;)
+    fmt = {&quot;type&quot;: &quot;json_schema&quot;, &quot;name&quot;: schema.__name__, &quot;schema&quot;: strict_schema(schema), &quot;strict&quot;: True}
+    return [{&quot;custom_id&quot;: cid, &quot;method&quot;: &quot;POST&quot;, &quot;url&quot;: &quot;/v1/responses&quot;,
+             &quot;body&quot;: {&quot;model&quot;: model, &quot;instructions&quot;: system, &quot;input&quot;: text, &quot;store&quot;: False, &quot;text&quot;: {&quot;format&quot;: fmt}}}
+            for cid, text in docs]
+
+
+def split_batches(lines: list[dict], max_requests: int = 50_000, max_bytes: int = 200 * 1024 * 1024) -&gt; list[str]:
+    files, cur, size = [], [], 0
+    for ln in lines:
+        row = json.dumps(ln, ensure_ascii=False) + &quot;\n&quot;
+        b = len(row.encode(&quot;utf-8&quot;))
+        if cur and (len(cur) &gt;= max_requests or size + b &gt; max_bytes):
+            files.append(&quot;&quot;.join(cur))
+            cur, size = [], 0
+        cur.append(row)
+        size += b
+    if cur:
+        files.append(&quot;&quot;.join(cur))
+    return files
+
+
+def _text(body: dict) -&gt; tuple[str, str]:
+    for item in body.get(&quot;output&quot;, []):
+        if item.get(&quot;type&quot;) == &quot;message&quot;:
+            for part in item.get(&quot;content&quot;, []):
+                if part.get(&quot;type&quot;) == &quot;refusal&quot;:
+                    return &quot;refusal&quot;, &quot;&quot;
+                if part.get(&quot;type&quot;) == &quot;output_text&quot;:
+                    return &quot;text&quot;, part.get(&quot;text&quot;, &quot;&quot;)
+    return &quot;none&quot;, &quot;&quot;
+
+
+def parse_results(sent_ids: list[str], output_jsonl: str, error_jsonl: str, schema: type[BaseModel]) -&gt; BatchResult:
+    ok: dict[str, BaseModel] = {}
+    failed: dict[str, str] = {}
+    for line in filter(str.strip, output_jsonl.splitlines()):
+        row = json.loads(line)
+        cid, resp = row[&quot;custom_id&quot;], row.get(&quot;response&quot;)
+        if row.get(&quot;error&quot;) or not resp:
+            failed[cid] = (row.get(&quot;error&quot;) or {}).get(&quot;code&quot;, &quot;unknown&quot;)
+            continue
+        if resp[&quot;status_code&quot;] != 200:
+            failed[cid] = f&quot;http_{resp[&#x27;status_code&#x27;]}&quot;
+            continue
+        kind, text = _text(resp[&quot;body&quot;])
+        if kind == &quot;refusal&quot;:
+            failed[cid] = &quot;refusal&quot;
+            continue
+        try:
+            ok[cid] = schema.model_validate_json(text)
+        except (ValidationError, ValueError):
+            failed[cid] = &quot;invalid_output&quot;
+    for line in filter(str.strip, error_jsonl.splitlines()):
+        row = json.loads(line)
+        failed[row[&quot;custom_id&quot;]] = (row.get(&quot;error&quot;) or {}).get(&quot;code&quot;, &quot;unknown&quot;)
+    for cid in sent_ids:
+        if cid not in ok and cid not in failed:
+            failed[cid] = &quot;missing&quot;
+    return BatchResult(ok=ok, failed=failed)
+
+
+def plan_retry(lines: list[dict], result: BatchResult) -&gt; tuple[list[dict], dict[str, str]]:
+    by_id = {ln[&quot;custom_id&quot;]: ln for ln in lines}
+    retry = [by_id[c] for c, why in result.failed.items() if why in RETRYABLE and c in by_id]
+    dead = {c: why for c, why in result.failed.items() if why not in RETRYABLE}
+    return retry, dead
+
+
+def cost(n: int, tokens_in: int, tokens_out: int, price_in: float, price_out: float, batch: bool) -&gt; float:
+    usd = n * (tokens_in * price_in + tokens_out * price_out) / 1_000_000
+    return usd / 2 if batch else usd</code></pre></div></details>
+</div></section><section class="band proj" id="m2l5"><div class="wrap"><div class="pmeta"><span class="pid">Lab 2.5</span><span>CORE + STRETCH + BOSS</span><span>about 120 min</span><span>live run: $0 (works on saved runs)</span><span>libraries: pandas (optional), json</span><label class="done"><input type="checkbox" data-done="m2l5"> done</label></div><h2>Accuracy report: field-level precision and recall against a hand-labelled set, two model runs compared, and the error examples that tell you what to fix</h2><p><b>Goal:</b> you changed the invoice prompt. Is the new version better? Without a labelled set you're guessing. You have 12 invoices labelled by hand (<code>data/docuflow/gold.jsonl</code>) and two saved model runs (<code>run_a.jsonl</code>, <code>run_b.jsonl</code>). Build the report a finance lead would accept: per-field precision and recall, the share of documents with <i>every</i> field right, and the actual mistakes.</p>
+<div class="jb"><b>.NET bridge.</b> This is a test report for fuzzy output: the gold file is your expected values, the run is the actual, and normalisation is a custom <code>IEqualityComparer&lt;T&gt;</code> (case-insensitive GSTINs, money within a paisa).</div>
+<div class="jb"><b>Jargon buster.</b> <b>TP</b> (true positive): the model gave a value and it's right. <b>FP</b> (false positive): it gave a value that's wrong, or a value where there should be none. <b>FN</b> (false negative): there was a value to find and the model missed it or got it wrong. <b>Precision</b> = TP ÷ (TP + FP): "when it answers, how often is it right?". <b>Recall</b> = TP ÷ (TP + FN): "of the values that exist, how many did it get?".</div>
+<div class="fig flow"><svg viewBox="0 0 1000 96" role="img" aria-label="Pipeline: gold.jsonl (hand-labelled) + run.jsonl (model) then normalise each field then TP / FP / FN per field then precision, recall, F1, exact-document rate then error examples + swap check then markdown report"><defs><marker id="ahm2l5" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" class="ahd"/></marker></defs><rect x="0.0" y="18" width="145.0" height="60" rx="8" class="fb first"/><text x="72.5" y="36.0" text-anchor="middle" class="ft">gold.jsonl</text><text x="72.5" y="53.0" text-anchor="middle" class="ft">(hand-labelled)</text><text x="72.5" y="70.0" text-anchor="middle" class="ft">+ run.jsonl</text><line x1="147.0" y1="48" x2="168.0" y2="48" class="fa" marker-end="url(#ahm2l5)"/><rect x="171.0" y="18" width="145.0" height="60" rx="8" class="fb"/><text x="243.5" y="44.5" text-anchor="middle" class="ft">normalise each</text><text x="243.5" y="61.5" text-anchor="middle" class="ft">field</text><line x1="318.0" y1="48" x2="339.0" y2="48" class="fa" marker-end="url(#ahm2l5)"/><rect x="342.0" y="18" width="145.0" height="60" rx="8" class="fb"/><text x="414.5" y="44.5" text-anchor="middle" class="ft">TP / FP / FN</text><text x="414.5" y="61.5" text-anchor="middle" class="ft">per field</text><line x1="489.0" y1="48" x2="510.0" y2="48" class="fa" marker-end="url(#ahm2l5)"/><rect x="513.0" y="18" width="145.0" height="60" rx="8" class="fb"/><text x="585.5" y="36.0" text-anchor="middle" class="ft">precision,</text><text x="585.5" y="53.0" text-anchor="middle" class="ft">recall, F1,</text><text x="585.5" y="70.0" text-anchor="middle" class="ft">exact-document</text><line x1="660.0" y1="48" x2="681.0" y2="48" class="fa" marker-end="url(#ahm2l5)"/><rect x="684.0" y="18" width="145.0" height="60" rx="8" class="fb"/><text x="756.5" y="44.5" text-anchor="middle" class="ft">error examples</text><text x="756.5" y="61.5" text-anchor="middle" class="ft">+ swap check</text><line x1="831.0" y1="48" x2="852.0" y2="48" class="fa" marker-end="url(#ahm2l5)"/><rect x="855.0" y="18" width="145.0" height="60" rx="8" class="fb last"/><text x="927.5" y="53.0" text-anchor="middle" class="ft lt">markdown report</text></svg><div class="cap">&quot;It looks right&quot; isn&#x27;t a number. A per-field report tells you which field is weak, why, and whether a prompt change really helped.</div></div>
+<h3>Worked example: <code>buyer_gstin</code></h3>
+<div class="math">gold: 10 invoices have a buyer GSTIN, 2 don't (cash sales).
+
+run_a: misses 1 (outputs null) and is right on the other 9; one is lower-case but that's still right after normalising.
+   TP 9, FP 0, FN 1  → precision 9/9 = 1.00, recall 9/10 = 0.90
+run_b: puts the SUPPLIER's GSTIN in the buyer field on 3 invoices (one of them a cash sale with no buyer).
+   TP 8, FP 3, FN 2  → precision 8/11 = 0.73, recall 8/10 = 0.80
+A wrong value counts twice: an FP (it said something wrong) and an FN (the right value wasn't found).</div>
+<p>The swap check makes run_b's bug obvious: on 3 documents, <code>buyer_gstin</code> equals the gold <code>supplier_gstin</code>. That points to a prompt fix ("the supplier is the party whose name is at the top") rather than a model change.</p>
+<h3>Requirements</h3>
+<ol>
+<li><code>load_jsonl(path)</code> → dict keyed by <code>doc_id</code>.</li>
+<li><code>same(field, gold, pred)</code>: both None → True; one None → False; numbers (<code>taxable_value</code>, <code>total</code>) equal within 0.01; strings equal after <code>strip()</code> and <code>upper()</code>. Everything else exact.</li>
+<li><code>field_scores(gold, pred, fields)</code> → <code>{field: {"tp", "fp", "fn", "precision", "recall", "f1"}}</code> using the definitions above (a pair where both are None counts nowhere). If a denominator is 0, the score is 1.0. Round scores to 3 decimals. A document missing from <code>pred</code> counts as all-None.</li>
+<li><code>exact_doc_rate(gold, pred, fields)</code>: share of gold documents where every field is <code>same</code>.</li>
+<li><code>errors(gold, pred, field)</code>: list of <code>(doc_id, gold_value, pred_value)</code> for every mismatch, sorted by doc id.</li>
+<li><code>swap_count(gold, pred, field, other)</code>: documents where <code>pred[field]</code> is not None and equals <code>gold[other]</code> while <code>gold[field]</code> differs from <code>gold[other]</code>.</li>
+<li><code>compare(gold, run_a, run_b, fields)</code> → <code>{field: "a" | "b" | "tie"}</code> by F1.</li>
+<li><code>report_md(gold, pred, fields, name)</code>: a markdown string with a heading containing the name, a table with one row per field (<code>| field | P | R | F1 |</code>, scores as 0.90 style), and the exact-document rate as a percent.</li>
+</ol>
+<h3>Break it on purpose</h3>
+<ul><li>Compare strings without <code>upper()</code>. run_a's lower-case GSTIN becomes an error, and you'd "fix" a problem that a normaliser already solves.</li>
+<li>Count a wrong value only as FP. Recall goes up for no reason: you've rewarded the model for confidently wrong answers.</li></ul>
+<h3>STRETCH</h3>
+<ul><li>12 documents is tiny. Bootstrap the F1 of each run (resample documents 1,000 times) and show a 90% interval. Do the intervals of run_a and run_b overlap on <code>invoice_date</code>?</li>
+<li>Label 20 more invoices from Lab 2.1 outputs and grow the gold set. Labelling is the real work of evaluation.</li></ul>
+<h3>BOSS</h3>
+<p>Turn this into a CI gate: a pytest that fails if any field's F1 drops more than 0.02 below a stored baseline file, and writes the markdown report as a build artifact. Every prompt change now ships with evidence.</p>
+<h3>Starter skeleton</h3><p class="why">In this class's zip. Fill in every <code>TODO</code> until the tests pass.</p><div class="file "><div class="fh"><span class="mono">m2_l5_accuracy/accuracy.py</span><button class="btn sm copy" data-l="Copy">Copy</button></div><pre><code>&quot;&quot;&quot;Lab 2.5: field-level accuracy.&quot;&quot;&quot;
+from __future__ import annotations
+
+FIELDS = [&quot;invoice_no&quot;, &quot;invoice_date&quot;, &quot;supplier_gstin&quot;, &quot;buyer_gstin&quot;, &quot;place_of_supply&quot;, &quot;taxable_value&quot;, &quot;total&quot;]
+NUMERIC = {&quot;taxable_value&quot;, &quot;total&quot;}
+
+
+def load_jsonl(path) -&gt; dict[str, dict]:
+    raise NotImplementedError
+
+
+def same(field: str, gold, pred) -&gt; bool:
+    raise NotImplementedError
+
+
+def field_scores(gold: dict, pred: dict, fields: list[str]) -&gt; dict[str, dict]:
+    raise NotImplementedError
+
+
+def exact_doc_rate(gold: dict, pred: dict, fields: list[str]) -&gt; float:
+    raise NotImplementedError
+
+
+def errors(gold: dict, pred: dict, field: str) -&gt; list[tuple]:
+    raise NotImplementedError
+
+
+def swap_count(gold: dict, pred: dict, field: str, other: str) -&gt; int:
+    raise NotImplementedError
+
+
+def compare(gold: dict, run_a: dict, run_b: dict, fields: list[str]) -&gt; dict[str, str]:
+    raise NotImplementedError
+
+
+def report_md(gold: dict, pred: dict, fields: list[str], name: str) -&gt; str:
+    raise NotImplementedError</code></pre></div><h3>Tests (your acceptance criteria as code)</h3><p class="why">From the <code>finai</code> folder: <code>pytest m2_l5_accuracy -q</code>. They run offline with fakes, so they cost nothing.</p><div class="file "><div class="fh"><span class="mono">m2_l5_accuracy/test_accuracy.py</span><button class="btn sm copy" data-l="Copy">Copy</button></div><pre><code>import pathlib
+
+import pytest
+
+from m2_l5_accuracy.accuracy import (FIELDS, compare, errors, exact_doc_rate, field_scores, load_jsonl, report_md,
+                                     same, swap_count)
+
+DATA = pathlib.Path(__file__).resolve().parents[1] / &quot;data&quot; / &quot;docuflow&quot;
+GOLD, A, B = (load_jsonl(DATA / n) for n in (&quot;gold.jsonl&quot;, &quot;run_a.jsonl&quot;, &quot;run_b.jsonl&quot;))
+
+
+def test_load():
+    assert len(GOLD) == 12 and GOLD[&quot;inv_004&quot;][&quot;buyer_gstin&quot;] is None
+
+
+def test_same_rules():
+    assert same(&quot;buyer_gstin&quot;, &quot;29AABCK7310Q1Z3&quot;, &quot; 29aabck7310q1z3 &quot;)
+    assert same(&quot;total&quot;, 100.0, 100.004) and not same(&quot;total&quot;, 100.0, 100.02)
+    assert same(&quot;buyer_gstin&quot;, None, None) and not same(&quot;buyer_gstin&quot;, None, &quot;X&quot;) and not same(&quot;buyer_gstin&quot;, &quot;X&quot;, None)
+    assert not same(&quot;invoice_no&quot;, &quot;SOS/25-26/0408&quot;, &quot;SOS-25-26-0408&quot;)
+
+
+def test_worked_example_buyer_gstin():
+    a, b = field_scores(GOLD, A, FIELDS)[&quot;buyer_gstin&quot;], field_scores(GOLD, B, FIELDS)[&quot;buyer_gstin&quot;]
+    assert (a[&quot;tp&quot;], a[&quot;fp&quot;], a[&quot;fn&quot;], a[&quot;precision&quot;], a[&quot;recall&quot;]) == (9, 0, 1, 1.0, 0.9)
+    assert (b[&quot;tp&quot;], b[&quot;fp&quot;], b[&quot;fn&quot;], b[&quot;precision&quot;], b[&quot;recall&quot;]) == (8, 3, 2, 0.727, 0.8)
+    assert b[&quot;f1&quot;] == pytest.approx(0.762, abs=0.001)
+
+
+def test_other_fields():
+    s = field_scores(GOLD, A, FIELDS)
+    assert (s[&quot;invoice_date&quot;][&quot;tp&quot;], s[&quot;invoice_date&quot;][&quot;fp&quot;], s[&quot;invoice_date&quot;][&quot;fn&quot;]) == (10, 2, 2)
+    assert s[&quot;total&quot;][&quot;f1&quot;] == pytest.approx(0.917, abs=0.001)
+    assert s[&quot;supplier_gstin&quot;] == {&quot;tp&quot;: 12, &quot;fp&quot;: 0, &quot;fn&quot;: 0, &quot;precision&quot;: 1.0, &quot;recall&quot;: 1.0, &quot;f1&quot;: 1.0}
+
+
+def test_missing_doc_counts_as_all_none():
+    pred = dict(A)
+    del pred[&quot;inv_000&quot;]
+    s = field_scores(GOLD, pred, [&quot;supplier_gstin&quot;])[&quot;supplier_gstin&quot;]
+    assert (s[&quot;tp&quot;], s[&quot;fp&quot;], s[&quot;fn&quot;]) == (11, 0, 1)
+
+
+def test_exact_docs_errors_and_swaps():
+    assert exact_doc_rate(GOLD, A, FIELDS) == pytest.approx(8 / 12)
+    assert exact_doc_rate(GOLD, B, FIELDS) == pytest.approx(8 / 12)
+    assert [e[0] for e in errors(GOLD, A, &quot;invoice_date&quot;)] == [&quot;inv_002&quot;, &quot;inv_007&quot;]
+    assert errors(GOLD, B, &quot;invoice_no&quot;) == [(&quot;inv_008&quot;, &quot;SOS/25-26/0408&quot;, &quot;SOS-25-26-0408&quot;)]
+    assert swap_count(GOLD, B, &quot;buyer_gstin&quot;, &quot;supplier_gstin&quot;) == 3
+    assert swap_count(GOLD, A, &quot;buyer_gstin&quot;, &quot;supplier_gstin&quot;) == 0
+
+
+def test_compare_and_report():
+    c = compare(GOLD, A, B, FIELDS)
+    assert c[&quot;buyer_gstin&quot;] == &quot;a&quot; and c[&quot;invoice_date&quot;] == &quot;b&quot; and c[&quot;invoice_no&quot;] == &quot;a&quot; and c[&quot;supplier_gstin&quot;] == &quot;tie&quot;
+    md = report_md(GOLD, B, FIELDS, &quot;run_b&quot;)
+    assert &quot;run_b&quot; in md and &quot;| buyer_gstin | 0.73 | 0.80 | 0.76 |&quot; in md and &quot;66.7%&quot; in md</code></pre></div><details class="sol"><summary>Reveal the reference solution (give it a real try first)</summary><div class="file s"><div class="fh"><span class="mono">m2_l5_accuracy/accuracy.py</span><button class="btn sm copy" data-l="Copy solution">Copy solution</button></div><pre><code>&quot;&quot;&quot;Lab 2.5: field-level accuracy.&quot;&quot;&quot;
+from __future__ import annotations
+
+import json
+import pathlib
+
+FIELDS = [&quot;invoice_no&quot;, &quot;invoice_date&quot;, &quot;supplier_gstin&quot;, &quot;buyer_gstin&quot;, &quot;place_of_supply&quot;, &quot;taxable_value&quot;, &quot;total&quot;]
+NUMERIC = {&quot;taxable_value&quot;, &quot;total&quot;}
+
+
+def load_jsonl(path) -&gt; dict[str, dict]:
+    rows = [json.loads(l) for l in pathlib.Path(path).read_text(encoding=&quot;utf-8&quot;).splitlines() if l.strip()]
+    return {r[&quot;doc_id&quot;]: r for r in rows}
+
+
+def same(field: str, gold, pred) -&gt; bool:
+    if gold is None or pred is None:
+        return gold is None and pred is None
+    if field in NUMERIC:
+        return abs(float(gold) - float(pred)) &lt;= 0.01
+    if isinstance(gold, str) and isinstance(pred, str):
+        return gold.strip().upper() == pred.strip().upper()
+    return gold == pred
+
+
+def _ratio(a, b):
+    return round(a / b, 3) if b else 1.0
+
+
+def field_scores(gold: dict, pred: dict, fields: list[str]) -&gt; dict[str, dict]:
+    out = {}
+    for f in fields:
+        tp = fp = fn = 0
+        for doc_id, g in gold.items():
+            gv, pv = g.get(f), pred.get(doc_id, {}).get(f)
+            if gv is None and pv is None:
+                continue
+            if same(f, gv, pv):
+                tp += 1
+                continue
+            if pv is not None:
+                fp += 1
+            if gv is not None:
+                fn += 1
+        p, r = _ratio(tp, tp + fp), _ratio(tp, tp + fn)
+        out[f] = {&quot;tp&quot;: tp, &quot;fp&quot;: fp, &quot;fn&quot;: fn, &quot;precision&quot;: p, &quot;recall&quot;: r,
+                  &quot;f1&quot;: round(2 * p * r / (p + r), 3) if p + r else 0.0}
+    return out
+
+
+def exact_doc_rate(gold: dict, pred: dict, fields: list[str]) -&gt; float:
+    good = sum(all(same(f, g.get(f), pred.get(d, {}).get(f)) for f in fields) for d, g in gold.items())
+    return good / len(gold) if gold else 0.0
+
+
+def errors(gold: dict, pred: dict, field: str) -&gt; list[tuple]:
+    return [(d, g.get(field), pred.get(d, {}).get(field)) for d, g in sorted(gold.items())
+            if not same(field, g.get(field), pred.get(d, {}).get(field))]
+
+
+def swap_count(gold: dict, pred: dict, field: str, other: str) -&gt; int:
+    n = 0
+    for d, g in gold.items():
+        pv = pred.get(d, {}).get(field)
+        if pv is not None and same(other, g.get(other), pv) and not same(field, g.get(field), g.get(other)):
+            n += 1
+    return n
+
+
+def compare(gold: dict, run_a: dict, run_b: dict, fields: list[str]) -&gt; dict[str, str]:
+    a, b = field_scores(gold, run_a, fields), field_scores(gold, run_b, fields)
+    return {f: &quot;tie&quot; if a[f][&quot;f1&quot;] == b[f][&quot;f1&quot;] else (&quot;a&quot; if a[f][&quot;f1&quot;] &gt; b[f][&quot;f1&quot;] else &quot;b&quot;) for f in fields}
+
+
+def report_md(gold: dict, pred: dict, fields: list[str], name: str) -&gt; str:
+    s = field_scores(gold, pred, fields)
+    rows = [f&quot;## Accuracy report: {name}&quot;, &quot;&quot;, &quot;| field | P | R | F1 |&quot;, &quot;|---|---|---|---|&quot;]
+    rows += [f&quot;| {f} | {s[f][&#x27;precision&#x27;]:.2f} | {s[f][&#x27;recall&#x27;]:.2f} | {s[f][&#x27;f1&#x27;]:.2f} |&quot; for f in fields]
+    rows += [&quot;&quot;, f&quot;Exact documents: {exact_doc_rate(gold, pred, fields) * 100:.1f}%&quot;]
+    return &quot;\n&quot;.join(rows)</code></pre></div></details>
+</div></section><section class="band proj alt" id="m2l6"><div class="wrap"><div class="pmeta"><span class="pid">Lab 2.6</span> <span class="pid" style="background:var(--ink);color:var(--pn)">→ MarketMind</span><span>CORE + STRETCH + BOSS</span><span>about 180 min</span><span>live run: about $0.002 per company-quarter (table + a 550-word call)</span><span>libraries: pydantic, structured outputs, your SumLab map-reduce</span><label class="done"><input type="checkbox" data-done="m2l6"> done</label></div><h2>→ MarketMind: quarterly results tables to typed JSON with accounting checks, Indian fiscal quarters, and a call brief whose every number is traced back to the source</h2><p><b>Goal:</b> bring DocuFlow's skills to MarketMind. Each quarter, listed companies publish a results table and hold an earnings call. An analyst wants two things within minutes: the numbers as data (to chart and compare) and a short brief of what management said. You'll build both for the fictional <b>Kaveri Textiles</b> (<code>data/earnings/</code>), with checks that an accountant would make.</p>
+<div class="jb"><b>.NET bridge.</b> The results model is a typed DTO; the accounting checks are domain invariants (like guard clauses in a DDD aggregate). The call brief reuses your SumLab map-reduce, and the number check is an integration test between two outputs: every number in the brief must exist in the sources.</div>
+<div class="jb"><b>Jargon buster.</b> <b>₹ crore</b>: 10 million rupees; Indian results are reported in crore. <b>EBITDA</b>: earnings before interest, tax, depreciation and amortisation, a rough "operating profit". <b>PAT</b>: profit after tax, the bottom line. <b>EPS</b>: PAT ÷ number of shares. <b>YoY</b>: this quarter vs the same quarter last year. <b>FY26</b>: India's financial year 1 April 2025 to 31 March 2026, so Q2 FY26 is July to September 2025.</div>
+<div class="fig flow"><svg viewBox="0 0 1000 96" role="img" aria-label="Pipeline: results table then llm.parse(QuarterResults) then accounting checks (segments, margins, EPS, period) then metrics: margins, YoY then call transcript → chunks by speaker → map notes → reduce brief then number check against sources"><defs><marker id="ahm2l6" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" class="ahd"/></marker></defs><rect x="0.0" y="18" width="145.0" height="60" rx="8" class="fb first"/><text x="72.5" y="53.0" text-anchor="middle" class="ft">results table</text><line x1="147.0" y1="48" x2="168.0" y2="48" class="fa" marker-end="url(#ahm2l6)"/><rect x="171.0" y="18" width="145.0" height="60" rx="8" class="fb"/><text x="243.5" y="53.0" text-anchor="middle" class="ft">llm.parse(QuarterResults)</text><line x1="318.0" y1="48" x2="339.0" y2="48" class="fa" marker-end="url(#ahm2l6)"/><rect x="342.0" y="18" width="145.0" height="60" rx="8" class="fb"/><text x="414.5" y="36.0" text-anchor="middle" class="ft">accounting</text><text x="414.5" y="53.0" text-anchor="middle" class="ft">checks</text><text x="414.5" y="70.0" text-anchor="middle" class="ft">(segments,</text><line x1="489.0" y1="48" x2="510.0" y2="48" class="fa" marker-end="url(#ahm2l6)"/><rect x="513.0" y="18" width="145.0" height="60" rx="8" class="fb"/><text x="585.5" y="44.5" text-anchor="middle" class="ft">metrics:</text><text x="585.5" y="61.5" text-anchor="middle" class="ft">margins, YoY</text><line x1="660.0" y1="48" x2="681.0" y2="48" class="fa" marker-end="url(#ahm2l6)"/><rect x="684.0" y="18" width="145.0" height="60" rx="8" class="fb"/><text x="756.5" y="36.0" text-anchor="middle" class="ft">call transcript</text><text x="756.5" y="53.0" text-anchor="middle" class="ft">→ chunks by</text><text x="756.5" y="70.0" text-anchor="middle" class="ft">speaker → map</text><line x1="831.0" y1="48" x2="852.0" y2="48" class="fa" marker-end="url(#ahm2l6)"/><rect x="855.0" y="18" width="145.0" height="60" rx="8" class="fb last"/><text x="927.5" y="44.5" text-anchor="middle" class="ft lt">number check</text><text x="927.5" y="61.5" text-anchor="middle" class="ft lt">against sources</text></svg><div class="cap">MarketMind&#x27;s first real data product: every quarter of every company as clean numbers, plus a brief an analyst can trust because no number in it is invented.</div></div>
+<h3>Worked example: Kaveri Textiles, Q2 FY26</h3>
+<div class="math">segments: 712.4 + 401.9 + 134.3 = 1,248.6  = revenue ✓
+EBITDA margin = 187.3 / 1,248.6 = 15.0%      PAT margin = 96.4 / 1,248.6 = 7.7%
+revenue YoY   = 1,248.6 / 1,102.5 − 1 = 13.3%     PAT YoY = 96.4 / 81.0 − 1 = 19.0%
+EPS check     = 96.4 crore / 10.0 crore shares = ₹9.64 ✓ (units cancel: crore ÷ crore)
+period        = quarter ending 2025-09-30 → July-Sep → Q2 of the year ending March 2026 → "Q2 FY26" ✓</div>
+<h3>Requirements</h3>
+<ol>
+<li>Models in the starter: <code>Segment</code>, <code>Guidance(metric, low, high, unit, text)</code>, <code>QuarterResults(company, period_label, period_end, revenue_cr, ebitda_cr, pat_cr, eps_rs, prior_year_revenue_cr, prior_year_pat_cr, segments)</code>.</li>
+<li><code>fiscal_label(d)</code>: Indian fiscal quarter of a date: Apr-Jun Q1, Jul-Sep Q2, Oct-Dec Q3, Jan-Mar Q4; FY is the 2-digit year in which March falls. 2025-09-30 → <code>"Q2 FY26"</code>, 2026-02-10 → <code>"Q4 FY26"</code>, 2025-04-01 → <code>"Q1 FY26"</code>.</li>
+<li><code>extract_results(llm, table_md)</code>: <code>llm.parse(table_md, QuarterResults, system=RESULTS_SYSTEM)</code>; the prompt says crore as plain numbers, copy exactly, the current quarter is the first numeric column, prior year is the same quarter one year earlier (not the previous quarter).</li>
+<li><code>accounting_checks(r, shares_cr)</code> → codes: <code>segments_sum</code> (off by more than 1% of revenue; skip if no segments), <code>ebitda_gt_revenue</code>, <code>pat_gt_ebitda</code> (possible with big other income, so a flag for a human), <code>eps_mismatch</code> (PAT ÷ shares off by more than 2% from EPS), <code>period_label</code> (doesn't match <code>fiscal_label(period_end)</code>).</li>
+<li><code>metrics(r)</code> → <code>ebitda_margin_pct, pat_margin_pct, revenue_yoy_pct, pat_yoy_pct</code>, each rounded to 1 decimal.</li>
+<li><code>chunk_by_speaker(transcript, max_words)</code>: a turn is a line starting <code>"Name: "</code>; pack whole turns into chunks of at most <code>max_words</code> words (a single longer turn becomes its own chunk). Never split a turn.</li>
+<li><code>call_brief(llm, transcript, max_words=150)</code>: map: one <code>llm.complete(chunk, system=MAP_SYSTEM)</code> per chunk; reduce: one <code>llm.complete</code> over the notes joined by blank lines, <code>system=REDUCE_SYSTEM</code>. Return <code>Brief(text, chunks, calls)</code>. The prompts must ask for numbers exactly as stated and for guidance, risks and analyst concerns.</li>
+<li><code>unsupported_numbers(text, sources)</code>: every number in <code>text</code> (like <code>1,248.6</code>, <code>15</code>, <code>9.64</code>; commas removed) that does not appear as a number in any source. Return them sorted, as strings.</li>
+</ol>
+<details><summary>Hints</summary>
+<ul><li>Numbers: <code>re.findall(r"\d[\d,]*(?:\.\d+)?", s)</code> then <code>.replace(",", "")</code>. Compare as <code>float</code> so <code>15.0</code> and <code>15</code> match.</li>
+<li>FY: for months 4-12 it's <code>year + 1</code>, else <code>year</code>; take <code>% 100</code> and format with 2 digits.</li></ul></details>
+<h3>Break it on purpose</h3>
+<ul><li>Tell the model "prior year means the previous column". It will take Q1 FY26 as last year: YoY growth becomes 4.9% instead of 13.3%. Catch it with a check: QoQ and YoY should rarely be equal.</li>
+<li>Write a brief prompt without "numbers exactly as stated" and run it live. Count what <code>unsupported_numbers</code> finds: rounded or invented numbers are the most common brief error.</li></ul>
+<h3>STRETCH</h3>
+<ul><li>Run on a real company's results PDF and call transcript from its investor-relations page (public documents). Compare your extracted numbers with the stock exchange filing.</li>
+<li>Store results in a <code>quarter_results</code> table (company, period_label unique) for MarketMind's later classes.</li></ul>
+<h3>BOSS</h3>
+<p>Guidance tracker: extract <code>Guidance</code> items from the call (metric, low, high, unit) with structured output, store them, and next quarter compare: "said 12-14% revenue growth for FY26; first half running at X%". This is exactly what sell-side analysts track by hand.</p>
+<h3>Starter skeleton</h3><p class="why">In this class's zip. Fill in every <code>TODO</code> until the tests pass.</p><div class="file "><div class="fh"><span class="mono">m2_l6_earnings/earnings.py</span><button class="btn sm copy" data-l="Copy">Copy</button></div><pre><code>&quot;&quot;&quot;Lab 2.6: earnings tables + call brief for MarketMind.&quot;&quot;&quot;
+from __future__ import annotations
+
+from datetime import date
+
+from pydantic import BaseModel
+
+from common.types import LLM
+
+RESULTS_SYSTEM = &quot;TODO&quot;
+MAP_SYSTEM = &quot;TODO&quot;
+REDUCE_SYSTEM = &quot;TODO&quot;
+
+
+class Segment(BaseModel):
+    name: str
+    revenue_cr: float
+
+
+class Guidance(BaseModel):
+    metric: str
+    low: float | None
+    high: float | None
+    unit: str
+    text: str
+
+
+class QuarterResults(BaseModel):
+    company: str
+    period_label: str
+    period_end: date
+    revenue_cr: float
+    ebitda_cr: float
+    pat_cr: float
+    eps_rs: float
+    prior_year_revenue_cr: float
+    prior_year_pat_cr: float
+    segments: list[Segment]
+
+
+class Brief(BaseModel):
+    text: str
+    chunks: int
+    calls: int
+
+
+def fiscal_label(d: date) -&gt; str:
+    raise NotImplementedError
+
+
+def extract_results(llm: LLM, table_md: str) -&gt; QuarterResults:
+    raise NotImplementedError
+
+
+def accounting_checks(r: QuarterResults, shares_cr: float) -&gt; list[str]:
+    raise NotImplementedError
+
+
+def metrics(r: QuarterResults) -&gt; dict[str, float]:
+    raise NotImplementedError
+
+
+def chunk_by_speaker(transcript: str, max_words: int) -&gt; list[str]:
+    raise NotImplementedError
+
+
+def call_brief(llm: LLM, transcript: str, max_words: int = 150) -&gt; Brief:
+    raise NotImplementedError
+
+
+def unsupported_numbers(text: str, sources: list[str]) -&gt; list[str]:
+    raise NotImplementedError</code></pre></div><h3>Tests (your acceptance criteria as code)</h3><p class="why">From the <code>finai</code> folder: <code>pytest m2_l6_earnings -q</code>. They run offline with fakes, so they cost nothing.</p><div class="file "><div class="fh"><span class="mono">m2_l6_earnings/test_earnings.py</span><button class="btn sm copy" data-l="Copy">Copy</button></div><pre><code>import pathlib
+from datetime import date
+
+import pytest
+
+from common.fake import FakeLLM
+from m2_l6_earnings.earnings import (MAP_SYSTEM, REDUCE_SYSTEM, RESULTS_SYSTEM, QuarterResults, accounting_checks,
+                                     call_brief, chunk_by_speaker, extract_results, fiscal_label, metrics,
+                                     unsupported_numbers)
+
+DATA = pathlib.Path(__file__).resolve().parents[1] / &quot;data&quot; / &quot;earnings&quot;
+CALL = (DATA / &quot;kavtex_q2fy26_call.txt&quot;).read_text(encoding=&quot;utf-8&quot;)
+TABLE = (DATA / &quot;kavtex_q2fy26_results.md&quot;).read_text(encoding=&quot;utf-8&quot;)
+GOOD = {&quot;company&quot;: &quot;Kaveri Textiles Ltd&quot;, &quot;period_label&quot;: &quot;Q2 FY26&quot;, &quot;period_end&quot;: &quot;2025-09-30&quot;, &quot;revenue_cr&quot;: 1248.6,
+        &quot;ebitda_cr&quot;: 187.3, &quot;pat_cr&quot;: 96.4, &quot;eps_rs&quot;: 9.64, &quot;prior_year_revenue_cr&quot;: 1102.5, &quot;prior_year_pat_cr&quot;: 81.0,
+        &quot;segments&quot;: [{&quot;name&quot;: &quot;Home textiles&quot;, &quot;revenue_cr&quot;: 712.4}, {&quot;name&quot;: &quot;Technical textiles&quot;, &quot;revenue_cr&quot;: 401.9},
+                     {&quot;name&quot;: &quot;Yarn&quot;, &quot;revenue_cr&quot;: 134.3}]}
+
+
+def r(**kw):
+    return QuarterResults.model_validate({**GOOD, **kw})
+
+
+def test_fiscal_labels():
+    assert fiscal_label(date(2025, 9, 30)) == &quot;Q2 FY26&quot;
+    assert fiscal_label(date(2026, 2, 10)) == &quot;Q4 FY26&quot;
+    assert fiscal_label(date(2025, 4, 1)) == &quot;Q1 FY26&quot;
+    assert fiscal_label(date(2025, 3, 31)) == &quot;Q4 FY25&quot;
+    assert fiscal_label(date(2099, 12, 31)) == &quot;Q3 FY00&quot;
+
+
+def test_extract_and_prompt():
+    fake = FakeLLM(script=[GOOD])
+    out = extract_results(fake, TABLE)
+    assert out.revenue_cr == 1248.6 and fake.calls[0][&quot;system&quot;] == RESULTS_SYSTEM
+    s = RESULTS_SYSTEM.lower()
+    assert &quot;crore&quot; in s and &quot;same quarter one year earlier&quot; in s and &quot;first numeric column&quot; in s
+
+
+def test_worked_example_checks_and_metrics():
+    assert accounting_checks(r(), 10.0) == []
+    assert metrics(r()) == {&quot;ebitda_margin_pct&quot;: 15.0, &quot;pat_margin_pct&quot;: 7.7, &quot;revenue_yoy_pct&quot;: 13.3, &quot;pat_yoy_pct&quot;: 19.0}
+
+
+def test_checks_fire():
+    assert accounting_checks(r(segments=[{&quot;name&quot;: &quot;Home&quot;, &quot;revenue_cr&quot;: 712.4}]), 10.0) == [&quot;segments_sum&quot;]
+    assert accounting_checks(r(segments=[]), 10.0) == []
+    assert accounting_checks(r(eps_rs=8.87), 10.0) == [&quot;eps_mismatch&quot;]
+    assert accounting_checks(r(period_label=&quot;Q3 FY26&quot;), 10.0) == [&quot;period_label&quot;]
+    assert accounting_checks(r(pat_cr=200.0, eps_rs=20.0), 10.0) == [&quot;pat_gt_ebitda&quot;]
+    assert &quot;ebitda_gt_revenue&quot; in accounting_checks(r(ebitda_cr=1300.0), 10.0)
+
+
+def test_chunks_keep_whole_turns():
+    chunks = chunk_by_speaker(CALL, 150)
+    turns = [l for l in CALL.splitlines() if l.strip()]
+    assert &quot;\n&quot;.join(chunks) == &quot;\n&quot;.join(turns)
+    for c in chunks:
+        first = c.splitlines()[0]
+        assert first.split(&quot;:&quot;)[0] in {&quot;Moderator&quot;, &quot;Arjun Pillai&quot;, &quot;Lakshmi Narayan&quot;, &quot;Priya Shah&quot;, &quot;Rohan Kulkarni&quot;}
+        assert len(c.split()) &lt;= 150 or len(c.splitlines()) == 1
+    assert len(chunk_by_speaker(&quot;A: one two three\nB: four five&quot;, 3)) == 2
+
+
+def test_call_brief_map_reduce():
+    fake = FakeLLM(responder=lambda p, s: &quot;NOTE&quot; if s == MAP_SYSTEM else &quot;BRIEF&quot;)
+    b = call_brief(fake, CALL, 150)
+    assert b.text == &quot;BRIEF&quot; and b.calls == b.chunks + 1 == len(fake.calls)
+    assert fake.calls[-1][&quot;system&quot;] == REDUCE_SYSTEM and fake.calls[-1][&quot;prompt&quot;].count(&quot;NOTE&quot;) == b.chunks
+    for s in (MAP_SYSTEM, REDUCE_SYSTEM):
+        assert &quot;exactly as stated&quot; in s.lower()
+    assert &quot;guidance&quot; in REDUCE_SYSTEM.lower() and &quot;risk&quot; in REDUCE_SYSTEM.lower()
+
+
+def test_unsupported_numbers():
+    good = &quot;Revenue 1,248.6 crore (+13%), EBITDA margin 15.0%, EPS 9.64; capex 220 crore.&quot;
+    assert unsupported_numbers(good, [CALL, TABLE]) == []
+    bad = &quot;Revenue 1,250 crore, margin 15.5%, net debt 410 crore.&quot;
+    assert unsupported_numbers(bad, [CALL, TABLE]) == [&quot;1250&quot;, &quot;15.5&quot;]</code></pre></div><details class="sol"><summary>Reveal the reference solution (give it a real try first)</summary><div class="file s"><div class="fh"><span class="mono">m2_l6_earnings/earnings.py</span><button class="btn sm copy" data-l="Copy solution">Copy solution</button></div><pre><code>&quot;&quot;&quot;Lab 2.6: earnings tables + call brief for MarketMind.&quot;&quot;&quot;
+from __future__ import annotations
+
+import re
+from datetime import date
+
+from pydantic import BaseModel
+
+from common.types import LLM
+
+RESULTS_SYSTEM = &quot;&quot;&quot;You extract quarterly results tables of Indian listed companies into the schema.
+- Amounts are in crore; output plain numbers without commas. Copy values exactly as printed.
+- The current quarter is the first numeric column.
+- prior_year values are the SAME quarter one year earlier, not the previous quarter.
+- period_end is the last day of the current quarter (YYYY-MM-DD); period_label like &quot;Q2 FY26&quot;.&quot;&quot;&quot;
+MAP_SYSTEM = &quot;&quot;&quot;These are notes from part of an earnings call. List the key points as short bullets:
+results, guidance, risks and analyst concerns. Keep every number exactly as stated. Do not add facts.&quot;&quot;&quot;
+REDUCE_SYSTEM = &quot;&quot;&quot;Combine these notes into an earnings call brief with sections: Results, Guidance, Risks,
+Analyst concerns. Keep every number exactly as stated in the notes. Do not add facts or advice.&quot;&quot;&quot;
+NUM = re.compile(r&quot;\d[\d,]*(?:\.\d+)?&quot;)
+
+
+class Segment(BaseModel):
+    name: str
+    revenue_cr: float
+
+
+class Guidance(BaseModel):
+    metric: str
+    low: float | None
+    high: float | None
+    unit: str
+    text: str
+
+
+class QuarterResults(BaseModel):
+    company: str
+    period_label: str
+    period_end: date
+    revenue_cr: float
+    ebitda_cr: float
+    pat_cr: float
+    eps_rs: float
+    prior_year_revenue_cr: float
+    prior_year_pat_cr: float
+    segments: list[Segment]
+
+
+class Brief(BaseModel):
+    text: str
+    chunks: int
+    calls: int
+
+
+def fiscal_label(d: date) -&gt; str:
+    q = {4: 1, 5: 1, 6: 1, 7: 2, 8: 2, 9: 2, 10: 3, 11: 3, 12: 3, 1: 4, 2: 4, 3: 4}[d.month]
+    fy = (d.year + 1 if d.month &gt;= 4 else d.year) % 100
+    return f&quot;Q{q} FY{fy:02d}&quot;
+
+
+def extract_results(llm: LLM, table_md: str) -&gt; QuarterResults:
+    return llm.parse(table_md, QuarterResults, system=RESULTS_SYSTEM)
+
+
+def accounting_checks(r: QuarterResults, shares_cr: float) -&gt; list[str]:
+    issues = []
+    if r.segments and abs(sum(s.revenue_cr for s in r.segments) - r.revenue_cr) &gt; 0.01 * r.revenue_cr:
+        issues.append(&quot;segments_sum&quot;)
+    if r.ebitda_cr &gt; r.revenue_cr:
+        issues.append(&quot;ebitda_gt_revenue&quot;)
+    if r.pat_cr &gt; r.ebitda_cr:
+        issues.append(&quot;pat_gt_ebitda&quot;)
+    if shares_cr and abs(r.pat_cr / shares_cr - r.eps_rs) &gt; 0.02 * abs(r.eps_rs):
+        issues.append(&quot;eps_mismatch&quot;)
+    if r.period_label != fiscal_label(r.period_end):
+        issues.append(&quot;period_label&quot;)
+    return issues
+
+
+def metrics(r: QuarterResults) -&gt; dict[str, float]:
+    return {&quot;ebitda_margin_pct&quot;: round(r.ebitda_cr / r.revenue_cr * 100, 1),
+            &quot;pat_margin_pct&quot;: round(r.pat_cr / r.revenue_cr * 100, 1),
+            &quot;revenue_yoy_pct&quot;: round((r.revenue_cr / r.prior_year_revenue_cr - 1) * 100, 1),
+            &quot;pat_yoy_pct&quot;: round((r.pat_cr / r.prior_year_pat_cr - 1) * 100, 1)}
+
+
+def chunk_by_speaker(transcript: str, max_words: int) -&gt; list[str]:
+    turns, cur = [], []
+    for line in transcript.splitlines():
+        if re.match(r&quot;^[A-Z][\w .&#x27;-]*: &quot;, line) and cur:
+            turns.append(&quot;\n&quot;.join(cur))
+            cur = []
+        if line.strip():
+            cur.append(line)
+    if cur:
+        turns.append(&quot;\n&quot;.join(cur))
+    chunks, buf, n = [], [], 0
+    for t in turns:
+        w = len(t.split())
+        if buf and n + w &gt; max_words:
+            chunks.append(&quot;\n&quot;.join(buf))
+            buf, n = [], 0
+        buf.append(t)
+        n += w
+    if buf:
+        chunks.append(&quot;\n&quot;.join(buf))
+    return chunks
+
+
+def call_brief(llm: LLM, transcript: str, max_words: int = 150) -&gt; Brief:
+    chunks = chunk_by_speaker(transcript, max_words)
+    notes = [llm.complete(c, system=MAP_SYSTEM).text for c in chunks]
+    text = llm.complete(&quot;\n\n&quot;.join(notes), system=REDUCE_SYSTEM).text
+    return Brief(text=text, chunks=len(chunks), calls=len(chunks) + 1)
+
+
+def _nums(s: str) -&gt; list[str]:
+    return [m.replace(&quot;,&quot;, &quot;&quot;) for m in NUM.findall(s)]
+
+
+def unsupported_numbers(text: str, sources: list[str]) -&gt; list[str]:
+    known = {float(n) for s in sources for n in _nums(s)}
+    return sorted({n for n in _nums(text) if float(n) not in known})</code></pre></div></details>
+</div></section><section class="band proj" id="m2l7"><div class="wrap"><div class="pmeta"><span class="pid">Lab 2.7</span><span>BOSS</span><span>about 180 min</span><span>live run: one extraction call per document, plus one per repair attempt (usually under 5% of documents)</span><span>libraries: FastAPI, pydantic, hashlib</span><label class="done"><input type="checkbox" data-done="m2l7"> done</label></div><h2>BOSS: a generic extraction service: schema registry, validate-and-repair retries, a content-addressed cache and an HTTP API any team can call</h2><p><b>Goal:</b> you've built four extractors with the same skeleton: schema, prompt, parse, validate. Now make the skeleton a <b>service</b>. Other teams register a schema and its business rules; they post a document and get validated JSON back, or a clear 422 with the reasons. The key production idea is <b>validate-and-repair</b>: when the output breaks a rule, you don't just fail; you send the model its own answer plus the exact errors and ask it to fix them. Most errors are fixed in one retry.</p>
+<div class="jb"><b>.NET bridge.</b> The registry is a dictionary of named handlers registered at startup, like <code>services.AddKeyedSingleton&lt;IExtractor&gt;("invoice", ...)</code>. The repair loop is Polly's retry with a twist: the retry changes the request using the failure. The cache key is a content hash, like an ETag.</div>
+<div class="fig flow"><svg viewBox="0 0 1000 96" role="img" aria-label="Pipeline: POST /extract/{schema} then size limit then cache (hash of schema+version+document) then llm.parse then schema + business validators then errors? repair prompt with the errors (max 3 tries) then 200 with data / 422 with errors"><defs><marker id="ahm2l7" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" class="ahd"/></marker></defs><rect x="0.0" y="18" width="120.6" height="60" rx="8" class="fb first"/><text x="60.3" y="44.5" text-anchor="middle" class="ft">POST</text><text x="60.3" y="61.5" text-anchor="middle" class="ft">/extract/{schema}</text><line x1="122.6" y1="48" x2="143.6" y2="48" class="fa" marker-end="url(#ahm2l7)"/><rect x="146.6" y="18" width="120.6" height="60" rx="8" class="fb"/><text x="206.9" y="53.0" text-anchor="middle" class="ft">size limit</text><line x1="269.1" y1="48" x2="290.1" y2="48" class="fa" marker-end="url(#ahm2l7)"/><rect x="293.1" y="18" width="120.6" height="60" rx="8" class="fb"/><text x="353.4" y="36.0" text-anchor="middle" class="ft">cache (hash</text><text x="353.4" y="53.0" text-anchor="middle" class="ft">of</text><text x="353.4" y="70.0" text-anchor="middle" class="ft">schema+version+document)</text><line x1="415.7" y1="48" x2="436.7" y2="48" class="fa" marker-end="url(#ahm2l7)"/><rect x="439.7" y="18" width="120.6" height="60" rx="8" class="fb"/><text x="500.0" y="53.0" text-anchor="middle" class="ft">llm.parse</text><line x1="562.3" y1="48" x2="583.3" y2="48" class="fa" marker-end="url(#ahm2l7)"/><rect x="586.3" y="18" width="120.6" height="60" rx="8" class="fb"/><text x="646.6" y="36.0" text-anchor="middle" class="ft">schema +</text><text x="646.6" y="53.0" text-anchor="middle" class="ft">business</text><text x="646.6" y="70.0" text-anchor="middle" class="ft">validators</text><line x1="708.9" y1="48" x2="729.9" y2="48" class="fa" marker-end="url(#ahm2l7)"/><rect x="732.9" y="18" width="120.6" height="60" rx="8" class="fb"/><text x="793.1" y="36.0" text-anchor="middle" class="ft">errors?</text><text x="793.1" y="53.0" text-anchor="middle" class="ft">repair</text><text x="793.1" y="70.0" text-anchor="middle" class="ft">prompt with</text><line x1="855.4" y1="48" x2="876.4" y2="48" class="fa" marker-end="url(#ahm2l7)"/><rect x="879.4" y="18" width="120.6" height="60" rx="8" class="fb last"/><text x="939.7" y="36.0" text-anchor="middle" class="ft lt">200 with</text><text x="939.7" y="53.0" text-anchor="middle" class="ft lt">data / 422</text><text x="939.7" y="70.0" text-anchor="middle" class="ft lt">with errors</text></svg><div class="cap">Every lab in this class becomes one registry entry. New document type = new schema + validators, not a new service.</div></div>
+<h3>Worked example: one repair round</h3>
+<div class="math">attempt 1 → {"merchant": "Malgudi Cafe", "total": -240}
+  validators say: ["total must be positive"]
+attempt 2 prompt = document
+                 + "Your previous answer: {...}"
+                 + "Problems: - total must be positive"
+                 + "Fix every problem. Copy values from the document; do not invent."
+attempt 2 → {"merchant": "Malgudi Cafe", "total": 240}  ✓  (2 attempts, 1 repair)
+
+Cost: if 4% of documents need one repair, the average is 1.04 calls per document.
+Cache: the same receipt uploaded twice (very common: users double-submit) costs 0 the second time.</div>
+<h3>Requirements</h3>
+<ol>
+<li><code>Registry.register(name, schema, validators=(), version="1")</code>; <code>get(name)</code> raises <code>KeyError</code> if unknown; <code>names()</code>. A validator is a function <code>model → list[str]</code> (empty = fine).</li>
+<li><code>Extractor(llm, registry, max_attempts=3)</code>, method <code>run(name, document) -&gt; ExtractionResult(ok, data, attempts, errors, schema, version, cached)</code>:
+<ul><li>Each attempt calls <code>llm.parse(prompt, schema, system=SYSTEM)</code>. A pydantic <code>ValidationError</code> becomes errors like <code>"total: Input should be a valid number"</code> (the field path joined with dots, then the message). Otherwise run every validator and collect the messages.</li>
+<li>No errors → success. Errors → next attempt's prompt is the document, then <code>"Your previous answer:"</code> with the JSON (if there was one), then <code>"Problems:"</code> with one <code>"- error"</code> per line, then the instruction to fix every problem by copying from the document.</li>
+<li>After <code>max_attempts</code>, return <code>ok=False</code> with the last errors and <code>data=None</code>.</li>
+<li>Cache successful results by <code>sha256(name + version + document)</code>. A hit returns the stored result with <code>cached=True</code> and makes no call. Failures aren't cached (a better model tomorrow might pass).</li>
+<li><code>stats</code>: <code>requests, cache_hits, llm_calls, repairs, failures</code>.</li></ul></li>
+<li><code>create_app(extractor, max_chars=50_000)</code>: <code>GET /schemas</code> → <code>[{"name", "version", "json_schema"}]</code>; <code>POST /extract/{name}</code> with <code>{"document": "..."}</code> → 200 with the result, 404 for an unknown schema, 413 for a document over <code>max_chars</code>, 422 when extraction fails (body: <code>{"errors": [...], "attempts": n}</code>); <code>GET /stats</code>.</li>
+</ol>
+<details><summary>Hints</summary>
+<ul><li><code>e.errors()</code> on a <code>ValidationError</code> gives dicts with <code>loc</code> (a tuple) and <code>msg</code>.</li>
+<li>Raise <code>HTTPException(status_code=422, detail={...})</code>; FastAPI wraps it as <code>{"detail": {...}}</code>.</li></ul></details>
+<h3>Break it on purpose</h3>
+<ul><li>Retry with the same prompt instead of a repair prompt. With a real model, count how many failures are fixed: far fewer, because the model doesn't know what was wrong.</li>
+<li>Cache by document only (no schema name or version). Register a v2 invoice schema and watch it return v1 results.</li></ul>
+<h3>STRETCH</h3>
+<ul><li>Register Labs 2.1 (invoice with <code>check_invoice</code> as a validator), 2.2 (resume) and 2.6 (results) in one wiring module and run the service live with uvicorn.</li>
+<li>Persist the cache in SQLite with a TTL.</li></ul>
+<h3>BOSS+</h3>
+<p>Separate "repairable" from "document" errors: a wrong total in the <i>document</i> (Lab 2.1's supplier mistakes) must not be "repaired" by the model inventing the right number. Let validators return a severity, retry only on <code>format</code> errors, and pass <code>document</code> errors straight to the review queue.</p>
+<h3>Starter skeleton</h3><p class="why">In this class's zip. Fill in every <code>TODO</code> until the tests pass.</p><div class="file "><div class="fh"><span class="mono">m2_l7_service/service.py</span><button class="btn sm copy" data-l="Copy">Copy</button></div><pre><code>&quot;&quot;&quot;Lab 2.7 BOSS: generic extraction service.&quot;&quot;&quot;
+from __future__ import annotations
+
+from typing import Callable
+
+from fastapi import FastAPI
+from pydantic import BaseModel
+
+from common.types import LLM
+
+SYSTEM = (&quot;You extract data from documents into the given schema. Copy values exactly from the document. &quot;
+          &quot;Never invent values; use null when a value is missing.&quot;)
+Validator = Callable[[BaseModel], list[str]]
+
+
+class Entry(BaseModel):
+    name: str
+    version: str
+    schema_cls: type
+    validators: list
+
+
+class ExtractionResult(BaseModel):
+    ok: bool
+    data: dict | None
+    attempts: int
+    errors: list[str]
+    schema_name: str
+    version: str
+    cached: bool = False
+
+
+class Registry:
+    def register(self, name: str, schema: type[BaseModel], validators=(), version: str = &quot;1&quot;) -&gt; None:
+        raise NotImplementedError
+
+    def get(self, name: str) -&gt; Entry:
+        raise NotImplementedError
+
+    def names(self) -&gt; list[str]:
+        raise NotImplementedError
+
+
+class Extractor:
+    def __init__(self, llm: LLM, registry: Registry, max_attempts: int = 3):
+        raise NotImplementedError
+
+    def run(self, name: str, document: str) -&gt; ExtractionResult:
+        raise NotImplementedError
+
+
+def create_app(extractor: Extractor, max_chars: int = 50_000) -&gt; FastAPI:
+    raise NotImplementedError</code></pre></div><h3>Tests (your acceptance criteria as code)</h3><p class="why">From the <code>finai</code> folder: <code>pytest m2_l7_service -q</code>. They run offline with fakes, so they cost nothing.</p><div class="file "><div class="fh"><span class="mono">m2_l7_service/test_service.py</span><button class="btn sm copy" data-l="Copy">Copy</button></div><pre><code>import pytest
+from fastapi.testclient import TestClient
+from pydantic import BaseModel
+
+from common.fake import FakeLLM
+from m2_l7_service.service import SYSTEM, Extractor, Registry, create_app
+
+
+class Receipt(BaseModel):
+    merchant: str
+    total: float
+
+
+def positive(r):
+    return [] if r.total &gt; 0 else [&quot;total must be positive&quot;]
+
+
+GOOD = {&quot;merchant&quot;: &quot;Malgudi Cafe&quot;, &quot;total&quot;: 240}
+
+
+def setup(script, attempts=3):
+    reg = Registry()
+    reg.register(&quot;receipt&quot;, Receipt, [positive])
+    fake = FakeLLM(script=script)
+    return Extractor(fake, reg, attempts), fake
+
+
+def test_first_try_success():
+    ex, fake = setup([GOOD])
+    r = ex.run(&quot;receipt&quot;, &quot;Malgudi Cafe TOTAL 240&quot;)
+    assert r.ok and r.data == {&quot;merchant&quot;: &quot;Malgudi Cafe&quot;, &quot;total&quot;: 240.0} and r.attempts == 1
+    assert fake.calls[0][&quot;system&quot;] == SYSTEM and fake.calls[0][&quot;prompt&quot;] == &quot;Malgudi Cafe TOTAL 240&quot;
+
+
+def test_business_rule_repair():
+    ex, fake = setup([dict(GOOD, total=-240), GOOD])
+    r = ex.run(&quot;receipt&quot;, &quot;DOC&quot;)
+    assert r.ok and r.attempts == 2
+    p = fake.calls[1][&quot;prompt&quot;]
+    assert p.startswith(&quot;DOC&quot;) and &quot;Your previous answer:&quot; in p and &#x27;&quot;total&quot;:-240.0&#x27; in p
+    assert &quot;Problems:\n- total must be positive&quot; in p and &quot;Fix every problem&quot; in p
+    assert ex.stats == {&quot;requests&quot;: 1, &quot;cache_hits&quot;: 0, &quot;llm_calls&quot;: 2, &quot;repairs&quot;: 1, &quot;failures&quot;: 0}
+
+
+def test_schema_error_repair():
+    ex, fake = setup([{&quot;merchant&quot;: &quot;X&quot;, &quot;total&quot;: &quot;lots&quot;}, GOOD])
+    r = ex.run(&quot;receipt&quot;, &quot;DOC&quot;)
+    assert r.ok and r.attempts == 2
+    assert &quot;- total: Input should be a valid number&quot; in fake.calls[1][&quot;prompt&quot;]
+    assert &quot;Your previous answer:&quot; not in fake.calls[1][&quot;prompt&quot;]
+
+
+def test_gives_up_after_max_attempts():
+    ex, fake = setup([dict(GOOD, total=-1)] * 3)
+    r = ex.run(&quot;receipt&quot;, &quot;DOC&quot;)
+    assert not r.ok and r.data is None and r.attempts == 3 and r.errors == [&quot;total must be positive&quot;]
+    assert len(fake.calls) == 3 and ex.stats[&quot;failures&quot;] == 1
+
+
+def test_cache_success_only_and_keyed_by_version():
+    ex, fake = setup([GOOD, dict(GOOD, total=-1), dict(GOOD, total=-1), GOOD])
+    ex.run(&quot;receipt&quot;, &quot;DOC&quot;)
+    again = ex.run(&quot;receipt&quot;, &quot;DOC&quot;)
+    assert again.cached and len(fake.calls) == 1 and ex.stats[&quot;cache_hits&quot;] == 1
+    ex2, fake2 = setup([dict(GOOD, total=-1), GOOD, GOOD], attempts=1)
+    assert not ex2.run(&quot;receipt&quot;, &quot;D2&quot;).ok
+    assert ex2.run(&quot;receipt&quot;, &quot;D2&quot;).ok and len(fake2.calls) == 2
+    ex2.registry.register(&quot;receipt&quot;, Receipt, [positive], version=&quot;2&quot;)
+    assert not ex2.run(&quot;receipt&quot;, &quot;D2&quot;).cached
+
+
+def test_registry_unknown():
+    with pytest.raises(KeyError):
+        Registry().get(&quot;nope&quot;)
+
+
+def test_http_api():
+    ex, _ = setup([GOOD, dict(GOOD, total=-1), dict(GOOD, total=-1), dict(GOOD, total=-1)])
+    c = TestClient(create_app(ex, max_chars=100))
+    s = c.get(&quot;/schemas&quot;).json()
+    assert s[0][&quot;name&quot;] == &quot;receipt&quot; and s[0][&quot;version&quot;] == &quot;1&quot; and &quot;properties&quot; in s[0][&quot;json_schema&quot;]
+    ok = c.post(&quot;/extract/receipt&quot;, json={&quot;document&quot;: &quot;Malgudi 240&quot;})
+    assert ok.status_code == 200 and ok.json()[&quot;data&quot;][&quot;total&quot;] == 240.0
+    assert c.post(&quot;/extract/invoice&quot;, json={&quot;document&quot;: &quot;x&quot;}).status_code == 404
+    assert c.post(&quot;/extract/receipt&quot;, json={&quot;document&quot;: &quot;x&quot; * 101}).status_code == 413
+    bad = c.post(&quot;/extract/receipt&quot;, json={&quot;document&quot;: &quot;other&quot;})
+    assert bad.status_code == 422 and bad.json()[&quot;detail&quot;] == {&quot;errors&quot;: [&quot;total must be positive&quot;], &quot;attempts&quot;: 3}
+    assert c.get(&quot;/stats&quot;).json()[&quot;failures&quot;] == 1</code></pre></div><details class="sol"><summary>Reveal the reference solution (give it a real try first)</summary><div class="file s"><div class="fh"><span class="mono">m2_l7_service/service.py</span><button class="btn sm copy" data-l="Copy solution">Copy solution</button></div><pre><code>&quot;&quot;&quot;Lab 2.7 BOSS: generic extraction service.&quot;&quot;&quot;
+from __future__ import annotations
+
+import hashlib
+from typing import Callable
+
+from fastapi import FastAPI, HTTPException
+from pydantic import BaseModel, ValidationError
+
+from common.types import LLM
+
+SYSTEM = (&quot;You extract data from documents into the given schema. Copy values exactly from the document. &quot;
+          &quot;Never invent values; use null when a value is missing.&quot;)
+Validator = Callable[[BaseModel], list[str]]
+
+
+class Entry(BaseModel):
+    name: str
+    version: str
+    schema_cls: type
+    validators: list
+
+
+class ExtractionResult(BaseModel):
+    ok: bool
+    data: dict | None
+    attempts: int
+    errors: list[str]
+    schema_name: str
+    version: str
+    cached: bool = False
+
+
+class Registry:
+    def __init__(self):
+        self._e: dict[str, Entry] = {}
+
+    def register(self, name: str, schema: type[BaseModel], validators=(), version: str = &quot;1&quot;) -&gt; None:
+        self._e[name] = Entry(name=name, version=version, schema_cls=schema, validators=list(validators))
+
+    def get(self, name: str) -&gt; Entry:
+        if name not in self._e:
+            raise KeyError(name)
+        return self._e[name]
+
+    def names(self) -&gt; list[str]:
+        return sorted(self._e)
+
+
+def _repair_prompt(document: str, previous: str | None, errors: list[str]) -&gt; str:
+    parts = [document, &quot;&quot;]
+    if previous:
+        parts += [&quot;Your previous answer:&quot;, previous, &quot;&quot;]
+    parts += [&quot;Problems:&quot;, *[f&quot;- {e}&quot; for e in errors], &quot;&quot;,
+              &quot;Fix every problem. Copy values from the document; do not invent.&quot;]
+    return &quot;\n&quot;.join(parts)
+
+
+class Extractor:
+    def __init__(self, llm: LLM, registry: Registry, max_attempts: int = 3):
+        self.llm, self.registry, self.max_attempts = llm, registry, max_attempts
+        self.cache: dict[str, ExtractionResult] = {}
+        self.stats = {&quot;requests&quot;: 0, &quot;cache_hits&quot;: 0, &quot;llm_calls&quot;: 0, &quot;repairs&quot;: 0, &quot;failures&quot;: 0}
+
+    def run(self, name: str, document: str) -&gt; ExtractionResult:
+        e = self.registry.get(name)
+        self.stats[&quot;requests&quot;] += 1
+        key = hashlib.sha256(f&quot;{name}\x00{e.version}\x00{document}&quot;.encode()).hexdigest()
+        if key in self.cache:
+            self.stats[&quot;cache_hits&quot;] += 1
+            return self.cache[key].model_copy(update={&quot;cached&quot;: True})
+        prompt, errors, previous = document, [], None
+        for attempt in range(1, self.max_attempts + 1):
+            if attempt &gt; 1:
+                self.stats[&quot;repairs&quot;] += 1
+                prompt = _repair_prompt(document, previous, errors)
+            self.stats[&quot;llm_calls&quot;] += 1
+            try:
+                obj = self.llm.parse(prompt, e.schema_cls, system=SYSTEM)
+            except ValidationError as err:
+                errors = [f&quot;{&#x27;.&#x27;.join(str(x) for x in d[&#x27;loc&#x27;])}: {d[&#x27;msg&#x27;]}&quot; for d in err.errors()]
+                previous = None
+                continue
+            errors = [msg for v in e.validators for msg in v(obj)]
+            previous = obj.model_dump_json()
+            if not errors:
+                res = ExtractionResult(ok=True, data=obj.model_dump(mode=&quot;json&quot;), attempts=attempt, errors=[],
+                                       schema_name=name, version=e.version)
+                self.cache[key] = res
+                return res
+        self.stats[&quot;failures&quot;] += 1
+        return ExtractionResult(ok=False, data=None, attempts=self.max_attempts, errors=errors,
+                                schema_name=name, version=e.version)
+
+
+class ExtractIn(BaseModel):
+    document: str
+
+
+def create_app(extractor: Extractor, max_chars: int = 50_000) -&gt; FastAPI:
+    app = FastAPI(title=&quot;DocuFlow extraction service&quot;)
+
+    @app.get(&quot;/schemas&quot;)
+    def schemas():
+        reg = extractor.registry
+        return [{&quot;name&quot;: n, &quot;version&quot;: reg.get(n).version, &quot;json_schema&quot;: reg.get(n).schema_cls.model_json_schema()}
+                for n in reg.names()]
+
+    @app.post(&quot;/extract/{name}&quot;)
+    def extract(name: str, body: ExtractIn):
+        if name not in extractor.registry.names():
+            raise HTTPException(404, f&quot;unknown schema {name!r}&quot;)
+        if len(body.document) &gt; max_chars:
+            raise HTTPException(413, &quot;document too large&quot;)
+        res = extractor.run(name, body.document)
+        if not res.ok:
+            raise HTTPException(422, {&quot;errors&quot;: res.errors, &quot;attempts&quot;: res.attempts})
+        return res.model_dump()
+
+    @app.get(&quot;/stats&quot;)
+    def stats():
+        return extractor.stats
+
+    return app</code></pre></div></details>
+</div></section><section class="band" id="wrap"><div class="wrap"><h2>Wrap-up</h2>
+<h3>Recap</h3><ul><li>Free text is for people; code needs data in a contract. Use strict structured outputs whenever the provider supports them.</li><li>Constrained decoding guarantees shape, never truth: a misread number is still a valid number.</li><li>Strict schemas: every field required, nullable where a value can really be missing, no extra keys, enums for closed sets, refusals as data.</li><li>Prompt rule for extraction: copy what is printed, never compute or correct, so your checks can catch the document's own errors.</li><li>Business checks (check digits, arithmetic, tax rules, dates) are the second line of defence; money is Decimal.</li><li>Scans go through a vision model with per-field confidence, and a rules engine routes each document to auto, review or reject.</li><li>When nobody is waiting, the Batch API halves the cost; match results by custom_id and account for every request.</li><li>Measure with a gold set: field precision, recall and F1, the exact-document rate, and the actual error rows.</li><li>Validate and repair: send the model its answer and the exact errors, but never ask it to repair a document's real mistakes.</li></ul>
+<h3>Commit</h3><pre>git add -A
+git commit -m "feat(m2): DocuFlow extraction + earnings-call JSON"
+git push</pre>
+<p>Then tick the class in your Notion tracker.</p>
+<div class="links"><a class="btn pri" href="../m3/">Next: RAG: LawLens, Q&amp;A over Indian laws →</a><a class="btn" href="../">Course home</a></div>
+</div></section><script type="application/json" id="sl-files">{}</script><script type="application/json" id="sl-meta">{"cls": "m2", "zip": "finai-m2.zip"}</script><script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script>
+{
+const $ = id => document.getElementById(id);
+let done = {};
+try { done = JSON.parse(localStorage.getItem("finai-done") || "{}"); } catch (e) {}
+const save = () => { try { localStorage.setItem("finai-done", JSON.stringify(done)); } catch (e) {} };
+function marks(){ document.querySelectorAll(".toc a").forEach(a => a.classList.toggle("ok", !!done[a.getAttribute("href").slice(1)])); }
+document.querySelectorAll("[data-done]").forEach(cb => {
+  cb.checked = !!done[cb.dataset.done];
+  cb.addEventListener("change", () => { done[cb.dataset.done] = cb.checked; save(); marks(); });
+});
+marks();
+document.addEventListener("click", async e => {
+  const b = e.target.closest(".copy"); if (!b) return;
+  const code = b.closest(".file").querySelector("code").textContent;
+  try { await navigator.clipboard.writeText(code); b.textContent = "Copied"; }
+  catch (err) { b.textContent = "Select and copy"; }
+  setTimeout(() => b.textContent = b.dataset.l, 1500);
+});
+/* quiz reveal buttons inside the theory chapter */
+document.querySelectorAll("[data-ans]").forEach(btn => btn.addEventListener("click", () => {
+  const a = document.getElementById(btn.dataset.ans); if (a) { a.hidden = !a.hidden; btn.textContent = a.hidden ? "Show answer" : "Hide answer"; }
+}));
+(async () => {
+  const btn = $("dlBtn"), msg = $("dlMsg"); if (!btn) return;
+  const filesEl = $("sl-files");
+  const files = filesEl ? JSON.parse(filesEl.textContent) : {};
+  if (!Object.keys(files).length) { btn.addEventListener("click", () => { window.location.href = btn.dataset.href; }); return; }
+  let dl = null;
+  try { dl = await window.claude?.use?.("downloads"); } catch (e) { dl = null; }
+  btn.addEventListener("click", async () => {
+    if (!dl || !window.JSZip) { window.location.href = btn.dataset.href; return; }
+    try {
+      const zip = new JSZip();
+      for (const [path, body] of Object.entries(files)) zip.file("finai/" + path, body);
+      const blob = await zip.generateAsync({type: "blob"});
+      await dl.save({filename: btn.dataset.zip, data: blob});
+      msg.textContent = "Saved. Unzip it into your finai folder.";
+    } catch (e) { msg.textContent = "The download was cancelled or blocked. Try the website copy."; }
+  });
+})();
+}
+</script>
+<script src="/assets/site.js" defer></script>
+</body></html>

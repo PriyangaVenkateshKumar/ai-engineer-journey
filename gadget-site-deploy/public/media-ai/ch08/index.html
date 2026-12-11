@@ -1,0 +1,1055 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Beyond text · 8 · Controlling diffusion: img2img, inpainting, ControlNet and IP-Adapter</title>
+<meta name="claude:search" content="Chapter 8 of a beginner course on audio, video and image generation: image to image strength, inpainting with a nine channel UNet, background removal with U2-Net, BiRefNet and RMBG licensing, compositing, outpainting for 16:9 and 9:16, ControlNet with canny, depth, openpose and segmentation, conditioning scale, IP-Adapter image prompts, InstantStyle and multi ControlNet composition. Strength ladder and NumPy exercises.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* VOICE patient teacher, workbook density; simple words, deep content
+   IDEA a lab notebook: every idea is a drawing you can poke, then code you can run
+   PICTURE one live mechanism per chapter (agent loop stepper, router, memory scorer, supervisor)
+   COLOUR white ground, black ink, safety-yellow "you are here" accents, same as Python for AI
+   TYPE Hanken Grotesk + JetBrains Mono
+   LAYOUT nav strip, hero with the live picture, sticky section links, alternating bands */
+
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#1a1a19);--ink:light-dark(#141414,#ecebe6);--mut:light-dark(#5b5b57,#a9a8a1);--pl:light-dark(#d8d8d4,#2c2c2a);--pl2:light-dark(#efefec,#232321);--y:#ffe600;--yi:#141414;--ok:light-dark(#1e7a3c,#6ad08a);--bad:light-dark(#b3261e,#ff8a80);--line:light-dark(#c9c9c4,#3a3a37);--blue:light-dark(#1d4ed8,#8ab4ff)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Hanken Grotesk",system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(28px,4vw,56px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1100px;margin:0 auto}
+.alt{background:var(--pl2)}
+h1{font-size:clamp(34px,5vw,50px);line-height:1.05;letter-spacing:-.02em;margin:.1em 0 .2em;font-weight:700;text-wrap:balance}
+h2{font-size:clamp(24px,3vw,30px);line-height:1.15;letter-spacing:-.01em;margin:0 0 .5em;font-weight:700}
+h3{font-size:19px;margin:1.4em 0 .3em}
+p{margin:.5em 0;max-width:75ch}
+.meta{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;color:var(--mut);font-size:15px}
+code,pre,.mono{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:14px}
+pre{overflow-x:auto;background:var(--pl2);border:1px solid var(--line);border-radius:6px;padding:14px;line-height:1.5;margin:10px 0}
+.alt pre{background:var(--bg)}
+:not(pre)>code{background:var(--pl);padding:1px 5px;border-radius:3px;font-size:.9em;overflow-wrap:anywhere}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(320px,100%),1fr));gap:18px 36px}
+.jb{border-left:4px solid var(--y);background:var(--pl2);padding:10px 14px;margin:12px 0;border-radius:0 6px 6px 0}
+.alt .jb{background:var(--bg)}
+.trap{border-left:4px solid var(--bad);background:var(--pl2);padding:10px 14px;margin:12px 0;border-radius:0 6px 6px 0}
+.alt .trap{background:var(--bg)}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:700}
+td code{white-space:nowrap}
+a{color:inherit;text-decoration-thickness:1px;text-underline-offset:3px}
+ol,ul{padding-left:1.3em}li{margin:.3em 0}
+details{border:1px solid var(--line);border-radius:6px;padding:10px 14px;margin:8px 0;background:var(--bg)}
+summary{cursor:pointer;font-weight:500}
+.why{color:var(--mut);font-size:15px}
+.links{display:flex;flex-wrap:wrap;gap:10px;margin:14px 0}
+.links a{display:inline-block;padding:8px 14px;border:1px solid var(--ink);border-radius:6px;text-decoration:none;font-weight:500;min-height:44px;line-height:26px}
+.tocwrap{background:var(--bg);border-bottom:1px solid var(--line)}
+.toc{display:flex;gap:8px;overflow-x:auto;padding:8px max(5vw,16px)}.toc a{flex:none;padding:6px 12px;border:1px solid var(--line);border-radius:16px;text-decoration:none;font-size:14px}
+@media(min-width:900px){.tocwrap{position:sticky;top:0;z-index:5}}
+.tag{display:inline-block;font-size:12px;font-weight:700;padding:2px 8px;border-radius:10px;margin-left:6px;vertical-align:middle}
+.core{background:#141414;color:#ffe600}.stretch{background:#ffe600;color:#141414}.boss{background:#b3261e;color:#fff}
+:root[data-theme=dark] .core,.x{outline:1px solid #555}
+.lab{border:2px solid var(--ink);border-radius:8px;padding:14px 16px;margin:18px 0;background:var(--bg)}
+.lab h4{margin:0 0 6px;font-size:17px}
+.lab .mins{color:var(--mut);font-size:14px;font-weight:400}
+.ed{width:100%;min-height:220px;font:14px/1.5 "JetBrains Mono",monospace;padding:12px;border:1px solid var(--line);border-radius:6px;background:var(--pl2);color:var(--ink);tab-size:4;resize:vertical;white-space:pre;overflow:auto}
+.btns{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
+.btn{font:500 15px "Hanken Grotesk",sans-serif;padding:8px 14px;border:1px solid var(--ink);border-radius:6px;background:var(--bg);color:var(--ink);cursor:pointer;min-height:44px}
+.btn.pri{background:var(--ink);color:var(--bg)}
+.btn:focus-visible,.ed:focus-visible,a:focus-visible{outline:3px solid var(--y);outline-offset:2px}
+.out{margin:6px 0 0;min-height:0;white-space:pre-wrap;display:none}
+.out.show{display:block}.out.ok{border-color:var(--ok)}.out.err{border-color:var(--bad)}
+.fig{position:relative;border:1px solid var(--line);border-radius:8px;background:var(--bg);margin:14px 0;overflow:hidden}
+.alt .fig{background:var(--bg)}
+.fig svg{display:block;width:100%;height:auto}
+.fig svg text{font-family:"Hanken Grotesk",system-ui,sans-serif;fill:var(--ink)}
+.fig svg .mono{font-family:"JetBrains Mono",monospace}
+.cap{padding:8px 14px;border-top:1px solid var(--line);font-size:15px;color:var(--mut)}
+.stepper{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);gap:0}
+@media(max-width:700px){.stepper{grid-template-columns:1fr}}
+.codecol{padding:14px;border-right:1px solid var(--line);font:14px/1.9 "JetBrains Mono",monospace}
+.codecol div{padding:0 8px;border-radius:4px}
+.codecol div.now{background:var(--y);color:var(--yi)}
+.codecol div.done{color:var(--mut)}
+.ruler{display:flex;flex-wrap:wrap;gap:4px;margin:10px 0}
+.cell{width:44px;text-align:center;border:1px solid var(--line);border-radius:6px;padding:4px 0;font:14px "JetBrains Mono",monospace}
+.cell b{display:block;font-size:20px;line-height:1.4}
+.cell small{display:block;color:var(--mut);font-size:12px}
+.cell.on{background:var(--y);color:var(--yi);border-color:var(--yi)}
+.cell.on small{color:var(--yi)}
+.ctl{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin:10px 0}
+label{font-weight:500;display:block;margin-bottom:4px;font-size:15px}
+input[type=text]{width:100%;font:16px "JetBrains Mono",monospace;padding:10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink)}
+input[type=range]{width:100%;accent-color:var(--ink);height:28px}
+.res{font:18px "JetBrains Mono",monospace;padding:10px 14px;background:var(--ink);color:var(--bg);border-radius:6px;overflow-wrap:anywhere}
+.pace{display:grid;gap:6px;margin:14px 0}
+.pace div{display:grid;grid-template-columns:minmax(0,13em) minmax(0,1fr) 5.5em;gap:10px;align-items:center;font-size:15px}
+.pace i{display:block;height:14px;background:var(--ink);border-radius:3px}
+.pace i.s{background:var(--y);border:1px solid var(--yi)}
+.pace span:last-child{text-align:right;white-space:nowrap;color:var(--mut)}
+@media(max-width:600px){.pace div{grid-template-columns:minmax(0,1fr) 4.5em}.pace div i{grid-column:1/-1;grid-row:2}table{font-size:13px}th,td{padding:6px 4px}}
+.cmp{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.cmp pre{margin:0}
+.cmp h5{margin:0 0 4px;font-size:14px;color:var(--mut)}
+@media(max-width:600px){.cmp{grid-template-columns:1fr}}
+.c1{color:#c2410c}.c2{color:var(--blue)}.c3{color:#15803d}.c4{color:#9333ea}
+:root[data-theme=dark] .c1{color:#fb923c}:root[data-theme=dark] .c3{color:#4ade80}:root[data-theme=dark] .c4{color:#c084fc}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .c1{color:#fb923c}:root:not([data-theme=light]) .c3{color:#4ade80}:root:not([data-theme=light]) .c4{color:#c084fc}}
+.anat{font:clamp(15px,2.6vw,22px)/1.6 "JetBrains Mono",monospace;padding:16px;overflow-x:auto;white-space:nowrap}
+.pipe{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:10px 0}
+.stage{border:1px solid var(--line);border-radius:8px;padding:10px;min-height:96px;background:var(--pl2)}
+.stage b{display:block;font-size:14px}
+.stage .slot{font:13px "JetBrains Mono",monospace;margin-top:8px;min-height:22px;padding:2px 6px;border-radius:4px;transition:background .2s}
+.stage .slot.hot{background:var(--y);color:var(--yi)}
+.memrow{display:grid;grid-template-columns:8em minmax(0,1fr) 6em;gap:10px;align-items:center;font-size:15px;margin:4px 0}
+.memrow i{display:block;height:16px;border-radius:3px;background:var(--ink);transition:width .3s}
+.memrow span:last-child{text-align:right;white-space:nowrap}
+@media(max-width:600px){.pipe{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+.foot{font-family:"JetBrains Mono",monospace;font-size:15px;background:var(--ink);color:var(--bg);padding:12px 14px;border-radius:6px;overflow-wrap:anywhere}
+.status{font-size:14px;color:var(--mut);margin-left:4px;align-self:center}
+select.sel{width:100%;font:16px "Hanken Grotesk",sans-serif;padding:10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);min-height:44px}
+.gantt{display:grid;gap:6px;margin:12px 0}
+.grow{display:grid;grid-template-columns:4.5em minmax(0,1fr);gap:8px;align-items:center;font:13px "JetBrains Mono",monospace}
+.gtrack{position:relative;height:22px;background:var(--pl2);border-radius:4px}
+.gbar{position:absolute;top:2px;bottom:2px;background:var(--ink);border-radius:3px;transition:left .4s,width .4s}
+.gbar.q{background:transparent;border:1px dashed var(--mut)}
+.nums{display:grid;grid-template-columns:repeat(auto-fit,minmax(10em,1fr));gap:10px}
+.nums div{border:1px solid var(--line);border-radius:6px;padding:8px 12px}
+.nums b{display:block;font-size:clamp(22px,3vw,30px);line-height:1.1;white-space:nowrap}
+.nums span{color:var(--mut);font-size:14px}
+
+.bcrow{display:flex;flex-wrap:wrap;gap:18px;align-items:center;margin:14px 0}
+.bgrid{display:grid;gap:3px}
+.bgrid i{width:26px;height:26px;border-radius:4px;background:var(--ink);display:block}
+.bgrid i.v{background:transparent;border:2px dashed var(--mut)}
+.bgrid i.r{background:var(--y);border:1px solid var(--yi)}
+.bop{font:700 22px "JetBrains Mono",monospace}
+.blab{font:13px "JetBrains Mono",monospace;color:var(--mut);text-align:center;margin-top:4px}
+.axisdemo{padding:14px;display:flex;flex-wrap:wrap;gap:24px;align-items:center;font:15px "JetBrains Mono",monospace}
+.axisdemo table{width:auto;border-collapse:separate;border-spacing:4px}
+.axisdemo td{border:1px solid var(--line);border-radius:4px;text-align:center;min-width:36px;padding:6px}
+.axisdemo td.hl{background:var(--y);color:var(--yi)}
+.bars{display:grid;gap:5px;margin-top:12px}
+.bar{display:grid;grid-template-columns:7em minmax(0,1fr) 4.5em;gap:8px;align-items:center;font-size:15px}
+.bar i{display:block;height:18px;background:var(--ink);border-radius:3px;transition:width .2s}
+.bar.off i{background:var(--pl)}.bar.off{color:var(--mut)}
+.bar span:last-child{text-align:right;font-family:"JetBrains Mono",monospace;font-size:13px}
+.attgrid{display:grid;grid-template-columns:5.5em repeat(6,minmax(0,1fr));gap:3px;font-size:13px;max-width:560px}
+.attgrid div{aspect-ratio:1/1;border-radius:3px;display:flex;align-items:center;justify-content:center;font:11px "JetBrains Mono",monospace}
+.attgrid .lab2{aspect-ratio:auto;justify-content:flex-start;font:13px "Hanken Grotesk",sans-serif}
+.attgrid .top{aspect-ratio:auto;font:12px "Hanken Grotesk",sans-serif;overflow:hidden}
+
+.sac{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1.3fr) minmax(0,1fr);gap:12px;margin-top:12px}
+@media(max-width:700px){.sac{grid-template-columns:1fr}}
+.sac h5{margin:0 0 6px;font-size:14px;color:var(--mut)}
+.sac .col{border:1px solid var(--line);border-radius:8px;padding:8px;min-height:120px;background:var(--bg)}
+.rowc{display:grid;grid-template-columns:3em 1fr 4.5em;gap:6px;font:13px "JetBrains Mono",monospace;padding:3px 6px;border-radius:4px;margin:2px 0;transition:opacity .3s}
+.rowc span:last-child{text-align:right}
+.k-luna{background:color-mix(in srgb,var(--y) 70%,transparent)}.k-pro{background:color-mix(in srgb,var(--blue) 25%,transparent)}.k-mini{background:color-mix(in srgb,var(--ok) 25%,transparent)}
+.grp{border:1px dashed var(--line);border-radius:6px;padding:4px;margin:6px 0}
+.dim{opacity:.25}
+.jt table{font:13px "JetBrains Mono",monospace}.jt td,.jt th{padding:4px 8px}
+.jt tr.keep td{background:color-mix(in srgb,var(--y) 55%,transparent)}
+.jt td.na{color:var(--mut)}
+
+.fig svg .pb{fill:var(--ink);opacity:.75}
+.fig svg .mb{fill:var(--y);stroke:var(--yi);stroke-width:.5}
+.fig svg .pick{stroke:var(--bad);stroke-width:2}
+.fig svg .mu,.fig svg .truth{stroke:var(--bad);stroke-width:2}
+.fig svg .grid{stroke:var(--line);stroke-width:1}
+.fig svg .ciOk{stroke:var(--ink);stroke-width:2.2}.fig svg .ciBad{stroke:var(--bad);stroke-width:3}
+.fig svg .dotOk{fill:var(--ink)}.fig svg .dotBad{fill:var(--bad)}
+.rd{font-size:15px;padding:10px 14px;border-top:1px solid var(--line)}
+.bygrid{display:grid;grid-template-columns:repeat(40,1fr);gap:2px;padding:12px 14px}
+.bygrid i{display:block;aspect-ratio:1/1;border-radius:1px}
+.tp{background:var(--y);outline:1px solid var(--yi)}.fn{background:transparent;outline:2px solid var(--yi);outline-offset:-2px}
+.fp{background:var(--bad)}.tn{background:var(--pl)}
+:root[data-theme=dark] .fn{outline-color:var(--y)}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .fn{outline-color:var(--y)}}
+.kf{display:inline-block;width:12px;height:12px;vertical-align:-1px;border-radius:2px}
+.chips{display:flex;flex-wrap:wrap;gap:4px;padding:12px 14px 0}
+.chip{font:13px "JetBrains Mono",monospace;padding:3px 7px;border-radius:12px;border:1px solid var(--line)}
+.chip.A{background:var(--pl2)}.chip.B{background:var(--y);color:var(--yi);border-color:var(--yi)}
+.figs img{display:block;max-width:100%;height:auto;margin:8px 0;border:1px solid var(--line);border-radius:6px;background:#fff}
+.anat2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0}
+@media(max-width:700px){.anat2{grid-template-columns:1fr}}
+
+.fig svg .lvl{fill:none;stroke:var(--line);stroke-width:1.2}
+.fig svg .minpt{fill:var(--ok)}
+.fig svg .gdpath{fill:none;stroke:var(--bad);stroke-width:2}
+.fig svg .ball{fill:var(--y);stroke:var(--yi);stroke-width:2}
+.fig svg .startpt{fill:var(--ink)}
+.fig svg .grid0{stroke:var(--pl);stroke-width:1}
+.fig svg .tgrid{stroke:var(--blue);stroke-width:1;opacity:.45}
+.fig svg .usq{fill:color-mix(in srgb,var(--y) 60%,transparent);stroke:var(--yi);stroke-width:1}
+.fig svg .vu{stroke:#c2410c;stroke-width:3}.fig svg .vv{stroke:var(--blue);stroke-width:3}
+.fig svg .fu{fill:#c2410c}.fig svg .fv{fill:var(--blue)}
+.fig svg .hdl{fill:transparent;stroke:var(--mut);stroke-dasharray:3 3;cursor:grab;touch-action:none}
+.fig svg .proj{stroke:var(--ink);stroke-width:6;opacity:.5}.fig svg .projl{stroke:var(--mut);stroke-dasharray:4 4}
+.fig svg .curve{fill:none;stroke:var(--ink);stroke-width:2.5}
+.fig svg .tang{stroke:var(--ok);stroke-width:2.5}.fig svg .sec{stroke:var(--bad);stroke-width:2;stroke-dasharray:6 4}
+#gdSvg,#vecSvg{cursor:crosshair;touch-action:none}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0;align-items:start}
+@media(max-width:700px){.two{grid-template-columns:1fr}}
+.two .side{padding:14px;font-size:15px;border-left:1px solid var(--line)}
+@media(max-width:700px){.two .side{border-left:0;border-top:1px solid var(--line)}}
+.mut{color:var(--mut)}.cu{color:#c2410c;font-weight:700}.cv{color:var(--blue);font-weight:700}
+.pres{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.pres .btn{min-height:40px;padding:6px 10px}
+#cgSvg .nd rect{fill:var(--pl2);stroke:var(--ink);stroke-width:1.5}
+#cgSvg .nd.now rect{fill:var(--y);stroke:var(--yi)}
+#cgSvg .nd.now text{fill:var(--yi)}
+#cgSvg .gr{fill:var(--bad);font-weight:700}
+#cgSvg .hid{opacity:.12}
+#cgSvg .gr.hid{opacity:0}
+#cgSvg .edge{stroke:var(--mut);stroke-width:1.5;fill:none}
+.topnav{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between;padding:10px max(5vw,16px);border-bottom:1px solid var(--line);font-size:15px}
+.topnav a{text-decoration:none}.topnav a:hover{text-decoration:underline}
+.kid{border-left:4px solid var(--blue);background:var(--pl2);padding:10px 14px;margin:12px 0;border-radius:0 6px 6px 0}
+.net{border-left:4px solid #9333ea;background:var(--pl2);padding:10px 14px;margin:12px 0;border-radius:0 6px 6px 0}
+.prod{border-left:4px solid var(--ok);background:var(--pl2);padding:10px 14px;margin:12px 0;border-radius:0 6px 6px 0}
+.alt .kid,.alt .net,.alt .prod,.alt .recap,.alt .worked{background:var(--bg)}
+.kid>b:first-child,.net>b:first-child,.prod>b:first-child,.jb>b:first-child,.trap>b:first-child{display:block;font-size:14px;margin-bottom:2px}
+.worked{border:1px solid var(--line);border-radius:8px;padding:12px 16px;margin:14px 0;background:var(--pl2)}
+.worked h4{margin:0 0 6px;font-size:16px}
+.recap{border:2px solid var(--ink);border-radius:8px;padding:10px 16px;margin:20px 0 6px;background:var(--pl2)}
+.recap h4{margin:0 0 4px;font-size:15px}
+.recap ul{margin:4px 0}
+.src{font-size:14px;color:var(--mut);margin:6px 0 14px}
+.src b{color:var(--ink)}
+.vids li{margin:.5em 0}
+.quiz details summary{font-weight:500}
+.quiz details>div{padding-top:6px}
+.pillrow{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
+.pill{font:13px "JetBrains Mono",monospace;padding:4px 9px;border-radius:14px;border:1px solid var(--line);background:var(--bg)}
+.pill.on{background:var(--y);color:var(--yi);border-color:var(--yi)}
+.tok{display:inline-block;font:14px "JetBrains Mono",monospace;padding:2px 6px;margin:2px;border-radius:4px;border:1px solid var(--line);cursor:pointer;background:var(--bg)}
+.tok.sel{outline:3px solid var(--y)}
+.chunkview{font:14px/1.9 "JetBrains Mono",monospace;padding:12px 14px;white-space:pre-wrap;overflow-wrap:anywhere}
+.chunkview span{border-radius:3px;padding:1px 0}
+.k0{background:color-mix(in srgb,#2f6fde 25%,transparent)}.k1{background:color-mix(in srgb,#ffe600 55%,transparent)}.k2{background:color-mix(in srgb,#15803d 25%,transparent)}.k3{background:color-mix(in srgb,#c2410c 25%,transparent)}
+.ov{text-decoration:underline wavy var(--bad);text-underline-offset:4px}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(260px,100%),1fr));gap:12px;margin:14px 0}
+.cards>div{border:1px solid var(--line);border-radius:8px;padding:12px 14px;background:var(--bg)}
+.cards h5{margin:0 0 4px;font-size:15px}
+.cards p{font-size:15px;margin:.3em 0}
+textarea.box{width:100%;min-height:110px;font:15px/1.5 "JetBrains Mono",monospace;padding:10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink)}
+.meter{display:grid;grid-template-columns:minmax(0,11em) minmax(0,1fr) 4.5em;gap:8px;align-items:center;font-size:15px;margin:4px 0}
+.meter i{display:block;height:16px;background:var(--ink);border-radius:3px;transition:width .2s}
+.meter i.hot{background:var(--bad)}
+.meter span:last-child{text-align:right;font-family:"JetBrains Mono",monospace;font-size:13px}
+.chnav{display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between;margin-top:18px}
+.trace{font:14px/1.6 "JetBrains Mono",monospace;padding:12px 14px;max-height:360px;overflow:auto}
+.trace div{padding:3px 8px;border-radius:4px;margin:2px 0;border-left:4px solid var(--line);white-space:pre-wrap;overflow-wrap:anywhere}
+.trace .t-th{border-left-color:var(--blue)}.trace .t-act{border-left-color:#9333ea}.trace .t-obs{border-left-color:var(--ok)}.trace .t-ans{border-left-color:var(--ink);font-weight:700}.trace .t-err{border-left-color:var(--bad);color:var(--bad)}.trace .t-sys{border-left-color:var(--y)}
+.trace div.now{background:var(--y);color:var(--yi)}
+.kv{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;padding:10px 14px}
+.kv div{border:1px solid var(--line);border-radius:6px;padding:8px 10px;background:var(--pl2)}
+.kv b{display:block;font:700 20px "JetBrains Mono",monospace}
+.kv small{color:var(--mut);font-size:13px}
+.kv .bad b{color:var(--bad)}.kv .good b{color:var(--ok)}
+.flow{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:12px 14px}
+.flow span{font:13px "JetBrains Mono",monospace;padding:6px 10px;border:1px solid var(--line);border-radius:6px;background:var(--pl2)}
+.flow span.hot{background:var(--y);color:var(--yi);border-color:var(--yi)}
+.flow span.dead{opacity:.45;text-decoration:line-through}
+.flow i{font-style:normal;color:var(--mut)}
+.btnrow{display:flex;flex-wrap:wrap;gap:8px;padding:10px 14px}
+
+</style>
+</head>
+<body>
+<nav class="topnav"><a href="/media-ai/">Beyond text: audio, video and image generation · all chapters</a><span><a href="/media-ai/ch07/">← Ch 7</a> · Chapter 8 of 9 · <a href="/media-ai/ch09/">Ch 9 →</a></span></nav>
+<section class="band">
+ <div class="wrap">
+  <div class="meta"><span>Beyond text · Chapter 8 of 9</span><span>core path about 3 hours · everything about 6 hours</span><span>5 tested exercises</span></div>
+  <h1>Controlling diffusion: img2img, inpainting, ControlNet and IP-Adapter</h1>
+  <p>A prompt alone is a wish. Real creative work needs control: keep <i>this</i> product pixel-identical, keep <i>this</i> room's layout, put a person in <i>this</i> pose, match <i>this</i> moodboard. This chapter covers every control technique a 2026 image team actually uses, in the order you'd reach for them, through one new case study: <b>Cedar &amp; Sage Home × Atelier</b>, a furniture brand turning one white-background catalog photo into hundreds of on-brand marketing creatives.</p>
+  <p class="src">Built from <b>Agentic AI 27 · Advanced diffusion models best practices, Parts 0–5</b> and <b>Agentic AI 28 · Live class: Advanced diffusion models</b> (same case study, live-coded): the Atelier master map, the Amazon Berkeley Objects catalog and its messy listing images, img2img strength sweeps and the white-background prior, the sketch workflow, inpainting rules, U²-Net vs BiRefNet vs RMBG-2.0 (licences), compositing the product back, object removal, outpainting for aspect-ratio packs, ControlNet (zero-convs, canny, depth with Depth-Anything V2, OpenPose, ADE20K segmentation, conditioning scale), IP-Adapter, InstantStyle, the IP-Adapter family and Multi-ControlNet recipes. Extra material added: mask maths, feathering, an outpainting planner, Sobel edges and stack budgets.</p>
+  <div class="fig" aria-label="img2img strength ladder">
+   <div style="padding:14px 14px 0"><div class="ctl">
+    <div><label for="slS">Strength: <span id="slSv"></span></label><input type="range" id="slS" min="0" max="100" step="5" value="50"></div>
+    <div><label for="slN">num_inference_steps: <span id="slNv"></span></label><input type="range" id="slN" min="10" max="50" step="1" value="30"></div>
+   </div></div>
+   <div style="display:flex;flex-wrap:wrap;gap:18px;justify-content:center;align-items:center;padding:8px 14px">
+    <figure style="margin:0;text-align:center"><canvas id="slImg" width="64" height="64" style="width:192px;height:192px;image-rendering:pixelated;border:1px solid var(--line)"></canvas><figcaption class="cap" style="padding:4px 0">the catalog shot at the jump-in point</figcaption></figure>
+    <div id="slLad" style="flex:1 1 300px;max-width:360px"></div>
+   </div>
+   <div class="kv" id="slOut"></div>
+   <div class="rd" id="slRead"></div>
+   <div class="cap">img2img encodes your photo, noises it to t ≈ strength × 1,000 with Stable Diffusion's scaled-linear schedule, then runs only the remaining int(steps × strength) denoising steps. Slide from 0.3 to 0.9 and watch where the chair disappears.</div>
+  </div>
+ </div>
+</section>
+<div class="tocwrap"><nav class="toc" aria-label="Sections"><a href="#p1">1 · The case and the data</a><a href="#p2">2 · img2img</a><a href="#p3">3 · Masks</a><a href="#p4">4 · Inpaint and composite</a><a href="#p5">5 · Outpainting</a><a href="#p6">6 · ControlNet</a><a href="#p7">7 · IP-Adapter</a><a href="#p8">8 · Multi-ControlNet</a><a href="#vids">Videos</a><a href="#quiz">Quick check</a><a href="#lab">Lab</a></nav></div>
+
+<section class="band alt" id="p1"><div class="wrap">
+ <h2>1 · The case study and the real catalog</h2>
+ <p>Cedar &amp; Sage Home is a direct-to-consumer furniture brand. Its studio shoots one clean <b>white-background catalog set</b> per product, but marketing needs hundreds of derived creatives per launch: lifestyle scenes, hero banners in five aspect ratios, shots with human models, a consistent brand look, animated teasers, all safe, on-brand and cheap. An agency charges $40–200 per finished asset and takes days. <b>Atelier</b> is the internal pipeline that turns a one-line brief into finished assets.</p>
+<pre>P0 setup+data → P1 img2img → P2 in/outpaint → P3 ControlNet → P4 IP-Adapter → P5 Multi-ControlNet   (this chapter)
+P6 TI + DreamBooth → P7 LLM director → P8 draft→final → P9 ComfyUI → P10 video → P11 production       (Chapter 9)</pre>
+ <h3>The data: Amazon Berkeley Objects (ABO)</h3>
+ <p><b>147,702</b> real Amazon product listings with <b>398,212</b> catalog images, including Amazon's furniture house brands (Rivet, Stone &amp; Beam). Licence CC BY-NC 4.0: fine for teaching and research, not for a commercial product. Two files matter: listing metadata (16 gzipped JSON-lines shards: <code>item_id</code>, <code>brand</code>, <code>item_name</code>, <code>product_type</code>, <code>main_image_id</code>, <code>other_image_id[]</code>, <code>color</code>…) and an image index (<code>images.csv.gz</code>: image_id → path).</p>
+ <ul>
+  <li><b>Don't extract 398k files to look at fifty.</b> The notebook keeps the 3.2 GB image archive as a tar and pulls only the images it needs with Python's <code>tarfile</code>.</li>
+  <li><b>Browse cheap, produce from originals.</b> The archive images are 256 px; the dataset maps every image to Amazon's public CDN, so the ~60 images actually used are fetched at 2,560 px.</li>
+  <li><b>Offline and VPN hygiene.</b> Everything is pre-fetched (curl into the Hugging Face cache) and the notebook runs with <code>HF_HUB_OFFLINE=1</code>. Behind a corporate proxy even <code>localhost</code> HTTP can break, so set <code>NO_PROXY</code> and use <code>trust_env=False</code> sessions for anything talking to 127.0.0.1 (this matters again for ComfyUI in Chapter 9).</li>
+ </ul>
+ <div class="trap"><b>Real listing images are messy</b>The hero product, the Rivet Abel chrome-legged armchair, has 12 listing images: four true product views, fabric and leg close-ups, a dimensions <i>diagram</i>, a fabric <i>swatch</i> and lifestyle shots of a <i>different teal colourway</i>. Train on all of them and "sks armchair" would mean "grey chair, sometimes teal, occasionally a ruler diagram". <b>Curating identity data is not optional</b> (Chapter 9).</div>
+ <p>The tension of the whole chapter: keep <b>this</b> product recognisable while changing everything around it. Identity vs freedom.</p>
+ <div class="recap"><h4>Recap</h4><ul><li>ABO: 147,702 listings, 398,212 images, CC BY-NC.</li><li>Pull only what you need; produce from hi-res originals.</li><li>Curate before you train.</li></ul></div>
+</div></section>
+
+<section class="band" id="p2"><div class="wrap">
+ <h2>2 · Image-to-image: the first Atelier feature</h2>
+ <p><b>Brief #1:</b> "Take the hero catalog shot and make it look like a warm lifestyle photo; don't re-shoot anything."</p>
+ <p>txt2img starts from pure noise. <b>img2img starts from your image, partially noised</b>: the pipeline encodes it to latents, jumps into the middle of the noise schedule and denoises from there. One number rules everything: <code>strength</code>, how far up the noise ladder you jump before coming back down.</p>
+ <div class="scroll"><table class="stack"><thead><tr><th>Strength</th><th>What happens</th></tr></thead><tbody>
+  <tr><td>0.2–0.4</td><td>re-lighting and re-texturing, geometry intact</td></tr>
+  <tr><td>0.5–0.7</td><td>same composition, new scene: the working range</td></tr>
+  <tr><td>0.8–1.0</td><td>the photo is barely a suggestion; at 1.0 it's txt2img</td></tr>
+ </tbody></table></div>
+ <div class="worked"><h4>Worked example: steps and speed</h4>
+ <ol>
+  <li>Steps actually executed = int(num_inference_steps × strength).</li>
+  <li>30 steps at strength 0.5: int(15.0) = <b>15</b> steps, starting at t ≈ 500. Half the work of txt2img: about <b>2× faster</b>.</li>
+  <li>30 steps at 0.75: int(22.5) = <b>22</b> steps.</li>
+ </ol></div>
+ <p>The notebook's sweep, read like an art director:</p>
+ <ul>
+  <li><b>0.30</b>: same photo, slightly warmer and softer fabric. Chrome legs intact.</li>
+  <li><b>0.50</b>: more re-texturing, chair still clearly ours, background still white.</li>
+  <li><b>0.75</b>: <b>watch the legs</b>. The chrome feet have become wooden. The product's identity is drifting, and the white sweep is <i>still</i> mostly there.</li>
+  <li><b>0.90</b>: a different chair entirely (splayed wooden legs). Identity gone.</li>
+ </ul>
+ <div class="kid"><b>Like you're ten</b>Imagine smudging a drawing with your thumb, then asking a friend to redraw it as "a cosy living room". Smudge a little and they just recolour your chair. Smudge a lot and they draw their own chair. But your page was mostly blank white paper, so even with a big smudge, the "blank page" feeling stays. That's the white prior.</div>
+ <p>Two lessons that carry the rest of the chapter:</p>
+ <ol>
+  <li><b>A white catalog background is a stubborn prior.</b> The starting latents are dominated by white, so the background resists change far longer than you'd expect. What breaks first is the <b>product's identity</b>. To swap the background while keeping the product pixel-safe, you need a <b>mask</b> (Sections 3–4). Exercise h1 measures the white share.</li>
+  <li><b>One global dial can't lock geometry.</b> That's why ControlNet (Section 6) and DreamBooth (Chapter 9) exist.</li>
+ </ol>
+ <h3>The sketch workflow</h3>
+ <p>The flip side: an art director's rough sketch is <i>not</i> mostly white, so img2img will happily build a whole scene from it. The notebook fakes an iPad sketch with an OpenCV pencil-sketch filter of a catalog image and turns it into a concept render. In Chapter 9 this becomes stage 1 of draft → refine → upscale.</p>
+ <div class="scroll"><table class="stack"><thead><tr><th>You want</th><th>Tool</th><th>Dial</th></tr></thead><tbody>
+  <tr><td>re-light or re-texture an existing shot</td><td>img2img</td><td>strength ≤ 0.4</td></tr>
+  <tr><td>new scene, keep the rough composition</td><td>img2img</td><td>strength 0.6–0.8</td></tr>
+  <tr><td>change <i>part</i> of an image, keep the rest pixel-perfect</td><td>inpainting</td><td>mask</td></tr>
+  <tr><td>keep exact geometry while changing everything else</td><td>ControlNet</td><td>control map</td></tr>
+ </tbody></table></div>
+ <p>Code tip: <code>AutoPipelineForImage2Image.from_pipe(pipe)</code> reuses the loaded SD 1.5 weights: no extra memory.</p>
+ <div class="recap"><h4>Recap</h4><ul><li>Strength = jump-in point; steps run = int(n × strength).</li><li>Identity breaks before the white background does.</li><li>Masks and control maps solve what strength can't.</li></ul></div>
+</div></section>
+
+<section class="band alt" id="p3"><div class="wrap">
+ <h2>3 · Masks: cutting the product out</h2>
+ <p><b>Brief #2:</b> "Put the hero chair in a real living room, but the chair must be pixel-identical to the catalog shot (legal signed off on that exact image)." First you need a product mask. Every e-commerce team runs background removal; three models are worth knowing:</p>
+ <div class="scroll"><table class="stack"><thead><tr><th>Model</th><th>Licence</th><th>Notes</th><th>Use it for</th></tr></thead><tbody>
+  <tr><td><b>U²-Net</b></td><td>Apache 2.0</td><td>the classic 176 MB salience model inside the popular <code>rembg</code> tool; runs in ~10 lines of onnxruntime on CPU</td><td>a fine baseline</td></tr>
+  <tr><td><b>BiRefNet</b> (2024)</td><td><b>MIT</b></td><td>state of the art you can ship: crisper edges on thin and reflective parts (chrome legs are exactly that hard case); ~0.4 s per image on an Apple GPU in fp16</td><td><b>the primary cutout</b></td></tr>
+  <tr><td><b>BRIA RMBG-2.0</b></td><td>non-commercial, gated</td><td>the BiRefNet architecture retrained on proprietary data, often a touch cleaner; you must accept BRIA's terms to download it</td><td>prototypes only, or pay BRIA</td></tr>
+ </tbody></table></div>
+ <div class="prod"><b>Rule of thumb</b>Prototype with RMBG-2.0 if you like, but reach for BiRefNet (or a paid BRIA agreement) for anything that leaves your laptop. Exercise h2 encodes this choice.</div>
+ <h3>Mask operations every pipeline needs</h3>
+ <div class="worked"><h4>Worked example: from a white catalog shot to a repaint mask (Exercise h1)</h4>
+ <ol>
+  <li><b>Threshold.</b> A pixel is "white" if all three channels are ≥ 240. Product mask = not white. On an 80 × 50 test image with a 30 × 20 chair plus thin feet, 608 of 4,000 pixels are product, so the white share is 3,392 ÷ 4,000 = <b>0.848</b>: img2img would fight that prior.</li>
+  <li><b>Grow (dilate).</b> Expand the mask by a few pixels in every direction. Its bounding box goes from (10, 28, 40, 52) to (8, 26, 42, 54) with 2 px of growth.</li>
+  <li><b>Invert.</b> The inpaint pipeline repaints <b>white</b> areas. To keep the chair, you hand it the <i>inverse</i> of the grown product mask: "repaint everything except the chair (plus a margin)". The margin lets the new scene tuck cleanly behind the chair's edge.</li>
+ </ol></div>
+ <div class="trap"><b>Trap</b>Simple thresholding fails exactly where products are hard: chrome, glass and white fabric on a white sweep. That's why the learned models above exist. Compare two masks with <b>IoU</b> (intersection ÷ union): 1.0 is identical; Exercise h2 has two masks one pixel apart scoring 0.818.</div>
+ <div class="net"><b>.NET bridge</b>A mask is a <code>bool[,]</code> and these are set operations: dilation is "any neighbour is true", inversion is <code>!</code>, IoU is <code>Intersect().Count() / Union().Count()</code> over pixel coordinates.</div>
+ <div class="recap"><h4>Recap</h4><ul><li>BiRefNet (MIT) to ship; RMBG-2.0 is non-commercial.</li><li>Grow, then invert: white = repaint.</li><li>Compare masks with IoU.</li></ul></div>
+</div></section>
+
+<section class="band" id="p4"><div class="wrap">
+ <h2>4 · Inpainting and the paste-back</h2>
+ <p>img2img repaints everything. <b>Inpainting repaints only inside a mask</b>: the model sees the untouched surroundings and fills the hole coherently. The inpainting checkpoint is a different SD 1.5 whose UNet takes <b>4 latent + 4 masked-image + 1 mask = 9 input channels</b> (Chapter 7, Job #114).</p>
+ <p>Two professional rules:</p>
+ <ol>
+  <li><b>The mask is scope, not a suggestion.</b> Every concept in your prompt may appear <i>anywhere inside</i> the mask. Keep masks tight.</li>
+  <li><b>Inpaint pipelines default to 512 × 512</b> and silently squash non-square inputs. Always pass <code>width=</code> and <code>height=</code>.</li>
+ </ol>
+ <h3>The underrated production trick: composite the real product back</h3>
+ <p>Diffusion invents the <i>scene</i>, but the <i>product</i>, the thing legal and brand care about, should literally be the original photograph. The VAE encode/decode alone shifts pixels slightly, so you paste the original product pixels back on top of the render. A <b>feathered</b> (soft-edged) mask avoids a cut-out halo.</p>
+ <div class="worked"><h4>Worked example: feathering (Exercise h2)</h4>
+ <ol>
+  <li>Start with a hard mask: 1 inside the product, 0 outside.</li>
+  <li>Blur it with a 5 × 5 box (r = 2): each pixel becomes the average of its neighbourhood. A pixel two columns outside the edge sees 1 product column out of 5: alpha = <b>0.2</b>.</li>
+  <li>Force every original product pixel back to exactly 1.0, so the product core stays exact.</li>
+  <li>Composite: result = original × alpha + generated × (1 − alpha). Inside the product: 100% original. Far outside: 100% new scene. At the edge: a smooth blend.</li>
+ </ol></div>
+ <p>The same tool runs in reverse for <b>object removal</b>: the notebook masks clutter by a fireplace in a lifestyle photo and describes what should be there instead (prompt the replacement, not the removal, as in Chapter 7).</p>
+ <div class="kid"><b>Like you're ten</b>You cut your favourite toy out of a photo, glue it on a new painted background, and then smudge just the very edge of the glue line with your finger so nobody can see where the scissors went. The toy itself is never repainted.</div>
+ <div class="recap"><h4>Recap</h4><ul><li>9 channels; tight masks; always pass width and height.</li><li>Paste the original product back with a feathered alpha.</li><li>Object removal = inpaint with a replacement prompt.</li></ul></div>
+</div></section>
+
+<section class="band alt" id="p5"><div class="wrap">
+ <h2>5 · Outpainting: aspect-ratio packs</h2>
+ <p><b>Brief #3:</b> "We need the reading-nook shot as a 16:9 web hero and a 9:16 story." There is no dedicated "outpainting model". You build a bigger canvas, paste the original in, and inpaint the empty margins: <b>outpainting is inpainting where the mask is the border</b>. The model reads the real pixels at the seam and continues them outward.</p>
+ <div class="worked"><h4>Worked example: planning a 16:9 hero from a 768 × 768 shot (Exercise h3)</h4>
+ <ol>
+  <li>Target width for 16:9 at height 768: 768 × 16 ÷ 9 = 1,365.3. Round up to a multiple of 8: <b>1,368</b>.</li>
+  <li>That's 78% more width. The rule is at most ~50% new canvas per step, so: step 1 → 768 × 1.5 = 1,152 (already a multiple of 8); step 2 → 1,368 (only 19% more).</li>
+  <li>The original sits centred at x = (1,368 − 768) ÷ 2 = 300. The mask repaints everything except the original, shrunk by a <b>24 px overlap band</b> on the left and right edges so the seam gets blended. Top and bottom touch no new canvas, so they aren't shrunk.</li>
+  <li>Repainted pixels: 768 × 1,368 − 768 × (768 − 48) = <b>497,664</b>.</li>
+ </ol></div>
+ <div class="prod"><b>Outpainting production notes</b>
+ <ul>
+  <li>Extend in <b>steps</b>, each adding ≤ about 50% new canvas; giant one-shot extensions drift.</li>
+  <li>Always leave an <b>overlap band</b> in the mask; hard seams show up as tonal steps.</li>
+  <li>Sizes must be multiples of 8 (the latent is ÷ 8). SD 1.5 gets shaky far from 512 px on the <i>short</i> side, so extend the long side.</li>
+  <li>Aspect-ratio packs (1:1 → 16:9 → 9:16 → 4:5) are the single most-requested marketing feature, and this five-line pattern is the whole implementation.</li>
+ </ul></div>
+ <div class="recap"><h4>Recap</h4><ul><li>Outpaint = bigger canvas + border mask.</li><li>≤ 50% per step, multiples of 8, overlap band.</li></ul></div>
+</div></section>
+
+<section class="band" id="p6"><div class="wrap">
+ <h2>6 · ControlNet: spatial conditioning</h2>
+ <p><b>Brief #4:</b> "Re-render the reading nook in four styles, but the chair must keep its EXACT silhouette in every one. Pixel-identical isn't needed; shape is." img2img can't promise that (0.75 drifted). <b>ControlNet</b> can.</p>
+<pre>control map ──► ControlNet (trainable copy of the UNet encoder) ──┐ zero-convs (start at 0)
+                                                                   ▼
+text prompt ──► frozen SD 1.5 UNet ───────────────────────► denoising, spatially pinned</pre>
+ <p>ControlNet is a <b>trainable copy of the UNet's encoder</b> that reads a <b>control map</b> (edges, depth, pose, segmentation) and adds its features into the frozen UNet through <b>zero-initialised convolutions</b>. At the start of training those convolutions output exactly 0, so the copy contributes nothing: it can only <i>add</i> guidance, never break the base model. Each ControlNet is about 360M parameters and plugs into the same frozen SD 1.5 in one line.</p>
+ <div class="worked"><h4>Worked example: why zero-convs are safe (Exercise h4)</h4>
+ <ol>
+  <li>UNet feature = [1, 2, 3]; ControlNet feature = [5, −5, 9].</li>
+  <li>Injected = UNet + scale × w × control. At initialisation w = 0, so the result is [1, 2, 3]: the base model is untouched.</li>
+  <li>As training moves w away from 0 (say 0.2) with scale 0.8: [1, 2, 3] + 0.16 × [5, −5, 9] = [1.8, 1.2, 4.44]. Guidance grows gradually from nothing.</li>
+ </ol></div>
+ <h3>Four conditions, four contracts</h3>
+ <div class="scroll"><table class="stack"><thead><tr><th>Control</th><th>Preserves</th><th>Ignores</th><th>Classic use</th><th>Upstream detector</th></tr></thead><tbody>
+  <tr><td><b>canny</b></td><td>exact contours</td><td>colours, materials, lighting</td><td>product silhouette lock</td><td>Canny edge detector</td></tr>
+  <tr><td><b>depth</b></td><td>3-D layout, camera</td><td>textures, object identity</td><td>room re-theme</td><td>Depth-Anything V2 (small, 25M)</td></tr>
+  <tr><td><b>openpose</b></td><td>human skeleton</td><td>everything else</td><td>model shots on demand</td><td>OpenPose</td></tr>
+  <tr><td><b>seg</b></td><td>region classes (150 ADE20K classes)</td><td>style within regions</td><td>floorplan-level control</td><td>SegFormer-B2</td></tr>
+ </tbody></table></div>
+ <ul>
+  <li><b>Depth</b>: same 3-D room, brand-new materials. Best quality-per-constraint for interiors.</li>
+  <li><b>OpenPose</b> (Brief #5, "a person standing next to the chair"): human models are the most expensive line item in product photography. The notebook's pose source is a public-domain Library of Congress studio portrait from about 1900 of a man posing next to a chair; the detector doesn't care that it's 120 years old, and re-rendering it as a modern lifestyle shot shows exactly what "pose only" means.</li>
+  <li><b>Seg</b>: an ADE20K class map, where each of 150 classes (wall, floor, window, sofa…) has a fixed colour. You control <i>what class of thing occupies which region</i> and nothing else.</li>
+ </ul>
+ <h3>How hard the control grips: conditioning scale</h3>
+ <p><code>controlnet_conditioning_scale</code> negotiates between the map and the prompt: at <b>0.4</b> edges are advice; at <b>1.2</b> they're law, and quality suffers (over-constrained models produce flat, poster-ish textures). <b>0.7–1.0</b> is the working band.</p>
+ <div class="worked"><h4>Worked example: an edge map by hand (Exercise h4)</h4>
+ <ol>
+  <li>Sobel kernels estimate brightness change left-to-right (gx) and top-to-bottom (gy) at each pixel.</li>
+  <li>Magnitude = √(gx² + gy²). Flat regions give 0; a step from 0 to 1 gives up to 4.</li>
+  <li>Threshold at 2: on a 10 × 10 bright square you get a 2-pixel ring of edges (76 pixels). Canny adds thinning and hysteresis on top, but the idea is the same: a map of contours that ignores colour.</li>
+ </ol></div>
+ <p>2026 mapping: the SD 1.5 <code>control_v11</code> family remains the reference set; for SDXL grab "union" checkpoints (one file, many conditions); FLUX.1 ships Canny and Depth as official "Tools". Fewer files, same contracts.</p>
+ <div class="net"><b>.NET bridge</b>A ControlNet with zero-convs is like adding a new middleware that starts as a pass-through (<code>await next()</code> and nothing else) and gradually learns to modify the request. The existing pipeline can't break on day one.</div>
+ <div class="recap"><h4>Recap</h4><ul><li>Outline → canny, room → depth, people → openpose, regions → seg.</li><li>Zero-convs: start at 0, only add guidance.</li><li>Scale 0.7–1.0.</li></ul></div>
+</div></section>
+
+<section class="band alt" id="p7"><div class="wrap">
+ <h2>7 · IP-Adapter: prompting with images</h2>
+ <p><b>Brief #6:</b> "Everything should FEEL like our brand book. Here's the moodboard. Stop describing 'warm Scandinavian light' in words every time." Some things words can't carry: a colour grade, a texture vocabulary, "our vibe".</p>
+<pre>text prompt ──► CLIP text ──► original cross-attention ─┐
+                                                        ├─► UNet features (added)
+style image ──► CLIP-ViT-H ──► NEW cross-attention ─────┘
+     (the adapter = only these new key/value projections, about 44 MB)</pre>
+ <p><b>IP-Adapter</b> (Image-Prompt Adapter) bolts a second, parallel cross-attention path onto the UNet. The base model stays frozen; the image becomes a <b>prompt</b>, not a starting point, so nothing spatial is copied (compare with img2img). <code>pipe.set_ip_adapter_scale(s)</code> mixes the two languages: output = text path + s × image path.</p>
+ <div class="scroll"><table class="stack"><thead><tr><th>IP-Adapter scale</th><th>Result</th></tr></thead><tbody>
+  <tr><td>1.0</td><td>the prompt barely matters: you get the moodboard's world with an armchair somewhere in it</td></tr>
+  <tr><td><b>0.4–0.7</b></td><td>"our vibe + my subject": the working range</td></tr>
+  <tr><td>below 0.4</td><td>barely there</td></tr>
+ </tbody></table></div>
+ <p>IP-Adapter composes with everything earlier because it's just an extra conditioning stream: moodboard style + img2img structure, or moodboard + ControlNet.</p>
+ <h3>InstantStyle: the vibe without the layout</h3>
+ <p>Full IP-Adapter injects the reference into <b>every</b> cross-attention layer, so you get its style <i>and</i> its composition tendencies. InstantStyle's finding: <b>specific UNet blocks carry style, others carry layout</b>. Give the style blocks a scale and the rest 0, and you take only the vibe (Exercise h5 builds that per-block dict).</p>
+ <div class="scroll"><table class="stack"><thead><tr><th>Weight (all in <code>h94/IP-Adapter</code>, ~40–100 MB)</th><th>Encoder</th><th>What it's for</th></tr></thead><tbody>
+  <tr><td><code>ip-adapter_sd15</code></td><td>ViT-H, 4 tokens</td><td>general image prompting</td></tr>
+  <tr><td><code>ip-adapter-plus_sd15</code></td><td>ViT-H, 16 patch tokens</td><td>finer texture and detail transfer</td></tr>
+  <tr><td><code>ip-adapter-plus-face_sd15</code></td><td>face crop</td><td>identity for people</td></tr>
+  <tr><td>FaceID variants</td><td>InsightFace embeddings</td><td>strongest face identity</td></tr>
+ </tbody></table></div>
+ <p>SDXL variants live in <code>sdxl_models/</code>; FLUX has its own adapters. <b>Rule of thumb: style/vibe → IP-Adapter; geometry → ControlNet; your specific product's identity → DreamBooth (Chapter 9).</b></p>
+ <div class="kid"><b>Like you're ten</b>Instead of describing your favourite colours to an artist, you hand them a photo of your bedroom and say "make it feel like this". They don't copy your bedroom; they borrow its feeling.</div>
+ <div class="recap"><h4>Recap</h4><ul><li>IP-Adapter = a second cross-attention path for an image.</li><li>Scale 0.4–0.7.</li><li>InstantStyle = style blocks only.</li></ul></div>
+</div></section>
+
+<section class="band" id="p8"><div class="wrap">
+ <h2>8 · Multi-ControlNet: fully art-directed compositions</h2>
+ <p><b>Brief #7:</b> "Use OUR room layout, put the chair EXACTLY here at this size, and match the moodboard." Three constraints, three streams:</p>
+ <ul>
+  <li>room geometry → <b>depth ControlNet</b> (from the moodboard room);</li>
+  <li>chair placement and silhouette → <b>canny ControlNet</b> (edges composited where you want the chair);</li>
+  <li>look and feel → <b>IP-Adapter</b> (moodboard as image prompt).</li>
+ </ul>
+ <p><code>controlnet=</code> accepts a <b>list</b>; each control gets its own map and its own scale. With the same prompt and seed, only the multi-controlled render is <i>art-directable</i>: rerun it and the chair stays put; hand it to a colleague and their render matches yours. <b>Control maps are the specification; the prompt is just the paint.</b></p>
+ <div class="scroll"><table class="stack"><thead><tr><th>Goal</th><th>Stack</th><th>Scales</th></tr></thead><tbody>
+  <tr><td>product placed in a designed scene</td><td>depth (scene) + canny (product)</td><td>0.5 / 0.9</td></tr>
+  <tr><td>model wearing or holding the product</td><td>openpose + canny</td><td>0.8 / 0.7</td></tr>
+  <tr><td>exact floorplan, free style</td><td>seg + IP-Adapter</td><td>0.8 / style 0.5</td></tr>
+  <tr><td>storyboard frame match</td><td>depth + pose + IP-Adapter</td><td>0.6 / 0.8 / 0.4</td></tr>
+ </tbody></table></div>
+ <div class="worked"><h4>Worked example: the budget for Brief #7 (Exercise h5)</h4>
+ <ol>
+  <li>Base render: 4.0 s. Each ControlNet adds about 35%: 2 × 0.35 = 0.70. IP-Adapter: about 10% (an illustrative figure for its small extra attention).</li>
+  <li>Total = 4.0 × (1 + 0.70 + 0.10) = <b>7.2 s</b>, and more VRAM for each ControlNet.</li>
+  <li>Scales depth 0.5 + canny 0.9 = 1.4: under the "sum ≲ 2" limit, and canny (the contract that matters most) is the tightest. Passes the check.</li>
+  <li>Depth 1.3 + canny 0.9 = 2.2: three warnings (sum &gt; 2, depth &gt; 1.2, canny not tightest). Expect flat, over-constrained images.</li>
+ </ol></div>
+ <div class="prod"><b>Practical rules</b>Every extra ControlNet adds ~35% latency and VRAM · keep the <b>sum</b> of scales ≲ 2 or quality degrades · put the tighter contract (canny) on the thing that matters most · this is how real creative tools, and every serious ComfyUI graph, art-direct a frame.</div>
+ <div class="recap"><h4>Chapter recap</h4><ul>
+  <li>img2img: strength is a jump-in point; identity breaks before white backgrounds do.</li>
+  <li>Masks: BiRefNet (MIT) to ship; grow, invert, feather, paste back.</li>
+  <li>Outpainting: border masks, ≤ 50% per step, overlap band, multiples of 8.</li>
+  <li>ControlNet: four contracts, zero-convs, scale 0.7–1.0.</li>
+  <li>IP-Adapter: image as prompt, 0.4–0.7; InstantStyle for vibe only; stack with care.</li>
+ </ul></div>
+</div></section>
+
+<section class="band alt" id="vids"><div class="wrap">
+ <h2>Videos and reading</h2>
+ <ul class="vids">
+  <li><a href="https://arxiv.org/abs/2302.05543">Adding Conditional Control to Text-to-Image Diffusion Models</a> (ControlNet, Zhang, Rao and Agrawala, 2023): read the zero-convolution section.</li>
+  <li><a href="https://arxiv.org/abs/2308.06721">IP-Adapter</a> (Ye et al., 2023) and <a href="https://huggingface.co/papers/2404.02733">InstantStyle</a> (Wang et al., 2024).</li>
+  <li><a href="https://huggingface.co/lllyasviel/ControlNet-v1-1">lllyasviel/ControlNet-v1-1</a>: the control_v11 model cards with example maps for every condition.</li>
+  <li><a href="https://github.com/ZhengPeng7/BiRefNet">BiRefNet on GitHub</a> (MIT) and <a href="https://huggingface.co/briaai/RMBG-2.0">RMBG-2.0 model card</a>: read the licence sections side by side.</li>
+  <li><a href="https://amazon-berkeley-objects.s3.amazonaws.com/index.html">Amazon Berkeley Objects</a>: the dataset page with the metadata format.</li>
+ </ul>
+</div></section>
+
+<section class="band" id="quiz"><div class="wrap quiz">
+ <h2>Quick check</h2>
+ <details><summary>1. 40 steps at strength 0.6: how many steps run?</summary><div>int(24.0) = 24, starting around t = 600.</div></details>
+ <details><summary>2. At strength 0.75 the background stayed white but the legs changed. Why?</summary><div>The white background dominates the starting latents (a stubborn prior); the product's fine identity details are what drift first.</div></details>
+ <details><summary>3. Which background remover can you ship commercially with the best edges?</summary><div>BiRefNet (MIT). RMBG-2.0 is non-commercial and gated unless you pay BRIA.</div></details>
+ <details><summary>4. Why paste the original product back after inpainting?</summary><div>The VAE round trip shifts pixels; legal approved the exact product image, so the product pixels must be the original.</div></details>
+ <details><summary>5. What two arguments must you always pass to an inpaint pipeline?</summary><div>width and height, or it silently squashes to 512 × 512.</div></details>
+ <details><summary>6. Why outpaint in steps with an overlap band?</summary><div>Big one-shot extensions drift; hard seams without overlap show tonal steps.</div></details>
+ <details><summary>7. Why can't a freshly attached ControlNet break the base model?</summary><div>Its zero-initialised convolutions output 0 at the start, so it only adds guidance as it learns.</div></details>
+ <details><summary>8. You need a person in a specific pose next to the chair. Which control?</summary><div>OpenPose (plus canny on the chair if its silhouette matters).</div></details>
+ <details><summary>9. IP-Adapter at scale 1.0 ignores your prompt. Fix?</summary><div>Drop to 0.4–0.7, or use InstantStyle to apply it only to style blocks.</div></details>
+</div></section>
+
+<section class="band alt" id="lab"><div class="wrap">
+ <h2>Lab: masks, paste-back, outpainting plans, ControlNet maths and art-direction budgets</h2>
+ 
+<div class="lab" data-id="h1">
+ <h4>Exercise h1 · Product masks from a white catalog shot <span class="tag core">CORE</span> <span class="mins">about 30 min</span></h4>
+ <p>Catalog photos are a product on a white sweep. Before any inpainting you need a product mask. A real team uses BiRefNet or U²-Net; here you build the classic baseline and the mask operations every pipeline needs. Images are H × W × 3 uint8 arrays; masks are H × W bool arrays (True = product).</p>
+<ol>
+<li><code>white_fraction(img, thresh=240)</code>: share of pixels whose three channels are all ≥ thresh, rounded to 3. Above about 0.6, img2img will fight the white prior.</li>
+<li><code>product_mask(img, thresh=240)</code>: True where a pixel is <b>not</b> near-white.</li>
+<li><code>grow(mask, px)</code>: dilate by px pixels with a square neighbourhood (a pixel becomes True if any pixel within px rows and px columns is True). Use NumPy slicing, no SciPy.</li>
+<li><code>bbox(mask)</code>: <code>(top, left, bottom, right)</code> with bottom/right exclusive, or None if empty.</li>
+<li><code>repaint_mask(mask, px)</code>: what you hand the inpaint pipeline to put the product in a new scene: white (True) = repaint = everything <i>except</i> the product grown by px, so the fill tucks behind the product's edge.</li>
+</ol>
+ <textarea class="ed" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Code editor for exercise h1">import numpy as np
+
+def white_fraction(img, thresh=240):
+    return 0.0
+
+def product_mask(img, thresh=240):
+    return np.zeros(img.shape[:2], bool)
+
+def grow(mask, px):
+    return mask
+
+def bbox(mask):
+    return None
+
+def repaint_mask(mask, px):
+    return mask
+
+# ---------- tests: leave these below, press Run ----------
+img = np.full((50, 80, 3), 250, np.uint8)
+img[10:40, 30:50] = (90, 60, 40)          # the chair
+img[38:40, 28:52] = (200, 200, 205)       # chrome feet: light but not white
+assert white_fraction(img) == 0.848, white_fraction(img)  # 4,000 px, 608 product
+m = product_mask(img)
+assert m.sum() == 30 * 20 + 2 * 4 and m[39, 28] and not m[0, 0]
+assert bbox(m) == (10, 28, 40, 52) and bbox(np.zeros((3, 3), bool)) is None
+g = grow(m, 2)
+assert bbox(g) == (8, 26, 42, 54) and g.sum() &gt; m.sum() and np.all(g[m])
+assert np.array_equal(grow(m, 0), m)
+r = repaint_mask(m, 2)
+assert not r[20, 40] and not r[9, 40] and r[0, 0] and r.sum() == 50 * 80 - g.sum()
+print(&quot;white share&quot;, white_fraction(img), &quot;| product bbox&quot;, bbox(m), &quot;| repaint&quot;, int(r.sum()), &quot;px&quot;)
+print(&quot;✅ h1 passed&quot;)
+</textarea>
+ <div class="btns"><button class="btn pri run">Run tests</button><button class="btn reset">Reset</button><button class="btn copy" data-l="Copy code">Copy code</button><span class="status" aria-live="polite"></span></div>
+ <pre class="out" aria-live="polite"></pre>
+ <details><summary>Show solution (try for 20 minutes first)</summary>
+  <div class="btns"><button class="btn copysol" data-l="Copy solution">Copy solution</button></div>
+  <pre class="sol"><code>import numpy as np
+
+def white_fraction(img, thresh=240):
+    return round(float(np.mean(np.all(img &gt;= thresh, axis=-1))), 3)
+
+def product_mask(img, thresh=240):
+    return ~np.all(img &gt;= thresh, axis=-1)
+
+def grow(mask, px):
+    out = mask.copy()
+    H, W = mask.shape
+    for dy in range(-px, px + 1):
+        for dx in range(-px, px + 1):
+            src = mask[max(0, -dy):H - max(0, dy), max(0, -dx):W - max(0, dx)]
+            out[max(0, dy):max(0, dy) + src.shape[0], max(0, dx):max(0, dx) + src.shape[1]] |= src
+    return out
+
+def bbox(mask):
+    ys, xs = np.nonzero(mask)
+    if len(ys) == 0:
+        return None
+    return int(ys.min()), int(xs.min()), int(ys.max()) + 1, int(xs.max()) + 1
+
+def repaint_mask(mask, px):
+    return ~grow(mask, px)</code></pre>
+ </details>
+</div>
+ 
+<div class="lab" data-id="h2">
+ <h4>Exercise h2 · Paste the real product back, and pick a licensed cutout model <span class="tag core">CORE</span> <span class="mins">about 35 min</span></h4>
+ <p>Legal signed off on the exact product photo, so the product pixels must be <b>identical</b> after the scene is generated. The VAE round trip shifts pixels slightly, so you composite the original back over the render, with a soft edge so there's no cut-out halo.</p>
+<ol>
+<li><code>feather(mask, r)</code>: a float mask in 0–1 made by box-blurring the bool mask with a (2r + 1) × (2r + 1) window (edge-padded), then forcing every originally-True pixel back to exactly 1.0, so the product core stays exact while the edge fades out.</li>
+<li><code>composite(orig, gen, alpha)</code>: orig × alpha + gen × (1 − alpha), rounded, uint8 (alpha is H × W).</li>
+<li><code>iou(a, b)</code>: intersection over union of two bool masks, rounded to 3. Used to compare U²-Net's and BiRefNet's masks.</li>
+<li><code>cutout_model(commercial, need_thin_edges)</code>: from the notebook's licence note. Models: <code>"u2net"</code> (Apache 2.0, fine baseline), <code>"birefnet"</code> (MIT, best edges you can ship), <code>"rmbg-2.0"</code> (non-commercial, gated). If commercial → <code>"birefnet"</code> if need_thin_edges else <code>"u2net"</code>. If not commercial → <code>"rmbg-2.0"</code> if need_thin_edges else <code>"u2net"</code>.</li>
+</ol>
+ <textarea class="ed" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Code editor for exercise h2">import numpy as np
+
+def feather(mask, r):
+    return mask.astype(float)
+
+def composite(orig, gen, alpha):
+    return gen
+
+def iou(a, b):
+    return 0.0
+
+def cutout_model(commercial, need_thin_edges):
+    return &quot;rmbg-2.0&quot;
+
+# ---------- tests: leave these below, press Run ----------
+mask = np.zeros((30, 30), bool); mask[10:20, 10:20] = True
+f = feather(mask, 2)
+assert f.shape == (30, 30) and np.all(f[mask] == 1.0) and f[0, 0] == 0.0
+assert 0 &lt; f[10, 9] &lt; 1 and f[10, 8] &lt; f[10, 9], &quot;the edge fades outwards&quot;
+assert abs(f[15, 8] - 1 / 5) &lt; 1e-9, f[15, 8]  # 5x5 window: 1 of its 5 columns is product
+rng = np.random.default_rng(0)
+orig = rng.integers(0, 256, (30, 30, 3)).astype(np.uint8); gen = rng.integers(0, 256, (30, 30, 3)).astype(np.uint8)
+out = composite(orig, gen, f)
+assert out.dtype == np.uint8 and np.array_equal(out[mask], orig[mask]), &quot;product pixels must be identical&quot;
+assert np.array_equal(out[0, 0], gen[0, 0])
+b = np.zeros((30, 30), bool); b[11:21, 10:20] = True
+assert iou(mask, b) == 0.818 and iou(mask, mask) == 1.0
+assert cutout_model(True, True) == &quot;birefnet&quot; and cutout_model(True, False) == &quot;u2net&quot; and cutout_model(False, True) == &quot;rmbg-2.0&quot;
+print(&quot;IoU of two slightly different masks:&quot;, iou(mask, b))
+print(&quot;✅ h2 passed&quot;)
+</textarea>
+ <div class="btns"><button class="btn pri run">Run tests</button><button class="btn reset">Reset</button><button class="btn copy" data-l="Copy code">Copy code</button><span class="status" aria-live="polite"></span></div>
+ <pre class="out" aria-live="polite"></pre>
+ <details><summary>Show solution (try for 20 minutes first)</summary>
+  <div class="btns"><button class="btn copysol" data-l="Copy solution">Copy solution</button></div>
+  <pre class="sol"><code>import numpy as np
+
+def feather(mask, r):
+    m = np.pad(mask.astype(float), r, mode=&quot;edge&quot;)
+    k = 2 * r + 1
+    c = np.cumsum(np.cumsum(m, 0), 1)
+    c = np.pad(c, ((1, 0), (1, 0)))
+    H, W = mask.shape
+    s = c[k:k + H, k:k + W] - c[0:H, k:k + W] - c[k:k + H, 0:W] + c[0:H, 0:W]
+    out = s / (k * k)
+    out[mask] = 1.0
+    return out
+
+def composite(orig, gen, alpha):
+    a = alpha[..., None]
+    return np.round(orig.astype(float) * a + gen.astype(float) * (1 - a)).astype(np.uint8)
+
+def iou(a, b):
+    u = np.logical_or(a, b).sum()
+    return round(float(np.logical_and(a, b).sum() / u), 3) if u else 1.0
+
+def cutout_model(commercial, need_thin_edges):
+    if commercial:
+        return &quot;birefnet&quot; if need_thin_edges else &quot;u2net&quot;
+    return &quot;rmbg-2.0&quot; if need_thin_edges else &quot;u2net&quot;</code></pre>
+ </details>
+</div>
+ 
+<div class="lab" data-id="h3">
+ <h4>Exercise h3 · Outpainting planner for aspect-ratio packs <span class="tag stretch">STRETCH</span> <span class="mins">about 40 min</span></h4>
+ <p>Outpainting is inpainting where the mask is the border. Marketing wants the same shot as 16:9 and 9:16. Plan it like the notebook says: extend in steps of at most 50% new canvas, keep sizes multiples of 8, and leave an overlap band so seams blend.</p>
+<ol>
+<li><code>target_size(w, h, ratio)</code>: ratio is (rw, rh). Keep the side that doesn't need to grow and extend the other one so w ÷ h reaches the ratio; round the grown side <b>up</b> to a multiple of 8. If the image is already wider than the ratio, grow the height; otherwise grow the width. Return (W, H).</li>
+<li><code>plan(w, h, W, H, max_growth=0.5)</code>: list of canvas sizes from the first step to (W, H). Each step may grow the growing side by at most max_growth × its current size; round each intermediate size <b>down</b> to a multiple of 8; the last entry is exactly (W, H).</li>
+<li><code>outpaint_mask(w, h, W, H, overlap=24)</code>: bool H × W, True = repaint. The original is pasted centred (offset = (W − w) // 2 and (H − h) // 2). Keep (False) the original area shrunk by <code>overlap</code> on each side that touches new canvas (sides that don't touch new canvas are not shrunk).</li>
+</ol>
+ <textarea class="ed" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Code editor for exercise h3">import numpy as np
+
+def target_size(w, h, ratio):
+    return w, h
+
+def plan(w, h, W, H, max_growth=0.5):
+    return [(W, H)]
+
+def outpaint_mask(w, h, W, H, overlap=24):
+    return np.zeros((H, W), bool)
+
+# ---------- tests: leave these below, press Run ----------
+assert target_size(768, 768, (16, 9)) == (1368, 768), target_size(768, 768, (16, 9))
+assert target_size(768, 768, (9, 16)) == (768, 1368)
+assert target_size(1024, 512, (4, 5)) == (1024, 1280)
+p = plan(768, 768, 1368, 768)
+assert p == [(1152, 768), (1368, 768)], p
+assert all(W % 8 == 0 and H % 8 == 0 for W, H in p)
+assert plan(512, 512, 512, 512) == []
+m = outpaint_mask(768, 768, 1368, 768)
+assert m.shape == (768, 1368)
+x0 = (1368 - 768) // 2
+assert m[:, :x0 + 24].all() and m[:, x0 + 768 - 24:].all(), &quot;new canvas + overlap band are repainted&quot;
+assert not m[0, x0 + 24] and not m[767, x0 + 743], &quot;top and bottom touch no new canvas: not shrunk&quot;
+assert m.sum() == 768 * 1368 - 768 * (768 - 48)
+print(&quot;16:9 pack:&quot;, target_size(768, 768, (16, 9)), &quot;in steps&quot;, p)
+print(&quot;✅ h3 passed&quot;)
+</textarea>
+ <div class="btns"><button class="btn pri run">Run tests</button><button class="btn reset">Reset</button><button class="btn copy" data-l="Copy code">Copy code</button><span class="status" aria-live="polite"></span></div>
+ <pre class="out" aria-live="polite"></pre>
+ <details><summary>Show solution (try for 20 minutes first)</summary>
+  <div class="btns"><button class="btn copysol" data-l="Copy solution">Copy solution</button></div>
+  <pre class="sol"><code>import math
+import numpy as np
+
+def target_size(w, h, ratio):
+    rw, rh = ratio
+    if w * rh &gt;= h * rw:
+        H = math.ceil(w * rh / rw / 8) * 8
+        return w, H
+    W = math.ceil(h * rw / rh / 8) * 8
+    return W, h
+
+def plan(w, h, W, H, max_growth=0.5):
+    steps, cw, ch = [], w, h
+    while (cw, ch) != (W, H):
+        if W &gt; cw:
+            cw = W if W &lt;= cw * (1 + max_growth) else int(cw * (1 + max_growth)) // 8 * 8
+        if H &gt; ch:
+            ch = H if H &lt;= ch * (1 + max_growth) else int(ch * (1 + max_growth)) // 8 * 8
+        steps.append((cw, ch))
+    return steps
+
+def outpaint_mask(w, h, W, H, overlap=24):
+    m = np.ones((H, W), bool)
+    x0, y0 = (W - w) // 2, (H - h) // 2
+    l = overlap if x0 &gt; 0 else 0
+    r = overlap if x0 + w &lt; W else 0
+    t = overlap if y0 &gt; 0 else 0
+    b = overlap if y0 + h &lt; H else 0
+    m[y0 + t:y0 + h - b, x0 + l:x0 + w - r] = False
+    return m</code></pre>
+ </details>
+</div>
+ 
+<div class="lab" data-id="h4">
+ <h4>Exercise h4 · ControlNet: edge maps, zero-convs and the four contracts <span class="tag core">CORE</span> <span class="mins">about 35 min</span></h4>
+ <p>ControlNet is a trainable copy of the UNet encoder that reads a control map and adds its features to the frozen UNet through <b>zero-initialised</b> convolutions. Build the pieces you can reason about without a GPU.</p>
+<ol>
+<li><code>edge_map(gray, thresh)</code>: a simple Canny stand-in. Sobel gradients on a 2-D float array (edge-padded): gx with kernel [[−1,0,1],[−2,0,2],[−1,0,1]] and gy its transpose; magnitude √(gx² + gy²); return a uint8 map, 255 where magnitude ≥ thresh, else 0.</li>
+<li><code>inject(unet_feat, control_feat, zero_conv_w, scale)</code>: unet_feat + scale × zero_conv_w × control_feat. At initialisation zero_conv_w = 0, so the base model is untouched: ControlNet can only <i>add</i> guidance.</li>
+<li><code>pick(need)</code>: <code>"outline"</code> → <code>"canny"</code>, <code>"room"</code> → <code>"depth"</code>, <code>"pose"</code> → <code>"openpose"</code>, <code>"regions"</code> → <code>"seg"</code>.</li>
+<li><code>grip(scale)</code>: &lt; 0.7 → <code>"advice"</code>, ≤ 1.0 → <code>"working band"</code>, else <code>"law (flat, poster-ish)"</code>.</li>
+</ol>
+ <textarea class="ed" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Code editor for exercise h4">import numpy as np
+
+def edge_map(gray, thresh):
+    return np.zeros(gray.shape, np.uint8)
+
+def inject(unet_feat, control_feat, zero_conv_w, scale):
+    return unet_feat + control_feat
+
+def pick(need):
+    return &quot;canny&quot;
+
+def grip(scale):
+    return &quot;advice&quot;
+
+# ---------- tests: leave these below, press Run ----------
+g = np.zeros((20, 20)); g[5:15, 5:15] = 1.0
+e = edge_map(g, 2.0)
+assert e.dtype == np.uint8 and set(np.unique(e)) &lt;= {0, 255}
+assert e[10, 4] == 255 and e[10, 5] == 255 and e[10, 10] == 0 and e[0, 0] == 0, &quot;edges on the border only&quot;
+assert e.sum() // 255 == 76, e.sum() // 255  # a 2-pixel ring, minus the 4 outer corners
+base = np.array([1.0, 2.0, 3.0]); ctrl = np.array([5.0, -5.0, 9.0])
+assert np.array_equal(inject(base, ctrl, 0.0, 1.0), base), &quot;zero-conv at init: no change&quot;
+assert np.allclose(inject(base, ctrl, 0.2, 0.8), base + 0.16 * ctrl)
+assert [pick(n) for n in (&quot;outline&quot;, &quot;room&quot;, &quot;pose&quot;, &quot;regions&quot;)] == [&quot;canny&quot;, &quot;depth&quot;, &quot;openpose&quot;, &quot;seg&quot;]
+assert [grip(s) for s in (0.4, 0.8, 1.2)] == [&quot;advice&quot;, &quot;working band&quot;, &quot;law (flat, poster-ish)&quot;]
+print(&quot;edge pixels around a 10x10 square:&quot;, e.sum() // 255)
+print(&quot;✅ h4 passed&quot;)
+</textarea>
+ <div class="btns"><button class="btn pri run">Run tests</button><button class="btn reset">Reset</button><button class="btn copy" data-l="Copy code">Copy code</button><span class="status" aria-live="polite"></span></div>
+ <pre class="out" aria-live="polite"></pre>
+ <details><summary>Show solution (try for 20 minutes first)</summary>
+  <div class="btns"><button class="btn copysol" data-l="Copy solution">Copy solution</button></div>
+  <pre class="sol"><code>import numpy as np
+
+def edge_map(gray, thresh):
+    p = np.pad(gray.astype(float), 1, mode=&quot;edge&quot;)
+    H, W = gray.shape
+    k = np.array([[-1, 0, 1], [-2, 0, 2], [-1, 0, 1]], float)
+    gx = np.zeros((H, W)); gy = np.zeros((H, W))
+    for i in range(3):
+        for j in range(3):
+            win = p[i:i + H, j:j + W]
+            gx += k[i, j] * win
+            gy += k.T[i, j] * win
+    mag = np.sqrt(gx ** 2 + gy ** 2)
+    return np.where(mag &gt;= thresh, 255, 0).astype(np.uint8)
+
+def inject(unet_feat, control_feat, zero_conv_w, scale):
+    return unet_feat + scale * zero_conv_w * control_feat
+
+def pick(need):
+    return {&quot;outline&quot;: &quot;canny&quot;, &quot;room&quot;: &quot;depth&quot;, &quot;pose&quot;: &quot;openpose&quot;, &quot;regions&quot;: &quot;seg&quot;}[need]
+
+def grip(scale):
+    return &quot;advice&quot; if scale &lt; 0.7 else &quot;working band&quot; if scale &lt;= 1.0 else &quot;law (flat, poster-ish)&quot;</code></pre>
+ </details>
+</div>
+ 
+<div class="lab" data-id="h5">
+ <h4>Exercise h5 · Art direction: IP-Adapter, InstantStyle and Multi-ControlNet budgets <span class="tag boss">BOSS</span> <span class="mins">about 40 min</span></h4>
+ <p>Brief #7: "our room layout, the chair exactly here, the moodboard's look." Three streams: depth + canny ControlNets and an IP-Adapter. Encode the notebook's rules so a pipeline can refuse bad stacks before burning GPU time.</p>
+<ol>
+<li><code>ip_attention(text_out, image_out, scale)</code>: IP-Adapter's decoupled cross-attention adds a second path: text_out + scale × image_out.</li>
+<li><code>ip_band(scale)</code>: ≥ 0.9 → <code>"moodboard takes over"</code>; ≥ 0.4 → <code>"vibe + subject"</code>; else <code>"barely there"</code>.</li>
+<li><code>instantstyle(blocks, style_blocks, s)</code>: dict block → scale, with s on style blocks and 0.0 elsewhere (take the vibe, not the layout).</li>
+<li><code>latency(base_s, n_controlnets, ip_adapter=False)</code>: each ControlNet adds 35% of base; IP-Adapter adds 10%. Round to 2.</li>
+<li><code>check(scales)</code>: scales is a dict name → ControlNet scale. Return a sorted list of warnings: <code>"sum&gt;2"</code> if the sum exceeds 2.0; <code>"name&gt;1.2"</code> for each scale above 1.2; <code>"canny not tightest"</code> if canny is present and some other scale is larger than canny's.</li>
+<li><code>RECIPES</code>: dict from the notebook's table: <code>"product in scene"</code> → {"depth": 0.5, "canny": 0.9}; <code>"model with product"</code> → {"openpose": 0.8, "canny": 0.7}; <code>"floorplan"</code> → {"seg": 0.8} (plus IP-Adapter style 0.5); <code>"storyboard"</code> → {"depth": 0.6, "openpose": 0.8} (plus IP-Adapter 0.4).</li>
+</ol>
+ <textarea class="ed" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Code editor for exercise h5">import numpy as np
+
+RECIPES = {}
+
+def ip_attention(text_out, image_out, scale):
+    return text_out
+
+def ip_band(scale):
+    return &quot;&quot;
+
+def instantstyle(blocks, style_blocks, s):
+    return {}
+
+def latency(base_s, n_controlnets, ip_adapter=False):
+    return base_s
+
+def check(scales):
+    return []
+
+# ---------- tests: leave these below, press Run ----------
+t = np.array([0.2, 0.4]); im = np.array([1.0, -1.0])
+assert np.allclose(ip_attention(t, im, 0.5), [0.7, -0.1]) and np.allclose(ip_attention(t, im, 0.0), t)
+assert [ip_band(s) for s in (1.0, 0.6, 0.2)] == [&quot;moodboard takes over&quot;, &quot;vibe + subject&quot;, &quot;barely there&quot;]
+blocks = [&quot;down.2&quot;, &quot;mid&quot;, &quot;up.0.attn1&quot;, &quot;up.1&quot;]
+assert instantstyle(blocks, {&quot;up.0.attn1&quot;}, 1.0) == {&quot;down.2&quot;: 0.0, &quot;mid&quot;: 0.0, &quot;up.0.attn1&quot;: 1.0, &quot;up.1&quot;: 0.0}
+assert latency(4.0, 2, True) == 7.2 and latency(4.0, 0) == 4.0
+assert check(RECIPES[&quot;product in scene&quot;]) == []
+assert check({&quot;depth&quot;: 1.3, &quot;canny&quot;: 0.9}) == [&quot;canny not tightest&quot;, &quot;depth&gt;1.2&quot;, &quot;sum&gt;2&quot;]
+assert check({&quot;openpose&quot;: 0.8, &quot;canny&quot;: 0.7}) == [&quot;canny not tightest&quot;]
+assert set(RECIPES) == {&quot;product in scene&quot;, &quot;model with product&quot;, &quot;floorplan&quot;, &quot;storyboard&quot;}
+print(&quot;depth+canny+IP on a 4 s base render:&quot;, latency(4.0, 2, True), &quot;s&quot;)
+print(&quot;✅ h5 passed&quot;)
+</textarea>
+ <div class="btns"><button class="btn pri run">Run tests</button><button class="btn reset">Reset</button><button class="btn copy" data-l="Copy code">Copy code</button><span class="status" aria-live="polite"></span></div>
+ <pre class="out" aria-live="polite"></pre>
+ <details><summary>Show solution (try for 20 minutes first)</summary>
+  <div class="btns"><button class="btn copysol" data-l="Copy solution">Copy solution</button></div>
+  <pre class="sol"><code>import numpy as np
+
+RECIPES = {
+    &quot;product in scene&quot;: {&quot;depth&quot;: 0.5, &quot;canny&quot;: 0.9},
+    &quot;model with product&quot;: {&quot;openpose&quot;: 0.8, &quot;canny&quot;: 0.7},
+    &quot;floorplan&quot;: {&quot;seg&quot;: 0.8},
+    &quot;storyboard&quot;: {&quot;depth&quot;: 0.6, &quot;openpose&quot;: 0.8},
+}
+
+def ip_attention(text_out, image_out, scale):
+    return text_out + scale * image_out
+
+def ip_band(scale):
+    return &quot;moodboard takes over&quot; if scale &gt;= 0.9 else &quot;vibe + subject&quot; if scale &gt;= 0.4 else &quot;barely there&quot;
+
+def instantstyle(blocks, style_blocks, s):
+    return {b: (s if b in style_blocks else 0.0) for b in blocks}
+
+def latency(base_s, n_controlnets, ip_adapter=False):
+    return round(base_s * (1 + 0.35 * n_controlnets + (0.10 if ip_adapter else 0)), 2)
+
+def check(scales):
+    w = []
+    if sum(scales.values()) &gt; 2.0:
+        w.append(&quot;sum&gt;2&quot;)
+    w += [f&quot;{k}&gt;1.2&quot; for k, v in scales.items() if v &gt; 1.2]
+    if &quot;canny&quot; in scales and any(v &gt; scales[&quot;canny&quot;] for k, v in scales.items() if k != &quot;canny&quot;):
+        w.append(&quot;canny not tightest&quot;)
+    return sorted(w)</code></pre>
+ </details>
+</div>
+ <h3>Homework (free Colab GPU)</h3>
+ <ol>
+  <li>Take any white-background product photo. Run img2img at strengths 0.3, 0.5, 0.75 and 0.9 with a fixed seed, and note where identity first breaks.</li>
+  <li>Cut the product out with BiRefNet, inpaint a living room around it with your h1 repaint mask, then paste the product back with your h2 feather. Zoom into the edge before and after.</li>
+  <li>Build a 16:9 version with your h3 plan, then re-theme the result with a depth ControlNet at scales 0.4, 0.8 and 1.2.</li>
+ </ol>
+ <div class="foot">git commit -m "media ch08: product masks, feathered paste-back, outpainting planner, Sobel edges and zero-conv injection, IP-Adapter and Multi-ControlNet budgets"</div>
+ <div class="chnav"><a class="btn" href="/media-ai/ch07/">← Diffusers in production</a><a class="btn pri" href="/media-ai/ch09/">Next: Personalize, direct and ship →</a></div>
+</div></section>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const KEYPREFIX = "media-ch08-";
+/* ---------- hero: the img2img strength ladder ---------- */
+{
+  const T = 1000, N = 64, ab = [];
+  { let p = 1; const a = Math.sqrt(0.00085), b = Math.sqrt(0.012); for (let t = 0; t < T; t++) { const s = a + (b - a) * t / (T - 1); p *= 1 - s * s; ab.push(p); } } // SD's scaled_linear
+  // a catalog shot: white sweep, a dark armchair with chrome legs
+  const x0 = new Float32Array(N * N);
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+    let v = 0.96;
+    if (x > 18 && x < 46 && y > 14 && y < 44) v = -0.55;                    // seat + back
+    if (((x > 14 && x < 20) || (x > 44 && x < 50)) && y > 26 && y < 44) v = -0.7; // arms
+    if ((x === 21 || x === 22 || x === 42 || x === 43) && y >= 44 && y < 54) v = 0.55; // chrome legs
+    if (y >= 54 && y < 56 && x > 16 && x < 48) v = 0.82;                    // shadow
+    x0[y * N + x] = v;
+  }
+  let seed = 11; const rnd = () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let r = Math.imul(seed ^ seed >>> 15, 1 | seed); r = r + Math.imul(r ^ r >>> 7, 61 | r) ^ r; return ((r ^ r >>> 14) >>> 0) / 4294967296; };
+  const eps = new Float32Array(N * N); for (let i = 0; i < N * N; i++) { const u = Math.max(1e-12, rnd()), v = rnd(); eps[i] = Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); }
+  function draw() {
+    const s = +$("slS").value / 100, n = +$("slN").value;
+    $("slSv").textContent = s.toFixed(2); $("slNv").textContent = n;
+    const t = Math.min(T - 1, Math.floor(T * s)), a = s === 0 ? 1 : ab[t], run = Math.min(Math.floor(n * s), n);
+    const c = $("slImg"), g = c.getContext("2d"), im = g.createImageData(N, N), sa = Math.sqrt(a), sb = Math.sqrt(1 - a);
+    for (let i = 0; i < N * N; i++) { const v = sa * x0[i] + sb * eps[i], p = Math.max(0, Math.min(255, (v + 1) * 127.5)); im.data[4 * i] = im.data[4 * i + 1] = im.data[4 * i + 2] = p; im.data[4 * i + 3] = 255; }
+    g.putImageData(im, 0, 0);
+    // ladder: steps executed out of n
+    const W = 340, H = 60; let sv = `<svg viewBox="0 0 ${W} ${H}" style="width:100%;max-width:${W}px;display:block;margin:auto" role="img" aria-label="steps executed">`;
+    const bw = (W - 20) / n; for (let i = 0; i < n; i++) { const on = i >= n - run; sv += `<rect x="${10 + i * bw}" y="14" width="${Math.max(1, bw - 1)}" height="22" fill="${on ? "var(--ok)" : "var(--pl2)"}" stroke="var(--line)" stroke-width=".5"/>`; }
+    sv += `<text x="10" y="10" font-size="10" fill="var(--mut)">pure noise (t = 999)</text><text x="${W - 10}" y="10" font-size="10" text-anchor="end" fill="var(--mut)">clean (t = 0)</text><text x="${W / 2}" y="52" font-size="11" text-anchor="middle" fill="var(--ink)">green = the ${run} steps img2img actually runs</text></svg>`;
+    $("slLad").innerHTML = sv;
+    const band = s <= 0.4 ? "re-light / re-texture: geometry intact" : s <= 0.7 ? "same composition, new scene: the working range" : s < 1 ? "the photo is barely a suggestion: identity drifts" : "this is txt2img: the photo is ignored";
+    $("slOut").innerHTML =
+      `<div><b>t ≈ ${t}</b><small>jump-in point: ${(a * 100).toFixed(1)}% of the photo's signal survives</small></div>` +
+      `<div><b>${run} of ${n}</b><small>steps executed = int(${n} × ${s.toFixed(2)})</small></div>` +
+      `<div class="good"><b>${run ? (n / run).toFixed(1) + "×" : "∞"}</b><small>faster than txt2img at ${n} steps</small></div>` +
+      `<div class="${s > 0.7 ? "bad" : ""}"><b>${s.toFixed(2)}</b><small>${band}</small></div>`;
+    $("slRead").innerHTML = s > 0.7 && s < 1
+      ? `In the notebook, at 0.75 the chair's <b>chrome legs turned wooden</b> while the white sweep was still mostly there: identity breaks before the background does. Use a mask (inpainting) or ControlNet instead of more strength.`
+      : s <= 0.4 ? `Low strength keeps the white background and the product. Good for re-lighting a shot; useless for putting the chair in a new room, because the <b>white prior</b> dominates the starting latents.`
+      : `The image is noised to t ≈ ${t} with Stable Diffusion's own schedule, then denoised with the new prompt. Strength is Chapter 6's forward process used as a product dial.`;
+  }
+  ["slS", "slN"].forEach(k => $(k).addEventListener("input", draw));
+  draw();
+}
+
+/* ---------- exercises: editor + Pyodide runner ---------- */
+const store = {
+  get(k){ try { return localStorage.getItem(k); } catch { return null; } },
+  set(k, v){ try { localStorage.setItem(k, v); } catch {} },
+  del(k){ try { localStorage.removeItem(k); } catch {} }
+};
+let pyPromise = null;
+function loadPy(){
+  if (!pyPromise) pyPromise = new Promise((res, rej) => {
+    const base = "https://cdn.jsdelivr.net/pyodide/v0.26.4/full/";
+    const s = document.createElement("script");
+    s.src = base + "pyodide.js";
+    s.onload = () => loadPyodide({ indexURL: base }).then(res, rej);
+    s.onerror = () => rej(new Error("Could not download Python. Run the code on your machine instead (copy it into a .py file)."));
+    document.head.appendChild(s);
+  }).catch(e => { pyPromise = null; throw e; });
+  return pyPromise;
+}
+let busy = false;
+async function runLab(lab){
+  if (busy) return;
+  const ed = lab.querySelector(".ed"), out = lab.querySelector(".out"), st = lab.querySelector(".status");
+  busy = true; out.className = "out show"; out.textContent = "";
+  st.textContent = pyPromise ? "running…" : "loading Python (about 10 MB, first time only)…";
+  let text = "", images = [];
+  let figs = lab.querySelector(".figs");
+  if (!figs) { figs = document.createElement("div"); figs.className = "figs"; out.after(figs); }
+  figs.innerHTML = "";
+  try {
+    const py = await loadPy();
+    st.textContent = "running…";
+    await new Promise(r => setTimeout(r, 20));
+    py.setStdout({ batched: s => { text += s + "\n"; } });
+    py.setStderr({ batched: s => { text += s + "\n"; } });
+    let code = ed.value;
+    const usesAsync = /asyncio\.run\(/.test(code);
+    if (usesAsync) code = code.replace(/^asyncio\.run\(/gm, "await (");
+    if (/^\s*(from|import)\s+(numpy|pandas|pydantic|matplotlib|scipy)/m.test(code)) { st.textContent = "loading libraries (first time only)…"; await py.loadPackagesFromImports(code); st.textContent = "running…"; }
+    py.runPython("import warnings; warnings.filterwarnings('ignore', category=DeprecationWarning)");
+    const ns = py.globals.get("dict")();
+    py.runPython(`import os, sys
+os.environ.setdefault("MPLBACKEND", "Agg")
+if "matplotlib.pyplot" in sys.modules:
+    sys.modules["matplotlib.pyplot"].close("all")
+__images__ = []
+def show(fig):
+    import io, base64
+    buf = io.BytesIO()
+    fig.savefig(buf, format="png", dpi=100)
+    __images__.append(base64.b64encode(buf.getvalue()).decode())
+`, { globals: ns });
+    try {
+      if (usesAsync) await py.runPythonAsync(code, { globals: ns }); else py.runPython(code, { globals: ns });
+      out.classList.add(text.includes("✅") ? "ok" : "show");
+    } catch (e) {
+      const lines = String(e.message).split("\n").filter(l => !l.includes("/lib/python3") || l.includes("<exec>"));
+      const tb = lines.filter(l => !/_pyodide|pyodide\/|^\s+\^+$|\.run\(globals|coroutine = eval/.test(l)).slice(-14).join("\n");
+      text += "\n" + tb.replace(/File "<exec>"/g, "your code");
+      out.classList.add("err");
+    } finally {
+      const im = ns.get("__images__");
+      if (im) { images = im.toJs(); im.destroy(); }
+      ns.destroy();
+    }
+    st.textContent = out.classList.contains("err") ? "not yet: read the last line of the error" : (text.includes("✅") ? "passed" : "ran");
+  } catch (e) {
+    text = e.message; st.textContent = ""; out.classList.add("err");
+  }
+  out.textContent = text.trim() || "(no output)";
+  for (const b64 of images) { const img = new Image(); img.src = "data:image/png;base64," + b64; img.alt = "Figure drawn by your code"; figs.appendChild(img); }
+  busy = false;
+}
+async function copyText(btn, txt){
+  try { await navigator.clipboard.writeText(txt); btn.textContent = "Copied"; }
+  catch { btn.textContent = "Select and copy manually"; }
+  setTimeout(() => btn.textContent = btn.dataset.l, 1500);
+}
+for (const lab of document.querySelectorAll(".lab[data-id]")) {
+  const id = lab.dataset.id, ed = lab.querySelector(".ed"), key = KEYPREFIX + id;
+  const orig = ed.value;
+  const saved = store.get(key); if (saved) ed.value = saved;
+  const fit = () => { ed.style.height = "auto"; ed.style.height = Math.min(ed.scrollHeight + 4, 640) + "px"; };
+  fit();
+  ed.addEventListener("input", () => { store.set(key, ed.value); fit(); });
+  ed.addEventListener("keydown", e => {
+    if (e.key === "Tab" && !e.shiftKey) { e.preventDefault(); ed.setRangeText("    ", ed.selectionStart, ed.selectionEnd, "end"); store.set(key, ed.value); }
+    if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); runLab(lab); }
+  });
+  lab.querySelector(".run").addEventListener("click", () => runLab(lab));
+  lab.querySelector(".reset").addEventListener("click", () => { ed.value = orig; store.del(key); fit(); lab.querySelector(".out").className = "out"; lab.querySelector(".status").textContent = ""; });
+  const cb = lab.querySelector(".copy"); cb.addEventListener("click", () => copyText(cb, ed.value));
+  const sb = lab.querySelector(".copysol"); sb.addEventListener("click", () => copyText(sb, lab.querySelector(".sol code").textContent));
+}
+
+}
+</script>
+<script src="/assets/site.js" defer></script>
+</body></html>

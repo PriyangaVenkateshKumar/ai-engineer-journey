@@ -1,0 +1,1014 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Beyond text · 4 · Video for GenAI engineers: frames, tokens and video RAG</title>
+<meta name="claude:search" content="Chapter 4 of a beginner course on audio, video and image generation: video as a four dimensional tensor, codecs and keyframes, BGR RGB, rotation and variable frame rate gotchas, uniform, segment and motion aware frame sampling, OpenAI image token formulas with 512 pixel tiles and 32 pixel patches, detail low high original auto, timestamped prompts, transcripts, long video map reduce and video RAG with recall at k. Token cost calculator and NumPy exercises.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* VOICE patient teacher, workbook density; simple words, deep content
+   IDEA a lab notebook: every idea is a drawing you can poke, then code you can run
+   PICTURE one live mechanism per chapter (agent loop stepper, router, memory scorer, supervisor)
+   COLOUR white ground, black ink, safety-yellow "you are here" accents, same as Python for AI
+   TYPE Hanken Grotesk + JetBrains Mono
+   LAYOUT nav strip, hero with the live picture, sticky section links, alternating bands */
+
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#1a1a19);--ink:light-dark(#141414,#ecebe6);--mut:light-dark(#5b5b57,#a9a8a1);--pl:light-dark(#d8d8d4,#2c2c2a);--pl2:light-dark(#efefec,#232321);--y:#ffe600;--yi:#141414;--ok:light-dark(#1e7a3c,#6ad08a);--bad:light-dark(#b3261e,#ff8a80);--line:light-dark(#c9c9c4,#3a3a37);--blue:light-dark(#1d4ed8,#8ab4ff)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Hanken Grotesk",system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(28px,4vw,56px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1100px;margin:0 auto}
+.alt{background:var(--pl2)}
+h1{font-size:clamp(34px,5vw,50px);line-height:1.05;letter-spacing:-.02em;margin:.1em 0 .2em;font-weight:700;text-wrap:balance}
+h2{font-size:clamp(24px,3vw,30px);line-height:1.15;letter-spacing:-.01em;margin:0 0 .5em;font-weight:700}
+h3{font-size:19px;margin:1.4em 0 .3em}
+p{margin:.5em 0;max-width:75ch}
+.meta{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;color:var(--mut);font-size:15px}
+code,pre,.mono{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:14px}
+pre{overflow-x:auto;background:var(--pl2);border:1px solid var(--line);border-radius:6px;padding:14px;line-height:1.5;margin:10px 0}
+.alt pre{background:var(--bg)}
+:not(pre)>code{background:var(--pl);padding:1px 5px;border-radius:3px;font-size:.9em;overflow-wrap:anywhere}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(320px,100%),1fr));gap:18px 36px}
+.jb{border-left:4px solid var(--y);background:var(--pl2);padding:10px 14px;margin:12px 0;border-radius:0 6px 6px 0}
+.alt .jb{background:var(--bg)}
+.trap{border-left:4px solid var(--bad);background:var(--pl2);padding:10px 14px;margin:12px 0;border-radius:0 6px 6px 0}
+.alt .trap{background:var(--bg)}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:700}
+td code{white-space:nowrap}
+a{color:inherit;text-decoration-thickness:1px;text-underline-offset:3px}
+ol,ul{padding-left:1.3em}li{margin:.3em 0}
+details{border:1px solid var(--line);border-radius:6px;padding:10px 14px;margin:8px 0;background:var(--bg)}
+summary{cursor:pointer;font-weight:500}
+.why{color:var(--mut);font-size:15px}
+.links{display:flex;flex-wrap:wrap;gap:10px;margin:14px 0}
+.links a{display:inline-block;padding:8px 14px;border:1px solid var(--ink);border-radius:6px;text-decoration:none;font-weight:500;min-height:44px;line-height:26px}
+.tocwrap{background:var(--bg);border-bottom:1px solid var(--line)}
+.toc{display:flex;gap:8px;overflow-x:auto;padding:8px max(5vw,16px)}.toc a{flex:none;padding:6px 12px;border:1px solid var(--line);border-radius:16px;text-decoration:none;font-size:14px}
+@media(min-width:900px){.tocwrap{position:sticky;top:0;z-index:5}}
+.tag{display:inline-block;font-size:12px;font-weight:700;padding:2px 8px;border-radius:10px;margin-left:6px;vertical-align:middle}
+.core{background:#141414;color:#ffe600}.stretch{background:#ffe600;color:#141414}.boss{background:#b3261e;color:#fff}
+:root[data-theme=dark] .core,.x{outline:1px solid #555}
+.lab{border:2px solid var(--ink);border-radius:8px;padding:14px 16px;margin:18px 0;background:var(--bg)}
+.lab h4{margin:0 0 6px;font-size:17px}
+.lab .mins{color:var(--mut);font-size:14px;font-weight:400}
+.ed{width:100%;min-height:220px;font:14px/1.5 "JetBrains Mono",monospace;padding:12px;border:1px solid var(--line);border-radius:6px;background:var(--pl2);color:var(--ink);tab-size:4;resize:vertical;white-space:pre;overflow:auto}
+.btns{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
+.btn{font:500 15px "Hanken Grotesk",sans-serif;padding:8px 14px;border:1px solid var(--ink);border-radius:6px;background:var(--bg);color:var(--ink);cursor:pointer;min-height:44px}
+.btn.pri{background:var(--ink);color:var(--bg)}
+.btn:focus-visible,.ed:focus-visible,a:focus-visible{outline:3px solid var(--y);outline-offset:2px}
+.out{margin:6px 0 0;min-height:0;white-space:pre-wrap;display:none}
+.out.show{display:block}.out.ok{border-color:var(--ok)}.out.err{border-color:var(--bad)}
+.fig{position:relative;border:1px solid var(--line);border-radius:8px;background:var(--bg);margin:14px 0;overflow:hidden}
+.alt .fig{background:var(--bg)}
+.fig svg{display:block;width:100%;height:auto}
+.fig svg text{font-family:"Hanken Grotesk",system-ui,sans-serif;fill:var(--ink)}
+.fig svg .mono{font-family:"JetBrains Mono",monospace}
+.cap{padding:8px 14px;border-top:1px solid var(--line);font-size:15px;color:var(--mut)}
+.stepper{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);gap:0}
+@media(max-width:700px){.stepper{grid-template-columns:1fr}}
+.codecol{padding:14px;border-right:1px solid var(--line);font:14px/1.9 "JetBrains Mono",monospace}
+.codecol div{padding:0 8px;border-radius:4px}
+.codecol div.now{background:var(--y);color:var(--yi)}
+.codecol div.done{color:var(--mut)}
+.ruler{display:flex;flex-wrap:wrap;gap:4px;margin:10px 0}
+.cell{width:44px;text-align:center;border:1px solid var(--line);border-radius:6px;padding:4px 0;font:14px "JetBrains Mono",monospace}
+.cell b{display:block;font-size:20px;line-height:1.4}
+.cell small{display:block;color:var(--mut);font-size:12px}
+.cell.on{background:var(--y);color:var(--yi);border-color:var(--yi)}
+.cell.on small{color:var(--yi)}
+.ctl{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin:10px 0}
+label{font-weight:500;display:block;margin-bottom:4px;font-size:15px}
+input[type=text]{width:100%;font:16px "JetBrains Mono",monospace;padding:10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink)}
+input[type=range]{width:100%;accent-color:var(--ink);height:28px}
+.res{font:18px "JetBrains Mono",monospace;padding:10px 14px;background:var(--ink);color:var(--bg);border-radius:6px;overflow-wrap:anywhere}
+.pace{display:grid;gap:6px;margin:14px 0}
+.pace div{display:grid;grid-template-columns:minmax(0,13em) minmax(0,1fr) 5.5em;gap:10px;align-items:center;font-size:15px}
+.pace i{display:block;height:14px;background:var(--ink);border-radius:3px}
+.pace i.s{background:var(--y);border:1px solid var(--yi)}
+.pace span:last-child{text-align:right;white-space:nowrap;color:var(--mut)}
+@media(max-width:600px){.pace div{grid-template-columns:minmax(0,1fr) 4.5em}.pace div i{grid-column:1/-1;grid-row:2}table{font-size:13px}th,td{padding:6px 4px}}
+.cmp{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.cmp pre{margin:0}
+.cmp h5{margin:0 0 4px;font-size:14px;color:var(--mut)}
+@media(max-width:600px){.cmp{grid-template-columns:1fr}}
+.c1{color:#c2410c}.c2{color:var(--blue)}.c3{color:#15803d}.c4{color:#9333ea}
+:root[data-theme=dark] .c1{color:#fb923c}:root[data-theme=dark] .c3{color:#4ade80}:root[data-theme=dark] .c4{color:#c084fc}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .c1{color:#fb923c}:root:not([data-theme=light]) .c3{color:#4ade80}:root:not([data-theme=light]) .c4{color:#c084fc}}
+.anat{font:clamp(15px,2.6vw,22px)/1.6 "JetBrains Mono",monospace;padding:16px;overflow-x:auto;white-space:nowrap}
+.pipe{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:10px 0}
+.stage{border:1px solid var(--line);border-radius:8px;padding:10px;min-height:96px;background:var(--pl2)}
+.stage b{display:block;font-size:14px}
+.stage .slot{font:13px "JetBrains Mono",monospace;margin-top:8px;min-height:22px;padding:2px 6px;border-radius:4px;transition:background .2s}
+.stage .slot.hot{background:var(--y);color:var(--yi)}
+.memrow{display:grid;grid-template-columns:8em minmax(0,1fr) 6em;gap:10px;align-items:center;font-size:15px;margin:4px 0}
+.memrow i{display:block;height:16px;border-radius:3px;background:var(--ink);transition:width .3s}
+.memrow span:last-child{text-align:right;white-space:nowrap}
+@media(max-width:600px){.pipe{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+.foot{font-family:"JetBrains Mono",monospace;font-size:15px;background:var(--ink);color:var(--bg);padding:12px 14px;border-radius:6px;overflow-wrap:anywhere}
+.status{font-size:14px;color:var(--mut);margin-left:4px;align-self:center}
+select.sel{width:100%;font:16px "Hanken Grotesk",sans-serif;padding:10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);min-height:44px}
+.gantt{display:grid;gap:6px;margin:12px 0}
+.grow{display:grid;grid-template-columns:4.5em minmax(0,1fr);gap:8px;align-items:center;font:13px "JetBrains Mono",monospace}
+.gtrack{position:relative;height:22px;background:var(--pl2);border-radius:4px}
+.gbar{position:absolute;top:2px;bottom:2px;background:var(--ink);border-radius:3px;transition:left .4s,width .4s}
+.gbar.q{background:transparent;border:1px dashed var(--mut)}
+.nums{display:grid;grid-template-columns:repeat(auto-fit,minmax(10em,1fr));gap:10px}
+.nums div{border:1px solid var(--line);border-radius:6px;padding:8px 12px}
+.nums b{display:block;font-size:clamp(22px,3vw,30px);line-height:1.1;white-space:nowrap}
+.nums span{color:var(--mut);font-size:14px}
+
+.bcrow{display:flex;flex-wrap:wrap;gap:18px;align-items:center;margin:14px 0}
+.bgrid{display:grid;gap:3px}
+.bgrid i{width:26px;height:26px;border-radius:4px;background:var(--ink);display:block}
+.bgrid i.v{background:transparent;border:2px dashed var(--mut)}
+.bgrid i.r{background:var(--y);border:1px solid var(--yi)}
+.bop{font:700 22px "JetBrains Mono",monospace}
+.blab{font:13px "JetBrains Mono",monospace;color:var(--mut);text-align:center;margin-top:4px}
+.axisdemo{padding:14px;display:flex;flex-wrap:wrap;gap:24px;align-items:center;font:15px "JetBrains Mono",monospace}
+.axisdemo table{width:auto;border-collapse:separate;border-spacing:4px}
+.axisdemo td{border:1px solid var(--line);border-radius:4px;text-align:center;min-width:36px;padding:6px}
+.axisdemo td.hl{background:var(--y);color:var(--yi)}
+.bars{display:grid;gap:5px;margin-top:12px}
+.bar{display:grid;grid-template-columns:7em minmax(0,1fr) 4.5em;gap:8px;align-items:center;font-size:15px}
+.bar i{display:block;height:18px;background:var(--ink);border-radius:3px;transition:width .2s}
+.bar.off i{background:var(--pl)}.bar.off{color:var(--mut)}
+.bar span:last-child{text-align:right;font-family:"JetBrains Mono",monospace;font-size:13px}
+.attgrid{display:grid;grid-template-columns:5.5em repeat(6,minmax(0,1fr));gap:3px;font-size:13px;max-width:560px}
+.attgrid div{aspect-ratio:1/1;border-radius:3px;display:flex;align-items:center;justify-content:center;font:11px "JetBrains Mono",monospace}
+.attgrid .lab2{aspect-ratio:auto;justify-content:flex-start;font:13px "Hanken Grotesk",sans-serif}
+.attgrid .top{aspect-ratio:auto;font:12px "Hanken Grotesk",sans-serif;overflow:hidden}
+
+.sac{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1.3fr) minmax(0,1fr);gap:12px;margin-top:12px}
+@media(max-width:700px){.sac{grid-template-columns:1fr}}
+.sac h5{margin:0 0 6px;font-size:14px;color:var(--mut)}
+.sac .col{border:1px solid var(--line);border-radius:8px;padding:8px;min-height:120px;background:var(--bg)}
+.rowc{display:grid;grid-template-columns:3em 1fr 4.5em;gap:6px;font:13px "JetBrains Mono",monospace;padding:3px 6px;border-radius:4px;margin:2px 0;transition:opacity .3s}
+.rowc span:last-child{text-align:right}
+.k-luna{background:color-mix(in srgb,var(--y) 70%,transparent)}.k-pro{background:color-mix(in srgb,var(--blue) 25%,transparent)}.k-mini{background:color-mix(in srgb,var(--ok) 25%,transparent)}
+.grp{border:1px dashed var(--line);border-radius:6px;padding:4px;margin:6px 0}
+.dim{opacity:.25}
+.jt table{font:13px "JetBrains Mono",monospace}.jt td,.jt th{padding:4px 8px}
+.jt tr.keep td{background:color-mix(in srgb,var(--y) 55%,transparent)}
+.jt td.na{color:var(--mut)}
+
+.fig svg .pb{fill:var(--ink);opacity:.75}
+.fig svg .mb{fill:var(--y);stroke:var(--yi);stroke-width:.5}
+.fig svg .pick{stroke:var(--bad);stroke-width:2}
+.fig svg .mu,.fig svg .truth{stroke:var(--bad);stroke-width:2}
+.fig svg .grid{stroke:var(--line);stroke-width:1}
+.fig svg .ciOk{stroke:var(--ink);stroke-width:2.2}.fig svg .ciBad{stroke:var(--bad);stroke-width:3}
+.fig svg .dotOk{fill:var(--ink)}.fig svg .dotBad{fill:var(--bad)}
+.rd{font-size:15px;padding:10px 14px;border-top:1px solid var(--line)}
+.bygrid{display:grid;grid-template-columns:repeat(40,1fr);gap:2px;padding:12px 14px}
+.bygrid i{display:block;aspect-ratio:1/1;border-radius:1px}
+.tp{background:var(--y);outline:1px solid var(--yi)}.fn{background:transparent;outline:2px solid var(--yi);outline-offset:-2px}
+.fp{background:var(--bad)}.tn{background:var(--pl)}
+:root[data-theme=dark] .fn{outline-color:var(--y)}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .fn{outline-color:var(--y)}}
+.kf{display:inline-block;width:12px;height:12px;vertical-align:-1px;border-radius:2px}
+.chips{display:flex;flex-wrap:wrap;gap:4px;padding:12px 14px 0}
+.chip{font:13px "JetBrains Mono",monospace;padding:3px 7px;border-radius:12px;border:1px solid var(--line)}
+.chip.A{background:var(--pl2)}.chip.B{background:var(--y);color:var(--yi);border-color:var(--yi)}
+.figs img{display:block;max-width:100%;height:auto;margin:8px 0;border:1px solid var(--line);border-radius:6px;background:#fff}
+.anat2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0}
+@media(max-width:700px){.anat2{grid-template-columns:1fr}}
+
+.fig svg .lvl{fill:none;stroke:var(--line);stroke-width:1.2}
+.fig svg .minpt{fill:var(--ok)}
+.fig svg .gdpath{fill:none;stroke:var(--bad);stroke-width:2}
+.fig svg .ball{fill:var(--y);stroke:var(--yi);stroke-width:2}
+.fig svg .startpt{fill:var(--ink)}
+.fig svg .grid0{stroke:var(--pl);stroke-width:1}
+.fig svg .tgrid{stroke:var(--blue);stroke-width:1;opacity:.45}
+.fig svg .usq{fill:color-mix(in srgb,var(--y) 60%,transparent);stroke:var(--yi);stroke-width:1}
+.fig svg .vu{stroke:#c2410c;stroke-width:3}.fig svg .vv{stroke:var(--blue);stroke-width:3}
+.fig svg .fu{fill:#c2410c}.fig svg .fv{fill:var(--blue)}
+.fig svg .hdl{fill:transparent;stroke:var(--mut);stroke-dasharray:3 3;cursor:grab;touch-action:none}
+.fig svg .proj{stroke:var(--ink);stroke-width:6;opacity:.5}.fig svg .projl{stroke:var(--mut);stroke-dasharray:4 4}
+.fig svg .curve{fill:none;stroke:var(--ink);stroke-width:2.5}
+.fig svg .tang{stroke:var(--ok);stroke-width:2.5}.fig svg .sec{stroke:var(--bad);stroke-width:2;stroke-dasharray:6 4}
+#gdSvg,#vecSvg{cursor:crosshair;touch-action:none}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0;align-items:start}
+@media(max-width:700px){.two{grid-template-columns:1fr}}
+.two .side{padding:14px;font-size:15px;border-left:1px solid var(--line)}
+@media(max-width:700px){.two .side{border-left:0;border-top:1px solid var(--line)}}
+.mut{color:var(--mut)}.cu{color:#c2410c;font-weight:700}.cv{color:var(--blue);font-weight:700}
+.pres{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.pres .btn{min-height:40px;padding:6px 10px}
+#cgSvg .nd rect{fill:var(--pl2);stroke:var(--ink);stroke-width:1.5}
+#cgSvg .nd.now rect{fill:var(--y);stroke:var(--yi)}
+#cgSvg .nd.now text{fill:var(--yi)}
+#cgSvg .gr{fill:var(--bad);font-weight:700}
+#cgSvg .hid{opacity:.12}
+#cgSvg .gr.hid{opacity:0}
+#cgSvg .edge{stroke:var(--mut);stroke-width:1.5;fill:none}
+.topnav{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between;padding:10px max(5vw,16px);border-bottom:1px solid var(--line);font-size:15px}
+.topnav a{text-decoration:none}.topnav a:hover{text-decoration:underline}
+.kid{border-left:4px solid var(--blue);background:var(--pl2);padding:10px 14px;margin:12px 0;border-radius:0 6px 6px 0}
+.net{border-left:4px solid #9333ea;background:var(--pl2);padding:10px 14px;margin:12px 0;border-radius:0 6px 6px 0}
+.prod{border-left:4px solid var(--ok);background:var(--pl2);padding:10px 14px;margin:12px 0;border-radius:0 6px 6px 0}
+.alt .kid,.alt .net,.alt .prod,.alt .recap,.alt .worked{background:var(--bg)}
+.kid>b:first-child,.net>b:first-child,.prod>b:first-child,.jb>b:first-child,.trap>b:first-child{display:block;font-size:14px;margin-bottom:2px}
+.worked{border:1px solid var(--line);border-radius:8px;padding:12px 16px;margin:14px 0;background:var(--pl2)}
+.worked h4{margin:0 0 6px;font-size:16px}
+.recap{border:2px solid var(--ink);border-radius:8px;padding:10px 16px;margin:20px 0 6px;background:var(--pl2)}
+.recap h4{margin:0 0 4px;font-size:15px}
+.recap ul{margin:4px 0}
+.src{font-size:14px;color:var(--mut);margin:6px 0 14px}
+.src b{color:var(--ink)}
+.vids li{margin:.5em 0}
+.quiz details summary{font-weight:500}
+.quiz details>div{padding-top:6px}
+.pillrow{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
+.pill{font:13px "JetBrains Mono",monospace;padding:4px 9px;border-radius:14px;border:1px solid var(--line);background:var(--bg)}
+.pill.on{background:var(--y);color:var(--yi);border-color:var(--yi)}
+.tok{display:inline-block;font:14px "JetBrains Mono",monospace;padding:2px 6px;margin:2px;border-radius:4px;border:1px solid var(--line);cursor:pointer;background:var(--bg)}
+.tok.sel{outline:3px solid var(--y)}
+.chunkview{font:14px/1.9 "JetBrains Mono",monospace;padding:12px 14px;white-space:pre-wrap;overflow-wrap:anywhere}
+.chunkview span{border-radius:3px;padding:1px 0}
+.k0{background:color-mix(in srgb,#2f6fde 25%,transparent)}.k1{background:color-mix(in srgb,#ffe600 55%,transparent)}.k2{background:color-mix(in srgb,#15803d 25%,transparent)}.k3{background:color-mix(in srgb,#c2410c 25%,transparent)}
+.ov{text-decoration:underline wavy var(--bad);text-underline-offset:4px}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(260px,100%),1fr));gap:12px;margin:14px 0}
+.cards>div{border:1px solid var(--line);border-radius:8px;padding:12px 14px;background:var(--bg)}
+.cards h5{margin:0 0 4px;font-size:15px}
+.cards p{font-size:15px;margin:.3em 0}
+textarea.box{width:100%;min-height:110px;font:15px/1.5 "JetBrains Mono",monospace;padding:10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink)}
+.meter{display:grid;grid-template-columns:minmax(0,11em) minmax(0,1fr) 4.5em;gap:8px;align-items:center;font-size:15px;margin:4px 0}
+.meter i{display:block;height:16px;background:var(--ink);border-radius:3px;transition:width .2s}
+.meter i.hot{background:var(--bad)}
+.meter span:last-child{text-align:right;font-family:"JetBrains Mono",monospace;font-size:13px}
+.chnav{display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between;margin-top:18px}
+.trace{font:14px/1.6 "JetBrains Mono",monospace;padding:12px 14px;max-height:360px;overflow:auto}
+.trace div{padding:3px 8px;border-radius:4px;margin:2px 0;border-left:4px solid var(--line);white-space:pre-wrap;overflow-wrap:anywhere}
+.trace .t-th{border-left-color:var(--blue)}.trace .t-act{border-left-color:#9333ea}.trace .t-obs{border-left-color:var(--ok)}.trace .t-ans{border-left-color:var(--ink);font-weight:700}.trace .t-err{border-left-color:var(--bad);color:var(--bad)}.trace .t-sys{border-left-color:var(--y)}
+.trace div.now{background:var(--y);color:var(--yi)}
+.kv{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;padding:10px 14px}
+.kv div{border:1px solid var(--line);border-radius:6px;padding:8px 10px;background:var(--pl2)}
+.kv b{display:block;font:700 20px "JetBrains Mono",monospace}
+.kv small{color:var(--mut);font-size:13px}
+.kv .bad b{color:var(--bad)}.kv .good b{color:var(--ok)}
+.flow{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:12px 14px}
+.flow span{font:13px "JetBrains Mono",monospace;padding:6px 10px;border:1px solid var(--line);border-radius:6px;background:var(--pl2)}
+.flow span.hot{background:var(--y);color:var(--yi);border-color:var(--yi)}
+.flow span.dead{opacity:.45;text-decoration:line-through}
+.flow i{font-style:normal;color:var(--mut)}
+.btnrow{display:flex;flex-wrap:wrap;gap:8px;padding:10px 14px}
+
+</style>
+</head>
+<body>
+<nav class="topnav"><a href="/media-ai/">Beyond text: audio, video and image generation · all chapters</a><span><a href="/media-ai/ch03/">← Ch 3</a> · Chapter 4 of 9 · <a href="/media-ai/ch05/">Ch 5 →</a></span></nav>
+<section class="band">
+ <div class="wrap">
+  <div class="meta"><span>Beyond text · Chapter 4 of 9</span><span>core path about 4 hours · everything about 7 hours</span><span>5 tested exercises</span></div>
+  <h1>Video for GenAI engineers: frames, tokens and video RAG</h1>
+  <p>A model never sees "a video". It sees a handful of <b>frames</b> (images) and maybe a <b>transcript</b> that <i>you</i> chose. Choose well and it's cheap, fast and accurate. Choose badly and it's expensive, slow, or blind to the one moment that mattered. This chapter is about choosing well: the plumbing and good defaults around a vision-language model (VLM), costed in tokens and dollars. You won't implement 3-D convolutions here (that's Chapter 5's peek inside); this is the 90% of video work that pays an AI engineer's salary.</p>
+  <p class="src">Built from <b>Agentic AI 10 · Handling video as a GenAI engineer</b>: how OpenAI counts image tokens (tile-based 85 + 170 × tiles with eight worked sizes, detail low/high/auto/original, patch-based 32 px patches with budgets 2,500 and 10,000 and ten worked sizes, smaller-budget models), §1 a video is a 4-D tensor, §2 decode and sample frames, §3 frames → VLM, §4 cost knobs, §5 patches and tubelets, §6 audio is half the video, §8 minimal video RAG, §9 cheat-sheet, §10 troubleshooting. Extra material added: shot-cut detection, MRR and temporal IoU, and a token calculator.</p>
+  <div class="fig" aria-label="Video token calculator">
+   <div style="padding:14px 14px 0"><div class="ctl">
+    <div><label for="vcR">Frame size</label><select id="vcR" class="sel"><option value="640x360">640 × 360</option><option value="1280x720">1280 × 720 (720p)</option><option value="1920x1080" selected>1920 × 1080 (1080p)</option><option value="3840x2160">3840 × 2160 (4K)</option><option value="1080x1920">1080 × 1920 (phone, portrait)</option></select></div>
+    <div><label for="vcM">Model and detail</label><select id="vcM" class="sel"><option value="low">tile model · detail low</option><option value="high" selected>tile model · detail high</option><option value="phigh">patch model · high (2,500 / 2,048)</option><option value="porig">patch model · original (10,000 / 6,000)</option></select></div>
+    <div><label for="vcD">Video length: <span id="vcDv"></span></label><input type="range" id="vcD" min="1" max="60" value="10"></div>
+    <div><label for="vcF">Frames sent per second: <span id="vcFv"></span></label><input type="range" id="vcF" min="0.05" max="2" step="0.05" value="0.5"></div>
+    <div><label for="vcP">$ per million input tokens</label><input id="vcP" class="sel" type="number" min="0" step="0.1" value="2.5" style="width:7em"></div>
+    <div><label><input type="checkbox" id="vcA" checked> send the transcript too</label></div>
+   </div></div>
+   <div class="kv" id="vcOut"></div>
+   <div class="rd" id="vcRead"></div>
+   <div class="cap">Plan a video request before you make it. Uses the formulas the notebook documents (sections 4 and 5). The price is an input because prices change; in production, trust <code>response.usage</code> over any estimate.</div>
+  </div>
+ </div>
+</section>
+<div class="tocwrap"><nav class="toc" aria-label="Sections"><a href="#p1">1 · Tokens, not pixels</a><a href="#p2">2 · Decoding gotchas</a><a href="#p3">3 · Sampling frames</a><a href="#p4">4 · Tile-based image tokens</a><a href="#p5">5 · Patch-based image tokens</a><a href="#p6">6 · Frames → VLM</a><a href="#p7">7 · Audio is half the video</a><a href="#p8">8 · Long video and video RAG</a><a href="#vids">Videos</a><a href="#quiz">Quick check</a><a href="#lab">Lab</a></nav></div>
+
+<section class="band alt" id="p1"><div class="wrap">
+ <h2>1 · A video is a 4-D tensor, but you ship tokens</h2>
+ <p>Strip away the file format and a clip is <code>frames × height × width × channels</code>: a stack of images indexed by time, captured at some frames per second (fps).</p>
+ <div class="flow"><span>VIDEO FILE (mp4, mov, mkv)</span><i>→ decode →</i><span>FRAMES (T, H, W, 3) + AUDIO</span><i>→ sample a few, transcribe →</i><span>PROMPT = [frame @ 0.0 s] [frame @ 1.2 s] … + transcript + question</span><i>→ VLM →</i><span class="hot">ANSWER (prose or JSON)</span></div>
+ <div class="worked"><h4>Worked example: why you never send raw video</h4>
+ <ol>
+  <li>10 minutes of 1080p at 30 fps: 600 s × 30 = 18,000 frames.</li>
+  <li>Each frame: 1,920 × 1,080 pixels × 3 colours × 1 byte = 6,220,800 bytes.</li>
+  <li>Total: 18,000 × 6,220,800 = 111,974,400,000 bytes ≈ <b>112 GB</b>. As float32 tensors, 4× that: about <b>448 GB</b>.</li>
+  <li>The compressed MP4 is maybe 300 MB, because codecs exploit how similar neighbouring frames are (next section).</li>
+ </ol></div>
+ <p>What you pay a VLM for is <b>image tokens</b>. Each frame you send becomes hundreds or thousands of tokens. Send every frame and you blow through both the context window and the budget. So the first question is never "how big is the file?" but <b>"how few frames can I get away with?"</b></p>
+ <div class="kid"><b>Like you're ten</b>A flip-book cartoon has 300 pages. To tell a friend the story you don't show all 300; you show 8 important pages and say what happens between them. A VLM is that friend, and every page you show costs money.</div>
+ <div class="recap"><h4>Recap</h4><ul><li>Video = (T, H, W, 3); raw size grows linearly with length.</li><li>You pay per image token, so sampling is the job.</li><li>Think in tokens and dollars, not gigabytes.</li></ul></div>
+</div></section>
+
+<section class="band" id="p2"><div class="wrap">
+ <h2>2 · Decoding: the gotchas that silently corrupt pipelines</h2>
+ <p>Video files store a full picture only now and then (<b>I-frames</b>, keyframes) and describe the frames in between as changes from their neighbours (<b>P</b> and <b>B</b> frames). A keyframe plus its dependent frames is a <b>GOP</b> (group of pictures). So jumping to frame 4,217 means decoding from the previous keyframe forward: random access isn't free.</p>
+ <div class="scroll"><table class="stack"><thead><tr><th>Gotcha (from the notebook)</th><th>What happens</th><th>Fix</th></tr></thead><tbody>
+  <tr><td><b>BGR vs RGB</b></td><td>OpenCV decodes as BGR. Forget to convert and reds and blues swap: the model describes the wrong scene, confidently.</td><td><code>cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)</code> right after decoding</td></tr>
+  <tr><td><b>Rotation metadata</b></td><td>Phone videos store a rotation flag. Some decoders ignore it: portrait clips arrive sideways.</td><td>Check <code>CAP_PROP_ORIENTATION_META</code> (OpenCV ≥ 4.5) or decode with PyAV/ffmpeg, which honour it</td></tr>
+  <tr><td><b>Variable frame rate</b></td><td>Screen recordings and phones vary fps. <code>frame_index ÷ fps</code> drifts: your timestamps slowly desync.</td><td>Read each frame's presentation timestamp (PTS) with PyAV</td></tr>
+  <tr><td><b><code>CAP_PROP_FRAME_COUNT</code> lies</b></td><td>For VFR clips and some codecs it's an estimate; frame_count ÷ fps can be seconds off.</td><td>Decode to count when exact timing matters</td></tr>
+  <tr><td><b>Decoding is the silent cost</b></td><td>CPU-bound, often the slowest stage at scale</td><td>Pre-extract and cache frames; use decord or PyAV, not OpenCV's Python loop</td></tr>
+  <tr><td><b>Sending 30 fps</b></td><td>30 near-identical frames per second: you pay 30× for the same information</td><td>Sample to about 1 fps; go higher only when motion is the signal</td></tr>
+ </tbody></table></div>
+ <p>The notebook factors out just two helpers and keeps everything else inline: <code>extract_frames(path, n)</code> (decode, sample uniformly, convert to RGB, return frames <b>and their timestamps</b>) and <code>frame_to_data_url(frame)</code> (JPEG-encode as the base64 data URL the API takes).</p>
+ <div class="net"><b>.NET bridge</b>Treat frame extraction like an expensive EF Core query: run it once, cache the result (frames on disk keyed by video hash + sampling settings), and never do it inside a request loop.</div>
+ <div class="recap"><h4>Recap</h4><ul><li>Keyframes make seeking cost real decode work.</li><li>Convert BGR → RGB, honour rotation, use PTS for time.</li><li>Decode once, cache, use decord/PyAV at scale.</li></ul></div>
+</div></section>
+
+<section class="band alt" id="p3"><div class="wrap">
+ <h2>3 · Sampling frames: the knobs you control</h2>
+ <p>Video is the most redundant common data type. Consecutive frames are almost copies (the notebook measures mean absolute difference and SSIM near 1.0 between neighbours). That redundancy is what makes sampling safe.</p>
+ <div class="scroll"><table class="stack"><thead><tr><th>Knob</th><th>What it trades</th><th>Sensible default</th></tr></thead><tbody>
+  <tr><td>Number of frames (or target fps)</td><td>Coverage ↔ tokens and dollars</td><td>1 frame per second, capped at about 8–32 total</td></tr>
+  <tr><td>Resolution</td><td>Detail (text, small objects) ↔ tokens and dollars</td><td>Longest side ≤ 512–768 px</td></tr>
+  <tr><td>Strategy</td><td>Uniform vs event-aware</td><td>Uniform first; go shot- or motion-aware only when uniform misses events</td></tr>
+ </tbody></table></div>
+ <div class="worked"><h4>Worked example: three ways to pick 4 frames from 300</h4>
+ <ol>
+  <li><b>Uniform</b>: evenly spaced from first to last: 0, 100, 199, 299. Cheapest and reproducible, but can step right over a 1-second event.</li>
+  <li><b>Segment middles</b> (TSN-style): split into 4 equal parts of 75 frames and take each middle: 37, 112, 187, 262. Guaranteed coverage of every part.</li>
+  <li><b>Motion-aware</b>: compute how much each frame differs from the previous one and keep the biggest changes (plus frame 0). Preserves rare events, costs a preprocessing pass.</li>
+  <li><b>Bonus, shot cuts</b>: a sudden spike in frame difference means a cut to a new scene. Chunking a video by shots gives better units for RAG than fixed windows. You build all four in Exercise d4.</li>
+ </ol></div>
+ <div class="trap"><b>Trap</b>Frames come out of decoders as <code>uint8</code>. <code>frame_b - frame_a</code> with uint8 wraps around (60 − 200 becomes 116, not −140). Cast to float before subtracting.</div>
+ <div class="recap"><h4>Recap</h4><ul><li>Neighbouring frames are nearly identical, so sample.</li><li>Default: ~1 fps, ≤ 32 frames, ≤ 768 px.</li><li>Use segments, motion or shot cuts when uniform misses events.</li></ul></div>
+</div></section>
+
+<section class="band" id="p4"><div class="wrap">
+ <h2>4 · How tile-based models count image tokens</h2>
+ <p>For GPT-4o / GPT-4.1 / GPT-4.5-style models, the notebook walks through OpenAI's documented rule for <code>detail: "high"</code>:</p>
+ <ol>
+  <li>Fit the image inside 2048 × 2048 (scale down, keep the shape).</li>
+  <li>Scale so the <b>shortest side is 768 px</b>.</li>
+  <li>Count 512 × 512 tiles.</li>
+  <li><b>tokens = 85 + 170 × tiles</b>.</li>
+ </ol>
+ <div class="worked"><h4>Worked example: 1920 × 1080 and 3840 × 2160</h4>
+ <ol>
+  <li>1920 × 1080 fits in 2048 × 2048. Shortest side 1,080 → 768: scale 0.7111. New size ≈ 1365 × 768.</li>
+  <li>Tiles: ceil(1365 ÷ 512) × ceil(768 ÷ 512) = 3 × 2 = <b>6</b>. Tokens: 85 + 6 × 170 = <b>1,105</b>.</li>
+  <li>4K, 3840 × 2160: doesn't fit; scale 2048 ÷ 3840 = 0.5333 → 2048 × 1152. Then 768 ÷ 1152 → 1365 × 768. Same 6 tiles, same <b>1,105</b> tokens.</li>
+  <li>Lesson: <b>higher resolution doesn't always cost more. Aspect ratio does.</b></li>
+ </ol></div>
+ <div class="scroll"><table class="stack"><thead><tr><th>Original</th><th>Shape</th><th>Normalised</th><th>Tiles</th><th>High</th><th>Low</th></tr></thead><tbody>
+  <tr><td>512 × 512</td><td>square</td><td>768 × 768</td><td>2 × 2 = 4</td><td>765</td><td>85</td></tr>
+  <tr><td>1024 × 1024</td><td>square</td><td>768 × 768</td><td>4</td><td>765</td><td>85</td></tr>
+  <tr><td>2048 × 2048</td><td>square</td><td>768 × 768</td><td>4</td><td>765</td><td>85</td></tr>
+  <tr><td>1920 × 1080</td><td>16:9</td><td>1365 × 768</td><td>3 × 2 = 6</td><td>1,105</td><td>85</td></tr>
+  <tr><td>3840 × 2160</td><td>16:9</td><td>1365 × 768</td><td>6</td><td>1,105</td><td>85</td></tr>
+  <tr><td>3000 × 1000</td><td>3:1 wide</td><td>2304 × 768</td><td>5 × 2 = 10</td><td>1,785</td><td>85</td></tr>
+  <tr><td>1080 × 2400</td><td>tall phone screenshot</td><td>768 × 1707</td><td>2 × 4 = 8</td><td>1,445</td><td>85</td></tr>
+  <tr><td>1000 × 4000</td><td>very tall</td><td>768 × 3072</td><td>2 × 6 = 12</td><td>2,125</td><td>85</td></tr>
+ </tbody></table></div>
+ <h3>The detail levels</h3>
+ <ul>
+  <li><b>low</b>: a fixed 512 × 512 overview, 85 tokens whatever the size. For "is this a dog or a cat?", "what's the scene?", "is there a chart?". Not for small text, tables, UI or numbers.</li>
+  <li><b>high</b>: the tiled procedure above. For screenshots, documents, charts and small text.</li>
+  <li><b>auto</b>: the API chooses. Not predictable from the docs; avoid it when you need deterministic billing.</li>
+  <li><b>original</b>: newer patch-based models (GPT-5.4 and later in the notebook's notes): preserves much more native detail for dense screenshots, maps and computer-use click targets, and can cost more.</li>
+ </ul>
+ <div class="prod"><b>Production lens</b>Cropping the irrelevant parts of a frame often saves more than compressing it. And the notebook's punchline: <b>trust <code>response.usage</code>, never an estimate.</b> Constants drift between models; the real bill doesn't. (The rule above reads "scale the shortest side to 768" literally, including upscaling small images; check your actual usage numbers for small inputs.)</div>
+ <div class="recap"><h4>Recap</h4><ul><li>High = 85 + 170 × (512 px tiles after fitting 2048 and shortest side 768).</li><li>Low = 85 flat. Auto = unpredictable.</li><li>Aspect ratio drives cost; crop before you compress.</li></ul></div>
+</div></section>
+
+<section class="band alt" id="p5"><div class="wrap">
+ <h2>5 · How patch-based models count image tokens</h2>
+ <p>Newer models cover the image with small <b>32 × 32 pixel patches</b>. Bigger images need more patches; if an image is too big, it's shrunk while keeping its shape. Two limits apply at once:</p>
+ <ul>
+  <li><b>Patch budget</b> limits <b>area</b>: high = 2,500 patches, original = 10,000 (in the notebook's examples).</li>
+  <li><b>Max dimension</b> limits the <b>longest side</b>: high = 2,048 px, original = 6,000 px.</li>
+ </ul>
+ <p>Raw count: <code>ceil(w ÷ 32) × ceil(h ÷ 32)</code>. Scale from the budget: <code>√(32² × budget ÷ (w × h))</code>, with a square root because scaling both sides by s changes the area by s². Scale from the max dimension: <code>max_dim ÷ max(w, h)</code>. Use whichever forces the image smaller.</p>
+ <div class="worked"><h4>Worked example: 2048 × 2048 at high</h4>
+ <ol>
+  <li>Raw patches: 64 × 64 = 4,096 &gt; 2,500. Too many.</li>
+  <li>Budget scale: √(1,024 × 2,500 ÷ 4,194,304) = √0.6104 = <b>0.78125</b>.</li>
+  <li>2048 × 0.78125 = 1600 → 1600 × 1600 → 50 × 50 = <b>2,500 patches</b>. At original (10,000 / 6,000) no resize: 4,096 patches.</li>
+ </ol></div>
+ <div class="worked"><h4>Worked example: a skinny 10000 × 100 banner</h4>
+ <ol>
+  <li>Raw patches: 313 × 4 = 1,252, under the 2,500 budget. Looks fine…</li>
+  <li>…but 10,000 px &gt; 2,048. Max-dimension scale = 0.2048 → 2048 × 20 → 64 × 1 = <b>64 patches</b>. Almost all detail gone.</li>
+  <li>At original: 6,000 ÷ 10,000 = 0.6 → 6000 × 60 → 188 × 2 = <b>376 patches</b>.</li>
+  <li>Budget alone isn't enough: the max-dimension rule is essential for skinny images.</li>
+ </ol></div>
+ <div class="scroll"><table class="stack"><thead><tr><th>Image</th><th>Raw patches</th><th>High result</th><th>High patches</th><th>Original result</th><th>Original patches</th><th>Limited by</th></tr></thead><tbody>
+  <tr><td>512 × 512</td><td>256</td><td>512 × 512</td><td>256</td><td>512 × 512</td><td>256</td><td>no resize</td></tr>
+  <tr><td>2048 × 2048</td><td>4,096</td><td>1600 × 1600</td><td>2,500</td><td>2048 × 2048</td><td>4,096</td><td>high budget</td></tr>
+  <tr><td>1800 × 2400</td><td>4,275</td><td>~1376 × 1824</td><td>2,451</td><td>1800 × 2400</td><td>4,275</td><td>high budget</td></tr>
+  <tr><td>4000 × 500</td><td>2,000</td><td>2048 × 256</td><td>512</td><td>4000 × 500</td><td>2,000</td><td>high max dimension</td></tr>
+  <tr><td>3000 × 1000</td><td>3,008</td><td>2048 × 682</td><td>1,408</td><td>3000 × 1000</td><td>3,008</td><td>high max dimension</td></tr>
+  <tr><td>7000 × 5000</td><td>34,383</td><td>~1888 × 1344</td><td>2,478</td><td>~3776 × 2688</td><td>9,912</td><td>budget</td></tr>
+  <tr><td>6000 × 6000</td><td>35,344</td><td>1600 × 1600</td><td>2,500</td><td>3200 × 3200</td><td>10,000</td><td>budget</td></tr>
+ </tbody></table></div>
+ <p>Smaller-budget models use the same rule with a smaller number: with a 1,536-patch budget, 1800 × 2400 shrinks to about 1056 × 1408 = 1,452 patches instead of 2,451. Same formula, different budget. Some models also multiply the patch count by a per-model factor to get billed tokens; patches are the concept, the multiplier is the price sheet.</p>
+ <p><b>Memory aid</b>: low = cheap 512 × 512 overview; high = capped high-fidelity view; original = bigger budget for dense, spatial images. Patch budget limits area; max dimension limits the longest side.</p>
+ <div class="recap"><h4>Recap</h4><ul><li>Patches = ceil(w/32) × ceil(h/32), capped by budget (area) and max dimension (side).</li><li>Use the smaller scale; the API adjusts slightly down to fit.</li><li>Skinny images lose the most at high.</li></ul></div>
+</div></section>
+
+<section class="band" id="p6"><div class="wrap">
+ <h2>6 · Frames → VLM: build the prompt the right way</h2>
+ <p>Two things separate a toy call from a production one.</p>
+ <ol>
+  <li><b>Tell the model the order and the time.</b> Without help it receives an unordered bag of images. Put a tiny text label before each frame, <code>[frame @ 2.4 s]</code>, and it can reason about before and after and <b>cite timestamps</b>.</li>
+  <li><b>Ask for JSON, not prose.</b> Apps act on fields, not paragraphs. Use structured outputs with the shape you need.</li>
+ </ol>
+ <pre class="sol"><code>content = [{"type": "input_text", "text": "Frames from a 45 s product video, in order."}]
+for t, frame in zip(timestamps, frames):
+    content.append({"type": "input_text", "text": f"[frame @ {t:.1f}s]"})
+    content.append({"type": "input_image", "image_url": frame_to_data_url(frame), "detail": "low"})
+content.append({"type": "input_text", "text": "Return JSON: {steps: [{t_start, t_end, action}], product_visible: bool}"})</code></pre>
+ <div class="worked"><h4>Worked example: the cost knobs, measured (Exercise d1)</h4>
+ <ol>
+  <li>32 frames at <code>detail: "low"</code>: 32 × 85 = 2,720 image tokens + 200 prompt = <b>2,920</b>.</li>
+  <li>32 frames at high, 1080p: 32 × 1,105 = 35,360 + 200 = <b>35,560</b>. 12× more.</li>
+  <li>At $2.50 per million input tokens (a parameter, not a quote): $0.0073 vs $0.089 per request. At 10,000 videos a day: $73 vs $889.</li>
+ </ol></div>
+ <p>Default to <code>low</code> for gist, scene and action; pay for <code>high</code> only when you must read small text or spot tiny objects (OCR, UI, licence plates).</p>
+ <div class="prod"><b>Native video models</b>All of this is the universal pattern: sample frames yourself and send them as images. It works unchanged for OpenAI, Claude and open VLMs such as Qwen-VL and InternVL. Some models (Gemini, for example) accept video files natively and sample internally; they still turn frames into tokens, they just make the choices for you.</div>
+ <div class="recap"><h4>Recap</h4><ul><li>Interleave <code>[frame @ t]</code> labels so the model knows order and time.</li><li>Request JSON.</li><li>Default to low detail; measure with <code>usage</code>.</li></ul></div>
+</div></section>
+
+<section class="band alt" id="p7"><div class="wrap">
+ <h2>7 · Audio is half the video</h2>
+ <p>The experience-earned secret: for most "video understanding" tasks (meetings, lectures, interviews, tutorials, podcasts), <b>the audio carries more meaning than the frames, and it's far cheaper</b>. A minute of speech is about 150 words ≈ 200 text tokens. A minute of frames at 1 fps and low detail is 60 × 85 = 5,100 tokens; at high, about 66,000.</p>
+ <p>The production default for talking-content video:</p>
+ <div class="flow"><span>extract audio with ffmpeg: <code>-ac 1 -ar 16000</code></span><i>→</i><span>transcribe with timestamps (Chapter 2)</span><i>→</i><span>send transcript + a <b>few</b> keyframes</span><i>→</i><span class="hot">answer that cites timestamps</span></div>
+ <ul>
+  <li><b>16 kHz mono</b>: smaller upload, no quality loss for ASR (Chapter 1).</li>
+  <li>OpenAI's transcription endpoint caps uploads at <b>25 MB</b> per request: chunk long audio, split on silence, offset the timestamps (Chapter 2, section 7).</li>
+  <li>ffmpeg must be present; <code>imageio-ffmpeg</code> bundles a binary.</li>
+  <li>Some clips have no audio stream at all (screen recordings, the notebook's bundled test clip): check before you transcribe.</li>
+ </ul>
+ <div class="recap"><h4>Recap</h4><ul><li>Transcript first, a few keyframes second.</li><li>16 kHz mono, chunk under 25 MB, keep offsets.</li><li>Audio is often 10× cheaper and richer than frames.</li></ul></div>
+</div></section>
+
+<section class="band" id="p8"><div class="wrap">
+ <h2>8 · Long video and video RAG</h2>
+ <h3>When it won't fit in one prompt</h3>
+ <p>The notebook's ladder for long video: <b>sparser sampling → chunk by shot → map-reduce</b> (summarise each chunk, then summarise the summaries) <b>→ a native long-video model</b>. Map-reduce is GenAI Foundations' long-document pattern with frames.</p>
+ <h3>Video RAG: "which moment matches this question?"</h3>
+ <p>Classification asks "what is this?"; retrieval asks "where in my library does X happen?": search, moderation, highlight finding. It's the RAG you know, with video-shaped chunks:</p>
+ <ol>
+  <li><b>Chunk</b> the video by shot or fixed windows.</li>
+  <li><b>Describe</b> each chunk as text: the transcript for talking content, a one-line VLM caption of a keyframe for visual content.</li>
+  <li><b>Embed</b> each description and store the vector <b>with its timestamps</b>.</li>
+  <li><b>Query</b>: embed the question, rank by cosine, return the top moments with timestamps (deep-link the player to them).</li>
+ </ol>
+ <div class="worked"><h4>Worked example: scoring retrieval (Exercise d5)</h4>
+ <ol>
+  <li>Three test questions. The first relevant chunk appears at rank 2, rank 1, and not at all.</li>
+  <li><b>Recall@3</b>: did a relevant chunk appear in the top 3? Yes, yes, no → 2 ÷ 3 = 0.667.</li>
+  <li><b>MRR</b>: (1/2 + 1/1 + 0) ÷ 3 = <b>0.5</b>. It rewards putting the right moment first.</li>
+  <li><b>Temporal IoU</b> for "did we find the right span?": true 20–40 s, found 30–50 s: overlap 10 ÷ union 30 = <b>0.333</b>.</li>
+ </ol></div>
+ <div class="prod"><b>Pick the metric for the task</b>Retrieval: Recall@K, MRR, nDCG. Action recognition: top-K accuracy, macro-F1. Localisation: temporal IoU. Detection: event-level precision and recall. Serving: latency, throughput, cost per clip. Visual-only queries ("find the clip that <i>looks</i> like this photo") need a multimodal embedder such as CLIP or SigLIP instead of text embeddings of captions.</div>
+ <h3>Production checklist (from the notebook)</h3>
+ <ol>
+  <li><b>Decode</b>: codecs, rotation, VFR; cache frames; decord or PyAV at scale.</li>
+  <li><b>Sample</b>: uniform 1 fps default; shot-aware only when it misses events; cap max frames.</li>
+  <li><b>Transform</b>: longest side ≤ 512–768, JPEG, consistent orientation.</li>
+  <li><b>Prompt</b>: interleave timestamps; transcript + few keyframes; request JSON.</li>
+  <li><b>Guard cost</b>: a frame and detail budget per request; log <code>usage</code>; alert on outliers.</li>
+  <li><b>Evaluate and monitor</b>: task metric + latency + throughput + $/clip + input drift.</li>
+ </ol>
+ <div class="recap"><h4>Recap</h4><ul><li>Long video: sparser → shots → map-reduce → native model.</li><li>Video RAG = chunk, describe, embed with timestamps, rank.</li><li>Score with Recall@K, MRR and temporal IoU.</li></ul></div>
+</div></section>
+
+<section class="band alt" id="vids"><div class="wrap">
+ <h2>Videos and reading</h2>
+ <ul class="vids">
+  <li><a href="https://platform.openai.com/docs/guides/images-vision">OpenAI · Images and vision guide</a>: the source of the token rules in sections 4 and 5 (re-check it: rules change by model).</li>
+  <li><a href="https://cookbook.openai.com/examples/gpt_with_vision_for_video_understanding">OpenAI Cookbook · Processing and narrating a video with GPT's visual capabilities</a>.</li>
+  <li><a href="https://ai.google.dev/gemini-api/docs/video-understanding">Gemini API · Video understanding</a>: the native-video alternative.</li>
+  <li><a href="https://pyav.org/docs/stable/">PyAV documentation</a> (timestamps, rotation) and <a href="https://github.com/dmlc/decord">decord</a> for fast sampling.</li>
+  <li><a href="https://www.scenedetect.com/">PySceneDetect</a>: production shot-cut detection.</li>
+ </ul>
+</div></section>
+
+<section class="band" id="quiz"><div class="wrap quiz">
+ <h2>Quick check</h2>
+ <details><summary>1. Why do a 1080p and a 4K 16:9 frame cost the same at detail high on a tile model?</summary><div>Both normalise to about 1365 × 768: 6 tiles, 1,105 tokens.</div></details>
+ <details><summary>2. A tall 1080 × 2400 screenshot at high: tokens?</summary><div>768 × 1707 → 2 × 4 = 8 tiles → 85 + 1,360 = 1,445.</div></details>
+ <details><summary>3. A 4000 × 500 image is under the 2,500-patch budget. Is it resized at high?</summary><div>Yes: 4,000 &gt; 2,048 max dimension, so it becomes 2048 × 256 = 512 patches.</div></details>
+ <details><summary>4. The model describes a red car as blue. Likely cause?</summary><div>Frames left in BGR after OpenCV decoding.</div></details>
+ <details><summary>5. Why interleave "[frame @ t]" labels?</summary><div>Otherwise the model sees an unordered bag of images and can't reason about order or cite times.</div></details>
+ <details><summary>6. A 40-minute lecture: what do you send first?</summary><div>The timestamped transcript plus a few keyframes; it's far cheaper and carries most of the meaning.</div></details>
+ <details><summary>7. Which metric for "find the moment the presenter shows the warranty card"?</summary><div>Retrieval metrics (Recall@K, MRR) plus temporal IoU for span accuracy, not classification accuracy.</div></details>
+</div></section>
+
+<section class="band alt" id="lab"><div class="wrap">
+ <h2>Lab: video arithmetic, both token formulas, frame sampling and video RAG</h2>
+ 
+<div class="lab" data-id="d1">
+ <h4>Exercise d1 · Video arithmetic: bytes, frames and tokens per minute <span class="tag core">CORE</span> <span class="mins">about 25 min</span></h4>
+ <p>Reason about video in tokens and dollars, not gigabytes.</p>
+<ol>
+<li><code>raw_bytes(seconds, fps, w, h, channels=3, bytes_per=1)</code> = seconds × fps × w × h × channels × bytes_per.</li>
+<li><code>gb(n)</code> = n ÷ 1e9 rounded to 1.</li>
+<li><code>frames_to_send(seconds, sample_fps=1.0, cap=32)</code>: frames at <code>sample_fps</code>, at least 1, capped at <code>cap</code>: <code>min(cap, max(1, int(seconds * sample_fps)))</code>.</li>
+<li><code>request_tokens(n_frames, tokens_per_frame, transcript_words=0, prompt_tokens=200, tokens_per_word=1.3)</code>: image tokens + transcript tokens + prompt tokens, as an int (round the transcript part).</li>
+<li><code>cost(tokens, usd_per_million)</code>, rounded to 5.</li>
+</ol>
+ <textarea class="ed" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Code editor for exercise d1">def raw_bytes(seconds, fps, w, h, channels=3, bytes_per=1):
+    return 0
+
+def gb(n):
+    return 0.0
+
+def frames_to_send(seconds, sample_fps=1.0, cap=32):
+    return 1
+
+def request_tokens(n_frames, tokens_per_frame, transcript_words=0, prompt_tokens=200, tokens_per_word=1.3):
+    return 0
+
+def cost(tokens, usd_per_million):
+    return 0.0
+
+# ---------- tests: leave these below, press Run ----------
+b = raw_bytes(600, 30, 1920, 1080)
+assert b == 111_974_400_000 and gb(b) == 112.0, &quot;10 min of 1080p30 RGB ≈ 112 GB raw&quot;
+assert gb(raw_bytes(600, 30, 1920, 1080, bytes_per=4)) == 447.9, &quot;as float32: ~448 GB&quot;
+assert frames_to_send(45) == 32 and frames_to_send(12) == 12 and frames_to_send(0.4) == 1
+assert frames_to_send(600, sample_fps=0.05) == 30
+low = request_tokens(32, 85)
+high = request_tokens(32, 1105)
+assert low == 2920 and high == 35560, (low, high)
+talk = request_tokens(4, 85, transcript_words=1500)
+assert talk == 4 * 85 + 1950 + 200
+assert cost(35560, 2.5) == 0.0889 and cost(2920, 2.5) == 0.0073
+print(&quot;raw:&quot;, gb(b), &quot;GB | 32 frames low:&quot;, low, &quot;tokens | high:&quot;, high, &quot;| transcript + 4 frames:&quot;, talk)
+print(&quot;✅ d1 passed&quot;)
+</textarea>
+ <div class="btns"><button class="btn pri run">Run tests</button><button class="btn reset">Reset</button><button class="btn copy" data-l="Copy code">Copy code</button><span class="status" aria-live="polite"></span></div>
+ <pre class="out" aria-live="polite"></pre>
+ <details><summary>Show solution (try for 20 minutes first)</summary>
+  <div class="btns"><button class="btn copysol" data-l="Copy solution">Copy solution</button></div>
+  <pre class="sol"><code>def raw_bytes(seconds, fps, w, h, channels=3, bytes_per=1):
+    return seconds * fps * w * h * channels * bytes_per
+
+def gb(n):
+    return round(n / 1e9, 1)
+
+def frames_to_send(seconds, sample_fps=1.0, cap=32):
+    return min(cap, max(1, int(seconds * sample_fps)))
+
+def request_tokens(n_frames, tokens_per_frame, transcript_words=0, prompt_tokens=200, tokens_per_word=1.3):
+    return int(n_frames * tokens_per_frame + round(transcript_words * tokens_per_word) + prompt_tokens)
+
+def cost(tokens, usd_per_million):
+    return round(tokens / 1e6 * usd_per_million, 5)</code></pre>
+ </details>
+</div>
+ 
+<div class="lab" data-id="d2">
+ <h4>Exercise d2 · Image tokens, tile-based models (GPT-4o family, as the notebook documents) <span class="tag core">CORE</span> <span class="mins">about 35 min</span></h4>
+ <p>The notebook's rule for tile-based vision models at <code>detail: "high"</code>: (1) if the image doesn't fit in 2048 × 2048, scale it down to fit, keeping the aspect ratio; (2) scale so the <b>shortest side is 768 px</b>; (3) count 512 × 512 tiles; (4) tokens = 85 + 170 × tiles. At <code>detail: "low"</code> it's a flat 85 tokens.</p>
+<ol>
+<li><code>fit_2048(w, h)</code>: scale = min(1, 2048 ÷ max(w, h)); return <code>(round(w·s), round(h·s))</code>.</li>
+<li><code>short_768(w, h)</code>: scale = 768 ÷ min(w, h); return <code>(round(w·s), round(h·s))</code>.</li>
+<li><code>tiles(w, h)</code> = ceil(w ÷ 512) × ceil(h ÷ 512).</li>
+<li><code>tile_tokens(w, h, detail="high", base=85, per_tile=170)</code>: for <code>"low"</code> return base; for <code>"high"</code> apply the steps above. Raise <code>ValueError</code> for <code>"auto"</code>: you can't predict it, which is the point.</li>
+</ol>
+<p>Docs and models change. In production, read the real number from <code>response.usage</code>; this function is for planning.</p>
+ <textarea class="ed" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Code editor for exercise d2">import math
+
+def fit_2048(w, h):
+    return (w, h)
+
+def short_768(w, h):
+    return (w, h)
+
+def tiles(w, h):
+    return 1
+
+def tile_tokens(w, h, detail=&quot;high&quot;, base=85, per_tile=170):
+    return base
+
+# ---------- tests: leave these below, press Run ----------
+assert fit_2048(3840, 2160) == (2048, 1152) and fit_2048(1024, 1024) == (1024, 1024)
+assert short_768(2048, 1152) == (1365, 768)
+assert tiles(1365, 768) == 6 and tiles(768, 768) == 4
+table = {(512, 512): 765, (1024, 1024): 765, (2048, 2048): 765, (1920, 1080): 1105, (3840, 2160): 1105,
+         (3000, 1000): 1785, (1080, 2400): 1445, (1000, 4000): 2125}
+for (w, h), want in table.items():
+    assert tile_tokens(w, h) == want, ((w, h), tile_tokens(w, h), want)
+assert tile_tokens(3840, 2160, &quot;low&quot;) == 85
+try:
+    tile_tokens(800, 600, &quot;auto&quot;); raise AssertionError(&quot;auto must raise&quot;)
+except ValueError:
+    pass
+print(&quot;1080p and 4K cost the same:&quot;, tile_tokens(1920, 1080), tile_tokens(3840, 2160), &quot;| a tall phone screenshot:&quot;, tile_tokens(1080, 2400))
+print(&quot;✅ d2 passed&quot;)
+</textarea>
+ <div class="btns"><button class="btn pri run">Run tests</button><button class="btn reset">Reset</button><button class="btn copy" data-l="Copy code">Copy code</button><span class="status" aria-live="polite"></span></div>
+ <pre class="out" aria-live="polite"></pre>
+ <details><summary>Show solution (try for 20 minutes first)</summary>
+  <div class="btns"><button class="btn copysol" data-l="Copy solution">Copy solution</button></div>
+  <pre class="sol"><code>import math
+
+def fit_2048(w, h):
+    s = min(1.0, 2048 / max(w, h))
+    return (round(w * s), round(h * s))
+
+def short_768(w, h):
+    s = 768 / min(w, h)
+    return (round(w * s), round(h * s))
+
+def tiles(w, h):
+    return math.ceil(w / 512) * math.ceil(h / 512)
+
+def tile_tokens(w, h, detail=&quot;high&quot;, base=85, per_tile=170):
+    if detail == &quot;low&quot;:
+        return base
+    if detail != &quot;high&quot;:
+        raise ValueError(&quot;detail=auto is not predictable; set low or high explicitly&quot;)
+    w, h = short_768(*fit_2048(w, h))
+    return base + per_tile * tiles(w, h)</code></pre>
+ </details>
+</div>
+ 
+<div class="lab" data-id="d3">
+ <h4>Exercise d3 · Image tokens, patch-based models (32 px patches with a budget) <span class="tag stretch">STRETCH</span> <span class="mins">about 40 min</span></h4>
+ <p>Newer models cover the image with 32 × 32 patches. Two limits apply: a <b>patch budget</b> (area) and a <b>max dimension</b> (longest side). The notebook's examples use high = 2,500 patches / 2,048 px and original = 10,000 patches / 6,000 px.</p>
+<ol>
+<li><code>patches(w, h, p=32)</code> = ceil(w ÷ p) × ceil(h ÷ p).</li>
+<li><code>scale_for(w, h, budget, max_dim, p=32)</code>: s_area = √(p² × budget ÷ (w × h)) if the image is over budget else 1; s_dim = max_dim ÷ max(w, h) if the longest side is over max_dim else 1; return min(1, s_area, s_dim).</li>
+<li><code>resize_for(w, h, budget, max_dim, p=32)</code>: w′ = floor(w·s), h′ = floor(h·s). Then, while patches(w′, h′) &gt; budget, multiply both by 0.99 and floor again (the API "adjusts slightly downward"). Return <code>(w′, h′, patches)</code>.</li>
+<li><code>limiting(w, h, budget, max_dim)</code>: <code>"none"</code>, <code>"budget"</code> or <code>"max_dim"</code>, whichever scale is smaller (none if both are 1).</li>
+</ol>
+ <textarea class="ed" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Code editor for exercise d3">import math
+
+def patches(w, h, p=32):
+    return 0
+
+def scale_for(w, h, budget, max_dim, p=32):
+    return 1.0
+
+def resize_for(w, h, budget, max_dim, p=32):
+    return (w, h, patches(w, h, p))
+
+def limiting(w, h, budget, max_dim):
+    return &quot;none&quot;
+
+# ---------- tests: leave these below, press Run ----------
+H, O = (2500, 2048), (10000, 6000)
+assert patches(1024, 1024) == 1024 and patches(10000, 100) == 1252
+assert resize_for(512, 512, *H) == (512, 512, 256)
+assert resize_for(2048, 2048, *H) == (1600, 1600, 2500)
+assert resize_for(2048, 2048, *O) == (2048, 2048, 4096)
+assert resize_for(4000, 500, *H) == (2048, 256, 512)
+assert resize_for(10000, 100, *H) == (2048, 20, 64) and resize_for(10000, 100, *O) == (6000, 60, 376)
+assert resize_for(3000, 1000, *H)[2] == 1408
+assert resize_for(6000, 6000, *H) == (1600, 1600, 2500) and resize_for(6000, 6000, *O) == (3200, 3200, 10000)
+w, h, n = resize_for(1800, 2400, *H)
+assert n &lt;= 2500 and n &gt; 2300 and abs(w / h - 0.75) &lt; 0.01, (w, h, n)
+w, h, n = resize_for(1800, 2400, 1536, 2048)
+assert 1400 &lt;= n &lt;= 1536, &quot;a 1536-patch model shrinks the same image further&quot;
+assert limiting(2048, 2048, *H) == &quot;budget&quot; and limiting(4000, 500, *H) == &quot;max_dim&quot; and limiting(1024, 1024, *H) == &quot;none&quot;
+assert limiting(3000, 1000, *H) == &quot;max_dim&quot;
+print(&quot;6000² → high&quot;, resize_for(6000, 6000, *H), &quot;| original&quot;, resize_for(6000, 6000, *O))
+print(&quot;✅ d3 passed&quot;)
+</textarea>
+ <div class="btns"><button class="btn pri run">Run tests</button><button class="btn reset">Reset</button><button class="btn copy" data-l="Copy code">Copy code</button><span class="status" aria-live="polite"></span></div>
+ <pre class="out" aria-live="polite"></pre>
+ <details><summary>Show solution (try for 20 minutes first)</summary>
+  <div class="btns"><button class="btn copysol" data-l="Copy solution">Copy solution</button></div>
+  <pre class="sol"><code>import math
+
+def patches(w, h, p=32):
+    return math.ceil(w / p) * math.ceil(h / p)
+
+def _scales(w, h, budget, max_dim, p=32):
+    sa = math.sqrt(p * p * budget / (w * h)) if patches(w, h, p) &gt; budget else 1.0
+    sd = max_dim / max(w, h) if max(w, h) &gt; max_dim else 1.0
+    return sa, sd
+
+def scale_for(w, h, budget, max_dim, p=32):
+    sa, sd = _scales(w, h, budget, max_dim, p)
+    return min(1.0, sa, sd)
+
+def resize_for(w, h, budget, max_dim, p=32):
+    s = scale_for(w, h, budget, max_dim, p)
+    nw, nh = math.floor(w * s), math.floor(h * s)
+    while patches(nw, nh, p) &gt; budget:
+        nw, nh = math.floor(nw * 0.99), math.floor(nh * 0.99)
+    return (nw, nh, patches(nw, nh, p))
+
+def limiting(w, h, budget, max_dim):
+    sa, sd = _scales(w, h, budget, max_dim)
+    if sa == 1 and sd == 1:
+        return &quot;none&quot;
+    return &quot;budget&quot; if sa &lt;= sd else &quot;max_dim&quot;</code></pre>
+ </details>
+</div>
+ 
+<div class="lab" data-id="d4">
+ <h4>Exercise d4 · Pick the frames: uniform, segments, motion and shot cuts <span class="tag core">CORE</span> <span class="mins">about 40 min</span></h4>
+ <p>Which frames the model sees is the single most important decision. Frames are given as a NumPy array of shape (T, H, W) or (T, H, W, 3), values 0–255.</p>
+<ol>
+<li><code>uniform(T, k)</code>: k indices spread evenly: <code>np.linspace(0, T - 1, k)</code> rounded to int, returned as a list.</li>
+<li><code>segment_middles(T, k)</code> (TSN style): split [0, T) into k equal segments and take the middle index of each, <code>int((i + 0.5) * T / k)</code>.</li>
+<li><code>diffs(frames)</code>: the mean absolute difference between each frame and the next, as float32 (length T − 1). Cast to float before subtracting: uint8 subtraction wraps around.</li>
+<li><code>shot_cuts(frames, thr)</code>: indices t (the first frame of the new shot, t ≥ 1) where diffs[t − 1] &gt; thr.</li>
+<li><code>motion_topk(frames, k)</code>: a content-aware pick of k frames: always frame 0 (so the model sees the opening), plus the k − 1 frames t ≥ 1 with the largest diffs[t − 1] (ties: the earlier frame). Return them sorted ascending.</li>
+</ol>
+ <textarea class="ed" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Code editor for exercise d4">import numpy as np
+
+def uniform(T, k):
+    return list(range(k))
+
+def segment_middles(T, k):
+    return list(range(k))
+
+def diffs(frames):
+    return np.zeros(len(frames) - 1)
+
+def shot_cuts(frames, thr):
+    return []
+
+def motion_topk(frames, k):
+    return list(range(k))
+
+# ---------- tests: leave these below, press Run ----------
+assert uniform(300, 4) == [0, 100, 199, 299] and segment_middles(300, 4) == [37, 112, 187, 262]
+T = 60
+fr = np.zeros((T, 8, 8), dtype=np.uint8)
+fr[20:] = 200                                   # hard cut at frame 20
+fr[40:] = 60                                    # another cut at frame 40
+fr[45, 0, 0] = 255                              # a tiny flicker, not a cut
+d = diffs(fr)
+assert d.dtype == np.float32 and len(d) == T - 1 and abs(float(d[19]) - 200) &lt; 1e-3
+assert float(d[39]) == 140.0, &quot;uint8 would wrap 60 - 200; floats don&#x27;t&quot;
+assert shot_cuts(fr, 30) == [20, 40]
+m = motion_topk(fr, 3)
+assert m == [0, 20, 40], m
+print(&quot;uniform:&quot;, uniform(300, 8), &quot;| cuts:&quot;, shot_cuts(fr, 30), &quot;| motion picks:&quot;, m)
+print(&quot;✅ d4 passed&quot;)
+</textarea>
+ <div class="btns"><button class="btn pri run">Run tests</button><button class="btn reset">Reset</button><button class="btn copy" data-l="Copy code">Copy code</button><span class="status" aria-live="polite"></span></div>
+ <pre class="out" aria-live="polite"></pre>
+ <details><summary>Show solution (try for 20 minutes first)</summary>
+  <div class="btns"><button class="btn copysol" data-l="Copy solution">Copy solution</button></div>
+  <pre class="sol"><code>import numpy as np
+
+def uniform(T, k):
+    return [int(round(x)) for x in np.linspace(0, T - 1, k)]
+
+def segment_middles(T, k):
+    return [int((i + 0.5) * T / k) for i in range(k)]
+
+def diffs(frames):
+    f = frames.astype(np.float32)
+    axes = tuple(range(1, f.ndim))
+    return np.abs(f[1:] - f[:-1]).mean(axis=axes).astype(np.float32)
+
+def shot_cuts(frames, thr):
+    d = diffs(frames)
+    return [int(t + 1) for t in np.where(d &gt; thr)[0]]
+
+def motion_topk(frames, k):
+    d = diffs(frames)
+    order = [int(i) + 1 for i in np.argsort(-d, kind=&quot;stable&quot;)]
+    picks = order[:k - 1]
+    return sorted([0] + picks)</code></pre>
+ </details>
+</div>
+ 
+<div class="lab" data-id="d5">
+ <h4>Exercise d5 · A minimal video RAG and how to score it <span class="tag boss">BOSS</span> <span class="mins">about 45 min</span></h4>
+ <p>Video RAG: chunk the video, describe each chunk as text (transcript or a VLM caption), embed, store with timestamps, then rank chunks for a question. Retrieval is judged with <b>Recall@K</b> and <b>MRR</b>, not accuracy. Embeddings are given to you here as NumPy vectors.</p>
+<ol>
+<li><code>build_index(chunks)</code>: chunks are dicts <code>{"start", "end", "vec"}</code>. Return <code>(M, meta)</code> where M stacks the L2-normalised vectors (one row per chunk) and meta is the list of <code>(start, end)</code>.</li>
+<li><code>search(M, meta, q, k)</code>: normalise q, score with <code>M @ q</code>, return the top-k <code>(start, end, score)</code> with score rounded to 3, best first.</li>
+<li><code>recall_at_k(ranked_ids, relevant_ids, k)</code>: 1.0 if any relevant id is in the first k, else 0.0. <code>mrr(list_of_ranked, list_of_relevant)</code>: the mean over queries of 1 ÷ (rank of the first relevant id), 0 if none, rounded to 3.</li>
+<li><code>temporal_iou(a, b)</code>: intersection over union of two time spans, rounded to 3. Used to score "did we find the right moment?" when spans don't match chunk boundaries.</li>
+</ol>
+ <textarea class="ed" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Code editor for exercise d5">import numpy as np
+
+def build_index(chunks):
+    return np.zeros((0, 0)), []
+
+def search(M, meta, q, k):
+    return []
+
+def recall_at_k(ranked_ids, relevant_ids, k):
+    return 0.0
+
+def mrr(list_of_ranked, list_of_relevant):
+    return 0.0
+
+def temporal_iou(a, b):
+    return 0.0
+
+# ---------- tests: leave these below, press Run ----------
+rng = np.random.default_rng(1)
+topics = {&quot;unboxing&quot;: rng.standard_normal(16), &quot;assembly&quot;: rng.standard_normal(16), &quot;warranty&quot;: rng.standard_normal(16)}
+plan = [(&quot;unboxing&quot;, 0, 20), (&quot;assembly&quot;, 20, 40), (&quot;assembly&quot;, 40, 60), (&quot;warranty&quot;, 60, 80)]
+chunks = [{&quot;start&quot;: s, &quot;end&quot;: e, &quot;vec&quot;: topics[t] + 0.3 * rng.standard_normal(16)} for t, s, e in plan]
+M, meta = build_index(chunks)
+assert M.shape == (4, 16) and np.allclose(np.linalg.norm(M, axis=1), 1.0)
+hits = search(M, meta, topics[&quot;assembly&quot;] * 3.0, 2)
+assert {(h[0], h[1]) for h in hits} == {(20, 40), (40, 60)} and hits[0][2] &gt;= hits[1][2], hits
+assert search(M, meta, topics[&quot;warranty&quot;], 1)[0][:2] == (60, 80)
+assert recall_at_k([3, 1, 2], [2], 2) == 0.0 and recall_at_k([3, 1, 2], [2], 3) == 1.0
+assert mrr([[3, 1, 2], [2, 3, 1], [1, 2, 3]], [[1], [2], [9]]) == round((0.5 + 1.0 + 0.0) / 3, 3)
+assert temporal_iou((20, 40), (30, 50)) == 0.333 and temporal_iou((0, 10), (20, 30)) == 0.0
+print(&quot;assembly question →&quot;, hits)
+print(&quot;✅ d5 passed&quot;)
+</textarea>
+ <div class="btns"><button class="btn pri run">Run tests</button><button class="btn reset">Reset</button><button class="btn copy" data-l="Copy code">Copy code</button><span class="status" aria-live="polite"></span></div>
+ <pre class="out" aria-live="polite"></pre>
+ <details><summary>Show solution (try for 20 minutes first)</summary>
+  <div class="btns"><button class="btn copysol" data-l="Copy solution">Copy solution</button></div>
+  <pre class="sol"><code>import numpy as np
+
+def _unit(v):
+    v = np.asarray(v, dtype=float)
+    return v / np.linalg.norm(v)
+
+def build_index(chunks):
+    M = np.stack([_unit(c[&quot;vec&quot;]) for c in chunks])
+    return M, [(c[&quot;start&quot;], c[&quot;end&quot;]) for c in chunks]
+
+def search(M, meta, q, k):
+    s = M @ _unit(q)
+    idx = np.argsort(-s)[:k]
+    return [(meta[i][0], meta[i][1], round(float(s[i]), 3)) for i in idx]
+
+def recall_at_k(ranked_ids, relevant_ids, k):
+    return 1.0 if set(ranked_ids[:k]) &amp; set(relevant_ids) else 0.0
+
+def mrr(list_of_ranked, list_of_relevant):
+    tot = 0.0
+    for ranked, rel in zip(list_of_ranked, list_of_relevant):
+        for r, x in enumerate(ranked, 1):
+            if x in rel:
+                tot += 1 / r
+                break
+    return round(tot / len(list_of_ranked), 3)
+
+def temporal_iou(a, b):
+    inter = max(0.0, min(a[1], b[1]) - max(a[0], b[0]))
+    union = max(a[1], b[1]) - min(a[0], b[0])
+    return round(inter / union, 3) if union &gt; 0 else 0.0</code></pre>
+ </details>
+</div>
+ <h3>Homework (your OpenAI key, a few cents)</h3>
+ <ol>
+  <li>Record a 30-second clip with sound on your phone. Write <code>extract_frames</code> with PyAV (RGB, rotation, PTS timestamps) and sample 8 frames.</li>
+  <li>Send them with <code>detail: "low"</code>, then <code>"high"</code>, asking for JSON with timestamps. Compare <code>response.usage</code> with your d2/d3 predictions.</li>
+  <li>Transcribe the audio, then answer the same question with transcript + 2 keyframes. Which answer is better, and what did each cost?</li>
+ </ol>
+ <div class="foot">git commit -m "media ch04: video bytes-to-tokens maths, tile and patch image-token formulas, uniform/segment/motion sampling with shot cuts, video RAG with Recall@K, MRR and temporal IoU"</div>
+ <div class="chnav"><a class="btn" href="/media-ai/ch03/">← Voice agents</a><a class="btn pri" href="/media-ai/ch05/">Next: Inside video models →</a></div>
+</div></section>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const KEYPREFIX = "media-ch04-";
+/* ---------- hero: video token and cost calculator ---------- */
+{
+  const tiles = (w, h) => Math.ceil(w / 512) * Math.ceil(h / 512);
+  function tileTok(w, h, detail){
+    if (detail === "low") return {tok: 85, how: "flat 85 tokens: one 512 × 512 overview"};
+    let s = Math.min(1, 2048 / Math.max(w, h)), a = Math.round(w * s), b = Math.round(h * s);
+    const s2 = 768 / Math.min(a, b), c = Math.round(a * s2), d = Math.round(b * s2), t = tiles(c, d);
+    return {tok: 85 + 170 * t, how: `${w}×${h} → ${a}×${b} → ${c}×${d} → ${Math.ceil(c / 512)}×${Math.ceil(d / 512)} = ${t} tiles → 85 + 170 × ${t}`};
+  }
+  function patchTok(w, h, budget, maxd){
+    const P = (x, y) => Math.ceil(x / 32) * Math.ceil(y / 32);
+    const sa = P(w, h) > budget ? Math.sqrt(1024 * budget / (w * h)) : 1, sd = Math.max(w, h) > maxd ? maxd / Math.max(w, h) : 1;
+    const s = Math.min(1, sa, sd);
+    let a = Math.floor(w * s), b = Math.floor(h * s);
+    while (P(a, b) > budget) { a = Math.floor(a * 0.99); b = Math.floor(b * 0.99); }
+    return {tok: P(a, b), how: `${w}×${h} → ${a}×${b} → ${Math.ceil(a / 32)}×${Math.ceil(b / 32)} = ${P(a, b).toLocaleString()} patches (${s === 1 ? "no resize" : sa <= sd ? "patch budget limits" : "max dimension limits"})`};
+  }
+  function draw(){
+    const [w, h] = $("vcR").value.split("x").map(Number), mode = $("vcM").value;
+    const mins = +$("vcD").value, fps = +$("vcF").value, price = +$("vcP").value, audio = $("vcA").checked;
+    $("vcDv").textContent = mins + " min"; $("vcFv").textContent = fps + " fps";
+    const r = mode === "low" ? tileTok(w, h, "low") : mode === "high" ? tileTok(w, h, "high") : mode === "phigh" ? patchTok(w, h, 2500, 2048) : patchTok(w, h, 10000, 6000);
+    const frames = Math.max(1, Math.round(mins * 60 * fps));
+    const img = frames * r.tok, words = audio ? Math.round(mins * 150) : 0, txt = Math.round(words * 1.3);
+    const total = img + txt + 200, usd = total / 1e6 * price;
+    const rawGB = mins * 60 * 30 * w * h * 3 / 1e9;
+    $("vcOut").innerHTML =
+      `<div><b>${rawGB.toFixed(rawGB < 10 ? 1 : 0)} GB</b><small>raw RGB at 30 fps (never sent)</small></div>` +
+      `<div><b>${r.tok.toLocaleString()}</b><small>tokens per frame</small></div>` +
+      `<div><b>${frames.toLocaleString()}</b><small>frames sent at ${fps} fps</small></div>` +
+      `<div class="${total > 128000 ? "bad" : ""}"><b>${total.toLocaleString()}</b><small>input tokens${total > 128000 ? ": over a 128k context" : ""}</small></div>` +
+      `<div><b>$${usd < 0.01 ? usd.toFixed(4) : usd.toFixed(2)}</b><small>at $${price} per million input tokens</small></div>`;
+    const txtShare = total ? txt / total : 0;
+    $("vcRead").innerHTML = `<b>How one frame is counted:</b> ${r.how}.<br>` +
+      (audio ? `The transcript (${words.toLocaleString()} words ≈ ${txt.toLocaleString()} tokens) is ${(txtShare * 100).toFixed(1)}% of the bill but usually carries most of the meaning in talking videos. ` : "Tick the transcript: for talks and meetings it's the cheaper, richer signal. ") +
+      (total > 128000 ? "This won't fit one prompt: sample sparser, chunk by shot and map-reduce, or use a native-video model." : mode !== "low" ? "Try detail low: if you don't need to read small text, it's often 10× cheaper." : "");
+  }
+  ["vcR", "vcM", "vcD", "vcF", "vcP", "vcA"].forEach(k => $(k).addEventListener("input", draw));
+  draw();
+}
+
+/* ---------- exercises: editor + Pyodide runner ---------- */
+const store = {
+  get(k){ try { return localStorage.getItem(k); } catch { return null; } },
+  set(k, v){ try { localStorage.setItem(k, v); } catch {} },
+  del(k){ try { localStorage.removeItem(k); } catch {} }
+};
+let pyPromise = null;
+function loadPy(){
+  if (!pyPromise) pyPromise = new Promise((res, rej) => {
+    const base = "https://cdn.jsdelivr.net/pyodide/v0.26.4/full/";
+    const s = document.createElement("script");
+    s.src = base + "pyodide.js";
+    s.onload = () => loadPyodide({ indexURL: base }).then(res, rej);
+    s.onerror = () => rej(new Error("Could not download Python. Run the code on your machine instead (copy it into a .py file)."));
+    document.head.appendChild(s);
+  }).catch(e => { pyPromise = null; throw e; });
+  return pyPromise;
+}
+let busy = false;
+async function runLab(lab){
+  if (busy) return;
+  const ed = lab.querySelector(".ed"), out = lab.querySelector(".out"), st = lab.querySelector(".status");
+  busy = true; out.className = "out show"; out.textContent = "";
+  st.textContent = pyPromise ? "running…" : "loading Python (about 10 MB, first time only)…";
+  let text = "", images = [];
+  let figs = lab.querySelector(".figs");
+  if (!figs) { figs = document.createElement("div"); figs.className = "figs"; out.after(figs); }
+  figs.innerHTML = "";
+  try {
+    const py = await loadPy();
+    st.textContent = "running…";
+    await new Promise(r => setTimeout(r, 20));
+    py.setStdout({ batched: s => { text += s + "\n"; } });
+    py.setStderr({ batched: s => { text += s + "\n"; } });
+    let code = ed.value;
+    const usesAsync = /asyncio\.run\(/.test(code);
+    if (usesAsync) code = code.replace(/^asyncio\.run\(/gm, "await (");
+    if (/^\s*(from|import)\s+(numpy|pandas|pydantic|matplotlib|scipy)/m.test(code)) { st.textContent = "loading libraries (first time only)…"; await py.loadPackagesFromImports(code); st.textContent = "running…"; }
+    py.runPython("import warnings; warnings.filterwarnings('ignore', category=DeprecationWarning)");
+    const ns = py.globals.get("dict")();
+    py.runPython(`import os, sys
+os.environ.setdefault("MPLBACKEND", "Agg")
+if "matplotlib.pyplot" in sys.modules:
+    sys.modules["matplotlib.pyplot"].close("all")
+__images__ = []
+def show(fig):
+    import io, base64
+    buf = io.BytesIO()
+    fig.savefig(buf, format="png", dpi=100)
+    __images__.append(base64.b64encode(buf.getvalue()).decode())
+`, { globals: ns });
+    try {
+      if (usesAsync) await py.runPythonAsync(code, { globals: ns }); else py.runPython(code, { globals: ns });
+      out.classList.add(text.includes("✅") ? "ok" : "show");
+    } catch (e) {
+      const lines = String(e.message).split("\n").filter(l => !l.includes("/lib/python3") || l.includes("<exec>"));
+      const tb = lines.filter(l => !/_pyodide|pyodide\/|^\s+\^+$|\.run\(globals|coroutine = eval/.test(l)).slice(-14).join("\n");
+      text += "\n" + tb.replace(/File "<exec>"/g, "your code");
+      out.classList.add("err");
+    } finally {
+      const im = ns.get("__images__");
+      if (im) { images = im.toJs(); im.destroy(); }
+      ns.destroy();
+    }
+    st.textContent = out.classList.contains("err") ? "not yet: read the last line of the error" : (text.includes("✅") ? "passed" : "ran");
+  } catch (e) {
+    text = e.message; st.textContent = ""; out.classList.add("err");
+  }
+  out.textContent = text.trim() || "(no output)";
+  for (const b64 of images) { const img = new Image(); img.src = "data:image/png;base64," + b64; img.alt = "Figure drawn by your code"; figs.appendChild(img); }
+  busy = false;
+}
+async function copyText(btn, txt){
+  try { await navigator.clipboard.writeText(txt); btn.textContent = "Copied"; }
+  catch { btn.textContent = "Select and copy manually"; }
+  setTimeout(() => btn.textContent = btn.dataset.l, 1500);
+}
+for (const lab of document.querySelectorAll(".lab[data-id]")) {
+  const id = lab.dataset.id, ed = lab.querySelector(".ed"), key = KEYPREFIX + id;
+  const orig = ed.value;
+  const saved = store.get(key); if (saved) ed.value = saved;
+  const fit = () => { ed.style.height = "auto"; ed.style.height = Math.min(ed.scrollHeight + 4, 640) + "px"; };
+  fit();
+  ed.addEventListener("input", () => { store.set(key, ed.value); fit(); });
+  ed.addEventListener("keydown", e => {
+    if (e.key === "Tab" && !e.shiftKey) { e.preventDefault(); ed.setRangeText("    ", ed.selectionStart, ed.selectionEnd, "end"); store.set(key, ed.value); }
+    if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); runLab(lab); }
+  });
+  lab.querySelector(".run").addEventListener("click", () => runLab(lab));
+  lab.querySelector(".reset").addEventListener("click", () => { ed.value = orig; store.del(key); fit(); lab.querySelector(".out").className = "out"; lab.querySelector(".status").textContent = ""; });
+  const cb = lab.querySelector(".copy"); cb.addEventListener("click", () => copyText(cb, ed.value));
+  const sb = lab.querySelector(".copysol"); sb.addEventListener("click", () => copyText(sb, lab.querySelector(".sol code").textContent));
+}
+
+}
+</script>
+<script src="/assets/site.js" defer></script>
+</body></html>

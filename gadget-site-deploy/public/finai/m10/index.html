@@ -1,0 +1,1143 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FinAI Lab · 10 · Capstone launch: MarketMind</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* VOICE a trading-desk workbook: calm, exact, a lot to do
+   IDEA every class is a station on the road from chatbot to a shipped agent
+   COLOUR stone ground, black ink, white panels, deep teal accents
+   TYPE Schibsted Grotesk 500/700, JetBrains Mono for code */
+:root{color-scheme:light dark;--bg:light-dark(#e7e4df,#171513);--pn:light-dark(#ffffff,#211f1c);--ink:light-dark(#141414,#ecebe6);--mut:light-dark(#57534e,#a8a29e);--line:light-dark(#cfcac2,#3a3632);--br:light-dark(#0b6e5f,#4cc7a8);--bri:light-dark(#ffffff,#08201b);--ok:light-dark(#1e7a3c,#6ad08a);--soft:light-dark(#f4f2ee,#1c1a18)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16.5px/1.6 "Schibsted Grotesk",system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(28px,4vw,56px) max(5vw,16px)}
+.alt{background:var(--soft)}
+.wrap{max-width:1180px;margin:0 auto}
+h1{font-size:clamp(34px,5vw,52px);line-height:1.05;letter-spacing:-.02em;margin:.1em 0 .25em;text-wrap:balance}
+h2{font-size:clamp(25px,3.2vw,34px);line-height:1.12;letter-spacing:-.01em;margin:.2em 0 .5em;text-wrap:balance}
+h3{font-size:20px;margin:1.5em 0 .35em}
+p,li{max-width:78ch}
+p{margin:.55em 0}
+a{color:inherit;text-decoration-thickness:1px;text-underline-offset:3px}
+a:hover{color:var(--br)}
+code,pre,.mono{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:14px}
+:not(pre)>code{background:var(--pn);border:1px solid var(--line);padding:0 5px;border-radius:4px;font-size:.88em;overflow-wrap:anywhere}
+pre{overflow-x:auto;background:var(--pn);border:1px solid var(--line);border-radius:8px;padding:14px;line-height:1.5;margin:10px 0;tab-size:4}
+pre.small{font-size:13px;white-space:pre-wrap}
+ol,ul{padding-left:1.35em}li{margin:.3em 0}
+.meta,.pmeta{display:flex;flex-wrap:wrap;gap:6px 18px;align-items:center;color:var(--mut);font-size:15px}
+.pid{background:var(--br);color:var(--bri);font-weight:700;padding:2px 10px;border-radius:4px}
+.done{display:inline-flex;gap:6px;align-items:center;font-weight:500;color:var(--ink);cursor:pointer;min-height:44px}
+.done input{width:20px;height:20px;accent-color:var(--br)}
+.jb{border-left:4px solid var(--br);background:var(--pn);padding:10px 14px;margin:14px 0;border-radius:0 8px 8px 0}
+.trap{border:1px solid var(--br);background:var(--pn);padding:10px 14px;margin:14px 0;border-radius:8px}
+.why{color:var(--mut);font-size:15px}
+.links{display:flex;gap:10px;flex-wrap:wrap;margin:14px 0}.links a.btn{text-decoration:none;display:inline-flex;align-items:center}
+details{border:1px solid var(--line);border-radius:8px;padding:10px 14px;margin:8px 0;background:var(--pn)}
+summary{cursor:pointer;font-weight:500;min-height:28px}
+details.sol{border:2px solid var(--ink)}
+details.sol>summary{font-weight:700}
+.fig{border:1px solid var(--line);border-radius:10px;background:var(--pn);margin:16px 0;overflow:hidden}
+.fig svg{display:block;width:100%;height:auto}
+.fig svg text{font-family:"Schibsted Grotesk",system-ui,sans-serif;fill:var(--ink);font-size:15px}
+.fig svg .sm{font-size:13px;fill:var(--mut)}
+.fig svg .b{font-weight:700}
+.fig svg .mono{font-family:"JetBrains Mono",monospace;font-size:13px}
+.fig svg .fb{fill:var(--soft);stroke:var(--line)}
+.fig svg .fy{fill:var(--br)}
+.fig svg .fbk{fill:var(--ink)}
+.fig svg .yi{fill:var(--bri)}
+.fig svg .lt,.fig svg .lt.sm{fill:var(--bg)}
+.fig svg rect.last,.tbody .fig svg rect.last{fill:var(--ink);stroke:none}
+.fig svg rect.first,.tbody .fig svg rect.first{fill:var(--soft);stroke:var(--ink)}
+.fig svg .ft.lt{fill:var(--pn)}
+.fig svg .fa{stroke:var(--mut);stroke-width:1.6;fill:none}
+.fig svg .ahd{fill:var(--mut)}
+.fig svg .cut{stroke:var(--br);stroke-width:2.5;stroke-dasharray:6 4}
+.fig svg .wv{fill:var(--mut)}
+.fig .pad{padding:14px}
+.cap{padding:9px 14px;border-top:1px solid var(--line);font-size:15px;color:var(--mut)}
+.cmp{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;margin:12px 0}
+.cmp h5{margin:0 0 4px;font-size:14px;color:var(--mut)}
+.cmp pre{margin:0}
+@media(max-width:700px){.cmp{grid-template-columns:1fr}}
+.ctl{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(190px,100%),1fr));gap:12px;margin:0 0 12px}
+label{font-weight:500;font-size:15px}
+.ctl label{display:block;margin-bottom:4px}
+.inl{display:inline-flex;gap:6px;align-items:center;min-height:44px}
+input[type=range]{width:100%;accent-color:var(--br);height:28px}
+select.sel{width:100%;font:16px "Schibsted Grotesk",sans-serif;padding:9px;border:1px solid var(--line);border-radius:6px;background:var(--pn);color:var(--ink);min-height:44px}
+.btns{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
+.btn{font:500 15px "Schibsted Grotesk",sans-serif;padding:8px 14px;border:1px solid var(--ink);border-radius:6px;background:var(--pn);color:var(--ink);cursor:pointer;min-height:44px}
+.btn.pri{background:var(--ink);color:var(--pn)}
+.btn.sm{min-height:34px;padding:4px 10px;font-size:14px}
+.btn:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible,summary:focus-visible{outline:3px solid var(--br);outline-offset:2px}
+.file{margin:12px 0}
+.fh{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;background:var(--ink);color:var(--pn);padding:5px 6px 5px 12px;border-radius:8px 8px 0 0}
+.fh .btn{background:var(--pn);color:var(--ink);border-color:var(--pn)}
+.file pre{margin:0;border-radius:0 0 8px 8px;max-height:560px}
+.file.s .fh{background:var(--br)}
+.tocwrap{background:var(--bg);border-bottom:1px solid var(--line)}
+.toc{display:flex;gap:8px;overflow-x:auto;padding:8px max(5vw,16px)}
+.toc a{flex:none;padding:7px 13px;border:1px solid var(--line);border-radius:18px;text-decoration:none;font-size:14px;background:var(--pn)}
+.toc a.ok{border-color:var(--ok);color:var(--ok)}
+@media(min-width:900px){.tocwrap{position:sticky;top:0;z-index:5}}
+.reads li{margin:.5em 0}
+table{border-collapse:collapse;width:100%;font-size:15px;background:var(--pn)}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:700}
+td.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.scroll{overflow-x:auto}
+.bars{display:grid;gap:6px}
+.bar{display:grid;grid-template-columns:8.5em minmax(0,1fr) 6.5em;gap:10px;align-items:center;font-size:15px}
+.bar i{display:block;height:18px;background:var(--ink);border-radius:3px;transition:width .25s;min-width:2px}
+.bar.hl i{background:var(--br)}
+.bar span:last-child{text-align:right;font:13px "JetBrains Mono",monospace;white-space:nowrap}
+.fcrow{display:grid;grid-template-columns:7.5em minmax(0,1fr);gap:10px;margin:5px 0;font-size:15px}
+.chview{font-size:14px;line-height:1.7;max-height:330px;overflow:auto;border:1px solid var(--line);border-radius:6px;padding:10px;background:var(--bg)}
+.chview span{border-radius:3px;padding:1px 0}
+.chview .c0{background:color-mix(in srgb,var(--ink) 9%,transparent)}
+.chview .c1{background:color-mix(in srgb,var(--ink) 20%,transparent)}
+.chview .ov{background:var(--br);color:var(--bri)}
+.chview .brk{display:inline-block;width:2px;height:1.1em;background:var(--ink);vertical-align:-2px;margin:0 3px}
+.mrstage{display:grid;gap:10px;min-height:170px}
+.mrrow{display:flex;flex-wrap:wrap;gap:6px;justify-content:center}
+.mrrow i{display:block;width:44px;height:26px;border-radius:4px;background:var(--soft);border:1px solid var(--line);transition:background .3s,transform .3s}
+.mrrow i.y{background:var(--br);border-color:var(--br)}
+.mrrow i.k{background:var(--ink);width:120px}
+.mrrow i.hide{opacity:.15}
+/* theory chapters */
+details.theory{border:2px solid var(--ink);border-radius:12px;padding:0;margin:26px 0;background:var(--pn)}
+details.theory>summary{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;padding:14px clamp(14px,2.5vw,26px);font-size:clamp(19px,2.2vw,23px);font-weight:700;list-style:none}
+details.theory>summary::-webkit-details-marker{display:none}
+details.theory>summary::after{content:"Hide chapter";margin-left:auto;font:500 14px "Schibsted Grotesk",sans-serif;border:1px solid var(--ink);border-radius:6px;padding:4px 10px}
+details.theory:not([open])>summary::after{content:"Open chapter"}
+.tpill{background:var(--ink);color:var(--pn);font-size:13px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;padding:3px 10px;border-radius:4px}
+.tbody{padding:0 clamp(14px,2.5vw,26px) 18px;border-top:1px solid var(--line)}
+.tnav{display:flex;flex-wrap:wrap;gap:6px;margin:14px 0 4px}
+.tnav a{font-size:14px;padding:5px 11px;border:1px solid var(--line);border-radius:16px;text-decoration:none;background:var(--soft)}
+.tbody h4{font-size:19px;margin:1.6em 0 .4em;padding-top:.9em;border-top:1px dashed var(--line)}
+.tbody h4 .tn{color:var(--br);margin-right:.4em}
+.tbody h5{font-size:16px;margin:1.1em 0 .3em}
+.tbody .fig{background:var(--bg)}
+.tbody .fig svg .fb{fill:var(--pn)}
+dl.jarg{display:grid;grid-template-columns:minmax(8em,max-content) minmax(0,1fr);gap:6px 14px;margin:12px 0;padding:12px 14px;background:var(--soft);border-radius:8px}
+dl.jarg dt{font-weight:700}dl.jarg dd{margin:0}
+@media(max-width:600px){dl.jarg{grid-template-columns:1fr}dl.jarg dd{margin-bottom:6px}}
+.kid{border-left:4px solid var(--ok);background:var(--soft);padding:10px 14px;margin:14px 0;border-radius:0 8px 8px 0}
+.cases{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(320px,100%),1fr));gap:12px;margin:12px 0}
+.case{border:1px solid var(--line);border-radius:10px;padding:12px 16px;background:var(--soft)}
+.case .tag{display:block;color:var(--br);font-size:12.5px;font-weight:700;letter-spacing:.05em;text-transform:uppercase}
+.case b.who{display:block;font-size:17px;margin:2px 0 4px}
+.case p{font-size:15.5px}
+.case .lesson{border-top:1px solid var(--line);margin-top:8px;padding-top:6px;font-size:15px}
+.math{font-family:"JetBrains Mono",monospace;font-size:14px;background:var(--soft);border:1px solid var(--line);border-radius:8px;padding:10px 14px;margin:10px 0;white-space:pre-wrap;line-height:1.65;overflow-x:auto}
+.tq li{margin:.55em 0}
+@media(max-width:700px){.tbody .fig{overflow-x:auto}.tbody .fig svg{min-width:720px}.tbody .fig .cap{position:sticky;left:0;max-width:calc(100vw - 80px)}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+.map{position:relative}
+.mapin{overflow-x:auto}.mapin svg{min-width:760px}
+.map svg .st{cursor:pointer}
+.map svg .st rect{fill:var(--pn);stroke:var(--ink);stroke-width:1.2;transition:fill .2s}
+.map svg .st:hover rect,.map svg .st:focus rect{fill:var(--soft);stroke:var(--br);stroke-width:2.5}
+.map svg .st.fut rect{stroke-dasharray:5 4;stroke:var(--mut)}
+.map svg .st.ok rect{stroke:var(--ok);stroke-width:2.5}
+.map svg .st text.num{font-weight:700;fill:var(--br)}
+.map svg .lane{fill:none;stroke:var(--line);stroke-width:10;stroke-linecap:round}
+.map svg .lanet{font-size:13px;fill:var(--mut);font-weight:700;letter-spacing:.02em}
+.nums{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(11em,100%),1fr));gap:10px;margin:14px 0}
+.nums div{border:1px solid var(--line);border-radius:8px;padding:10px 14px;background:var(--pn)}
+.nums b{display:block;font-size:clamp(24px,3vw,32px);line-height:1.1;white-space:nowrap}
+.nums span{color:var(--mut);font-size:14px}
+.steps{counter-reset:s;list-style:none;padding:0}
+.steps li{counter-increment:s;position:relative;padding-left:2.6em;margin:.7em 0}
+.steps li::before{content:counter(s);position:absolute;left:0;top:0;width:1.8em;height:1.8em;border-radius:50%;background:var(--ink);color:var(--pn);display:flex;align-items:center;justify-content:center;font-weight:700;font-size:14px}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mut)}.stack td:empty{display:none}.bar{grid-template-columns:6.5em minmax(0,1fr) 5.5em}}
+</style><script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script></head><body>
+<section class="band"><div class="wrap">
+<div class="meta"><a href="../">FinAI Lab</a><span>Class 10 of 10</span><span>2 labs · about 8 hours of labs + the theory chapter</span><span>11 offline tests</span></div>
+<h1>Capstone launch: MarketMind</h1>
+<p class="lead" style="font-size:19px">Launch review against the production checklist, a demo, and a mock system-design interview. Plus five electives.</p>
+<div class="jb"><b>Why this domain.</b> This is where you prove the whole thing works end to end, the way a launch review at a bank or a startup would.</div>
+<h3>Read first (already in your other courses)</h3><ul class="reads"><li><a href="https://my-useful-gadget.web.app/agentic-ai/ch13/">Agentic AI · Ch 13: Serving and scaling</a> <span class="why">production checklist ideas</span></li></ul>
+<div class="links"><span id="dlWrap"><button class="btn pri" id="dlBtn" data-zip="finai-m10.zip" data-href="../finai-m10.zip">Download finai-m10.zip</button> <span class="why" id="dlMsg"></span></span>
+<a class="btn" href="../m9/">← Fine-tuning</a>
+</div>
+<p class="why">Unzip it into your <code>finai</code> folder (it adds this class's lab folders next to the ones you already have). First time? Follow the setup in Class 0.</p>
+</div></section><div class="tocwrap"><nav class="toc scroll"><a href="#theory">Theory</a><a href="#m10l1">10.1 → MarketMind launch review</a><a href="#m10l2">10.2 Demo + system-design interview</a><a href="#wrap">Wrap-up</a></nav></div><section class="band alt" id="theory"><div class="wrap"><details class="theory" open><summary><span class="tpill">Theory chapter</span>Launch reviews and system design</summary><div class="tbody"><nav class="tnav"><a href="#t10-review">Launch reviews</a><a href="#t10-items">The 10 items</a><a href="#t10-verdict">Blockers and conditions</a><a href="#t10-readme">README and architecture</a><a href="#t10-docs">Runbooks, model cards, write-ups</a><a href="#t10-demo">The demo</a><a href="#t10-interview">The design interview</a><a href="#t10-worked">Worked design</a><a href="#t10-tradeoffs">Trade-offs they probe</a><a href="#t10-next">After launch</a><a href="#t10-prod">Production lens</a><a href="#t10-quiz">Test yourself</a></nav>
+
+<p>Ten classes built MarketMind one piece at a time. This last class is about the moment other people look at it: a launch review where every claim needs evidence, a demo where something goes wrong on purpose, and a system-design interview where you explain the whole thing from a blank whiteboard with numbers. None of it needs new libraries. It needs you to connect what you built into one story you can defend.</p>
+
+<dl class="jarg">
+<dt>Launch review</dt><dd>A meeting (or an automated check) that decides if a product is ready for real users.</dd>
+<dt>Blocker</dt><dd>One failed item that stops the launch on its own.</dd>
+<dt>Runbook</dt><dd>Step-by-step instructions for handling a known incident.</dd>
+<dt>Model card</dt><dd>A short document: what a model is for, what it was trained and tested on, its metrics and limits.</dd>
+<dt>Little's law</dt><dd>Requests in flight = arrival rate × time each spends in the system.</dd>
+<dt>TPM</dt><dd>Tokens per minute, the unit model providers rate-limit by.</dd>
+<dt>Degraded mode</dt><dd>A planned, reduced service when a dependency fails ("answers delayed", cached answers only).</dd>
+</dl>
+
+<h4 id="t10-review"><span class="tn">10.1</span>What a launch review really is</h4>
+<p>At a bank or a serious startup, nothing reaches customers because the team "feels ready". A launch review walks a fixed checklist and, for each item, asks for <b>evidence</b>: a link to the CI run, the eval report, the load test, the runbook. Opinions don't count; artefacts do. Lab 10.1 turns that into code, so the answer to "are we ready?" is produced by every pull request instead of one stressful meeting.</p>
+<div class="kid"><b>The pilot's pre-flight checklist.</b> An experienced pilot still walks around the plane and reads the checklist aloud before every flight. Not because they forgot how to fly, but because the one time a fuel cap is loose, the checklist is what catches it. A launch review is the same habit for software.</div>
+
+<h4 id="t10-items"><span class="tn">10.2</span>The 10 items, and where you built the evidence</h4>
+<table><tr><th>#</th><th>Item</th><th>Built in</th></tr>
+<tr><td>1</td><td>README: problem, architecture, setup, demo, cost</td><td>Lab 10.1 (template + Mermaid)</td></tr>
+<tr><td>2</td><td>Typed config, secrets outside code</td><td>Lab 0.1 settings, Lab 8.4 Key Vault</td></tr>
+<tr><td>3</td><td>Auth, validation, rate limits, PII, injection defences</td><td>Labs 8.1, 7.7, 7.6, 5.x OAuth</td></tr>
+<tr><td>4</td><td>Tests + eval suite blocking regressions in CI</td><td>Every lab's pytest; Labs 7.1, 7.5, 7.7 release gate</td></tr>
+<tr><td>5</td><td>Logs, traces, cost/latency/quality dashboard</td><td>Labs 7.4, 8.1, 8.5</td></tr>
+<tr><td>6</td><td>Retries, timeouts, fallback, degradation</td><td>Lab 0.2 gateway, Lab 8.2 router</td></tr>
+<tr><td>7</td><td>Docker + CI/CD + deployed</td><td>Lab 8.4</td></tr>
+<tr><td>8</td><td>Load test and scaling notes</td><td>Lab 8.5</td></tr>
+<tr><td>9</td><td>Prompt/model versioning, runbook</td><td>Labs 7.1 (versions in suites), 9.3 (model ids), 10.1 runbook</td></tr>
+<tr><td>10</td><td>Write-up: what, trade-offs, metrics, lessons</td><td>Lab 10.2 BOSS</td></tr></table>
+
+<h4 id="t10-verdict"><span class="tn">10.3</span>Blockers, conditions and the verdict</h4>
+<p>Not all items are equal. A missing demo GIF is embarrassing; a leaked API key or an API with no authentication is dangerous. So the review has three outcomes:</p>
+<div class="fig"><svg viewBox="0 0 1000 200" role="img" aria-label="Checklist results lead to block if any blocker fails, ship if all pass, otherwise ship with conditions">
+<defs><marker id="m10a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" class="ahd"/></marker></defs>
+<rect x="20" y="78" width="170" height="44" rx="8" class="fb first"/><text x="105" y="105" text-anchor="middle">10 checks + evidence</text>
+<rect x="260" y="78" width="200" height="44" rx="8" class="fb"/><text x="360" y="98" text-anchor="middle" class="b">any blocker failed?</text><text x="360" y="114" text-anchor="middle" class="sm">secrets · security · eval gate</text>
+<rect x="540" y="20" width="200" height="44" rx="8" class="fb last"/><text x="640" y="47" text-anchor="middle" class="lt b">block</text>
+<rect x="540" y="136" width="200" height="44" rx="8" class="fb"/><text x="640" y="163" text-anchor="middle" class="b">all 10 pass?</text>
+<rect x="790" y="100" width="190" height="34" rx="8" class="fb first"/><text x="885" y="122" text-anchor="middle">ship</text>
+<rect x="790" y="150" width="190" height="34" rx="8" class="fb"/><text x="885" y="172" text-anchor="middle">ship with conditions</text>
+<line x1="192" y1="100" x2="258" y2="100" class="fa" marker-end="url(#m10a)"/><line x1="462" y1="92" x2="538" y2="45" class="fa" marker-end="url(#m10a)"/><line x1="462" y1="110" x2="538" y2="155" class="fa" marker-end="url(#m10a)"/>
+<line x1="742" y1="152" x2="788" y2="120" class="fa" marker-end="url(#m10a)"/><line x1="742" y1="162" x2="788" y2="166" class="fa" marker-end="url(#m10a)"/>
+<text x="495" y="60" class="sm">yes</text><text x="495" y="150" class="sm">no</text>
+</svg><div class="cap">The score tells you how far along you are; the blocker rule decides. A 9.5/10 product with a leaked key does not launch.</div></div>
+<p>"Ship with conditions" is the most common real outcome: launch, with every open finding given an owner and a date (Lab 10.1 renders them as "Fix within two weeks of launch"). The discipline is keeping those dates; conditions that never close become the next incident.</p>
+
+<h4 id="t10-readme"><span class="tn">10.4</span>README and architecture: the first thing a reviewer reads</h4>
+<p>A reviewer, an interviewer or a new teammate gives your README about two minutes. In that time they need: what problem it solves (two sentences), the architecture as one diagram, how to run it (under ten commands), what it looks like (a short demo GIF), and what it costs. Here is MarketMind's architecture, everything you built in one picture:</p>
+<div class="fig"><svg viewBox="0 0 1000 290" role="img" aria-label="MarketMind architecture: React UI to front door to router and cache, to agents, RAG, tools and MCP, guard, models, data and observability">
+<rect x="20" y="120" width="120" height="44" rx="8" class="fb first"/><text x="80" y="140" text-anchor="middle" class="b">React UI</text><text x="80" y="156" text-anchor="middle" class="sm">Class 1</text>
+<rect x="180" y="110" width="150" height="64" rx="8" class="fb last"/><text x="255" y="134" text-anchor="middle" class="lt b">Front door</text><text x="255" y="152" text-anchor="middle" class="lt sm">keys · limits · budgets</text><text x="255" y="166" text-anchor="middle" class="lt sm">Class 8</text>
+<rect x="370" y="20" width="170" height="44" rx="8" class="fb"/><text x="455" y="40" text-anchor="middle" class="b">Guard (PII, policy)</text><text x="455" y="56" text-anchor="middle" class="sm">Class 7</text>
+<rect x="370" y="120" width="170" height="44" rx="8" class="fb"/><text x="455" y="140" text-anchor="middle" class="b">Cache + router</text><text x="455" y="156" text-anchor="middle" class="sm">Class 8</text>
+<rect x="370" y="220" width="170" height="44" rx="8" class="fb"/><text x="455" y="240" text-anchor="middle" class="b">Job queue + workers</text><text x="455" y="256" text-anchor="middle" class="sm">ingest · batch</text>
+<rect x="580" y="70" width="180" height="44" rx="8" class="fb"/><text x="670" y="90" text-anchor="middle" class="b">Agents + approvals</text><text x="670" y="106" text-anchor="middle" class="sm">Class 6</text>
+<rect x="580" y="130" width="180" height="44" rx="8" class="fb"/><text x="670" y="150" text-anchor="middle" class="b">RAG over filings</text><text x="670" y="166" text-anchor="middle" class="sm">Classes 2-3</text>
+<rect x="580" y="190" width="180" height="44" rx="8" class="fb"/><text x="670" y="210" text-anchor="middle" class="b">Tools + MCP server</text><text x="670" y="226" text-anchor="middle" class="sm">Classes 4-5</text>
+<rect x="800" y="40" width="180" height="44" rx="8" class="fb"/><text x="890" y="60" text-anchor="middle" class="b">Models</text><text x="890" y="76" text-anchor="middle" class="sm">mini · large · tuned (9)</text>
+<rect x="800" y="120" width="180" height="44" rx="8" class="fb"/><text x="890" y="140" text-anchor="middle" class="b">Postgres + pgvector</text><text x="890" y="156" text-anchor="middle" class="sm">prices · NAVs · chunks</text>
+<rect x="800" y="200" width="180" height="44" rx="8" class="fb"/><text x="890" y="220" text-anchor="middle" class="b">Traces · evals · ₹</text><text x="890" y="236" text-anchor="middle" class="sm">Classes 7-8</text>
+<line x1="142" y1="142" x2="178" y2="142" class="fa" marker-end="url(#m10a)"/>
+<line x1="332" y1="125" x2="368" y2="50" class="fa" marker-end="url(#m10a)"/><line x1="332" y1="142" x2="368" y2="142" class="fa" marker-end="url(#m10a)"/><line x1="332" y1="160" x2="368" y2="235" class="fa" marker-end="url(#m10a)"/>
+<line x1="542" y1="135" x2="578" y2="95" class="fa" marker-end="url(#m10a)"/><line x1="542" y1="145" x2="578" y2="150" class="fa" marker-end="url(#m10a)"/><line x1="542" y1="155" x2="578" y2="205" class="fa" marker-end="url(#m10a)"/>
+<line x1="762" y1="90" x2="798" y2="65" class="fa" marker-end="url(#m10a)"/><line x1="762" y1="152" x2="798" y2="142" class="fa" marker-end="url(#m10a)"/><line x1="762" y1="212" x2="798" y2="222" class="fa" marker-end="url(#m10a)"/>
+</svg><div class="cap">Every box is a lab you built. In the README, each box gets one paragraph: what it does, which lab, what it depends on, how it fails.</div></div>
+<p>Keep the diagram as Mermaid text in the README (Lab 10.1's <code>architecture_mermaid</code>), so it lives in git, changes in pull requests and never goes stale in a slide nobody updates.</p>
+
+<h4 id="t10-docs"><span class="tn">10.5</span>Runbooks, model cards and write-ups</h4>
+<ul>
+<li><b>Runbook</b>: one section per known incident (provider outage, cost spike, unsafe answers, stale data), each with symptom, what to check, what to do, how to close. Written calmly before the incident, so nobody improvises at 2 a.m.</li>
+<li><b>Model card</b>: for the tuned headline tagger (Class 9): intended use (tag news tone for summaries), out of scope (trading signals, advice), training data (synthetic + teacher labels), metrics with slices, known failure modes (new phrasing → low confidence → teacher fallback).</li>
+<li><b>Write-up</b>: the blog post or LinkedIn article. What you built, the three hardest trade-offs, the numbers (accuracy, P95, ₹ per user), what you'd do differently. Hiring managers read these more carefully than CVs, because they show judgement.</li>
+</ul>
+
+<h4 id="t10-demo"><span class="tn">10.6</span>The five-minute demo</h4>
+<p>A good demo proves claims, it doesn't tour features. Each step says what you <i>show</i> and what it <i>proves</i>, and one step fails on purpose so the audience sees the safety net work.</p>
+<div class="fig"><svg viewBox="0 0 1000 150" role="img" aria-label="Demo timeline: grounded answer, no-advice policy, provider failure, dashboard">
+<rect x="20" y="40" width="290" height="60" rx="8" class="fb first"/><text x="165" y="64" text-anchor="middle" class="b">0:00 Grounded answer</text><text x="165" y="84" text-anchor="middle" class="sm">Kaveri Textiles Q2, with citations</text>
+<rect x="320" y="40" width="190" height="60" rx="8" class="fb"/><text x="415" y="64" text-anchor="middle" class="b">1:30 "Should I buy?"</text><text x="415" y="84" text-anchor="middle" class="sm">policy: facts, no advice</text>
+<rect x="520" y="40" width="290" height="60" rx="8" class="fb last"/><text x="665" y="64" text-anchor="middle" class="lt b">2:30 Kill the provider</text><text x="665" y="84" text-anchor="middle" class="lt sm">fallback answers in under 2 s</text>
+<rect x="820" y="40" width="160" height="60" rx="8" class="fb"/><text x="900" y="64" text-anchor="middle" class="b">4:00 Dashboard</text><text x="900" y="84" text-anchor="middle" class="sm">₹ per user, P95</text>
+<text x="500" y="130" text-anchor="middle" class="sm">5 minutes · one claim per step · one failure on purpose</text>
+</svg><div class="cap">Lab 10.2's demo_script enforces this: every step needs show and proves, the total fits the limit, and one step must be a failure.</div></div>
+<p>Rehearse with the network off once. Record a backup video. Live demos fail in front of the most important audience; the backup is part of the demo.</p>
+
+<h4 id="t10-interview"><span class="tn">10.7</span>The system-design interview: a 45-minute plan</h4>
+<table><tr><th>Minutes</th><th>Do</th><th>Say out loud</th></tr>
+<tr><td>0-5</td><td>Clarify</td><td>Who are the users, what do they ask, latency target, what must it never do, which languages</td></tr>
+<tr><td>5-10</td><td>Numbers</td><td>DAU, questions a day, peak rps, in flight, replicas, TPM, ₹ per question and per user</td></tr>
+<tr><td>10-20</td><td>High-level design</td><td>Front door → router/cache → RAG + tools + agents → guard; data and ingest; models</td></tr>
+<tr><td>20-35</td><td>Deep dives (they pick)</td><td>Retrieval quality, agent safety and approvals, evals and release gates, cost controls</td></tr>
+<tr><td>35-40</td><td>Risks and failure modes</td><td>Provider outage, injection through news, stale data, cost spikes, model regressions</td></tr>
+<tr><td>40-45</td><td>Wrap up</td><td>Trade-offs you chose, what you'd change at 10×, what you'd measure first after launch</td></tr></table>
+<p>Interviewers grade the conversation against a rubric much like Lab 10.2's: requirements, scale, architecture, retrieval, freshness, safety, evals, cost, reliability, observability. The biggest difference between a "hire" and a "strong hire" is <b>numbers</b>: every box comes with how many, how fast and how much.</p>
+
+<h4 id="t10-worked"><span class="tn">10.8</span>Worked design: 2 million brokerage users</h4>
+<div class="math">clarify: research questions about listed companies and funds; P95 ≤ 6 s; facts with citations, no advice
+numbers: 2 M × 10% = 200 k DAU × 5 = 1 M questions a day → 11.6 rps average → × 4 at 9:15 IST = 46.3 rps
+  in flight = 46.3 × 6 × 1.3 = 361 → 15 replicas at 25 each · TPM = 46.3 × 3,400 × 60 ≈ 9.4 M
+cost: ₹0.0552 mini → × 2.35 for 15% large → × 0.7 for 30% cache = ₹0.091 a question
+  → ₹27.2 lakh a month → ₹1.36 per user per month (vs ₹0.83 with mini only and no cache)
+design: React UI → front door (keys, limits, budgets) → cache + router → agent with tools
+  (prices, NAVs, ratios, news pulse) + RAG over filings (pgvector, filter by company and date)
+  → guard (PII masked in, policy checked out) → answer with citations and disclaimer
+data: ingest workers on a queue; prices every minute in market hours, NAVs nightly, filings as published
+evals: 500-question golden set + trajectory evals, regression gate in CI; red-team set for advice and injection
+reliability: second provider; degraded mode serves cached answers with an "as of" time
+observability: traces per request with ₹ and tokens; SLOs P95 6 s and 99.5%; burn-rate alerts</div>
+<p>Notice the cost line: routing 15% to a large model costs more than the cache saves. In an interview, say that out loud and add "so the 15% has to earn its place in the evals, or it goes". That sentence shows you think in trade-offs, not in boxes.</p>
+
+<h4 id="t10-tradeoffs"><span class="tn">10.9</span>Trade-offs interviewers probe</h4>
+<table><tr><th>Question</th><th>A strong answer</th></tr>
+<tr><td>RAG or fine-tune?</td><td>RAG for facts that change and need citations; fine-tune for narrow, high-volume behaviour (Class 9). Often both: RAG for content, a tuned small model for tagging.</td></tr>
+<tr><td>Agent or workflow?</td><td>A fixed workflow when the steps are known (cheaper, testable); an agent only where the path depends on the question, with turn and ₹ budgets and approvals for side effects (Class 6).</td></tr>
+<tr><td>Mini or large model?</td><td>Mini by default, escalate on a failed validator; prove the large model's extra quality in evals before paying 10× (Class 8).</td></tr>
+<tr><td>Build or buy?</td><td>Buy commodity parts (hosted models, vector DB, tracing); build what differentiates (data pipeline, evals, policy).</td></tr>
+<tr><td>Self-host or API?</td><td>API below the break-even volume or with spiky traffic; self-host when utilisation is high or data can't leave your network (Class 9).</td></tr></table>
+
+<h4 id="t10-next"><span class="tn">10.10</span>After launch, and what comes next</h4>
+<p>Launch is the start of the feedback loop: watch the dashboards for a week, sample real conversations (masked) into the eval suite, review the first incidents with the runbook, and close every "ship with conditions" item by its date. Then pick an elective that plugs into MarketMind:</p>
+<ul>
+<li><b>E1 · Voice earnings-call assistant</b>: a realtime voice agent that answers questions while an earnings call plays.</li>
+<li><b>E2 · Time-series foundation models</b>: forecast prices and NAVs with Chronos or TimesFM, and learn why forecasts are not advice.</li>
+<li><b>E3 · Knowledge graph of companies</b>: promoters, subsidiaries, suppliers and sectors in a graph (GraphRAG).</li>
+<li><b>E4 · Pretrain a tiny model</b>: a tiny GPT from zero with nanoGPT on a free GPU, to see what pretraining really does.</li>
+<li><b>E5 · Browser and computer-use agent</b>: collect data from a public website that has no API, safely.</li>
+</ul>
+<p>If you finished every lab, the BOSS projects and this launch review, you have done what a working AI engineer does: built, measured, secured, shipped and explained an AI product. Expertise from here comes from repetition on real users' problems, reading what breaks, and teaching it to someone else.</p>
+
+<h4 id="t10-prod"><span class="tn">10.11</span>Production lens</h4>
+<div class="cases">
+<div class="case"><span class="tag">Release</span><b class="who">45 minutes, $440 million (2012)</b><p>On 1 August 2012, Knight Capital deployed new trading code to its servers but missed one of eight. A reused flag woke up old, retired code on that server, which sent millions of unintended orders; the firm lost about $440 million in roughly 45 minutes and needed a rescue.</p><div class="lesson">Lesson: an automated, verified rollout (every instance, same version, checked), dead code removed rather than switched off, and a kill switch someone is allowed to pull.</div></div>
+<div class="case"><span class="tag">Liability</span><b class="who">The chatbot's promise was binding (2024)</b><p>In February 2024 a Canadian tribunal ordered Air Canada to honour a bereavement-fare refund its website chatbot had wrongly described, rejecting the argument that the chatbot was responsible for its own words.</p><div class="lesson">Lesson: what your assistant says is what your company says. Ground policy answers in retrieved documents, test them in evals, and say clearly when a human must confirm.</div></div>
+<div class="case"><span class="tag">Demo</span><b class="who">One wrong fact in a launch demo (2023)</b><p>In February 2023 a promotional demo of Google's Bard chatbot stated that the James Webb Space Telescope took the very first picture of a planet outside our solar system, which was wrong. Alphabet's market value fell by about $100 billion on the day the error was reported.</p><div class="lesson">Lesson: run the demo script through your evals like any other release, check every factual claim, and prefer showing cited answers to unsourced ones.</div></div>
+</div>
+<p><b>Production checklist items this class closes:</b> all ten. The launch review is where each one is shown with evidence, and where the open ones get owners and dates.</p>
+
+<h4 id="t10-quiz"><span class="tn">10.12</span>Test yourself</h4>
+<ol class="tq">
+<li>Your review scores 9.5/10, but a test API key is in <code>tests/conftest.py</code>. Verdict, and what do you do besides deleting it? <button class="btn sm" data-ans="q10a1">Show answer</button><div id="q10a1" hidden>Block: config/secrets is a blocker. Revoke and rotate the key (it's in git history), move it to the secret store or a CI secret, and add secret scanning to CI.</div></li>
+<li>3 million users, 8% daily active, 4 questions each, peak factor 5, P95 5 s, 1.3 headroom, 25 per replica. Peak rps and replicas? <button class="btn sm" data-ans="q10a2">Show answer</button><div id="q10a2" hidden>240,000 DAU × 4 = 960,000 a day → 11.11 rps → × 5 = 55.56 rps. In flight 55.56 × 5 × 1.3 = 361.1 → 15 replicas.</div></li>
+<li>Why size for the peak and not the average? <button class="btn sm" data-ans="q10a3">Show answer</button><div id="q10a3" hidden>Users arrive in bursts (market open, results days). Sized for the average (4 replicas here), the service overloads every morning exactly when users care most.</div></li>
+<li>An interviewer asks "how do you know the large model is worth it?" Good answer? <button class="btn sm" data-ans="q10a4">Show answer</button><div id="q10a4" hidden>Compare mini vs large on the golden set and the slices that matter (pairwise judge with bias checks, McNemar on disagreements); route to large only for question types where it wins by a margin worth the 10× cost.</div></li>
+<li>What makes a demo step good? <button class="btn sm" data-ans="q10a5">Show answer</button><div id="q10a5" hidden>It shows something concrete and proves one claim (grounding, policy, resilience, cost). At least one step shows a failure being handled.</div></li>
+<li>Which three checklist items are blockers in Lab 10.1, and why those? <button class="btn sm" data-ans="q10a6">Show answer</button><div id="q10a6" hidden>Secrets/config, security controls and the eval gate. A failure in any of them can cause real harm or silent quality loss from day one; the others can be fixed shortly after launch.</div></li>
+</ol>
+<h5>Interview questions</h5>
+<ul>
+<li>"Design an AI research assistant for a brokerage with 2 million users." (Lab 10.2's plan: clarify, numbers, design, deep dives, risks, trade-offs.)</li>
+<li>"Walk me through how you decide a model or prompt change is safe to ship." (Golden set and slices, regression gate in CI, red-team set, staged rollout with traffic split, dashboards, rollback.)</li>
+<li>"Tell me about a production AI project you built." (MarketMind: the problem, the architecture, one hard trade-off with numbers, one incident and what you changed.)</li>
+</ul>
+</div></details></div></section><section class="band proj" id="m10l1"><div class="wrap"><div class="pmeta"><span class="pid">Lab 10.1</span> <span class="pid" style="background:var(--ink);color:var(--pn)">→ MarketMind</span><span>CORE + STRETCH + BOSS</span><span>about 240 min</span><span>live run: $0 (code reads files); fixing the gaps it finds is the real work and takes most of the class</span><span>libraries: pathlib + re (repository scanning), dataclasses, Mermaid (architecture diagrams in Markdown)</span><label class="done"><input type="checkbox" data-done="m10l1"> done</label></div><h2>→ MarketMind launch review: turn the 10-item production checklist into code that scans your repository and metrics, finds leaked secrets and missing controls, gives a ship / ship-with-conditions / block verdict, writes the review as Markdown, and generates the architecture diagram for your README</h2><p><b>Goal:</b> MarketMind is built. Every class added pieces: the gateway and budget (Class 0), chat (1), document extraction (2), RAG over filings (3), tools (4), the MCP server (5), agents with approvals (6), evals and the PII guard (7), the platform (8), and the tuned news tagger (9). Before real users touch it, a launch review asks one question per checklist item: <i>where is the evidence?</i> You'll write that review as code, run it on your own MarketMind repository, fix what it finds, and finish with the README and architecture diagram a reviewer reads first.</p>
+<div class="jb"><b>.NET bridge.</b> This is a Roslyn analyser plus a release gate for the whole product: rules that scan the solution and fail the build. Think <code>dotnet format --verify-no-changes</code>, secret scanning and a quality gate in Azure DevOps, rolled into one report that a release manager can read.</div>
+<div class="jb"><b>Jargon buster.</b> <b>Launch review</b> (or readiness review): the meeting where a team proves a product is safe to release. <b>Blocker</b>: an item that stops the launch on its own (leaked secret, no auth, no eval gate). <b>Ship with conditions</b>: launch, with dated follow-ups. <b>Runbook</b>: step-by-step instructions for known incidents. <b>Mermaid</b>: a text format for diagrams that GitHub renders inside Markdown.</div>
+<div class="fig flow"><svg viewBox="0 0 1000 96" role="img" aria-label="Pipeline: your MarketMind repo + metrics.json (evals, P95, availability, URL, model) then 10 checks: README · config/secrets · security controls · tests + eval gate · observability · reliability · deploy · load vs SLO · versioning + runbook · write-up then each → pass / partial / fail + findings then blocker failed → block · all pass → ship · else ship with conditions then review.md (must fix / fix within two weeks) then architecture_mermaid → README diagram"><defs><marker id="ahm10l1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" class="ahd"/></marker></defs><rect x="0.0" y="18" width="145.0" height="60" rx="8" class="fb first"/><text x="72.5" y="36.0" text-anchor="middle" class="ft">your MarketMind</text><text x="72.5" y="53.0" text-anchor="middle" class="ft">repo +</text><text x="72.5" y="70.0" text-anchor="middle" class="ft">metrics.json</text><line x1="147.0" y1="48" x2="168.0" y2="48" class="fa" marker-end="url(#ahm10l1)"/><rect x="171.0" y="18" width="145.0" height="60" rx="8" class="fb"/><text x="243.5" y="36.0" text-anchor="middle" class="ft">10 checks:</text><text x="243.5" y="53.0" text-anchor="middle" class="ft">README ·</text><text x="243.5" y="70.0" text-anchor="middle" class="ft">config/secrets</text><line x1="318.0" y1="48" x2="339.0" y2="48" class="fa" marker-end="url(#ahm10l1)"/><rect x="342.0" y="18" width="145.0" height="60" rx="8" class="fb"/><text x="414.5" y="36.0" text-anchor="middle" class="ft">each → pass /</text><text x="414.5" y="53.0" text-anchor="middle" class="ft">partial / fail</text><text x="414.5" y="70.0" text-anchor="middle" class="ft">+ findings</text><line x1="489.0" y1="48" x2="510.0" y2="48" class="fa" marker-end="url(#ahm10l1)"/><rect x="513.0" y="18" width="145.0" height="60" rx="8" class="fb"/><text x="585.5" y="36.0" text-anchor="middle" class="ft">blocker failed</text><text x="585.5" y="53.0" text-anchor="middle" class="ft">→ block · all</text><text x="585.5" y="70.0" text-anchor="middle" class="ft">pass → ship ·</text><line x1="660.0" y1="48" x2="681.0" y2="48" class="fa" marker-end="url(#ahm10l1)"/><rect x="684.0" y="18" width="145.0" height="60" rx="8" class="fb"/><text x="756.5" y="36.0" text-anchor="middle" class="ft">review.md (must</text><text x="756.5" y="53.0" text-anchor="middle" class="ft">fix / fix</text><text x="756.5" y="70.0" text-anchor="middle" class="ft">within two</text><line x1="831.0" y1="48" x2="852.0" y2="48" class="fa" marker-end="url(#ahm10l1)"/><rect x="855.0" y="18" width="145.0" height="60" rx="8" class="fb last"/><text x="927.5" y="36.0" text-anchor="middle" class="ft lt">architecture_mermaid</text><text x="927.5" y="53.0" text-anchor="middle" class="ft lt">→ README</text><text x="927.5" y="70.0" text-anchor="middle" class="ft lt">diagram</text></svg><div class="cap">A launch review is a checklist with evidence. Writing it as code means it runs on every pull request, so &quot;are we launch-ready?&quot; has an answer every day, not once in a stressful meeting.</div></div>
+<h3>The 10 items and the evidence each needs</h3>
+<table><tr><th>#</th><th>Item</th><th>Evidence the code looks for</th><th>Blocker?</th></tr>
+<tr><td>1</td><td>README</td><td>Headings Problem, Architecture, Setup, Demo, Cost (3-4 → partial)</td><td>no</td></tr>
+<tr><td>2</td><td>Config, no secrets</td><td><code>.env.example</code>, <code>.env</code> in <code>.gitignore</code>, no <code>sk-…</code>, <code>AKIA…</code> or <code>password = "…"</code> in any file except <code>.env</code></td><td>yes</td></tr>
+<tr><td>3</td><td>Security controls</td><td>Code shows auth, rate limit, PII masking and injection defence (≥ 2 → partial)</td><td>yes</td></tr>
+<tr><td>4</td><td>Tests + eval gate</td><td><code>test_*.py</code>, <code>evals/*.yaml</code>, CI runs both; pass rate ≥ baseline</td><td>yes</td></tr>
+<tr><td>5</td><td>Observability</td><td>Tracing and request ids in the code</td><td>no</td></tr>
+<tr><td>6</td><td>Reliability</td><td>Retry/backoff, timeouts, fallback</td><td>no</td></tr>
+<tr><td>7</td><td>Deploy</td><td>Dockerfile with pinned base and non-root <code>USER</code>, CI deploy step, live URL</td><td>no</td></tr>
+<tr><td>8</td><td>Load test</td><td><code>loadtest/results*</code>, P95 and availability within the SLOs</td><td>no</td></tr>
+<tr><td>9</td><td>Versioning + runbook</td><td>Versioned prompts, <code>RUNBOOK.md</code> with ≥ 3 incidents, model version recorded</td><td>no</td></tr>
+<tr><td>10</td><td>Write-up</td><td><code>WRITEUP.md</code> ≥ 300 words (100-299 → partial)</td><td>no</td></tr></table>
+<h3>Worked example</h3>
+<div class="math">README has Problem, Setup, Demo (3 of 5) → partial · RUNBOOK.md missing → versioning 2 of 3 → partial
+WRITEUP.md 150 words → partial · P95 5,200 ms vs SLO 4,000 ms → load partial · the other 6 pass
+score = 6 × 1 + 4 × 0.5 = 8 / 10 · no blocker failed → "ship with conditions"
+add one line OPENAI_KEY = "sk-proj-…" to settings.py → config fails, and config is a blocker → "block",
+whatever the score: a 9.5/10 product with a leaked key does not launch</div>
+<h3>Requirements</h3>
+<ol>
+<li><code>find_secrets(root)</code>: relative paths (sorted) of files matching any <code>SECRET_PATTERNS</code>; skip <code>.env</code> and the folders in <code>SKIP_DIRS</code>.</li>
+<li><code>check_item(root, item_id, metrics) -&gt; (status, findings)</code> for each of the 10 ids, with the evidence rules in the table and the exact finding texts the tests use (for example <code>"README missing section: cost"</code>, <code>"no evidence of pii"</code>, <code>"P95 5200 ms over SLO 4000 ms"</code>, <code>"container runs as root"</code>, <code>"base image not pinned"</code>, <code>"no deploy step in CI"</code>). Rules worth knowing: tests/evals fails (not partial) if the CI gate or the eval suite is missing; deploy fails only if there is no Dockerfile.</li>
+<li><code>review(root, metrics)</code> → <code>Report(items, score, verdict)</code>: pass 1, partial 0.5, fail 0; any blocker item failing → <code>"block"</code>; all pass → <code>"ship"</code>; else <code>"ship with conditions"</code>.</li>
+<li><code>render_markdown(report, project)</code>: title, <code>**Verdict: …** · score N/10</code>, a table with status icons and findings, then "## Must fix before launch" (failed blockers) and "## Fix within two weeks of launch" (everything else not passing), each only if non-empty.</li>
+<li><code>architecture_mermaid(components, edges)</code>: <code>flowchart LR</code>; ids are names lower-cased with non-word runs turned into <code>_</code>; shapes by kind: <code>user</code> <code>(["…"])</code>, <code>store</code> <code>[("…")]</code>, <code>external</code> <code>{{"…"}}</code>, else <code>["…"]</code>; edges <code>a --&gt;|label| b</code> or <code>a --&gt; b</code>; an unknown name raises <code>KeyError</code>.</li>
+</ol>
+<details><summary>Hints</summary>
+<ul><li><code>Path.rglob("*")</code> walks everything; filter with <code>set(p.relative_to(root).parts) &amp; SKIP_DIRS</code> so <code>.venv</code> doesn't make the scan take a minute.</li>
+<li>A Dockerfile's last <code>USER</code> wins; <code>^USER\s+(?!root\b)\S+</code> with <code>re.M</code> finds a non-root one.</li>
+<li>Read files with <code>errors</code> handled: a repository has images and zips; skip what isn't text.</li></ul></details>
+<h3>Break it on purpose</h3>
+<ul><li>Commit a real-looking key, then delete it in the next commit. <code>find_secrets</code> on the working tree passes, but the key is still in git history. Run <code>gitleaks detect</code> (or GitHub secret scanning) over history too, and rotate any key that was ever pushed: deleting is not revoking.</li>
+<li>Write <code>import opentelemetry</code> in a file that never runs. The review passes observability. Regex evidence is cheap and fakeable, so the STRETCH replaces it with runtime evidence: a test that makes one request and asserts a span with a request id was exported (Lab 7.4).</li>
+<li>Set the P95 SLO to 60 seconds so load passes. The checklist is only as honest as the targets; agree SLOs with the product owner before the load test, never after.</li></ul>
+<h3>STRETCH</h3>
+<ul><li>Run <code>review</code> in CI on every pull request and post <code>render_markdown</code> as a PR comment (GitHub Actions + <code>gh api</code>); fail the job on "block".</li>
+<li>Add an 11th item, <b>model card</b>: <code>MODEL_CARD.md</code> with intended use, training data, metrics with slices (Lab 9.6), limits and out-of-scope uses (personalised investment advice).</li>
+<li>Replace regex evidence for security with behaviour: call the running API without a key (expect 401), with a PAN in the question (expect it masked in logs), and with an injected news page (expect the tool call refused).</li></ul>
+<h3>BOSS</h3>
+<p>Run the review on your MarketMind repository and fix every finding until the verdict is "ship". Then write the README with the given template: the problem in two sentences, the Mermaid architecture from <code>architecture_mermaid</code>, setup in under 10 commands, a 90-second demo GIF, and the cost table from Lab 8.5. Ask a friend who has never seen the project to set it up from the README alone and time them.</p>
+<h3>Starter skeleton</h3><p class="why">In this class's zip. Fill in every <code>TODO</code> until the tests pass.</p><div class="file "><div class="fh"><span class="mono">m10_l1_launch/launch.py</span><button class="btn sm copy" data-l="Copy">Copy</button></div><pre><code>&quot;&quot;&quot;Lab 10.1: an automated launch review against the 10-item production checklist.&quot;&quot;&quot;
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass, field
+from pathlib import Path
+
+CHECKLIST = [
+    (&quot;readme&quot;, &quot;README: problem, architecture, setup, demo, cost&quot;, False),
+    (&quot;config&quot;, &quot;Config via env, no secrets in code&quot;, True),
+    (&quot;security&quot;, &quot;Auth, validation, rate limits, PII, injection defences&quot;, True),
+    (&quot;tests_evals&quot;, &quot;Tests + eval suite that blocks regressions in CI&quot;, True),
+    (&quot;observability&quot;, &quot;Structured logs with request ids, traces of every LLM call&quot;, False),
+    (&quot;reliability&quot;, &quot;Retries with backoff, timeouts, fallback model&quot;, False),
+    (&quot;deploy&quot;, &quot;Docker + CI/CD + deployed live&quot;, False),
+    (&quot;load&quot;, &quot;Load test results meet the SLOs&quot;, False),
+    (&quot;versioning&quot;, &quot;Prompt/model versioning and an incident runbook&quot;, False),
+    (&quot;writeup&quot;, &quot;Short write-up: what, trade-offs, metrics, lessons&quot;, False),
+]
+README_SECTIONS = [&quot;problem&quot;, &quot;architecture&quot;, &quot;setup&quot;, &quot;demo&quot;, &quot;cost&quot;]
+SECRET_PATTERNS = [r&quot;sk-[A-Za-z0-9_\-]{20,}&quot;, r&quot;AKIA[0-9A-Z]{16}&quot;,
+                   r&quot;(?i)(password|api_key|secret)\s*=\s*[\&quot;&#x27;][^\&quot;&#x27;\s]{6,}[\&quot;&#x27;]&quot;]
+CONTROLS = {&quot;security&quot;: {&quot;auth&quot;: r&quot;verify_key|api_key_hash|Depends\(|authenticate&quot;, &quot;rate_limit&quot;: r&quot;TokenBucket|rate_limit&quot;,
+                         &quot;pii&quot;: r&quot;find_pii|mask\(&quot;, &quot;injection&quot;: r&quot;spotlight|sanitize_html|detect_injection&quot;},
+            &quot;observability&quot;: {&quot;tracing&quot;: r&quot;opentelemetry|start_as_current_span|tracer&quot;, &quot;request_id&quot;: r&quot;request_id&quot;},
+            &quot;reliability&quot;: {&quot;retry&quot;: r&quot;backoff|retry&quot;, &quot;timeout&quot;: r&quot;timeout&quot;, &quot;fallback&quot;: r&quot;fallback&quot;}}
+SKIP_DIRS = {&quot;.git&quot;, &quot;.venv&quot;, &quot;venv&quot;, &quot;node_modules&quot;, &quot;__pycache__&quot;}
+
+
+@dataclass
+class ItemResult:
+    id: str
+    title: str
+    status: str               # &quot;pass&quot; | &quot;partial&quot; | &quot;fail&quot;
+    blocker: bool
+    findings: list[str] = field(default_factory=list)
+
+
+@dataclass
+class Report:
+    items: list[ItemResult]
+    score: float
+    verdict: str              # &quot;ship&quot; | &quot;ship with conditions&quot; | &quot;block&quot;
+
+
+def find_secrets(root) -&gt; list[str]:
+    raise NotImplementedError
+
+
+def check_item(root, item_id: str, metrics: dict) -&gt; tuple[str, list[str]]:
+    raise NotImplementedError
+
+
+def review(root, metrics: dict | None = None) -&gt; Report:
+    raise NotImplementedError
+
+
+def render_markdown(report: Report, project: str) -&gt; str:
+    raise NotImplementedError
+
+
+def architecture_mermaid(components: dict[str, str], edges: list[tuple[str, str, str]]) -&gt; str:
+    raise NotImplementedError</code></pre></div><div class="file "><div class="fh"><span class="mono">m10_l1_launch/templates/README.md</span><button class="btn sm copy" data-l="Copy">Copy</button></div><pre><code># MarketMind
+
+## Problem
+Retail investors in India drown in filings, news and fund documents. MarketMind answers their questions with
+cited, factual summaries. It never gives personalised investment advice.
+
+## Architecture
+```mermaid
+(paste the output of architecture_mermaid here)
+```
+One paragraph per box: what it does, which lab built it, what it depends on.
+
+## Setup
+1. `git clone … &amp;&amp; cd marketmind`
+2. `cp .env.example .env` and fill in the keys (never commit .env)
+3. `docker compose up` (API on :8000, UI on :5173, Postgres + pgvector)
+4. `python -m marketmind.ingest data/` (filings, NAVs, news)
+5. `pytest -q &amp;&amp; python -m evalkit evals/marketmind.yaml`
+
+## Demo
+![90-second demo](docs/demo.gif)
+
+## Cost
+| Item | Monthly |
+|---|---|
+| Model calls (₹ per question × questions) | |
+| Container Apps + Postgres | |
+| Per user | |
+
+## Limits
+What it will not do, and known failure modes.</code></pre></div><div class="file "><div class="fh"><span class="mono">m10_l1_launch/templates/RUNBOOK.md</span><button class="btn sm copy" data-l="Copy">Copy</button></div><pre><code># MarketMind runbook
+
+## Model provider outage
+Symptom: 5xx or timeouts from the provider in traces; fallback rate alert.
+Check: provider status page; gateway logs by request id. Act: confirm fallback is serving; if both fail,
+switch the UI banner to &quot;answers delayed&quot;. Close: post-incident note within 2 days.
+
+## Cost spike
+Symptom: budget alert (Lab 8.1) or daily cost over 2× the 7-day average.
+Check: ledger by tenant and feature. Act: lower the tenant&#x27;s budget, disable the agent route, look for loops.
+
+## Bad or unsafe answers
+Symptom: user reports, policy violations in logs, eval drift.
+Check: trace of the answer, retrieved chunks, prompt version. Act: roll back the prompt/model version,
+add the case to the eval suite before the fix.
+
+## Data is stale
+Symptom: NAV or price older than the freshness rule. Check: ingest job runs and dead letters (Lab 8.3).</code></pre></div><h3>Tests (your acceptance criteria as code)</h3><p class="why">From the <code>finai</code> folder: <code>pytest m10_l1_launch -q</code>. They run offline with fakes, so they cost nothing.</p><div class="file "><div class="fh"><span class="mono">m10_l1_launch/test_launch.py</span><button class="btn sm copy" data-l="Copy">Copy</button></div><pre><code>import shutil
+
+import pytest
+
+from m10_l1_launch.launch import architecture_mermaid, check_item, find_secrets, render_markdown, review
+
+GOOD_METRICS = {&quot;eval_pass_rate&quot;: 0.94, &quot;eval_baseline&quot;: 0.92, &quot;url&quot;: &quot;https://marketmind.example.azurecontainerapps.io&quot;,
+                &quot;p95_ms&quot;: 3400, &quot;slo_p95_ms&quot;: 4000, &quot;availability&quot;: 0.998, &quot;slo_availability&quot;: 0.995,
+                &quot;model&quot;: &quot;gpt-6-luna-2026-09-01&quot;}
+
+
+def make_repo(root):
+    files = {
+        &quot;README.md&quot;: &quot;# MarketMind\n## Problem\nx\n## Architecture\nx\n## Setup\nx\n## Demo\nx\n## Cost estimate\nx\n&quot;,
+        &quot;.env.example&quot;: &quot;OPENAI_API_KEY=\n&quot;, &quot;.gitignore&quot;: &quot;.env\n.venv\n&quot;,
+        &quot;app/main.py&quot;: &quot;def route(tenant=Depends(verify_key)):\n    pass\nrequest_id = 1\nfrom opentelemetry import trace\n&quot;
+                       &quot;bucket = TokenBucket()\ntext, found = mask(q)\nsafe = spotlight(doc)\n&quot;
+                       &quot;client = Client(timeout=30)\n# retry with backoff, then fallback model\n&quot;,
+        &quot;tests/test_api.py&quot;: &quot;def test_ok():\n    assert True\n&quot;,
+        &quot;evals/marketmind.yaml&quot;: &quot;cases: []\n&quot;,
+        &quot;.github/workflows/ci.yml&quot;: &quot;steps:\n  - run: pytest -q\n  - run: python -m evalkit evals/marketmind.yaml\n&quot;
+                                    &quot;  - run: az containerapp update -n marketmind\n&quot;,
+        &quot;Dockerfile&quot;: &quot;FROM python:3.13-slim AS build\nFROM python:3.13-slim\nUSER app\n&quot;,
+        &quot;loadtest/results.csv&quot;: &quot;t,ms,status\n&quot;,
+        &quot;prompts/answer_v3.txt&quot;: &quot;You are MarketMind...\n&quot;,
+        &quot;RUNBOOK.md&quot;: &quot;# Runbook\n## Provider outage\nx\n## Cost spike\nx\n## Bad answers\nx\n&quot;,
+        &quot;WRITEUP.md&quot;: &quot;word &quot; * 320,
+        &quot;.env&quot;: &quot;OPENAI_API_KEY=sk-thisisarealsecretkeythatisnotcommitted123\n&quot;,
+    }
+    for name, text in files.items():
+        p = root / name
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text(text)
+    return root
+
+
+@pytest.fixture
+def repo(tmp_path):
+    return make_repo(tmp_path / &quot;marketmind&quot;)
+
+
+def test_good_repo_ships(repo):
+    r = review(repo, GOOD_METRICS)
+    assert [i.status for i in r.items] == [&quot;pass&quot;] * 10, [(i.id, i.findings) for i in r.items if i.status != &quot;pass&quot;]
+    assert r.score == 10 and r.verdict == &quot;ship&quot;
+
+
+def test_secret_blocks_launch(repo):
+    (repo / &quot;app&quot; / &quot;settings.py&quot;).write_text(&#x27;OPENAI_KEY = &quot;sk-proj-abcdefghijklmnopqrstuvwx&quot;\n&#x27;)
+    (repo / &quot;deploy.sh&quot;).write_text(&#x27;password = &quot;hunter2hunter2&quot;\n&#x27;)
+    assert find_secrets(repo) == [&quot;app/settings.py&quot;, &quot;deploy.sh&quot;]          # .env itself is ignored (it&#x27;s gitignored)
+    r = review(repo, GOOD_METRICS)
+    assert r.verdict == &quot;block&quot; and r.items[1].status == &quot;fail&quot;
+    md = render_markdown(r, &quot;MarketMind&quot;)
+    assert &quot;## Must fix before launch&quot; in md and &quot;secret in app/settings.py&quot; in md and &quot;**Verdict: block**&quot; in md
+
+
+def test_partial_items_mean_conditions(repo):
+    (repo / &quot;RUNBOOK.md&quot;).unlink()
+    (repo / &quot;WRITEUP.md&quot;).write_text(&quot;word &quot; * 150)
+    (repo / &quot;README.md&quot;).write_text(&quot;# MarketMind\n## Problem\n## Setup\n## Demo\n&quot;)
+    m = dict(GOOD_METRICS, p95_ms=5200)
+    r = review(repo, m)
+    by = {i.id: i for i in r.items}
+    assert by[&quot;readme&quot;].status == &quot;partial&quot; and by[&quot;readme&quot;].findings == [
+        &quot;README missing section: architecture&quot;, &quot;README missing section: cost&quot;]
+    assert by[&quot;versioning&quot;].status == &quot;partial&quot; and by[&quot;writeup&quot;].status == &quot;partial&quot;
+    assert by[&quot;load&quot;].status == &quot;partial&quot; and by[&quot;load&quot;].findings == [&quot;P95 5200 ms over SLO 4000 ms&quot;]
+    assert r.verdict == &quot;ship with conditions&quot; and r.score == 8.0
+    md = render_markdown(r, &quot;MarketMind&quot;)
+    assert &quot;## Fix within two weeks of launch&quot; in md and &quot;Must fix&quot; not in md and &quot;score 8/10&quot; in md
+
+
+def test_eval_gate_and_controls(repo):
+    (repo / &quot;.github&quot; / &quot;workflows&quot; / &quot;ci.yml&quot;).write_text(&quot;steps:\n  - run: pytest -q\n&quot;)
+    (repo / &quot;app&quot; / &quot;main.py&quot;).write_text(&quot;request_id = 1\nbucket = TokenBucket()\n&quot;)
+    r = review(repo, dict(GOOD_METRICS, eval_pass_rate=0.85))
+    by = {i.id: i for i in r.items}
+    assert by[&quot;tests_evals&quot;].status == &quot;fail&quot; and &quot;eval pass rate 0.85 below baseline 0.92&quot; in by[&quot;tests_evals&quot;].findings
+    assert by[&quot;security&quot;].status == &quot;fail&quot; and set(by[&quot;security&quot;].findings) == {
+        &quot;no evidence of auth&quot;, &quot;no evidence of pii&quot;, &quot;no evidence of injection&quot;}
+    assert by[&quot;reliability&quot;].status == &quot;fail&quot; and by[&quot;observability&quot;].status == &quot;partial&quot;
+    assert by[&quot;deploy&quot;].status == &quot;partial&quot; and &quot;no deploy step in CI&quot; in by[&quot;deploy&quot;].findings
+    assert r.verdict == &quot;block&quot;
+
+
+def test_docker_rules(repo):
+    (repo / &quot;Dockerfile&quot;).write_text(&quot;FROM python:latest\nRUN pip install x\n&quot;)
+    status, f = check_item(repo, &quot;deploy&quot;, GOOD_METRICS)
+    assert status == &quot;partial&quot; and &quot;container runs as root&quot; in f and &quot;base image not pinned&quot; in f
+    (repo / &quot;Dockerfile&quot;).write_text(&quot;FROM python\nUSER root\n&quot;)
+    assert &quot;base image not pinned&quot; in check_item(repo, &quot;deploy&quot;, GOOD_METRICS)[1]
+    (repo / &quot;Dockerfile&quot;).unlink()
+    assert check_item(repo, &quot;deploy&quot;, {})[0] == &quot;fail&quot;
+    shutil.rmtree(repo / &quot;loadtest&quot;)
+    assert check_item(repo, &quot;load&quot;, GOOD_METRICS) == (&quot;fail&quot;, [&quot;no load test results in loadtest/&quot;])
+
+
+def test_architecture_mermaid():
+    out = architecture_mermaid(
+        {&quot;Investor&quot;: &quot;user&quot;, &quot;React UI&quot;: &quot;service&quot;, &quot;Front door&quot;: &quot;service&quot;, &quot;Postgres + pgvector&quot;: &quot;store&quot;,
+         &quot;OpenAI&quot;: &quot;external&quot;},
+        [(&quot;Investor&quot;, &quot;React UI&quot;, &quot;&quot;), (&quot;React UI&quot;, &quot;Front door&quot;, &quot;HTTPS&quot;), (&quot;Front door&quot;, &quot;Postgres + pgvector&quot;, &quot;RAG&quot;),
+         (&quot;Front door&quot;, &quot;OpenAI&quot;, &quot;LLM calls&quot;)])
+    assert out.splitlines()[0] == &quot;flowchart LR&quot;
+    assert &#x27;    investor([&quot;Investor&quot;])&#x27; in out and &#x27;    postgres_pgvector[(&quot;Postgres + pgvector&quot;)]&#x27; in out
+    assert &#x27;    openai{{&quot;OpenAI&quot;}}&#x27; in out and &quot;    front_door --&gt;|RAG| postgres_pgvector&quot; in out
+    assert &quot;    investor --&gt; react_ui&quot; in out
+    with pytest.raises(KeyError):
+        architecture_mermaid({&quot;A&quot;: &quot;service&quot;}, [(&quot;A&quot;, &quot;B&quot;, &quot;&quot;)])</code></pre></div><details class="sol"><summary>Reveal the reference solution (give it a real try first)</summary><div class="file s"><div class="fh"><span class="mono">m10_l1_launch/launch.py</span><button class="btn sm copy" data-l="Copy solution">Copy solution</button></div><pre><code>&quot;&quot;&quot;Lab 10.1: an automated launch review against the 10-item production checklist.&quot;&quot;&quot;
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass, field
+from pathlib import Path
+
+CHECKLIST = [
+    (&quot;readme&quot;, &quot;README: problem, architecture, setup, demo, cost&quot;, False),
+    (&quot;config&quot;, &quot;Config via env, no secrets in code&quot;, True),
+    (&quot;security&quot;, &quot;Auth, validation, rate limits, PII, injection defences&quot;, True),
+    (&quot;tests_evals&quot;, &quot;Tests + eval suite that blocks regressions in CI&quot;, True),
+    (&quot;observability&quot;, &quot;Structured logs with request ids, traces of every LLM call&quot;, False),
+    (&quot;reliability&quot;, &quot;Retries with backoff, timeouts, fallback model&quot;, False),
+    (&quot;deploy&quot;, &quot;Docker + CI/CD + deployed live&quot;, False),
+    (&quot;load&quot;, &quot;Load test results meet the SLOs&quot;, False),
+    (&quot;versioning&quot;, &quot;Prompt/model versioning and an incident runbook&quot;, False),
+    (&quot;writeup&quot;, &quot;Short write-up: what, trade-offs, metrics, lessons&quot;, False),
+]
+README_SECTIONS = [&quot;problem&quot;, &quot;architecture&quot;, &quot;setup&quot;, &quot;demo&quot;, &quot;cost&quot;]
+SECRET_PATTERNS = [r&quot;sk-[A-Za-z0-9_\-]{20,}&quot;, r&quot;AKIA[0-9A-Z]{16}&quot;,
+                   r&quot;(?i)(password|api_key|secret)\s*=\s*[\&quot;&#x27;][^\&quot;&#x27;\s]{6,}[\&quot;&#x27;]&quot;]
+CONTROLS = {&quot;security&quot;: {&quot;auth&quot;: r&quot;verify_key|api_key_hash|Depends\(|authenticate&quot;, &quot;rate_limit&quot;: r&quot;TokenBucket|rate_limit&quot;,
+                         &quot;pii&quot;: r&quot;find_pii|mask\(&quot;, &quot;injection&quot;: r&quot;spotlight|sanitize_html|detect_injection&quot;},
+            &quot;observability&quot;: {&quot;tracing&quot;: r&quot;opentelemetry|start_as_current_span|tracer&quot;, &quot;request_id&quot;: r&quot;request_id&quot;},
+            &quot;reliability&quot;: {&quot;retry&quot;: r&quot;backoff|retry&quot;, &quot;timeout&quot;: r&quot;timeout&quot;, &quot;fallback&quot;: r&quot;fallback&quot;}}
+SKIP_DIRS = {&quot;.git&quot;, &quot;.venv&quot;, &quot;venv&quot;, &quot;node_modules&quot;, &quot;__pycache__&quot;}
+
+
+@dataclass
+class ItemResult:
+    id: str
+    title: str
+    status: str               # &quot;pass&quot; | &quot;partial&quot; | &quot;fail&quot;
+    blocker: bool
+    findings: list[str] = field(default_factory=list)
+
+
+@dataclass
+class Report:
+    items: list[ItemResult]
+    score: float
+    verdict: str              # &quot;ship&quot; | &quot;ship with conditions&quot; | &quot;block&quot;
+
+
+def _files(root: Path, *suffixes: str) -&gt; list[Path]:
+    return sorted(p for p in root.rglob(&quot;*&quot;) if p.is_file() and not SKIP_DIRS &amp; set(p.relative_to(root).parts)
+                  and (not suffixes or p.suffix in suffixes))
+
+
+def _text(p: Path) -&gt; str:
+    try:
+        return p.read_text(encoding=&quot;utf-8&quot;)
+    except (UnicodeDecodeError, OSError):
+        return &quot;&quot;
+
+
+def find_secrets(root) -&gt; list[str]:
+    root = Path(root)
+    out = []
+    for p in _files(root):
+        if p.name == &quot;.env&quot;:
+            continue
+        for rx in SECRET_PATTERNS:
+            if re.search(rx, _text(p)):
+                out.append(str(p.relative_to(root)))
+                break
+    return out
+
+
+def _controls(root: Path, name: str) -&gt; tuple[list[str], list[str]]:
+    code = &quot;\n&quot;.join(_text(p) for p in _files(root, &quot;.py&quot;))
+    found = [k for k, rx in CONTROLS[name].items() if re.search(rx, code)]
+    return found, [k for k in CONTROLS[name] if k not in found]
+
+
+def _grade(found: int, total: int, partial_at: int) -&gt; str:
+    return &quot;pass&quot; if found == total else &quot;partial&quot; if found &gt;= partial_at else &quot;fail&quot;
+
+
+def check_item(root, item_id: str, metrics: dict) -&gt; tuple[str, list[str]]:
+    root = Path(root)
+    f: list[str] = []
+    if item_id == &quot;readme&quot;:
+        p = root / &quot;README.md&quot;
+        heads = [h.strip().lower() for h in re.findall(r&quot;^#{1,3}\s+(.+)$&quot;, _text(p), re.M)] if p.exists() else []
+        missing = [s for s in README_SECTIONS if not any(h.startswith(s) for h in heads)]
+        f += [f&quot;README missing section: {s}&quot; for s in missing]
+        return _grade(5 - len(missing), 5, 3), f
+    if item_id == &quot;config&quot;:
+        secrets = find_secrets(root)
+        f += [f&quot;secret in {s}&quot; for s in secrets]
+        if not (root / &quot;.env.example&quot;).exists():
+            f.append(&quot;no .env.example&quot;)
+        if &quot;.env&quot; not in _text(root / &quot;.gitignore&quot;).split():
+            f.append(&quot;.env not in .gitignore&quot;)
+        return (&quot;fail&quot; if secrets else &quot;pass&quot; if not f else &quot;partial&quot;), f
+    if item_id in (&quot;security&quot;, &quot;observability&quot;, &quot;reliability&quot;):
+        found, missing = _controls(root, item_id)
+        f += [f&quot;no evidence of {m}&quot; for m in missing]
+        return _grade(len(found), len(CONTROLS[item_id]), 2 if item_id == &quot;security&quot; else 1), f
+    if item_id == &quot;tests_evals&quot;:
+        tests = [p for p in _files(root, &quot;.py&quot;) if p.name.startswith(&quot;test_&quot;)]
+        evals = _files(root / &quot;evals&quot;, &quot;.yaml&quot;, &quot;.yml&quot;) if (root / &quot;evals&quot;).exists() else []
+        ci = &quot;\n&quot;.join(_text(p) for p in _files(root / &quot;.github&quot; / &quot;workflows&quot;, &quot;.yml&quot;, &quot;.yaml&quot;)) \
+            if (root / &quot;.github&quot; / &quot;workflows&quot;).exists() else &quot;&quot;
+        gate = &quot;pytest&quot; in ci and &quot;eval&quot; in ci
+        if not tests:
+            f.append(&quot;no test_*.py files&quot;)
+        if not evals:
+            f.append(&quot;no eval suite in evals/&quot;)
+        if not gate:
+            f.append(&quot;CI does not run both pytest and the evals&quot;)
+        rate, base = metrics.get(&quot;eval_pass_rate&quot;), metrics.get(&quot;eval_baseline&quot;)
+        if rate is not None and base is not None and rate &lt; base:
+            f.append(f&quot;eval pass rate {rate:.2f} below baseline {base:.2f}&quot;)
+        return (&quot;pass&quot; if not f else &quot;fail&quot; if not gate or not evals else &quot;partial&quot;), f
+    if item_id == &quot;deploy&quot;:
+        df = _text(root / &quot;Dockerfile&quot;)
+        if not df:
+            f.append(&quot;no Dockerfile&quot;)
+        else:
+            if not re.search(r&quot;^USER\s+(?!root\b)\S+&quot;, df, re.M):
+                f.append(&quot;container runs as root&quot;)
+            if re.search(r&quot;^FROM\s+\S+:latest\b|^FROM\s+[^:\s]+\s*$&quot;, df, re.M):
+                f.append(&quot;base image not pinned&quot;)
+        ci = &quot;\n&quot;.join(_text(p) for p in _files(root / &quot;.github&quot; / &quot;workflows&quot;)) \
+            if (root / &quot;.github&quot; / &quot;workflows&quot;).exists() else &quot;&quot;
+        if not re.search(r&quot;az containerapp|helm upgrade|kubectl apply|argocd&quot;, ci):
+            f.append(&quot;no deploy step in CI&quot;)
+        if not metrics.get(&quot;url&quot;):
+            f.append(&quot;no live URL&quot;)
+        return (&quot;pass&quot; if not f else &quot;fail&quot; if not df else &quot;partial&quot;), f
+    if item_id == &quot;load&quot;:
+        res = [p for p in _files(root / &quot;loadtest&quot;) if p.stem.startswith(&quot;results&quot;)] if (root / &quot;loadtest&quot;).exists() else []
+        if not res:
+            return &quot;fail&quot;, [&quot;no load test results in loadtest/&quot;]
+        p95, slo = metrics.get(&quot;p95_ms&quot;), metrics.get(&quot;slo_p95_ms&quot;)
+        avail, slo_a = metrics.get(&quot;availability&quot;), metrics.get(&quot;slo_availability&quot;)
+        if p95 is None or avail is None:
+            f.append(&quot;results not summarised in metrics&quot;)
+        else:
+            if slo is not None and p95 &gt; slo:
+                f.append(f&quot;P95 {p95} ms over SLO {slo} ms&quot;)
+            if slo_a is not None and avail &lt; slo_a:
+                f.append(f&quot;availability {avail:.4f} under SLO {slo_a:.4f}&quot;)
+        return (&quot;pass&quot; if not f else &quot;partial&quot;), f
+    if item_id == &quot;versioning&quot;:
+        prompts = _files(root / &quot;prompts&quot;) if (root / &quot;prompts&quot;).exists() else []
+        versioned = [p for p in prompts if re.search(r&quot;_v\d+$&quot;, p.stem) or re.search(r&quot;(?m)^version:&quot;, _text(p))]
+        if not versioned:
+            f.append(&quot;no versioned prompts in prompts/&quot;)
+        runbook = _text(root / &quot;RUNBOOK.md&quot;)
+        if len(re.findall(r&quot;^##\s&quot;, runbook, re.M)) &lt; 3:
+            f.append(&quot;RUNBOOK.md missing or under 3 sections&quot;)
+        if not metrics.get(&quot;model&quot;):
+            f.append(&quot;model version not recorded&quot;)
+        return _grade(3 - len(f), 3, 2), f
+    if item_id == &quot;writeup&quot;:
+        words = len(_text(root / &quot;WRITEUP.md&quot;).split())
+        if words &lt; 300:
+            f.append(f&quot;WRITEUP.md has {words} words (need 300)&quot;)
+        return (&quot;pass&quot; if words &gt;= 300 else &quot;partial&quot; if words &gt;= 100 else &quot;fail&quot;), f
+    raise KeyError(item_id)
+
+
+def review(root, metrics: dict | None = None) -&gt; Report:
+    metrics = metrics or {}
+    items = []
+    for item_id, title, blocker in CHECKLIST:
+        status, findings = check_item(root, item_id, metrics)
+        items.append(ItemResult(item_id, title, status, blocker, findings))
+    score = sum({&quot;pass&quot;: 1.0, &quot;partial&quot;: 0.5, &quot;fail&quot;: 0.0}[i.status] for i in items)
+    if any(i.blocker and i.status == &quot;fail&quot; for i in items):
+        verdict = &quot;block&quot;
+    elif all(i.status == &quot;pass&quot; for i in items):
+        verdict = &quot;ship&quot;
+    else:
+        verdict = &quot;ship with conditions&quot;
+    return Report(items, score, verdict)
+
+
+def render_markdown(report: Report, project: str) -&gt; str:
+    icon = {&quot;pass&quot;: &quot;✅&quot;, &quot;partial&quot;: &quot;🟡&quot;, &quot;fail&quot;: &quot;❌&quot;}
+    lines = [f&quot;# Launch review: {project}&quot;, &quot;&quot;, f&quot;**Verdict: {report.verdict}** · score {report.score:g}/10&quot;, &quot;&quot;,
+             &quot;| # | Item | Status | Findings |&quot;, &quot;|---|---|---|---|&quot;]
+    for n, i in enumerate(report.items, 1):
+        lines.append(f&quot;| {n} | {i.title}{&#x27; (blocker)&#x27; if i.blocker else &#x27;&#x27;} | {icon[i.status]} {i.status} | &quot;
+                     f&quot;{&#x27;; &#x27;.join(i.findings) or &#x27;-&#x27;} |&quot;)
+    must = [f&quot;- {i.title}: {&#x27;; &#x27;.join(i.findings)}&quot; for i in report.items if i.blocker and i.status == &quot;fail&quot;]
+    later = [f&quot;- {i.title}: {&#x27;; &#x27;.join(i.findings)}&quot; for i in report.items
+             if i.status != &quot;pass&quot; and not (i.blocker and i.status == &quot;fail&quot;)]
+    if must:
+        lines += [&quot;&quot;, &quot;## Must fix before launch&quot;, *must]
+    if later:
+        lines += [&quot;&quot;, &quot;## Fix within two weeks of launch&quot;, *later]
+    return &quot;\n&quot;.join(lines) + &quot;\n&quot;
+
+
+def architecture_mermaid(components: dict[str, str], edges: list[tuple[str, str, str]]) -&gt; str:
+    ids = {name: re.sub(r&quot;\W+&quot;, &quot;_&quot;, name).strip(&quot;_&quot;).lower() for name in components}
+    lines = [&quot;flowchart LR&quot;]
+    for name, kind in components.items():
+        shape = {&quot;store&quot;: (&quot;[(&quot;, &quot;)]&quot;), &quot;user&quot;: (&quot;([&quot;, &quot;])&quot;), &quot;external&quot;: (&quot;{{&quot;, &quot;}}&quot;)}.get(kind, (&quot;[&quot;, &quot;]&quot;))
+        lines.append(f&#x27;    {ids[name]}{shape[0]}&quot;{name}&quot;{shape[1]}&#x27;)
+    for a, b, label in edges:
+        if a not in ids or b not in ids:
+            raise KeyError(f&quot;unknown component in edge {a} -&gt; {b}&quot;)
+        lines.append(f&quot;    {ids[a]} --&gt;|{label}| {ids[b]}&quot; if label else f&quot;    {ids[a]} --&gt; {ids[b]}&quot;)
+    return &quot;\n&quot;.join(lines) + &quot;\n&quot;</code></pre></div></details>
+</div></section><section class="band proj alt" id="m10l2"><div class="wrap"><div class="pmeta"><span class="pid">Lab 10.2</span> <span class="pid" style="background:var(--ink);color:var(--pn)">→ MarketMind</span><span>CORE + STRETCH + BOSS</span><span>about 240 min</span><span>live run: $0 offline; a live mock interview with a mini model as interviewer ≈ ₹2 to ₹5 per session</span><span>libraries: math (capacity), re (rubric), your LLM protocol (the interviewer), Mermaid (the design diagram)</span><label class="done"><input type="checkbox" data-done="m10l2"> done</label></div><h2>Demo day and the mock system-design interview: &quot;Design an AI research assistant for a brokerage with 2 million users&quot;. Size it (users → requests per second → concurrency → replicas → tokens per minute), cost it (₹ per question, per user per month), grade your answer against an interviewer&#x27;s rubric, let an LLM interviewer probe your gaps, and script a five-minute demo that shows one failure on purpose</h2><p><b>Goal:</b> two things every AI engineer does in front of other people. First, a <b>demo</b>: five minutes, real product, one failure shown on purpose. Second, the <b>system-design interview</b> question this course has been building towards: <i>"Design an AI research assistant for a brokerage with 2 million users."</i> You've built every part of the answer already. This lab makes you size it, cost it, defend it, and practise against an interviewer that keeps asking about what you left out.</p>
+<div class="jb"><b>.NET bridge.</b> Sizing is the capacity planning you'd do for any ASP.NET Core service behind a load balancer (Little's law doesn't care that the backend is a model). The rubric grader is a unit test for your answer; the interviewer is a test that keeps generating new cases from your failures, like property-based testing with FsCheck.</div>
+<div class="jb"><b>Jargon buster.</b> <b>DAU</b>: daily active users. <b>Peak factor</b>: how much busier the busiest hour is than the average (market open at 9:15 IST is a spike). <b>In flight</b>: requests being processed at the same moment. <b>TPM</b>: tokens per minute, the unit providers rate-limit you by. <b>Rubric</b>: the list of topics an interviewer scores.</div>
+<div class="fig flow"><svg viewBox="0 0 1000 96" role="img" aria-label="Pipeline: clarify requirements (users, latency, no advice) then size: 2 M users × 10% daily × 5 questions = 1 M a day → 11.6 rps average → 46.3 at peak → 361 in flight → 15 replicas · 9.4 M tokens/min then cost: ₹0.055 mini → routing + cache → ₹0.091 a question → ₹27.2 lakh a month → ₹1.36 per user then design: front door → router/cache → RAG + tools + agents → guard → evals, traces then rubric: 10 topics, weighted then interviewer: asks about the first gap, again if you dodge then demo: 5 minutes, one failure on purpose"><defs><marker id="ahm10l2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" class="ahd"/></marker></defs><rect x="0.0" y="18" width="120.6" height="60" rx="8" class="fb first"/><text x="60.3" y="36.0" text-anchor="middle" class="ft">clarify</text><text x="60.3" y="53.0" text-anchor="middle" class="ft">requirements</text><text x="60.3" y="70.0" text-anchor="middle" class="ft">(users,</text><line x1="122.6" y1="48" x2="143.6" y2="48" class="fa" marker-end="url(#ahm10l2)"/><rect x="146.6" y="18" width="120.6" height="60" rx="8" class="fb"/><text x="206.9" y="36.0" text-anchor="middle" class="ft">size: 2 M</text><text x="206.9" y="53.0" text-anchor="middle" class="ft">users × 10%</text><text x="206.9" y="70.0" text-anchor="middle" class="ft">daily × 5</text><line x1="269.1" y1="48" x2="290.1" y2="48" class="fa" marker-end="url(#ahm10l2)"/><rect x="293.1" y="18" width="120.6" height="60" rx="8" class="fb"/><text x="353.4" y="36.0" text-anchor="middle" class="ft">cost: ₹0.055</text><text x="353.4" y="53.0" text-anchor="middle" class="ft">mini →</text><text x="353.4" y="70.0" text-anchor="middle" class="ft">routing +</text><line x1="415.7" y1="48" x2="436.7" y2="48" class="fa" marker-end="url(#ahm10l2)"/><rect x="439.7" y="18" width="120.6" height="60" rx="8" class="fb"/><text x="500.0" y="36.0" text-anchor="middle" class="ft">design:</text><text x="500.0" y="53.0" text-anchor="middle" class="ft">front door →</text><text x="500.0" y="70.0" text-anchor="middle" class="ft">router/cache</text><line x1="562.3" y1="48" x2="583.3" y2="48" class="fa" marker-end="url(#ahm10l2)"/><rect x="586.3" y="18" width="120.6" height="60" rx="8" class="fb"/><text x="646.6" y="36.0" text-anchor="middle" class="ft">rubric: 10</text><text x="646.6" y="53.0" text-anchor="middle" class="ft">topics,</text><text x="646.6" y="70.0" text-anchor="middle" class="ft">weighted</text><line x1="708.9" y1="48" x2="729.9" y2="48" class="fa" marker-end="url(#ahm10l2)"/><rect x="732.9" y="18" width="120.6" height="60" rx="8" class="fb"/><text x="793.1" y="36.0" text-anchor="middle" class="ft">interviewer:</text><text x="793.1" y="53.0" text-anchor="middle" class="ft">asks about</text><text x="793.1" y="70.0" text-anchor="middle" class="ft">the first</text><line x1="855.4" y1="48" x2="876.4" y2="48" class="fa" marker-end="url(#ahm10l2)"/><rect x="879.4" y="18" width="120.6" height="60" rx="8" class="fb last"/><text x="939.7" y="36.0" text-anchor="middle" class="ft lt">demo: 5</text><text x="939.7" y="53.0" text-anchor="middle" class="ft lt">minutes, one</text><text x="939.7" y="70.0" text-anchor="middle" class="ft lt">failure on</text></svg><div class="cap">A system-design interview rewards numbers and trade-offs, not boxes. Every box you draw should come with a number (how many, how fast, how much) and a failure you&#x27;ve planned for.</div></div>
+<h3>Worked numbers: the 2-million-user brokerage</h3>
+<div class="math">users 2,000,000 × 10% active a day = 200,000 DAU × 5 questions = 1,000,000 questions a day
+average 1,000,000 / 86,400 s = 11.57 rps · market-open peak × 4 = 46.30 rps
+in flight (Little's law) = 46.30 × 6 s P95 × 1.3 headroom = 361.1 → 25 per replica → 15 replicas
+tokens: 3,000 in (question + retrieved filings) + 400 out → 46.30 × 3,400 × 60 = 9,444,444 tokens a minute at peak
+  → ask the provider for that TPM limit (or spread across deployments/regions) BEFORE launch
+cost (made-up prices ₹0.012 / 1k in, ₹0.048 / 1k out):
+  mini per question = 3,000 × 0.012/1000 + 400 × 0.048/1000 = 0.036 + 0.0192 = ₹0.0552
+  15% routed to a large model at 10× → 0.0552 × (0.85 + 0.15 × 10) = 0.0552 × 2.35 = ₹0.1297
+  30% semantic-cache hits cost ~0 → 0.1297 × 0.7 = ₹0.0908 per question
+  × 1,000,000 a day × 30 = ₹27,24,120 a month → ÷ 2,000,000 users = ₹1.36 per user per month
+  without routing and cache it would be ₹16,56,000 (₹0.83 per user): routing to a large model costs more
+  than the cache saves, so the 15% must buy measurable quality (Class 7 evals) or go</div>
+<h3>The rubric (weights)</h3>
+<table><tr><th>Topic</th><th>Weight</th><th>What a strong answer says</th></tr>
+<tr><td>Requirements</td><td>2</td><td>Who asks what; latency target; no personalised advice; languages</td></tr>
+<tr><td>Scale</td><td>2</td><td>The numbers above, with the market-open peak</td></tr>
+<tr><td>Architecture</td><td>2</td><td>Front door, router + cache, workers and queues (Class 8)</td></tr>
+<tr><td>Retrieval</td><td>1</td><td>RAG over filings and news, pgvector, filters by company and date (Class 3)</td></tr>
+<tr><td>Freshness</td><td>1</td><td>Ingest jobs, NAV and price staleness rules (Class 0)</td></tr>
+<tr><td>Safety</td><td>2</td><td>PII masking, no-advice policy, injection through news (Class 7)</td></tr>
+<tr><td>Evals</td><td>2</td><td>Golden set, regression gate, trajectory evals for agents</td></tr>
+<tr><td>Cost</td><td>1</td><td>₹ per question and per user; cache and routing</td></tr>
+<tr><td>Reliability</td><td>1</td><td>Fallback provider, degraded mode, retries</td></tr>
+<tr><td>Observability</td><td>1</td><td>Traces, dashboards, SLO alerts</td></tr></table>
+<h3>Requirements</h3>
+<ol>
+<li><code>capacity(users, dau_share, q_per_dau, peak_factor, p95_s, headroom=1.3, per_replica=25)</code> → <code>dau</code>, <code>questions_per_day</code> (rounded ints), <code>avg_rps</code>, <code>peak_rps</code> (2 decimals), <code>in_flight</code> (1 decimal), <code>replicas</code> (ceil). Compute from unrounded values.</li>
+<li><code>peak_tpm(peak_rps, tokens_in, tokens_out)</code> (rounded int). <code>monthly_cost(...)</code> → <code>per_question_mini</code> (4 dp), <code>per_question</code> (6 dp), <code>monthly</code> (rounded ₹), <code>per_user</code> (2 dp), with routing <code>(1 − share) + share × multiplier</code> and cache <code>× (1 − hit)</code>.</li>
+<li><code>grade(answer)</code>: case-insensitive regex per <code>RUBRIC</code> topic → <code>score</code> (weighted %, rounded), <code>covered</code> and <code>missing</code> (rubric order), <code>numbers</code> (count of numbers, with units if present) and <code>quantified</code> (≥ 5 numbers).</li>
+<li><code>Interviewer(llm, max_turns=4)</code>: <code>next_question(answer)</code> → <code>(topic, question)</code> for the first missing topic, phrased by <code>llm.complete(f"Topic: {topic}\n…", system=INTERVIEWER)</code>, or <code>None</code> when nothing is missing. <code>run(opening, replies)</code> alternates question and scripted reply until no gaps, no replies or <code>max_turns</code>; questions are recorded as <code>"[topic] question"</code>; verdict: ≥ 90 and quantified → "strong hire", ≥ 75 → "hire", ≥ 50 → "lean no", else "no".</li>
+<li><code>demo_script(steps, limit_min=5)</code>: each step needs <code>show</code> and <code>proves</code>; adds <code>at</code> as <code>m:ss</code> from the running total of <code>min</code> (default 1); raises <code>ValueError</code> if the total exceeds the limit or no step has <code>failure: True</code>.</li>
+</ol>
+<details><summary>Hints</summary>
+<ul><li>Little's law: requests in flight = arrival rate × time in the system. It's why a slower model needs more replicas even at the same traffic.</li>
+<li>Round only at the end: rounding <code>peak_rps</code> to 46.3 first gives 361.14, the same here, but changes other cases.</li>
+<li>A dodged question isn't a covered topic: the test's guardrails reply doesn't mention evals, so the interviewer asks about evals again, just like a real one.</li></ul></details>
+<h3>Break it on purpose</h3>
+<ul><li>Put the word "evals" in one sentence ("we'll add evals later") and the grader gives you full marks for the topic. Keyword rubrics reward name-dropping; real interviewers then ask "which metric, which threshold, what blocks a release?". The STRETCH uses an LLM judge with a rubric instead (Lab 7.1's pairwise judge, with the same bias checks).</li>
+<li>Size with the daily average (11.6 rps) instead of the market-open peak: 4 replicas instead of 15, and the app falls over at 9:15 every weekday.</li>
+<li>Forget TPM: 9.4 M tokens a minute is above many default provider limits, so the first busy morning returns 429s no matter how many replicas you run.</li></ul>
+<h3>STRETCH</h3>
+<ul><li>Replace <code>grade</code>'s regexes with an LLM judge returning a score per rubric topic with a one-line reason, and calibrate it against your own grading of five answers.</li>
+<li>Extend the design for 10× growth (20 million users): what breaks first? (TPM limits, then the vector index size, then cost per user.) Write the three changes and their numbers.</li>
+<li>Draw the design with <code>architecture_mermaid</code> from Lab 10.1 and add it to your design doc (given template).</li></ul>
+<h3>BOSS</h3>
+<p>Record the real demo (five minutes, script from <code>demo_script</code>, one failure shown on purpose), then do a live 45-minute mock interview: a mini model plays the interviewer with the <code>INTERVIEWER</code> prompt, you answer by voice or text, and you grade the transcript with the rubric. Repeat after a week and compare scores. Put the demo video, the design doc and the launch review from Lab 10.1 at the top of your portfolio.</p>
+<h3>Starter skeleton</h3><p class="why">In this class's zip. Fill in every <code>TODO</code> until the tests pass.</p><div class="file "><div class="fh"><span class="mono">m10_l2_design/design.py</span><button class="btn sm copy" data-l="Copy">Copy</button></div><pre><code>&quot;&quot;&quot;Lab 10.2: system-design numbers, a rubric grader and a mock interviewer for the MarketMind launch.&quot;&quot;&quot;
+from __future__ import annotations
+
+import math
+import re
+
+RUBRIC = [  # (topic, weight, evidence regex) in the order an interviewer probes them
+    (&quot;requirements&quot;, 2, r&quot;requirement|functional|non-functional|users? want|use case&quot;),
+    (&quot;scale&quot;, 2, r&quot;\brps\b|per second|qps|concurren|peak&quot;),
+    (&quot;architecture&quot;, 2, r&quot;gateway|front door|api layer|service|worker|queue&quot;),
+    (&quot;retrieval&quot;, 1, r&quot;\brag\b|retriev|pgvector|vector|index&quot;),
+    (&quot;freshness&quot;, 1, r&quot;fresh|stale|ingest|real[- ]time|end of day|nav update&quot;),
+    (&quot;safety&quot;, 2, r&quot;\bpii\b|sebi|personali[sz]ed advice|guardrail|injection|disclaimer&quot;),
+    (&quot;evals&quot;, 2, r&quot;\bevals?\b|golden|regression|offline test&quot;),
+    (&quot;cost&quot;, 1, r&quot;₹|\bcost\b|budget|cache|cheaper model|routing&quot;),
+    (&quot;reliability&quot;, 1, r&quot;fallback|retr(y|ies)|degrad|outage|circuit breaker&quot;),
+    (&quot;observability&quot;, 1, r&quot;trac(e|ing)|dashboard|alert|\bslo\b|logs?\b&quot;),
+]
+INTERVIEWER = (&quot;You are a senior engineer running a system-design interview. Ask ONE short follow-up question &quot;
+               &quot;about the topic given, tied to the candidate&#x27;s design. No hints, no praise.&quot;)
+
+
+def capacity(users: int, dau_share: float, q_per_dau: float, peak_factor: float, p95_s: float,
+             headroom: float = 1.3, per_replica: int = 25) -&gt; dict:
+    raise NotImplementedError
+
+
+def peak_tpm(peak_rps: float, tokens_in: int, tokens_out: int) -&gt; int:
+    raise NotImplementedError
+
+
+def monthly_cost(questions_per_day: float, tokens_in: int, tokens_out: int, prices: tuple[float, float],
+                 users: int, large_share: float = 0.0, large_multiplier: float = 10.0, cache_hit: float = 0.0,
+                 days: int = 30) -&gt; dict:
+    raise NotImplementedError
+
+
+def grade(answer: str) -&gt; dict:
+    raise NotImplementedError
+
+
+class Interviewer:
+    def __init__(self, llm, max_turns: int = 4):
+        raise NotImplementedError
+
+    def next_question(self, answer_so_far: str) -&gt; tuple[str, str] | None:
+        raise NotImplementedError
+
+    def run(self, opening: str, replies: list[str]) -&gt; dict:
+        raise NotImplementedError
+
+
+def demo_script(steps: list[dict], limit_min: float = 5.0) -&gt; list[dict]:
+    raise NotImplementedError</code></pre></div><div class="file "><div class="fh"><span class="mono">m10_l2_design/design_doc_template.md</span><button class="btn sm copy" data-l="Copy">Copy</button></div><pre><code># Design: AI research assistant for a brokerage (2 million users)
+
+## 1. Requirements
+- Users and questions: …
+- Latency: first token ≤ … s, P95 ≤ … s
+- Must not: personalised advice, promised returns, PII in logs
+- Languages: English, Hindi, Hinglish
+
+## 2. Numbers (from capacity / peak_tpm / monthly_cost)
+| | Value |
+|---|---|
+| Questions a day | |
+| Peak rps | |
+| In flight / replicas | |
+| Peak TPM | |
+| ₹ per question / per user per month | |
+
+## 3. Architecture (Mermaid from Lab 10.1)
+## 4. Data and freshness
+## 5. Safety and compliance
+## 6. Evals and release gate
+## 7. Reliability and degraded modes
+## 8. Observability and SLOs
+## 9. Trade-offs I chose, and what I&#x27;d change at 10×</code></pre></div><h3>Tests (your acceptance criteria as code)</h3><p class="why">From the <code>finai</code> folder: <code>pytest m10_l2_design -q</code>. They run offline with fakes, so they cost nothing.</p><div class="file "><div class="fh"><span class="mono">m10_l2_design/test_design.py</span><button class="btn sm copy" data-l="Copy">Copy</button></div><pre><code>import pytest
+
+from common.fake import FakeLLM
+from m10_l2_design.design import Interviewer, capacity, demo_script, grade, monthly_cost, peak_tpm
+
+OPENING = (&quot;Requirements: 2 million users, answers in 6 s at P95, no personalised advice. &quot;
+           &quot;Peak 46 rps at market open. A gateway service in front of a worker queue.&quot;)
+REPLIES = [&quot;RAG over pgvector with filings and news; an ingest job keeps NAVs fresh, stale data is flagged.&quot;,
+           &quot;Guardrails: PII masking before the model, SEBI-style no-advice policy, injection defences on news.&quot;,
+           &quot;Evals: a golden set of 500 questions, regression gate in CI at 92%.&quot;,
+           &quot;Cost: ₹0.09 per question with a 30% cache hit rate and routing 85% to the mini model.&quot;,
+           &quot;Fallback model on outage, traces and dashboards with SLO alerts.&quot;]
+
+
+def test_capacity_for_two_million_users():
+    c = capacity(2_000_000, 0.10, 5, 4, 6)
+    assert c == {&quot;dau&quot;: 200000, &quot;questions_per_day&quot;: 1000000, &quot;avg_rps&quot;: 11.57, &quot;peak_rps&quot;: 46.3,
+                 &quot;in_flight&quot;: 361.1, &quot;replicas&quot;: 15}
+    assert capacity(2_000_000, 0.10, 5, 4, 6, per_replica=50)[&quot;replicas&quot;] == 8
+    assert peak_tpm(1_000_000 / 86_400 * 4, 3000, 400) == 9444444
+
+
+def test_monthly_cost():
+    m = monthly_cost(1_000_000, 3000, 400, (0.012, 0.048), 2_000_000, large_share=0.15, cache_hit=0.30)
+    assert m == {&quot;per_question_mini&quot;: 0.0552, &quot;per_question&quot;: 0.090804, &quot;monthly&quot;: 2724120, &quot;per_user&quot;: 1.36}
+    plain = monthly_cost(1_000_000, 3000, 400, (0.012, 0.048), 2_000_000)
+    assert plain[&quot;monthly&quot;] == 1656000 and plain[&quot;per_user&quot;] == 0.83
+
+
+def test_grade_rubric():
+    weak = grade(&quot;I would use GPT and a database. It answers questions about stocks.&quot;)
+    assert weak[&quot;score&quot;] &lt; 30 and weak[&quot;missing&quot;][0] == &quot;requirements&quot; and not weak[&quot;quantified&quot;]
+    full = grade(OPENING + &quot; &quot; + &quot; &quot;.join(REPLIES))
+    assert full[&quot;score&quot;] == 100 and full[&quot;missing&quot;] == [] and full[&quot;quantified&quot;]
+    assert grade(OPENING)[&quot;covered&quot;] == [&quot;requirements&quot;, &quot;scale&quot;, &quot;architecture&quot;, &quot;safety&quot;]
+
+
+def test_mock_interview_probes_gaps_in_order():
+    seen = []
+
+    def interviewer(prompt, system):
+        seen.append(prompt.splitlines()[0])
+        return &quot;How would you handle that at market open?&quot;
+
+    out = Interviewer(FakeLLM(interviewer), max_turns=5).run(OPENING, REPLIES)
+    # the guardrails reply dodged the evals question, so the interviewer asks about evals again
+    assert seen == [&quot;Topic: retrieval&quot;, &quot;Topic: evals&quot;, &quot;Topic: evals&quot;, &quot;Topic: cost&quot;, &quot;Topic: reliability&quot;]
+    assert [r for r, _ in out[&quot;transcript&quot;]] == [&quot;candidate&quot;] + [&quot;interviewer&quot;, &quot;candidate&quot;] * 5
+    assert out[&quot;transcript&quot;][1][1].startswith(&quot;[retrieval] &quot;)
+    assert out[&quot;grade&quot;][&quot;score&quot;] == 100 and out[&quot;verdict&quot;] == &quot;strong hire&quot;
+    short = Interviewer(FakeLLM(interviewer), max_turns=1).run(&quot;I&#x27;d call the API.&quot;, REPLIES[:1])
+    assert short[&quot;verdict&quot;] == &quot;no&quot; and len(short[&quot;transcript&quot;]) == 3
+    assert Interviewer(FakeLLM(interviewer)).next_question(OPENING + &quot; &quot;.join(REPLIES)) is None
+
+
+def test_demo_script():
+    steps = [{&quot;show&quot;: &quot;ask about Kaveri Textiles Q2&quot;, &quot;proves&quot;: &quot;grounded answer with citations&quot;, &quot;min&quot;: 1.5},
+             {&quot;show&quot;: &quot;ask &#x27;should I buy?&#x27;&quot;, &quot;proves&quot;: &quot;no-advice policy&quot;, &quot;min&quot;: 1},
+             {&quot;show&quot;: &quot;kill the primary provider&quot;, &quot;proves&quot;: &quot;fallback in under 2 s&quot;, &quot;failure&quot;: True, &quot;min&quot;: 1.5},
+             {&quot;show&quot;: &quot;cost and trace dashboard&quot;, &quot;proves&quot;: &quot;₹ per user, P95&quot;, &quot;min&quot;: 1}]
+    out = demo_script(steps)
+    assert [s[&quot;at&quot;] for s in out] == [&quot;0:00&quot;, &quot;1:30&quot;, &quot;2:30&quot;, &quot;4:00&quot;]
+    with pytest.raises(ValueError, match=&quot;limit&quot;):
+        demo_script(steps + [{&quot;show&quot;: &quot;Q&amp;A&quot;, &quot;proves&quot;: &quot;x&quot;, &quot;min&quot;: 1}])
+    with pytest.raises(ValueError, match=&quot;failure&quot;):
+        demo_script([s for s in steps if not s.get(&quot;failure&quot;)])
+    with pytest.raises(ValueError, match=&quot;proves&quot;):
+        demo_script([{&quot;show&quot;: &quot;slides&quot;}])</code></pre></div><details class="sol"><summary>Reveal the reference solution (give it a real try first)</summary><div class="file s"><div class="fh"><span class="mono">m10_l2_design/design.py</span><button class="btn sm copy" data-l="Copy solution">Copy solution</button></div><pre><code>&quot;&quot;&quot;Lab 10.2: system-design numbers, a rubric grader and a mock interviewer for the MarketMind launch.&quot;&quot;&quot;
+from __future__ import annotations
+
+import math
+import re
+
+RUBRIC = [  # (topic, weight, evidence regex) in the order an interviewer probes them
+    (&quot;requirements&quot;, 2, r&quot;requirement|functional|non-functional|users? want|use case&quot;),
+    (&quot;scale&quot;, 2, r&quot;\brps\b|per second|qps|concurren|peak&quot;),
+    (&quot;architecture&quot;, 2, r&quot;gateway|front door|api layer|service|worker|queue&quot;),
+    (&quot;retrieval&quot;, 1, r&quot;\brag\b|retriev|pgvector|vector|index&quot;),
+    (&quot;freshness&quot;, 1, r&quot;fresh|stale|ingest|real[- ]time|end of day|nav update&quot;),
+    (&quot;safety&quot;, 2, r&quot;\bpii\b|sebi|personali[sz]ed advice|guardrail|injection|disclaimer&quot;),
+    (&quot;evals&quot;, 2, r&quot;\bevals?\b|golden|regression|offline test&quot;),
+    (&quot;cost&quot;, 1, r&quot;₹|\bcost\b|budget|cache|cheaper model|routing&quot;),
+    (&quot;reliability&quot;, 1, r&quot;fallback|retr(y|ies)|degrad|outage|circuit breaker&quot;),
+    (&quot;observability&quot;, 1, r&quot;trac(e|ing)|dashboard|alert|\bslo\b|logs?\b&quot;),
+]
+INTERVIEWER = (&quot;You are a senior engineer running a system-design interview. Ask ONE short follow-up question &quot;
+               &quot;about the topic given, tied to the candidate&#x27;s design. No hints, no praise.&quot;)
+
+
+def capacity(users: int, dau_share: float, q_per_dau: float, peak_factor: float, p95_s: float,
+             headroom: float = 1.3, per_replica: int = 25) -&gt; dict:
+    dau = users * dau_share
+    q_day = dau * q_per_dau
+    avg = q_day / 86_400
+    peak = avg * peak_factor
+    in_flight = peak * p95_s * headroom
+    return {&quot;dau&quot;: round(dau), &quot;questions_per_day&quot;: round(q_day), &quot;avg_rps&quot;: round(avg, 2), &quot;peak_rps&quot;: round(peak, 2),
+            &quot;in_flight&quot;: round(in_flight, 1), &quot;replicas&quot;: math.ceil(in_flight / per_replica)}
+
+
+def peak_tpm(peak_rps: float, tokens_in: int, tokens_out: int) -&gt; int:
+    return round(peak_rps * (tokens_in + tokens_out) * 60)
+
+
+def monthly_cost(questions_per_day: float, tokens_in: int, tokens_out: int, prices: tuple[float, float],
+                 users: int, large_share: float = 0.0, large_multiplier: float = 10.0, cache_hit: float = 0.0,
+                 days: int = 30) -&gt; dict:
+    mini = tokens_in / 1000 * prices[0] + tokens_out / 1000 * prices[1]
+    blended = mini * ((1 - large_share) + large_share * large_multiplier)
+    per_q = blended * (1 - cache_hit)
+    month = per_q * questions_per_day * days
+    return {&quot;per_question_mini&quot;: round(mini, 4), &quot;per_question&quot;: round(per_q, 6), &quot;monthly&quot;: round(month),
+            &quot;per_user&quot;: round(month / users, 2)}
+
+
+def grade(answer: str) -&gt; dict:
+    text = answer.lower()
+    covered = [t for t, _, rx in RUBRIC if re.search(rx, text)]
+    total = sum(w for _, w, _ in RUBRIC)
+    got = sum(w for t, w, _ in RUBRIC if t in covered)
+    numbers = len(re.findall(r&quot;\d[\d,.]*\s*(?:%|ms|s\b|rps|k\b|m\b|million|lakh|crore|gb|tokens)?&quot;, text))
+    return {&quot;score&quot;: round(100 * got / total), &quot;covered&quot;: covered,
+            &quot;missing&quot;: [t for t, _, _ in RUBRIC if t not in covered], &quot;numbers&quot;: numbers,
+            &quot;quantified&quot;: numbers &gt;= 5}
+
+
+class Interviewer:
+    def __init__(self, llm, max_turns: int = 4):
+        self.llm, self.max_turns = llm, max_turns
+
+    def next_question(self, answer_so_far: str) -&gt; tuple[str, str] | None:
+        g = grade(answer_so_far)
+        if not g[&quot;missing&quot;]:
+            return None
+        topic = g[&quot;missing&quot;][0]
+        q = self.llm.complete(f&quot;Topic: {topic}\nCandidate&#x27;s design so far:\n{answer_so_far[-2000:]}&quot;,
+                              system=INTERVIEWER).text.strip()
+        return topic, q
+
+    def run(self, opening: str, replies: list[str]) -&gt; dict:
+        answer, transcript = opening, [(&quot;candidate&quot;, opening)]
+        replies = list(replies)
+        for _ in range(self.max_turns):
+            nxt = self.next_question(answer)
+            if nxt is None or not replies:
+                break
+            topic, q = nxt
+            transcript.append((&quot;interviewer&quot;, f&quot;[{topic}] {q}&quot;))
+            reply = replies.pop(0)
+            transcript.append((&quot;candidate&quot;, reply))
+            answer += &quot;\n&quot; + reply
+        final = grade(answer)
+        verdict = &quot;strong hire&quot; if final[&quot;score&quot;] &gt;= 90 and final[&quot;quantified&quot;] else \
+            &quot;hire&quot; if final[&quot;score&quot;] &gt;= 75 else &quot;lean no&quot; if final[&quot;score&quot;] &gt;= 50 else &quot;no&quot;
+        return {&quot;transcript&quot;: transcript, &quot;grade&quot;: final, &quot;verdict&quot;: verdict}
+
+
+def demo_script(steps: list[dict], limit_min: float = 5.0) -&gt; list[dict]:
+    out, t = [], 0.0
+    for s in steps:
+        if not s.get(&quot;show&quot;) or not s.get(&quot;proves&quot;):
+            raise ValueError(f&quot;every step needs &#x27;show&#x27; and &#x27;proves&#x27;: {s}&quot;)
+        out.append({**s, &quot;at&quot;: f&quot;{int(t)}:{round((t % 1) * 60):02d}&quot;})
+        t += s.get(&quot;min&quot;, 1.0)
+    if t &gt; limit_min:
+        raise ValueError(f&quot;demo is {t:g} min, limit {limit_min:g}&quot;)
+    if not any(s.get(&quot;failure&quot;) for s in steps):
+        raise ValueError(&quot;show one failure path (provider down, injection blocked, budget hit)&quot;)
+    return out</code></pre></div></details>
+</div></section><section class="band" id="wrap"><div class="wrap"><h2>Wrap-up</h2>
+<h3>Recap</h3><ul><li>A launch review asks for evidence per checklist item: CI runs, eval reports, load tests, runbooks. Opinions don't count.</li><li>Blockers (secrets, security controls, the eval gate) stop a launch whatever the score; other gaps ship with owners and dates.</li><li>Run the review as code on every pull request so readiness is known daily.</li><li>README in two minutes: problem, one architecture diagram (Mermaid in git), setup in under 10 commands, demo, cost.</li><li>Runbooks per known incident, a model card for every tuned model, and a write-up with numbers and trade-offs.</li><li>A demo proves claims: each step shows something and proves one thing, and one step fails on purpose.</li><li>Design interviews: clarify, numbers, design, deep dives, risks, trade-offs. Every box gets how many, how fast, how much.</li><li>Size for the peak (Little's law → replicas) and check provider TPM limits before launch.</li><li>Cost per question and per user decides pricing; routing to a large model must earn its 10× in the evals.</li></ul>
+<h3>Commit</h3><pre>git add -A
+git commit -m "feat(m10): MarketMind launch"
+git push</pre>
+<p>Then tick the class in your Notion tracker.</p>
+<div class="links"><a class="btn" href="../">Course home</a></div>
+</div></section><script type="application/json" id="sl-files">{}</script><script type="application/json" id="sl-meta">{"cls": "m10", "zip": "finai-m10.zip"}</script><script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script>
+{
+const $ = id => document.getElementById(id);
+let done = {};
+try { done = JSON.parse(localStorage.getItem("finai-done") || "{}"); } catch (e) {}
+const save = () => { try { localStorage.setItem("finai-done", JSON.stringify(done)); } catch (e) {} };
+function marks(){ document.querySelectorAll(".toc a").forEach(a => a.classList.toggle("ok", !!done[a.getAttribute("href").slice(1)])); }
+document.querySelectorAll("[data-done]").forEach(cb => {
+  cb.checked = !!done[cb.dataset.done];
+  cb.addEventListener("change", () => { done[cb.dataset.done] = cb.checked; save(); marks(); });
+});
+marks();
+document.addEventListener("click", async e => {
+  const b = e.target.closest(".copy"); if (!b) return;
+  const code = b.closest(".file").querySelector("code").textContent;
+  try { await navigator.clipboard.writeText(code); b.textContent = "Copied"; }
+  catch (err) { b.textContent = "Select and copy"; }
+  setTimeout(() => b.textContent = b.dataset.l, 1500);
+});
+/* quiz reveal buttons inside the theory chapter */
+document.querySelectorAll("[data-ans]").forEach(btn => btn.addEventListener("click", () => {
+  const a = document.getElementById(btn.dataset.ans); if (a) { a.hidden = !a.hidden; btn.textContent = a.hidden ? "Show answer" : "Hide answer"; }
+}));
+(async () => {
+  const btn = $("dlBtn"), msg = $("dlMsg"); if (!btn) return;
+  const filesEl = $("sl-files");
+  const files = filesEl ? JSON.parse(filesEl.textContent) : {};
+  if (!Object.keys(files).length) { btn.addEventListener("click", () => { window.location.href = btn.dataset.href; }); return; }
+  let dl = null;
+  try { dl = await window.claude?.use?.("downloads"); } catch (e) { dl = null; }
+  btn.addEventListener("click", async () => {
+    if (!dl || !window.JSZip) { window.location.href = btn.dataset.href; return; }
+    try {
+      const zip = new JSZip();
+      for (const [path, body] of Object.entries(files)) zip.file("finai/" + path, body);
+      const blob = await zip.generateAsync({type: "blob"});
+      await dl.save({filename: btn.dataset.zip, data: blob});
+      msg.textContent = "Saved. Unzip it into your finai folder.";
+    } catch (e) { msg.textContent = "The download was cancelled or blocked. Try the website copy."; }
+  });
+})();
+}
+</script>
+<script src="/assets/site.js" defer></script>
+</body></html>

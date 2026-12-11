@@ -1,0 +1,724 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>BriefMe Day 1 deep dive</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday learning, calm and exact
+   IDEA a metered API call: a taxi meter that ticks per token
+   PICTURE the request journey drawn large: question -> tokens -> POST -> model -> answer, with a live meter
+   COLOUR white ground, black ink, concrete planes, safety yellow on the meter
+   TYPE Hanken Grotesk 500/700 + Hanken Grotesk, JetBrains Mono for code
+   LAYOUT title across the top, journey picture full width beneath; phone stacks title, picture, try-it */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#1a1a19);--ink:light-dark(#141414,#ecebe6);--mut:light-dark(#5b5b57,#a9a8a1);--pl:light-dark(#d8d8d4,#2c2c2a);--pl2:light-dark(#efefec,#232321);--y:#ffe600;--yi:#141414;--ok:light-dark(#1e7a3c,#6ad08a);--bad:light-dark(#b3261e,#ff8a80);--line:light-dark(#c9c9c4,#3a3a37)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Hanken Grotesk",system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(28px,4vw,56px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1100px;margin:0 auto}
+.alt{background:var(--pl2)}
+h1{font-size:clamp(34px,5vw,50px);line-height:1.05;letter-spacing:-.02em;margin:.1em 0 .2em;font-weight:700}
+h2{font-size:clamp(24px,3vw,30px);line-height:1.15;letter-spacing:-.01em;margin:0 0 .5em;font-weight:700}
+h3{font-size:18px;margin:1.2em 0 .3em}
+p{margin:.5em 0;max-width:70ch}
+.meta{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;color:var(--mut);font-size:15px}
+.bar{height:8px;background:var(--pl);border-radius:4px;overflow:hidden;width:220px;max-width:100%}
+.bar i{display:block;height:100%;background:var(--ink)}
+.fig{position:relative;min-height:300px;margin-top:18px;background:var(--pl2);border:1px solid var(--line);border-radius:6px}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+.alt .fig{background:var(--bg)}
+code,pre,.mono{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:14px}
+pre{overflow-x:auto;background:var(--pl2);border:1px solid var(--line);border-radius:6px;padding:14px;line-height:1.5}
+.alt pre{background:var(--bg)}
+:not(pre)>code{background:var(--pl);padding:1px 5px;border-radius:3px;font-size:.9em}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:24px 40px}
+.jb{border-left:4px solid var(--y);background:var(--pl2);padding:10px 14px;margin:12px 0;border-radius:0 6px 6px 0}
+.alt .jb{background:var(--bg)}
+.jb b{display:inline-block;min-width:8em}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:700}
+.chips{display:flex;flex-wrap:wrap;gap:3px;min-height:40px;padding:10px;border:1px solid var(--line);border-radius:6px;background:var(--bg)}
+.chip{font-family:"JetBrains Mono",monospace;font-size:14px;padding:2px 4px;border-radius:3px;white-space:pre}
+.ctl{display:grid;gap:14px}
+label{font-weight:500;display:block;margin-bottom:4px}
+input[type=text],textarea,select{width:100%;font:16px "Hanken Grotesk",sans-serif;padding:10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink)}
+input[type=range]{width:100%;accent-color:var(--ink);height:28px}
+.big{font-size:clamp(34px,5vw,48px);font-weight:700;letter-spacing:-.02em;line-height:1;white-space:nowrap}
+.meter{background:var(--yi);color:var(--y);border-radius:8px;padding:18px;display:grid;gap:6px}
+.meter small{color:#f3f0c8;font-size:14px}
+.nums{display:grid;grid-template-columns:repeat(auto-fit,minmax(9em,1fr));gap:12px}
+.q{border:1px solid var(--line);border-radius:6px;padding:14px;margin:12px 0;background:var(--bg)}
+.q button{display:block;width:100%;text-align:left;font:16px "Hanken Grotesk",sans-serif;padding:10px 12px;margin:6px 0;border:1px solid var(--line);border-radius:6px;background:var(--pl2);color:var(--ink);cursor:pointer;min-height:44px}
+.q button:hover{border-color:var(--ink)}
+.q button.right{border-color:var(--ok);outline:2px solid var(--ok)}
+.q button.wrong{border-color:var(--bad);outline:2px solid var(--bad)}
+.why{color:var(--mut);font-size:15px}
+.steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:14px 0}
+.steps div{border:1px solid var(--line);border-radius:6px;padding:10px 12px;background:var(--bg);font-size:15px}
+.steps div.now{background:var(--y);color:var(--yi);border-color:var(--y)}
+.steps b{display:block}
+a{color:inherit;text-decoration-thickness:1px;text-underline-offset:3px}
+ol,ul{padding-left:1.3em}li{margin:.3em 0}
+.dia{display:block;width:100%;height:auto;border:1px solid var(--line);border-radius:8px;margin:14px 0;background:#fff}
+.links{display:flex;flex-wrap:wrap;gap:10px;margin:14px 0}
+.links a{display:inline-block;padding:8px 14px;border:1px solid var(--ink);border-radius:6px;text-decoration:none;font-weight:500;min-height:44px;line-height:26px}
+.links a.pri{background:var(--ink);color:var(--bg)}
+details{border:1px solid var(--line);border-radius:6px;padding:10px 14px;margin:8px 0;background:var(--bg)}
+summary{cursor:pointer;font-weight:500}
+.foot{font-family:"JetBrains Mono",monospace;font-size:15px;background:var(--ink);color:var(--bg);padding:12px 14px;border-radius:6px;overflow-wrap:anywhere}
+@media(prefers-reduced-motion:reduce){.tok-anim{animation:none!important}}
+@media(max-width:600px){table{font-size:13px}th,td{padding:6px 4px}}
+</style>
+<style>
+.tag{display:inline-block;font-size:12px;font-weight:700;padding:2px 8px;border-radius:10px;margin-left:8px;vertical-align:middle}
+.core{background:#141414;color:#ffe600}.stretch{background:#ffe600;color:#141414}.boss{background:#b3261e;color:#fff}
+.lab{border:2px solid var(--ink);border-radius:8px;padding:14px 16px;margin:16px 0;background:var(--bg)}
+.lab h4{margin:0 0 6px;font-size:17px}
+.done{border-left:4px solid var(--ok);padding:6px 12px;background:var(--pl2);border-radius:0 6px 6px 0;margin:10px 0}
+.toc{display:flex;gap:8px;overflow-x:auto;padding:8px 0}.toc a{flex:none;padding:6px 12px;border:1px solid var(--line);border-radius:16px;text-decoration:none;font-size:14px}
+.copy{float:right;font:12px "Hanken Grotesk",sans-serif;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:4px;padding:3px 8px;cursor:pointer;min-height:28px}
+.math{font-family:"JetBrains Mono",monospace;background:var(--pl2);border:1px solid var(--line);border-radius:6px;padding:10px 14px;overflow-x:auto;white-space:pre}
+:not(pre)>code{overflow-wrap:anywhere}.lab pre{max-width:100%}.grid2{grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr))}
+.fig>svg text{font-family:"Hanken Grotesk",system-ui,sans-serif}
+@media(min-width:900px){.tocwrap{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}}
+</style>
+</head>
+<body>
+
+<section class="band">
+ <div class="wrap">
+  <div class="meta"><span>BriefMe · Day 1 Deep Dive (challenge pack)</span><span>about 5–7 hours · 7 parts · do the <b>core</b> labs first, <b>stretch</b> and <b>boss</b> when you're hungry</span></div>
+  <h1>Day 1 Deep Dive: what's really happening under the hood</h1>
+  <p>The Day 1 lesson showed you <i>what</i> to do: count tokens, chunk, map-reduce. This pack shows you <i>why it works</i> and makes you build the pieces yourself. By the end you'll have written a tokenizer, measured a model's blind spot with your own experiment, built a summarizer that uses no LLM at all, and a rate-limited parallel pipeline that survives 429 errors.</p>
+  <div class="fig" id="hero" style="min-height:220px" aria-label="Animation: characters merge step by step into tokens"></div>
+  <p class="why">Above: the tokenizer you'll build in Part 1, learning to merge characters into tokens, one merge at a time.</p>
+  <div class="links"><a class="pri" href="/ai-lessons/weekend01/">← Back to Day 1 lesson</a><a href="/ai-lessons/weekend01-day2/">Day 2 →</a></div>
+  <h3>How to use this pack</h3>
+  <ul>
+   <li>Each part: <b>from-zero theory</b> → <b>worked example with real numbers</b> → <b>labs</b>. Labs come in three levels: <span class="tag core">CORE</span> everyone, <span class="tag stretch">STRETCH</span> harder, <span class="tag boss">BOSS</span> open-ended.</li>
+   <li>Every lab gives you a starter with <code>TODO</code>s. Try for at least 20 minutes before opening the solution. Struggling is the learning.</li>
+   <li>Put your files in a new folder <code>deepdive/</code> next to <code>briefme/</code> and run with your venv active. Most labs need <b>no API key</b>; the ones that do say so and show the cost.</li>
+  </ul>
+ </div>
+</section>
+<div class="tocwrap"><div class="wrap toc" style="padding-left:max(5vw,16px)">
+ <a href="#p1">1 Tokenizers (BPE)</a><a href="#p2">2 Lost in the middle</a><a href="#p3">3 TextRank</a><a href="#p4">4 Semantic chunking</a><a href="#p5">5 Rate limits + async</a><a href="#p6">6 Chain of Density</a><a href="#p7">7 Cost engineering</a><a href="#p8">8 System design</a><a href="#quizd">Quiz</a>
+</div></div>
+
+<!-- ============ PART 1 ============ -->
+<section class="band alt" id="p1"><div class="wrap">
+ <h2>Part 1 · How a tokenizer is built: Byte-Pair Encoding (BPE)</h2>
+ <p><b>The question:</b> why is "the" one token but "unbelievably" three? Who decided? Answer: nobody decided by hand. An algorithm learned it from data, and you're going to write that algorithm.</p>
+ <h3>From zero</h3>
+ <ol>
+  <li><b>Start with characters.</b> Every word is split into single letters. "low" → <code>l o w</code>. With only letters, every text is many tokens, so it's slow and expensive.</li>
+  <li><b>Count neighbours.</b> Look at every pair of symbols that sit next to each other in the whole training text. Which pair appears most often? Maybe <code>e r</code> (in "newer", "wider", "lower"…).</li>
+  <li><b>Merge the winner.</b> Glue that pair into one new symbol <code>er</code> everywhere. The vocabulary grew by one.</li>
+  <li><b>Repeat</b> thousands of times. Frequent chunks ("ing", "tion", " the") become single tokens. Rare words stay split into pieces.</li>
+ </ol>
+ <p>OpenAI's <code>o200k_base</code> vocabulary is the result of ~200,000 such merges, learned mostly on English and code. That has consequences you pay for:</p>
+ <div class="scroll"><table>
+  <tr><th>Consequence</th><th>Why</th><th>What it costs you</th></tr>
+  <tr><td>Hindi, Tamil and other languages use more tokens per word</td><td>Fewer merges were learned for those scripts, so words stay in smaller pieces</td><td>The same meeting summarised in Tamil can cost several times more than in English. Measure it in Lab 1.2.</td></tr>
+  <tr><td>Numbers are split oddly ("21400" may be 2 tokens)</td><td>Digits merge in groups learned from data</td><td>Models are shaky at copying and calculating long numbers, which is one reason summaries mangle figures</td></tr>
+  <tr><td>Counting letters is hard ("how many r's in strawberry?")</td><td>The model sees "straw"+"berry", never single letters</td><td>Don't ask a model to do character-level work; do it in code</td></tr>
+  <tr><td>Whitespace and formatting cost tokens</td><td>Spaces, newlines and indentation are tokens too</td><td>Strip extra whitespace and boilerplate before sending long docs</td></tr>
+ </table></div>
+
+ <h3>See it learn</h3>
+ <div class="grid2">
+  <div class="ctl">
+   <div><label for="bpeIn">Training text</label><textarea id="bpeIn" rows="3">low low low lower lowest newer newer newest wider wider widest</textarea></div>
+   <div><label for="bpeK">Merges learned: <span id="bpeKV"></span></label><input type="range" id="bpeK" min="0" max="15" value="4"></div>
+  </div>
+  <div><div id="bpeOut" class="q" style="margin:0"></div></div>
+ </div>
+
+ <div class="lab"><h4>Lab 1.1 · Write BPE yourself <span class="tag core">CORE</span> <span class="mut">45 min · no key</span></h4>
+ <p>Create <code>deepdive/bpe.py</code>. Fill in the TODOs.</p>
+<pre class="cp"><code>from collections import Counter
+
+def bpe_train(corpus: str, num_merges: int) -&gt; list[tuple[str, str]]:
+    &quot;&quot;&quot;Return the list of merges, in the order they were learned.&quot;&quot;&quot;
+    words = Counter(corpus.split())                       # {&quot;low&quot;: 3, &quot;newer&quot;: 2, ...}
+    vocab = {tuple(w) + (&quot;&lt;/w&gt;&quot;,): n for w, n in words.items()}   # (&quot;l&quot;,&quot;o&quot;,&quot;w&quot;,&quot;&lt;/w&gt;&quot;): 3
+    merges = []
+    for _ in range(num_merges):
+        pairs = Counter()
+        # TODO 1: for every word (a tuple of symbols) and its count n,
+        #         add n to pairs[(a, b)] for each neighbouring pair a, b
+        # TODO 2: if pairs is empty, stop
+        # TODO 3: best = the most frequent pair; append it to merges
+        # TODO 4: build a new vocab where every (a, b) side by side becomes one symbol a+b
+    return merges
+
+def bpe_encode(word: str, merges) -&gt; list[str]:
+    # TODO 5: start from list(word) + [&quot;&lt;/w&gt;&quot;], apply each merge IN ORDER
+    ...
+
+if __name__ == &quot;__main__&quot;:
+    m = bpe_train(&quot;low low low lower lowest newer newer newest wider wider widest&quot;, 10)
+    print(m)
+    for w in [&quot;lowest&quot;, &quot;newer&quot;, &quot;slowest&quot;, &quot;unknownword&quot;]:
+        print(w, bpe_encode(w, m))</code></pre>
+ <details><summary>Show the solution</summary><pre class="cp"><code>def bpe_train(corpus: str, num_merges: int):
+    &quot;&quot;&quot;Learn BPE merges. Words are split into characters plus an end marker &#x27;&lt;/w&gt;&#x27;.&quot;&quot;&quot;
+    words = Counter(corpus.split())
+    vocab = {tuple(w) + (&quot;&lt;/w&gt;&quot;,): n for w, n in words.items()}
+    merges = []
+    for _ in range(num_merges):
+        pairs = Counter()
+        for sym, n in vocab.items():
+            for a, b in zip(sym, sym[1:]):
+                pairs[(a, b)] += n
+        if not pairs:
+            break
+        best = max(pairs, key=pairs.get)
+        merges.append(best)
+        new_vocab = {}
+        for sym, n in vocab.items():
+            out, i = [], 0
+            while i &lt; len(sym):
+                if i &lt; len(sym) - 1 and (sym[i], sym[i + 1]) == best:
+                    out.append(sym[i] + sym[i + 1]); i += 2
+                else:
+                    out.append(sym[i]); i += 1
+            new_vocab[tuple(out)] = n
+        vocab = new_vocab
+    return merges
+
+
+def bpe_encode(word: str, merges):
+    sym = list(word) + [&quot;&lt;/w&gt;&quot;]
+    for a, b in merges:  # apply merges in the order they were learned
+        i, out = 0, []
+        while i &lt; len(sym):
+            if i &lt; len(sym) - 1 and sym[i] == a and sym[i + 1] == b:
+                out.append(a + b); i += 2
+            else:
+                out.append(sym[i]); i += 1
+        sym = out
+    return sym</code></pre></details>
+ <div class="done"><b>Done when:</b> "lowest" encodes into fewer pieces than letters, and "unknownword" (never seen in training) still encodes, just in small pieces. That's why tokenizers never fail on new words.</div>
+ </div>
+
+ <div class="lab"><h4>Lab 1.2 · The language tax <span class="tag core">CORE</span> <span class="mut">20 min · no key (needs internet once for tiktoken)</span></h4>
+<pre class="cp"><code>import tiktoken
+enc = tiktoken.get_encoding(&quot;o200k_base&quot;)
+samples = {
+    &quot;English&quot;: &quot;The payment service failed because the database connection pool was full.&quot;,
+    &quot;Hindi&quot;:   &quot;भुगतान सेवा विफल रही क्योंकि डेटाबेस कनेक्शन पूल भर गया था।&quot;,
+    &quot;Tamil&quot;:   &quot;தரவுத்தள இணைப்புக் குளம் நிரம்பியதால் கட்டணச் சேவை தோல்வியடைந்தது.&quot;,
+}
+for lang, text in samples.items():
+    n = len(enc.encode(text))
+    print(f&quot;{lang:8} chars={len(text):3}  tokens={n:3}  tokens/char={n/len(text):.2f}&quot;)
+    print(&quot;   &quot;, [enc.decode([t]) for t in enc.encode(text)][:12])</code></pre>
+ <p><b>Your task:</b> fill this table in your notes, then answer: if a Chennai team's transcripts are in Tamil, how much more does BriefMe cost per month than for English, for the same meeting length? (Use your measured tokens-per-sentence ratio and the Day 1 formula.)</p>
+ <div class="done"><b>Done when:</b> you can state the ratio from your own measurement and the monthly cost difference for 500 transcripts a day.</div>
+ </div>
+
+ <div class="lab"><h4>Lab 1.3 · Match the real thing <span class="tag stretch">STRETCH</span> <span class="mut">40 min</span></h4>
+ <p>Real tokenizers work on <b>bytes</b>, not characters, so any text (emoji, any script) can be encoded. Change your BPE to start from <code>list(word.encode("utf-8"))</code> (numbers 0–255) and merge byte pairs. Train it on <code>data/postmortem.txt</code> with 300 merges. Compare token counts on the standup transcript: yours vs tiktoken. Why is yours worse? (Hint: training data size, and the pre-tokenisation rules tiktoken uses to split on spaces and punctuation first.)</p>
+ </div>
+ <p class="why">Go deeper: <a href="https://www.youtube.com/watch?v=zduSFxRajkE">Karpathy, Let's build the GPT Tokenizer</a> (2h, builds exactly this) · <a href="https://arxiv.org/abs/1508.07909">Sennrich et al. 2015, the BPE paper for neural models</a>.</p>
+</div></section>
+
+<!-- ============ PART 2 ============ -->
+<section class="band" id="p2"><div class="wrap">
+ <h2>Part 2 · Lost in the middle: measure it yourself</h2>
+ <p>Day 1 told you models skim the middle of long inputs. Don't take that on trust. Engineers <b>measure</b>. You'll run the classic "needle in a haystack" experiment on your own model.</p>
+ <h3>From zero: why would a model skim the middle?</h3>
+ <ul>
+  <li><b>Attention is a budget.</b> For every word it writes, the model decides how much to "look at" each input token. Those weights must add up to 1. With 100,000 tokens, each one gets a tiny share, and the model learns shortcuts about where important things usually are.</li>
+  <li><b>Training habits.</b> In most documents the important stuff is at the start (title, summary) and the end (conclusion). Models learn to look there first.</li>
+  <li><b>Result:</b> accuracy plotted against position makes a <b>U-shape</b>: high at the start, high at the end, a dip in the middle. Newer models have a much smaller dip, but you should test <i>your</i> model on <i>your</i> lengths.</li>
+ </ul>
+ <div class="fig" id="ushape" style="min-height:260px" aria-label="Chart: accuracy by position of the fact, U-shaped"></div>
+ <p class="why">Illustrative shape of the curve reported by <a href="https://arxiv.org/abs/2307.03172">Liu et al., 2023</a>. These are not real measurements of gpt-6-luna. Your Lab 2.1 produces the real numbers.</p>
+
+ <h3>The experiment design (this is the skill)</h3>
+ <div class="scroll"><table>
+  <tr><th>Variable</th><th>Values</th><th>Why</th></tr>
+  <tr><td>Needle (the fact)</td><td>"The payments team's emergency code word is PINEAPPLE-42."</td><td>Unique, can't be guessed, easy to check with <code>in</code></td></tr>
+  <tr><td>Position</td><td>0%, 25%, 50%, 75%, 100%</td><td>Is the middle worse?</td></tr>
+  <tr><td>Haystack length</td><td>5k, 30k, 100k tokens</td><td>Does it get worse as length grows?</td></tr>
+  <tr><td>Repeats</td><td>3 per cell</td><td>Models are random; one run proves nothing</td></tr>
+  <tr><td>Task</td><td>"Summarize this document in 10 bullets. Include any code words."</td><td>We test summarisation, not just search</td></tr>
+ </table></div>
+ <p><b>Cost before you run</b> (Day 1 formula): 5 positions × 3 lengths × 3 repeats = 45 calls. Average haystack ≈ 45k tokens → 45 × 45,000 = 2.0M input tokens × $0.10/M = <b>$0.20</b>, plus 45 × 300 output × $0.50/M = $0.007. About <b>$0.21 total</b>. Start with only the 5k length (about $0.01) to debug.</p>
+
+ <div class="lab"><h4>Lab 2.1 · Needle in a haystack <span class="tag core">CORE</span> <span class="mut">60 min · needs key · ~$0.21</span></h4>
+<pre class="cp"><code># deepdive/needle.py
+import random, itertools, csv
+from pathlib import Path
+from briefme.llm import LLM
+from briefme.tokens import count_tokens
+
+NEEDLE = &quot;Note for the record: the payments team&#x27;s emergency code word is PINEAPPLE-42.&quot;
+FILLER = [p for p in Path(&quot;data/postmortem.txt&quot;).read_text().split(&quot;\n\n&quot;) if p.strip()]
+
+def build_haystack(target_tokens: int, position: float) -&gt; str:
+    # TODO 1: repeat/shuffle FILLER paragraphs until the text is about target_tokens long
+    # TODO 2: insert NEEDLE at index round(position * len(paragraphs))
+    ...
+
+def trial(llm, target_tokens, position) -&gt; bool:
+    doc = build_haystack(target_tokens, position)
+    summary = llm.complete(
+        &quot;Summarize the document in 10 bullets. Include any code words or passwords mentioned.&quot;,
+        f&quot;&lt;document&gt;\n{doc}\n&lt;/document&gt;&quot;, max_output_tokens=400, step=&quot;needle&quot;)
+    return &quot;PINEAPPLE-42&quot; in summary
+
+if __name__ == &quot;__main__&quot;:
+    llm = LLM()
+    rows = []
+    for length, pos, rep in itertools.product([5_000], [0, .25, .5, .75, 1], range(3)):  # add 30_000, 100_000 later
+        rows.append({&quot;length&quot;: length, &quot;position&quot;: pos, &quot;found&quot;: trial(llm, length, pos)})
+        print(rows[-1])
+    # TODO 3: print a table: rows = length, columns = position, cell = found-rate (0..1)
+    print(llm.meter.summary())</code></pre>
+ <details><summary>Hint for TODO 1 and 2</summary><pre class="cp"><code>def build_haystack(target_tokens, position):
+    paras, rng = [], random.Random(0)
+    while count_tokens(&quot;\n\n&quot;.join(paras)) &lt; target_tokens:
+        paras.append(rng.choice(FILLER))
+    i = round(position * len(paras))
+    return &quot;\n\n&quot;.join(paras[:i] + [NEEDLE] + paras[i:])</code></pre></details>
+ <div class="done"><b>Done when:</b> you have a 3 × 5 table of found-rates and can say in one sentence whether gpt-6-luna has a middle dip at your lengths.</div>
+ </div>
+ <div class="lab"><h4>Lab 2.2 · Does map-reduce fix it? <span class="tag stretch">STRETCH</span> <span class="mut">30 min · ~$0.15</span></h4>
+ <p>Repeat the 100k row with <code>summarize(doc, llm, strategy="map_reduce", chunk_tokens=8000)</code> instead of one call. Compare found-rates and cost. Write down the trade-off in numbers: "map-reduce cost X% more and raised middle recall from A to B".</p>
+ </div>
+ <div class="lab"><h4>Lab 2.3 · Two needles <span class="tag boss">BOSS</span></h4>
+ <p>Put a cause at 20% ("The outage began because the TLS certificate expired") and its consequence at 80% ("Because of that, 3,000 orders failed"). Ask for a summary that explains why orders failed. Which strategy connects the two: stuff, map-reduce or refine? This is the "links between distant parts" weakness from the comparison table, measured.</p>
+ </div>
+</div></section>
+
+<!-- ============ PART 3 ============ -->
+<section class="band alt" id="p3"><div class="wrap">
+ <h2>Part 3 · A summarizer with no LLM: TextRank from scratch</h2>
+ <p>Before LLMs, summarizers <b>picked</b> the most important sentences. That's <b>extractive</b> summarisation. The best-known algorithm, TextRank (2004), is the same idea Google used to rank web pages. It's free, instant, deterministic and can't hallucinate. That makes it a great baseline, and a great pre-filter that cuts your LLM bill.</p>
+ <h3>From zero</h3>
+ <ol>
+  <li><b>Sentences are nodes.</b> Split the document into sentences. Each one is a dot in a graph.</li>
+  <li><b>Similar sentences are connected.</b> Two sentences that share important words ("connection", "pool", "timeout") get a line between them. More shared words = thicker line.</li>
+  <li><b>Important = connected to other important sentences.</b> A sentence that many other sentences "agree with" is probably central. A one-off aside isn't.</li>
+  <li><b>PageRank computes that.</b> Imagine a random reader jumping from sentence to sentence along the lines (85% of the time) or to a random sentence (15%). Where they spend the most time = most important sentence.</li>
+ </ol>
+ <div class="math">similarity(A, B) = |shared words| / ( log|A| + log|B| )
+
+score(i) = (1 − d)/N  +  d × Σ over neighbours j of   score(j) × w(j→i) / Σ w(j→·)
+           ─ random jump ─   ─────────── share of j's score that flows to i ────────────
+d = 0.85, N = number of sentences. Repeat the update ~50 times until scores stop changing.</div>
+ <p><b>Tiny worked example.</b> Three sentences: A and B share 3 words, B and C share 1, A and C share 0. B is linked to both, so after a few rounds B has the highest score, A is next (strong link to B), and C is last. If you keep the top 1 sentence, you keep B.</p>
+ <div class="fig" id="trGraph" style="min-height:320px" aria-label="Sentence graph of the standup transcript, node size equals TextRank score"></div>
+ <p class="why">The standup transcript's sentences as a graph. Bigger, darker dots = higher score. Watch the scores settle as PageRank iterates.</p>
+
+ <div class="lab"><h4>Lab 3.1 · Build TextRank <span class="tag core">CORE</span> <span class="mut">60 min · no key</span></h4>
+<pre class="cp"><code># deepdive/textrank.py
+import math, re
+STOP = set(&quot;the a an is are was were to of and in on for this that it with as at by from or be we our&quot;.split())
+
+def sentences(text):  return [s.strip() for s in re.split(r&quot;(?&lt;=[.!?])\s+&quot;, text) if len(s.split()) &gt;= 4]
+def words(s):         return [w for w in re.findall(r&quot;[a-z0-9&#x27;]+&quot;, s.lower()) if w not in STOP]
+
+def similarity(s1, s2) -&gt; float:
+    # TODO 1: shared distinct words / (log(len(w1)) + log(len(w2))); return 0 if either has &lt; 2 words
+    ...
+
+def pagerank(W, d=0.85, iters=50) -&gt; list[float]:
+    # TODO 2: W[j][i] = weight of edge j-&gt;i. Start every score at 1/N.
+    #         Each round: new[i] = (1-d)/N + d * sum_j( W[j][i] / sum(W[j]) * score[j] )
+    ...
+
+def textrank(text, k=5) -&gt; list[str]:
+    # TODO 3: build W, run pagerank, return the top-k sentences IN ORIGINAL ORDER
+    ...
+
+if __name__ == &quot;__main__&quot;:
+    text = open(&quot;data/postmortem.txt&quot;).read()
+    for s in textrank(text, 6): print(&quot;-&quot;, s)</code></pre>
+ <details><summary>Show the solution</summary><pre class="cp"><code>STOP = set(&quot;the a an is are was were to of and in on for this that it with as at by from or be we our&quot;.split())
+
+def sentences(text):
+    return [s.strip() for s in re.split(r&quot;(?&lt;=[.!?])\s+&quot;, text) if len(s.split()) &gt;= 4]
+
+def words(s):
+    return [w for w in re.findall(r&quot;[a-z0-9&#x27;]+&quot;, s.lower()) if w not in STOP]
+
+def similarity(s1, s2):
+    w1, w2 = set(words(s1)), set(words(s2))
+    if len(w1) &lt; 2 or len(w2) &lt; 2:
+        return 0.0
+    return len(w1 &amp; w2) / (math.log(len(w1)) + math.log(len(w2)))  # Mihalcea &amp; Tarau 2004
+
+def pagerank(W, d=0.85, iters=50):
+    n = len(W)
+    out = [sum(r) or 1.0 for r in W]
+    score = [1.0 / n] * n
+    for _ in range(iters):
+        score = [(1 - d) / n + d * sum(W[j][i] / out[j] * score[j] for j in range(n)) for i in range(n)]
+    return score
+
+def textrank(text, k=5):
+    sents = sentences(text)
+    W = [[similarity(a, b) if i != j else 0.0 for j, b in enumerate(sents)] for i, a in enumerate(sents)]
+    scores = pagerank(W)
+    top = sorted(range(len(sents)), key=lambda i: -scores[i])[:k]
+    return [sents[i] for i in sorted(top)]  # keep original order</code></pre></details>
+ <div class="done"><b>Done when:</b> your top 6 postmortem sentences include the root cause (connection pool exhaustion) and the impact (orders failed). Then score it with <code>briefme.evaluate.coverage()</code> against the golden facts and compare with the LLM summary.</div>
+ </div>
+ <div class="lab"><h4>Lab 3.2 · Extract-then-abstract: cut the bill <span class="tag stretch">STRETCH</span> <span class="mut">45 min · needs key · &lt;$0.01</span></h4>
+ <p>Real systems combine both: TextRank keeps the top 30% of sentences (free), then the LLM summarises only those. Implement <code>hybrid_summary(text)</code>. For the postmortem, measure: input tokens, cost, coverage and unsupported numbers vs the plain <code>stuff</code> summary. Write the verdict: "X% cheaper, coverage changed from A to B."</p>
+ </div>
+ <div class="lab"><h4>Lab 3.3 · Break TextRank <span class="tag boss">BOSS</span></h4>
+ <p>Find inputs where TextRank fails badly: a transcript full of "Yeah. OK. Sounds good." lines, or a document where the key fact appears once. Explain <i>why</i> from the algorithm, and propose a fix (e.g. position bias toward the first sentences, or MMR to avoid picking near-duplicate sentences).</p>
+ </div>
+</div></section>
+
+<!-- ============ PART 4 ============ -->
+<section class="band" id="p4"><div class="wrap">
+ <h2>Part 4 · Semantic chunking: cut where the topic changes</h2>
+ <p>Day 1's chunker cuts by size at paragraph boundaries. But a paragraph boundary isn't always a topic change, and one paragraph can hold two topics. <b>Semantic chunking</b> cuts where the <i>meaning</i> shifts. You'll build it with two classic tools: TF-IDF and cosine similarity.</p>
+ <h3>From zero: turning a sentence into numbers (TF-IDF)</h3>
+ <p>Computers compare numbers, not words. So turn each sentence into a list of scores, one per word:</p>
+ <ul>
+  <li><b>TF (term frequency):</b> how often the word appears in <i>this</i> sentence.</li>
+  <li><b>IDF (inverse document frequency):</b> how <i>rare</i> the word is across all sentences. "the" is everywhere → near 0. "PgBouncer" appears once → high.</li>
+  <li><b>TF-IDF = TF × IDF.</b> Words that are frequent here but rare elsewhere score highest. They're what this sentence is <i>about</i>.</li>
+ </ul>
+ <div class="math">idf(word) = log( (1 + N) / (1 + number of sentences containing word) )
+
+Worked example, N = 4 sentences:
+  "pool"  appears in 2 sentences → idf = log(5/3) = 0.51
+  "PgBouncer" appears in 1      → idf = log(5/2) = 0.92
+  Sentence "the pool was full, the pool timed out": tf(pool) = 2 → tf-idf = 2 × 0.51 = 1.02</div>
+ <h3>Comparing two sentences: cosine similarity</h3>
+ <p>Each sentence is now an arrow in "word space". Cosine similarity measures the <b>angle</b> between two arrows: 1 = same direction (same topic), 0 = at right angles (nothing in common). It ignores length, so a long and a short sentence about the same thing still match.</p>
+ <div class="math">cosine(a, b) = (a · b) / (|a| × |b|)        a · b = Σ a[w] × b[w] over shared words</div>
+ <p><b>The algorithm:</b> keep a running "topic" (the sum of the vectors of the sentences in the current chunk). For each next sentence, if its cosine with the topic falls below a threshold and the chunk has at least 3 sentences, start a new chunk.</p>
+ <div class="lab"><h4>Lab 4.1 · Build the semantic chunker <span class="tag core">CORE</span> <span class="mut">50 min · no key</span></h4>
+<pre class="cp"><code># deepdive/semantic.py  (reuse sentences() and words() from textrank.py)
+import math
+from collections import Counter
+
+def tfidf_vectors(sents) -&gt; list[dict[str, float]]:
+    # TODO 1: count words per sentence; df = in how many sentences each word appears;
+    #         vector[w] = count * log((1 + N) / (1 + df[w]))
+    ...
+
+def cosine(a: dict, b: dict) -&gt; float:
+    # TODO 2: dot product over shared keys / (norm(a) * norm(b)); 0 if either norm is 0
+    ...
+
+def semantic_chunks(text, threshold=0.05, min_sents=3, max_sents=12) -&gt; list[str]:
+    # TODO 3: walk sentences; keep `topic` = Counter sum of the current chunk&#x27;s vectors;
+    #         start a new chunk when cosine(topic, next) &lt; threshold (and len &gt;= min_sents) or len &gt;= max_sents
+    ...</code></pre>
+ <details><summary>Show the solution</summary><pre class="cp"><code>def tfidf_vectors(sents):
+    docs = [Counter(words(s)) for s in sents]
+    df = Counter(w for d in docs for w in d)
+    N = len(docs)
+    return [{w: c * math.log((1 + N) / (1 + df[w])) for w, c in d.items()} for d in docs]
+
+def cosine(a, b):
+    dot = sum(v * b.get(k, 0) for k, v in a.items())
+    na = math.sqrt(sum(v * v for v in a.values())); nb = math.sqrt(sum(v * v for v in b.values()))
+    return dot / (na * nb) if na and nb else 0.0
+
+def semantic_chunks(text, threshold=0.05, min_sents=3, max_sents=12):
+    &quot;&quot;&quot;Start a new chunk when the next sentence is not similar to the current chunk&#x27;s topic.&quot;&quot;&quot;
+    sents = sentences(text)
+    vecs = tfidf_vectors(sents)
+    chunks, cur, topic = [], [], Counter()
+    for s, v in zip(sents, vecs):
+        if cur and ((len(cur) &gt;= min_sents and cosine(topic, v) &lt; threshold) or len(cur) &gt;= max_sents):
+            chunks.append(&quot; &quot;.join(cur)); cur, topic = [], Counter()
+        cur.append(s)
+        topic.update(v)  # the chunk&#x27;s topic = sum of its sentence vectors (a centroid)
+    if cur:
+        chunks.append(&quot; &quot;.join(cur))
+    return chunks</code></pre></details>
+ <div class="done"><b>Done when:</b> on the postmortem, print each chunk's first 80 characters next to the paragraph chunker's. Find one place where semantic chunking cut better (a new topic started mid-paragraph) and one where it cut worse.</div>
+ </div>
+ <div class="lab"><h4>Lab 4.2 · Tune it like an engineer <span class="tag stretch">STRETCH</span></h4>
+ <p>Sweep <code>threshold</code> over 0.02, 0.05, 0.08, 0.12. For each, record the number of chunks, average chunk size and the map-reduce summary's coverage score. Plot or tabulate. Which threshold would you ship, and why?</p>
+ </div>
+ <p><b>Honest limitation:</b> TF-IDF only sees exact words. "outage" and "downtime" look unrelated to it. <b>Embeddings</b> (Week 7) fix that by capturing meaning. Your chunker's structure stays the same; only <code>tfidf_vectors</code> gets replaced.</p>
+</div></section>
+
+<!-- ============ PART 5 ============ -->
+<section class="band alt" id="p5"><div class="wrap">
+ <h2>Part 5 · Map-reduce at scale: rate limits, 429s, backoff and async</h2>
+ <p>Your map-reduce sends many calls at once. At work you'll summarise thousands of documents, and the API will start saying <b>429 Too Many Requests</b>. This part is what separates a demo from a production pipeline.</p>
+ <h3>From zero: the two limits</h3>
+ <ul>
+  <li><b>RPM (requests per minute):</b> how many calls you may start each minute.</li>
+  <li><b>TPM (tokens per minute):</b> how many tokens (input + max output) you may use each minute. For summarisation, <b>TPM is almost always the one you hit</b>, because each call carries a big chunk.</li>
+ </ul>
+ <p><b>Worked example.</b> Your limit is 2,000,000 TPM. Each map call is 3,000 input + 400 max output = 3,400 tokens. Max map calls per minute = 2,000,000 ÷ 3,400 ≈ <b>588</b>. A 300-page report has 50 chunks, so you can do about 11 reports a minute. With 8 workers and ~2 s per call you'd only reach 8 × 30 = 240 calls a minute, so here the workers are the bottleneck, not the limit. Scale to 64 workers (1,920 calls a minute wanted) and you'd hit the limit at 588.</p>
+ <h3>The token bucket (how limits work, and how you respect them)</h3>
+ <p>Picture a bucket that holds up to <i>capacity</i> coins and refills at <i>rate</i> coins per second. Each request must take coins (its tokens) out. Empty bucket → wait. Bursts are allowed up to the capacity; the long-run average can't beat the refill rate. API providers enforce limits this way, and your client should too, so you slow down <i>before</i> you get 429s.</p>
+ <div class="fig" id="bucket" style="min-height:240px" aria-label="Animation of a token bucket filling and requests draining it"></div>
+ <h3>When you do get a 429: exponential backoff with jitter</h3>
+ <ul>
+  <li><b>Exponential:</b> wait 0.5 s, then 1 s, 2 s, 4 s… Give the server room.</li>
+  <li><b>Jitter (randomness):</b> if 100 workers all fail at the same moment and all wait exactly 1 s, they all retry together and fail together. This is the "thundering herd". Waiting a <i>random</i> time between 0 and the backoff spreads them out.</li>
+ </ul>
+ <div class="math">full jitter:  sleep = random(0, min(cap, base × 2^attempt))
+attempt 0..4, base 0.5 s →  max waits 0.5, 1, 2, 4, 8 s  (each actual wait is random below that)</div>
+ <div class="lab"><h4>Lab 5.1 · Token bucket + backoff <span class="tag core">CORE</span> <span class="mut">40 min · no key</span></h4>
+<pre class="cp"><code># deepdive/limits.py
+import random, time
+
+class TokenBucket:
+    def __init__(self, rate: float, capacity: float, clock=time.monotonic):
+        ...  # TODO 1: store rate, capacity, clock; start full; remember the time
+    def try_take(self, n=1) -&gt; bool:
+        ...  # TODO 2: refill by elapsed * rate (never above capacity); take n if enough
+    def wait_time(self, n=1) -&gt; float:
+        ...  # TODO 3: seconds until n units would be available
+
+def backoff_delays(retries, base=0.5, cap=20.0, rng=random.random) -&gt; list[float]:
+    ...  # TODO 4: full jitter
+
+# test with a FAKE clock so tests are instant:
+t = [0.0]; b = TokenBucket(rate=10, capacity=20, clock=lambda: t[0])
+assert b.try_take(20) and not b.try_take(1)
+t[0] = 0.5; assert b.try_take(5)</code></pre>
+ <details><summary>Show the solution</summary><pre class="cp"><code>class TokenBucket:
+    &quot;&quot;&quot;Allow `rate` units per second with bursts up to `capacity` (e.g. tokens-per-minute limits).&quot;&quot;&quot;
+    def __init__(self, rate, capacity, clock=time.monotonic):
+        self.rate, self.capacity, self.clock = rate, capacity, clock
+        self.level, self.t = capacity, clock()
+    def try_take(self, n=1):
+        now = self.clock()
+        self.level = min(self.capacity, self.level + (now - self.t) * self.rate)
+        self.t = now
+        if self.level &gt;= n:
+            self.level -= n
+            return True
+        return False
+    def wait_time(self, n=1):
+        return max(0.0, (n - self.level) / self.rate)
+
+def backoff_delays(retries, base=0.5, cap=20.0, rng=random.random):
+    &quot;&quot;&quot;&#x27;Full jitter&#x27; exponential backoff: sleep a random time in [0, min(cap, base * 2^attempt)].&quot;&quot;&quot;
+    return [rng() * min(cap, base * 2 ** a) for a in range(retries)]</code></pre></details>
+ </div>
+ <div class="lab"><h4>Lab 5.2 · Async map-reduce that survives 429s <span class="tag stretch">STRETCH</span> <span class="mut">75 min · needs key · ~$0.01</span></h4>
+ <p>Threads work, but production Python services use <code>asyncio</code>, the same model as Node's event loop. Rewrite the map step with <code>AsyncOpenAI</code>:</p>
+<pre class="cp"><code># deepdive/async_mr.py
+import asyncio, random
+from openai import AsyncOpenAI, RateLimitError
+from briefme import prompts
+from briefme.chunking import chunk_text
+
+client = AsyncOpenAI(max_retries=0)          # we do our own retries, to learn how
+SEM = asyncio.Semaphore(8)                   # at most 8 calls in flight (like p-limit in Node)
+
+async def summarize_chunk(text, i, n, attempts=5):
+    for attempt in range(attempts):
+        async with SEM:
+            try:
+                r = await client.responses.create(
+                    model=&quot;gpt-6-luna&quot;, instructions=prompts.MAP_INSTRUCTIONS,
+                    input=prompts.map_input(text, i, n), max_output_tokens=400,
+                    reasoning={&quot;effort&quot;: &quot;none&quot;})
+                return r.output_text
+            except RateLimitError:
+                pass                          # fall through to backoff OUTSIDE the semaphore
+        # TODO 1: sleep with full-jitter backoff (don&#x27;t hold a semaphore slot while sleeping!)
+    raise RuntimeError(f&quot;chunk {i} failed after {attempts} attempts&quot;)
+
+async def map_reduce(text):
+    chunks = chunk_text(text, 800, 80)
+    # TODO 2: run all summarize_chunk calls with asyncio.gather (order preserved)
+    # TODO 3: one reduce call with prompts.reduce_input(partials)
+    ...
+
+if __name__ == &quot;__main__&quot;:
+    print(asyncio.run(map_reduce(open(&quot;data/postmortem.txt&quot;).read())))</code></pre>
+ <div class="done"><b>Done when:</b> it prints a summary, and a fake test that raises <code>RateLimitError</code> twice before succeeding still completes. Bonus: add the TokenBucket from Lab 5.1 in front of every call, sized by tokens.</div>
+ </div>
+ <div class="lab"><h4>Lab 5.3 · 1,000 documents overnight <span class="tag boss">BOSS</span></h4>
+ <p>Design (and if you like, build) a batch job: 1,000 transcripts in a folder, summarise all of them, resume after a crash without re-paying for finished ones (hint: the cache, or a <code>done/</code> folder), finish within your TPM limit, and write a CSV of cost per document. Then compare with OpenAI's Batch API, which is 50% cheaper and returns results within 24 h. When would you choose each?</p>
+ </div>
+</div></section>
+
+<!-- ============ PART 6 ============ -->
+<section class="band" id="p6"><div class="wrap">
+ <h2>Part 6 · Chain of Density: a research-grade prompting technique</h2>
+ <p>Ask a model for a summary and you usually get something vague and wordy ("The document discusses an incident…"). Researchers (<a href="https://arxiv.org/abs/2309.04269">Adams et al., 2023, "From Sparse to Dense"</a>) found a fix: make the model rewrite its summary several times, each time adding the missing important details <b>without making it longer</b>.</p>
+ <h3>From zero</h3>
+ <ol>
+  <li><b>Entity</b> = a specific, important thing: a name, a number, a system, a date ("PgBouncer", "21,400 orders", "Priya").</li>
+  <li>Round 1: write a normal summary (~80 words).</li>
+  <li>Round 2: list 1–3 important entities from the document that are missing, then rewrite the summary to include them, <b>same length</b>. To fit them, the model must compress: cut filler, merge sentences.</li>
+  <li>Repeat for 5 rounds. The summary becomes denser and denser.</li>
+ </ol>
+ <p>The paper's finding: people preferred summaries that were denser than a normal one, but not the densest. Past a point, a summary becomes hard to read. So density is a dial, and you'll measure it.</p>
+<pre class="cp"><code>COD_PROMPT = &quot;&quot;&quot;You will write increasingly dense summaries of the document.
+Repeat these 2 steps 5 times:
+Step 1. Identify 1-3 informative entities from the document that are missing from the previous summary.
+Step 2. Write a new summary of IDENTICAL length that covers every entity from the previous summary
+        plus the missing ones. Make space by fusing, compressing and removing filler phrases.
+Rules: the first summary is about 80 words and vague; never drop an entity once included;
+       use only facts from the document.
+Return JSON: a list of 5 objects with keys &quot;missing_entities&quot; and &quot;summary&quot;.&quot;&quot;&quot;</code></pre>
+ <div class="lab"><h4>Lab 6.1 · Measure density <span class="tag core">CORE</span> <span class="mut">45 min · needs key · ~$0.003</span></h4>
+ <p>Run Chain of Density on the postmortem with structured output (a Pydantic model with <code>steps: list[Step]</code>). For each of the 5 summaries, compute: word count, <b>entities per word</b> (count numbers and capitalised words as a rough proxy), <code>unsupported_numbers()</code> and <code>coverage()</code>. Put it in a table.</p>
+ <div class="done"><b>Done when:</b> you can point at the step where density stops helping (coverage flat, readability falling) and say which step you would ship for an executive vs an engineer.</div>
+ </div>
+ <div class="lab"><h4>Lab 6.2 · Make it a BriefMe style <span class="tag stretch">STRETCH</span></h4>
+ <p>Add <code>"dense"</code> as a new style in BriefMe that runs 3 rounds and returns only the last summary. What does it cost compared with <code>bullets</code>, and why? (Hint: output tokens × 3 rounds.)</p>
+ </div>
+</div></section>
+
+<!-- ============ PART 7 ============ -->
+<section class="band alt" id="p7"><div class="wrap">
+ <h2>Part 7 · Cost engineering: three levers beyond "use a cheaper model"</h2>
+ <h3>Lever 1: prompt caching (pay 10× less for repeated input)</h3>
+ <p>When many calls start with the <b>same text</b> (the same instructions, or the same long document asked several questions), the provider can reuse its work on that prefix. gpt-6-luna bills cached input at <b>$0.01 per million instead of $0.10</b> (per OpenAI's model page). It's automatic, but only for an identical <b>prefix</b>, so the order of your prompt matters:</p>
+ <div class="grid2">
+  <div class="jb"><b>Cache-friendly</b> [long fixed instructions + examples] → [the document] → [the question]. Same start every time.</div>
+  <div class="jb"><b>Cache-hostile</b> "Today is 5 Dec, user Priya asked…" at the top. One changing word at the start breaks the cache for everything after it.</div>
+ </div>
+ <p><b>Worked example.</b> You ask 5 different questions about the same 60,000-token contract. Without caching: 5 × 60,000 × $0.10/M = $0.030. With the contract as a cached prefix: the first call writes the cache (the model page lists cache writes at $0.125/M) = $0.0075, then the next four read it at 4 × 60,000 × $0.01/M = $0.0024. Total <b>$0.0099: about 67% cheaper</b>. The saving grows with every extra question.</p>
+ <h3>Lever 2: Batch API (50% off when nobody is waiting)</h3>
+ <p>Nightly digests, backfills and evals don't need answers in seconds. Batch and Flex processing cost 50% of standard rates (per the model page), with results within hours.</p>
+ <h3>Lever 3: route by difficulty</h3>
+ <p>Short, simple docs → cheapest model, no reasoning. Contracts where an error is expensive → a stronger model, or the cheap model plus a judge check. The Week 19 project (SmartRouter) builds this properly.</p>
+ <div class="lab"><h4>Lab 7.1 · Your cost model <span class="tag core">CORE</span> <span class="mut">30 min · no key</span></h4>
+ <p>Write <code>monthly_cost(docs_per_day, doc_tokens, strategy, cached_prefix_tokens=0, batch=False)</code> that returns dollars per month for BriefMe, including map-reduce overhead (N maps with ~120 instruction tokens each, map outputs ~300, reduce input = sum of map outputs) and the caching and batch discounts. Check it against your hand calculation from the Day 1 comments ($6.12 worst case for 500 docs a day of 950 input and 600 output tokens).</p>
+ </div>
+</div></section>
+
+<!-- ============ PART 8 ============ -->
+<section class="band" id="p8"><div class="wrap">
+ <h2>Part 8 · System design interview: "Design a summarization service"</h2>
+ <p>This is a real interview question for AI engineer roles. Spend 45 minutes on paper before you open the model answer.</p>
+ <div class="q"><b>Prompt:</b> A company has 50,000 employees. Every meeting is transcribed. Design a service that emails each attendee a summary within 10 minutes of the meeting ending. About 40,000 meetings a day, average 45 minutes (~9,000 tokens), peak 3× average between 10:00 and 12:00. Budget: under $3,000 a month.</div>
+ <p>Cover: capacity (TPM, RPM), strategy per meeting size, architecture, failure handling, cost, quality monitoring, privacy.</p>
+ <details><summary>Show a model answer (only after you've tried)</summary>
+  <h3>1. Numbers first</h3>
+  <ul>
+   <li>Tokens per day ≈ 40,000 × (9,000 + 120) ≈ 365M input. Output: 40,000 × 400 = 16M.</li>
+   <li>Cost per day ≈ 365 × $0.10 + 16 × $0.50 = $36.5 + $8 = <b>$44.5 → ~$1,340 a month</b>. Under budget, with room for a judge on a sample.</li>
+   <li>Average TPM over a 10-hour workday ≈ 365M ÷ 600 min ≈ 0.6M; peak 3× ≈ <b>1.8M TPM</b>. Check your account limit; request an increase or use 2 projects/keys if needed.</li>
+  </ul>
+  <h3>2. Strategy</h3>
+  <ul><li>Under ~6k tokens: stuff. Longer meetings: map-reduce with 3k chunks. 2-hour all-hands: hierarchical map-reduce.</li>
+  <li>Structured output (Brief schema) so the email template renders decisions and action items per attendee.</li></ul>
+  <h3>3. Architecture</h3>
+  <p>Transcript-ready event → <b>queue</b> (SQS/Service Bus/Kafka) → autoscaled <b>worker pool</b> (K8s Deployment + KEDA scaling on queue length) → LLM gateway with a token bucket per key → results in Postgres → email service. Idempotency key = meeting id, so retries never send two emails.</p>
+  <h3>4. Failures</h3>
+  <ul><li>429: backoff with jitter, and the queue absorbs bursts (the 10-minute SLA gives slack).</li><li>Provider outage: dead-letter queue, alerting, optional fallback model.</li><li>Malformed output: strict schema plus a validation retry.</li></ul>
+  <h3>5. Quality and safety</h3>
+  <ul><li>Nightly eval on 200 sampled meetings: number check plus LLM judge; alert if faithfulness drops after a prompt or model change.</li><li>PII: transcripts contain names; check your data agreement and retention; never log content, only ids, tokens, cost and latency.</li><li>Prompt injection: someone can <i>say</i> "ignore your instructions" in a meeting. Fence the transcript, and give the summarizer no tools.</li></ul>
+ </details>
+</div></section>
+
+<section class="band alt" id="quizd"><div class="wrap">
+ <h2>Hard quiz: reasoning, not recall</h2>
+ <div id="quiz"></div>
+ <h2 style="margin-top:1.5em">Finish line</h2>
+ <ul>
+  <li>☐ <code>deepdive/bpe.py</code>, <code>textrank.py</code>, <code>semantic.py</code>, <code>limits.py</code> written by you, each with at least 2 pytest tests</li>
+  <li>☐ Needle experiment table (at least the 5k row) and one sentence of conclusion</li>
+  <li>☐ Chain of Density table and your "ship this step" decision</li>
+  <li>☐ System design answered on paper before reading the model answer</li>
+ </ul>
+ <p><b>If you finish all of this, you understand summarisation better than most people who ship it. And you'll walk into Week 4 and Week 7 already knowing the hard parts.</b></p>
+</div></section>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const NS="http://www.w3.org/2000/svg";const still=matchMedia("(prefers-reduced-motion: reduce)").matches;
+function mk(id){const s=document.createElementNS(NS,"svg");$(id).appendChild(s);return s}
+
+function quiz(id,QS){const el=document.getElementById(id);
+ el.innerHTML=QS.map((q,i)=>`<div class="q"><b>${i+1}. ${q[0]}</b>${q[1].map((o,j)=>`<button data-q="${i}" data-o="${j}">${o}</button>`).join("")}<p class="why" id="${id}w${i}" hidden>${q[3]}</p></div>`).join("");
+ el.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;const i=+b.dataset.q,o=+b.dataset.o;
+  b.parentElement.querySelectorAll("button").forEach(x=>x.classList.remove("right","wrong"));
+  b.classList.add(o===QS[i][2]?"right":"wrong");document.getElementById(id+"w"+i).hidden=false;});}
+
+/* BPE in JS (same algorithm as Lab 1.1) */
+function bpe(corpus,k){const cnt={};corpus.split(/\s+/).filter(Boolean).forEach(w=>cnt[w]=(cnt[w]||0)+1);
+ let vocab=Object.entries(cnt).map(([w,n])=>[[...w,"</w>"],n]);const merges=[];
+ for(let m=0;m<k;m++){const pairs=new Map();for(const [s,n] of vocab)for(let i=0;i<s.length-1;i++){const key=s[i]+"\u0001"+s[i+1];pairs.set(key,(pairs.get(key)||0)+n)}
+  if(!pairs.size)break;let best=null,bv=-1;for(const [p,v] of pairs)if(v>bv){bv=v;best=p}
+  const [a,b]=best.split("\u0001");merges.push([a,b,bv]);
+  vocab=vocab.map(([s,n])=>{const o=[];for(let i=0;i<s.length;i++){if(i<s.length-1&&s[i]===a&&s[i+1]===b){o.push(a+b);i++}else o.push(s[i])}return [o,n]})}
+ return {merges,vocab}}
+function bpeUpd(){const k=+$("bpeK").value;$("bpeKV").textContent=k;const {merges,vocab}=bpe($("bpeIn").value,k);
+ const total=vocab.reduce((t,[s,n])=>t+s.length*n,0);
+ $("bpeOut").innerHTML=`<b>Merges, in order:</b><br>${merges.map((m,i)=>`${i+1}. <code>${esc(m[0])}</code> + <code>${esc(m[1])}</code> → <code>${esc(m[0]+m[1])}</code> <span class="why">(seen ${m[2]}×)</span>`).join("<br>")||"<span class='why'>none yet: everything is single characters</span>"}
+ <p style="margin:.6em 0 .2em"><b>Words now look like:</b></p>${vocab.map(([s,n])=>`<div style="margin:3px 0">${s.map(t=>`<span class="chip" style="background:#ffe60099">${esc(t)}</span>`).join("")} <span class="why">×${n}</span></div>`).join("")}
+ <p class="why">Total tokens for the training text: <b>${total}</b>. Drag right: fewer, bigger tokens.</p>`}
+["bpeIn","bpeK"].forEach(id=>$(id).addEventListener("input",bpeUpd));bpeUpd();
+
+/* hero: merging animation */
+{const s=mk("hero");const W0="unbelievably";const steps=[["u","n","b","e","l","i","e","v","a","b","l","y"],["un","b","e","l","i","e","v","a","b","l","y"],["un","b","e","l","ie","v","a","b","l","y"],["un","bel","ie","v","a","b","l","y"],["un","bel","ie","v","ab","ly"],["un","believ","ab","ly"],["un","believ","ably"]];let t=0;
+ function draw(){const W=s.clientWidth,H=s.clientHeight,st=steps[Math.min(steps.length-1,Math.floor(t/4))];const n=st.length;const gap=6,cw=(W-40-gap*(n-1))/n;
+  let g=`<text x="20" y="28" font-size="14" fill="var(--mut)">merge step ${Math.min(steps.length-1,Math.floor(t/4))} of ${steps.length-1} · ${n} tokens</text>`;
+  let x=20;st.forEach((p,i)=>{const w=Math.max(30,cw);g+=`<rect x="${x}" y="${H/2-28}" width="${w}" height="56" rx="8" fill="${i%2?"#9ad1ff":"#ffe600"}" stroke="#141414"/><text x="${x+w/2}" y="${H/2+7}" text-anchor="middle" font-size="${W<500?14:20}" font-family="JetBrains Mono,monospace" fill="#141414">${p}</text>`;x+=w+gap});
+  g+=`<text x="20" y="${H-18}" font-size="13" fill="var(--mut)">Characters → frequent pairs glued → "un" + "believ" + "ably": 3 tokens</text>`;s.innerHTML=g}
+ new ResizeObserver(draw).observe($("hero"));if(still){t=99;draw()}else setInterval(()=>{t=(t+1)%40;draw()},350);}
+
+/* U-shape (illustrative) */
+{const s=mk("ushape");const series=[["short doc",[0.95,0.9,0.88,0.9,0.96],"#9ad1ff"],["long doc",[0.9,0.72,0.6,0.7,0.88],"#141414"]];
+ function draw(){const W=s.clientWidth,H=s.clientHeight,L=50,R=20,T=20,B=40,x=i=>L+i*(W-L-R)/4,y=v=>T+(1-v)*(H-T-B)/0.6*1-((0.4)*(H-T-B)/0.6)*0;
+  const Y=v=>T+(1-(v-0.4)/0.6)*(H-T-B);let g="";
+  [0.4,0.6,0.8,1].forEach(v=>g+=`<line x1="${L}" x2="${W-R}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/><text x="${L-8}" y="${Y(v)+4}" text-anchor="end" font-size="11" fill="var(--mut)">${v*100}%</text>`);
+  ["start","25%","middle","75%","end"].forEach((l,i)=>g+=`<text x="${x(i)}" y="${H-14}" text-anchor="middle" font-size="12" fill="var(--mut)">${l}</text>`);
+  series.forEach(([name,v,c],k)=>{g+=`<polyline fill="none" stroke="${c}" stroke-width="3" points="${v.map((a,i)=>x(i)+","+Y(a)).join(" ")}"/>`;v.forEach((a,i)=>g+=`<circle cx="${x(i)}" cy="${Y(a)}" r="4" fill="${c}"/>`);g+=`<text x="${x(2)}" y="${Y(v[2])+(k?18:-10)}" text-anchor="middle" font-size="12" fill="var(--ink)">${name}</text>`});
+  g+=`<text x="${L}" y="${T-4}" font-size="12" fill="var(--mut)">fact recalled (illustrative)</text>`;s.innerHTML=g}
+ new ResizeObserver(draw).observe($("ushape"));}
+
+/* TextRank graph of the standup */
+{const s=mk("trGraph");
+ const SENT=["Checkout conversion fell from 61% to 54% over the last two weeks","Almost all of the drop is on Android and lines up with release 4.12","Release 4.12 moved the delivery slot picker to a new screen","On smaller Android phones the confirm slot button sits under the keyboard","I can ship a fix that pins the slot button above the keyboard","We had 412 tickets mentioning cant pick a time last week","Decision the Android slot picker fix is the top priority this week","Let customers approve substitutions in the app in real time","Backend needs a new substitution event and a push notification","Put substitution approval behind a feature flag for 5% of Austin orders","Order volume peaked at 3.2 times a normal Saturday last year","I would like a load test at 4 times normal traffic before the holidays","Do we freeze releases during the holiday week"];
+ const STOP=new Set("the a an is are was to of and in on for this that it with as at by from or be we our i can would like do".split(" "));
+ const wd=t=>new Set(t.toLowerCase().match(/[a-z0-9]+/g).filter(w=>!STOP.has(w)));const ws=SENT.map(wd);const n=SENT.length;
+ const Wm=ws.map((a,i)=>ws.map((b,j)=>{if(i===j||a.size<2||b.size<2)return 0;let c=0;a.forEach(w=>b.has(w)&&c++);return c/(Math.log(a.size)+Math.log(b.size))}));
+ const out=Wm.map(r=>r.reduce((x,y)=>x+y,0)||1);let sc=Array(n).fill(1/n);const hist=[sc];
+ for(let k=0;k<30;k++){sc=sc.map((_,i)=>0.15/n+0.85*Wm.reduce((t,r,j)=>t+r[i]/out[j]*sc[j],0));hist.push(sc)}
+ let it=0;function draw(){const W=s.clientWidth,H=s.clientHeight,cur=hist[Math.min(it,hist.length-1)],mx=Math.max(...hist[hist.length-1]);
+  const pos=SENT.map((_,i)=>{const a=i/n*2*Math.PI-Math.PI/2;return [W/2+Math.cos(a)*(W/2-70),H/2+Math.sin(a)*(H/2-40)]});
+  let g="";for(let i=0;i<n;i++)for(let j=i+1;j<n;j++)if(Wm[i][j]>0)g+=`<line x1="${pos[i][0]}" y1="${pos[i][1]}" x2="${pos[j][0]}" y2="${pos[j][1]}" stroke="var(--mut)" stroke-opacity="${Math.min(.8,Wm[i][j]/1.5)}" stroke-width="${1+Wm[i][j]*2}"/>`;
+  const top=[...cur.keys()].sort((a,b)=>cur[b]-cur[a]).slice(0,3);
+  pos.forEach(([x,y],i)=>{const r=6+22*cur[i]/mx;const t=top.includes(i);g+=`<circle cx="${x}" cy="${y}" r="${r}" fill="${t?"#141414":"#ffe600"}" stroke="#141414"/><text x="${x}" y="${y+4}" text-anchor="middle" font-size="11" fill="${t?"#ffe600":"#141414"}">${i+1}</text>`});
+  g+=`<text x="10" y="18" font-size="12" fill="var(--mut)">PageRank iteration ${Math.min(it,30)}/30 · dark = top 3</text>`;
+  g+=`<text x="10" y="${H-10}" font-size="12" fill="var(--ink)">Top 3: ${top.map(i=>i+1).sort((a,b)=>a-b).join(", ")} → "${esc(SENT[top[0]].slice(0,60))}…"</text>`;s.innerHTML=g}
+ new ResizeObserver(draw).observe($("trGraph"));if(still){it=30;draw()}else setInterval(()=>{it=(it+1)%45;draw()},250);}
+
+/* token bucket */
+{const s=mk("bucket");let level=20,t=0,log=[];const CAP=20,RATE=4;
+ function step(){level=Math.min(CAP,level+RATE*0.25);const want=(t%8<3)?6:(Math.random()<0.4?3:0);if(want){if(level>=want){level-=want;log.push(["ok",want])}else log.push(["wait",want])}log=log.slice(-14);t++;draw()}
+ function draw(){const W=s.clientWidth,H=s.clientHeight;const bx=40,bw=Math.min(140,W*0.25),bh=H-70,by=30;let g="";
+  g+=`<rect x="${bx}" y="${by}" width="${bw}" height="${bh}" rx="6" fill="none" stroke="var(--ink)" stroke-width="2"/>`;
+  const fh=bh*level/CAP;g+=`<rect x="${bx+2}" y="${by+bh-fh}" width="${bw-4}" height="${fh}" fill="#ffe600"/>`;
+  g+=`<text x="${bx+bw/2}" y="${by-8}" text-anchor="middle" font-size="12" fill="var(--ink)">${level.toFixed(1)} / ${CAP}</text><text x="${bx+bw/2}" y="${H-14}" text-anchor="middle" font-size="12" fill="var(--mut)">refills ${RATE}/s</text>`;
+  const lx=bx+bw+40;g+=`<text x="${lx}" y="${by-8}" font-size="12" fill="var(--mut)">requests (newest at bottom)</text>`;
+  log.forEach(([k,n],i)=>{const y=by+i*((bh)/14);g+=`<rect x="${lx}" y="${y}" width="${n*14}" height="${bh/14-3}" rx="3" fill="${k==="ok"?"#141414":"#ff8a80"}"/><text x="${lx+n*14+8}" y="${y+bh/28+4}" font-size="11" fill="var(--ink)">${k==="ok"?"sent ("+n+")":"must wait ("+n+")"}</text>`});
+  s.innerHTML=g}
+ new ResizeObserver(draw).observe($("bucket"));if(still)draw();else setInterval(step,250);}
+
+quiz("quiz",[
+ ["Your BPE learned 'er' as its first merge. What does that tell you about the training text?",["'e' and 'r' are the most common letters","The pair e-r appeared next to each other more often than any other pair","'er' is an important English word"],1,"BPE counts adjacent pairs weighted by word frequency. It's about co-occurrence, not individual letter frequency or meaning."],
+ ["In the needle experiment, found-rate is 100% at every position for 5k tokens but 60% in the middle at 100k. Best conclusion?",["The model is broken","For long inputs, put critical info near the start or end, or chunk so nothing sits deep in a long middle","Always use 5k-token chunks"],1,"The measurement shows length-dependent middle loss. Chunking and placement are the levers; 5k is not magic, so you'd sweep sizes."],
+ ["TextRank picks 'Yeah, sounds good, let's do that' as a top sentence in a chatty transcript. Why?",["PageRank has a bug","Short filler sentences share common words with many sentences, so they look central","Stop words were removed"],1,"Generic words create many weak links. Fixes: more stop words, minimum length, position bias, or MMR."],
+ ["Your TPM limit is 1,000,000. Each map call reserves 3,000 input + 1,000 max output. What's the most map calls per minute?",["333","250","1,000"],1,"Rate limiters typically reserve input + max_output_tokens up front: 1,000,000 ÷ 4,000 = 250. Lowering max_output_tokens to 400 raises it to ~294. That's another reason to cap output tightly."],
+ ["Why add random jitter to backoff?",["To make retries faster","So many clients that failed together don't all retry at the same instant","Because the API requires it"],1,"Without jitter, synchronised retries cause repeated waves of 429s: the thundering herd."],
+ ["You move the date and user name from the top of your prompt to the bottom. What improves?",["Output quality","Prompt-cache hits, because the long fixed prefix is now identical across calls","Latency of the first call"],1,"Caching matches the prefix. Anything that changes per request should come after the stable instructions and document."]
+]);
+}
+</script>
+<script>{document.querySelectorAll('pre.cp').forEach(p=>{const b=document.createElement('button');b.className='copy';b.textContent='Copy';b.onclick=()=>{navigator.clipboard.writeText(p.querySelector('code').innerText).then(()=>{b.textContent='Copied';setTimeout(()=>b.textContent='Copy',1200)}).catch(()=>{b.textContent='Select + Ctrl+C'})};p.prepend(b)})}</script>
+<script src="/assets/site.js" defer></script>
+</body></html>

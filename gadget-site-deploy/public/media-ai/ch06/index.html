@@ -1,0 +1,1104 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Beyond text · 6 · Diffusion from scratch: noise, schedules, samplers and guidance</title>
+<meta name="claude:search" content="Chapter 6 of a beginner course on audio, video and image generation: diffusion models from first principles, forward noising process, alpha bar, linear and cosine noise schedules, epsilon prediction training loss, UNet, DDPM sampling, DDIM deterministic sampling, schedulers, latent diffusion with a variational autoencoder, CLIP text encoder, cross attention, classifier free guidance and negative prompts. Forward process visualiser and NumPy exercises.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* VOICE patient teacher, workbook density; simple words, deep content
+   IDEA a lab notebook: every idea is a drawing you can poke, then code you can run
+   PICTURE one live mechanism per chapter (agent loop stepper, router, memory scorer, supervisor)
+   COLOUR white ground, black ink, safety-yellow "you are here" accents, same as Python for AI
+   TYPE Hanken Grotesk + JetBrains Mono
+   LAYOUT nav strip, hero with the live picture, sticky section links, alternating bands */
+
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#1a1a19);--ink:light-dark(#141414,#ecebe6);--mut:light-dark(#5b5b57,#a9a8a1);--pl:light-dark(#d8d8d4,#2c2c2a);--pl2:light-dark(#efefec,#232321);--y:#ffe600;--yi:#141414;--ok:light-dark(#1e7a3c,#6ad08a);--bad:light-dark(#b3261e,#ff8a80);--line:light-dark(#c9c9c4,#3a3a37);--blue:light-dark(#1d4ed8,#8ab4ff)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Hanken Grotesk",system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(28px,4vw,56px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1100px;margin:0 auto}
+.alt{background:var(--pl2)}
+h1{font-size:clamp(34px,5vw,50px);line-height:1.05;letter-spacing:-.02em;margin:.1em 0 .2em;font-weight:700;text-wrap:balance}
+h2{font-size:clamp(24px,3vw,30px);line-height:1.15;letter-spacing:-.01em;margin:0 0 .5em;font-weight:700}
+h3{font-size:19px;margin:1.4em 0 .3em}
+p{margin:.5em 0;max-width:75ch}
+.meta{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;color:var(--mut);font-size:15px}
+code,pre,.mono{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:14px}
+pre{overflow-x:auto;background:var(--pl2);border:1px solid var(--line);border-radius:6px;padding:14px;line-height:1.5;margin:10px 0}
+.alt pre{background:var(--bg)}
+:not(pre)>code{background:var(--pl);padding:1px 5px;border-radius:3px;font-size:.9em;overflow-wrap:anywhere}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(320px,100%),1fr));gap:18px 36px}
+.jb{border-left:4px solid var(--y);background:var(--pl2);padding:10px 14px;margin:12px 0;border-radius:0 6px 6px 0}
+.alt .jb{background:var(--bg)}
+.trap{border-left:4px solid var(--bad);background:var(--pl2);padding:10px 14px;margin:12px 0;border-radius:0 6px 6px 0}
+.alt .trap{background:var(--bg)}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:700}
+td code{white-space:nowrap}
+a{color:inherit;text-decoration-thickness:1px;text-underline-offset:3px}
+ol,ul{padding-left:1.3em}li{margin:.3em 0}
+details{border:1px solid var(--line);border-radius:6px;padding:10px 14px;margin:8px 0;background:var(--bg)}
+summary{cursor:pointer;font-weight:500}
+.why{color:var(--mut);font-size:15px}
+.links{display:flex;flex-wrap:wrap;gap:10px;margin:14px 0}
+.links a{display:inline-block;padding:8px 14px;border:1px solid var(--ink);border-radius:6px;text-decoration:none;font-weight:500;min-height:44px;line-height:26px}
+.tocwrap{background:var(--bg);border-bottom:1px solid var(--line)}
+.toc{display:flex;gap:8px;overflow-x:auto;padding:8px max(5vw,16px)}.toc a{flex:none;padding:6px 12px;border:1px solid var(--line);border-radius:16px;text-decoration:none;font-size:14px}
+@media(min-width:900px){.tocwrap{position:sticky;top:0;z-index:5}}
+.tag{display:inline-block;font-size:12px;font-weight:700;padding:2px 8px;border-radius:10px;margin-left:6px;vertical-align:middle}
+.core{background:#141414;color:#ffe600}.stretch{background:#ffe600;color:#141414}.boss{background:#b3261e;color:#fff}
+:root[data-theme=dark] .core,.x{outline:1px solid #555}
+.lab{border:2px solid var(--ink);border-radius:8px;padding:14px 16px;margin:18px 0;background:var(--bg)}
+.lab h4{margin:0 0 6px;font-size:17px}
+.lab .mins{color:var(--mut);font-size:14px;font-weight:400}
+.ed{width:100%;min-height:220px;font:14px/1.5 "JetBrains Mono",monospace;padding:12px;border:1px solid var(--line);border-radius:6px;background:var(--pl2);color:var(--ink);tab-size:4;resize:vertical;white-space:pre;overflow:auto}
+.btns{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
+.btn{font:500 15px "Hanken Grotesk",sans-serif;padding:8px 14px;border:1px solid var(--ink);border-radius:6px;background:var(--bg);color:var(--ink);cursor:pointer;min-height:44px}
+.btn.pri{background:var(--ink);color:var(--bg)}
+.btn:focus-visible,.ed:focus-visible,a:focus-visible{outline:3px solid var(--y);outline-offset:2px}
+.out{margin:6px 0 0;min-height:0;white-space:pre-wrap;display:none}
+.out.show{display:block}.out.ok{border-color:var(--ok)}.out.err{border-color:var(--bad)}
+.fig{position:relative;border:1px solid var(--line);border-radius:8px;background:var(--bg);margin:14px 0;overflow:hidden}
+.alt .fig{background:var(--bg)}
+.fig svg{display:block;width:100%;height:auto}
+.fig svg text{font-family:"Hanken Grotesk",system-ui,sans-serif;fill:var(--ink)}
+.fig svg .mono{font-family:"JetBrains Mono",monospace}
+.cap{padding:8px 14px;border-top:1px solid var(--line);font-size:15px;color:var(--mut)}
+.stepper{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);gap:0}
+@media(max-width:700px){.stepper{grid-template-columns:1fr}}
+.codecol{padding:14px;border-right:1px solid var(--line);font:14px/1.9 "JetBrains Mono",monospace}
+.codecol div{padding:0 8px;border-radius:4px}
+.codecol div.now{background:var(--y);color:var(--yi)}
+.codecol div.done{color:var(--mut)}
+.ruler{display:flex;flex-wrap:wrap;gap:4px;margin:10px 0}
+.cell{width:44px;text-align:center;border:1px solid var(--line);border-radius:6px;padding:4px 0;font:14px "JetBrains Mono",monospace}
+.cell b{display:block;font-size:20px;line-height:1.4}
+.cell small{display:block;color:var(--mut);font-size:12px}
+.cell.on{background:var(--y);color:var(--yi);border-color:var(--yi)}
+.cell.on small{color:var(--yi)}
+.ctl{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin:10px 0}
+label{font-weight:500;display:block;margin-bottom:4px;font-size:15px}
+input[type=text]{width:100%;font:16px "JetBrains Mono",monospace;padding:10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink)}
+input[type=range]{width:100%;accent-color:var(--ink);height:28px}
+.res{font:18px "JetBrains Mono",monospace;padding:10px 14px;background:var(--ink);color:var(--bg);border-radius:6px;overflow-wrap:anywhere}
+.pace{display:grid;gap:6px;margin:14px 0}
+.pace div{display:grid;grid-template-columns:minmax(0,13em) minmax(0,1fr) 5.5em;gap:10px;align-items:center;font-size:15px}
+.pace i{display:block;height:14px;background:var(--ink);border-radius:3px}
+.pace i.s{background:var(--y);border:1px solid var(--yi)}
+.pace span:last-child{text-align:right;white-space:nowrap;color:var(--mut)}
+@media(max-width:600px){.pace div{grid-template-columns:minmax(0,1fr) 4.5em}.pace div i{grid-column:1/-1;grid-row:2}table{font-size:13px}th,td{padding:6px 4px}}
+.cmp{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.cmp pre{margin:0}
+.cmp h5{margin:0 0 4px;font-size:14px;color:var(--mut)}
+@media(max-width:600px){.cmp{grid-template-columns:1fr}}
+.c1{color:#c2410c}.c2{color:var(--blue)}.c3{color:#15803d}.c4{color:#9333ea}
+:root[data-theme=dark] .c1{color:#fb923c}:root[data-theme=dark] .c3{color:#4ade80}:root[data-theme=dark] .c4{color:#c084fc}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .c1{color:#fb923c}:root:not([data-theme=light]) .c3{color:#4ade80}:root:not([data-theme=light]) .c4{color:#c084fc}}
+.anat{font:clamp(15px,2.6vw,22px)/1.6 "JetBrains Mono",monospace;padding:16px;overflow-x:auto;white-space:nowrap}
+.pipe{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:10px 0}
+.stage{border:1px solid var(--line);border-radius:8px;padding:10px;min-height:96px;background:var(--pl2)}
+.stage b{display:block;font-size:14px}
+.stage .slot{font:13px "JetBrains Mono",monospace;margin-top:8px;min-height:22px;padding:2px 6px;border-radius:4px;transition:background .2s}
+.stage .slot.hot{background:var(--y);color:var(--yi)}
+.memrow{display:grid;grid-template-columns:8em minmax(0,1fr) 6em;gap:10px;align-items:center;font-size:15px;margin:4px 0}
+.memrow i{display:block;height:16px;border-radius:3px;background:var(--ink);transition:width .3s}
+.memrow span:last-child{text-align:right;white-space:nowrap}
+@media(max-width:600px){.pipe{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+.foot{font-family:"JetBrains Mono",monospace;font-size:15px;background:var(--ink);color:var(--bg);padding:12px 14px;border-radius:6px;overflow-wrap:anywhere}
+.status{font-size:14px;color:var(--mut);margin-left:4px;align-self:center}
+select.sel{width:100%;font:16px "Hanken Grotesk",sans-serif;padding:10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);min-height:44px}
+.gantt{display:grid;gap:6px;margin:12px 0}
+.grow{display:grid;grid-template-columns:4.5em minmax(0,1fr);gap:8px;align-items:center;font:13px "JetBrains Mono",monospace}
+.gtrack{position:relative;height:22px;background:var(--pl2);border-radius:4px}
+.gbar{position:absolute;top:2px;bottom:2px;background:var(--ink);border-radius:3px;transition:left .4s,width .4s}
+.gbar.q{background:transparent;border:1px dashed var(--mut)}
+.nums{display:grid;grid-template-columns:repeat(auto-fit,minmax(10em,1fr));gap:10px}
+.nums div{border:1px solid var(--line);border-radius:6px;padding:8px 12px}
+.nums b{display:block;font-size:clamp(22px,3vw,30px);line-height:1.1;white-space:nowrap}
+.nums span{color:var(--mut);font-size:14px}
+
+.bcrow{display:flex;flex-wrap:wrap;gap:18px;align-items:center;margin:14px 0}
+.bgrid{display:grid;gap:3px}
+.bgrid i{width:26px;height:26px;border-radius:4px;background:var(--ink);display:block}
+.bgrid i.v{background:transparent;border:2px dashed var(--mut)}
+.bgrid i.r{background:var(--y);border:1px solid var(--yi)}
+.bop{font:700 22px "JetBrains Mono",monospace}
+.blab{font:13px "JetBrains Mono",monospace;color:var(--mut);text-align:center;margin-top:4px}
+.axisdemo{padding:14px;display:flex;flex-wrap:wrap;gap:24px;align-items:center;font:15px "JetBrains Mono",monospace}
+.axisdemo table{width:auto;border-collapse:separate;border-spacing:4px}
+.axisdemo td{border:1px solid var(--line);border-radius:4px;text-align:center;min-width:36px;padding:6px}
+.axisdemo td.hl{background:var(--y);color:var(--yi)}
+.bars{display:grid;gap:5px;margin-top:12px}
+.bar{display:grid;grid-template-columns:7em minmax(0,1fr) 4.5em;gap:8px;align-items:center;font-size:15px}
+.bar i{display:block;height:18px;background:var(--ink);border-radius:3px;transition:width .2s}
+.bar.off i{background:var(--pl)}.bar.off{color:var(--mut)}
+.bar span:last-child{text-align:right;font-family:"JetBrains Mono",monospace;font-size:13px}
+.attgrid{display:grid;grid-template-columns:5.5em repeat(6,minmax(0,1fr));gap:3px;font-size:13px;max-width:560px}
+.attgrid div{aspect-ratio:1/1;border-radius:3px;display:flex;align-items:center;justify-content:center;font:11px "JetBrains Mono",monospace}
+.attgrid .lab2{aspect-ratio:auto;justify-content:flex-start;font:13px "Hanken Grotesk",sans-serif}
+.attgrid .top{aspect-ratio:auto;font:12px "Hanken Grotesk",sans-serif;overflow:hidden}
+
+.sac{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1.3fr) minmax(0,1fr);gap:12px;margin-top:12px}
+@media(max-width:700px){.sac{grid-template-columns:1fr}}
+.sac h5{margin:0 0 6px;font-size:14px;color:var(--mut)}
+.sac .col{border:1px solid var(--line);border-radius:8px;padding:8px;min-height:120px;background:var(--bg)}
+.rowc{display:grid;grid-template-columns:3em 1fr 4.5em;gap:6px;font:13px "JetBrains Mono",monospace;padding:3px 6px;border-radius:4px;margin:2px 0;transition:opacity .3s}
+.rowc span:last-child{text-align:right}
+.k-luna{background:color-mix(in srgb,var(--y) 70%,transparent)}.k-pro{background:color-mix(in srgb,var(--blue) 25%,transparent)}.k-mini{background:color-mix(in srgb,var(--ok) 25%,transparent)}
+.grp{border:1px dashed var(--line);border-radius:6px;padding:4px;margin:6px 0}
+.dim{opacity:.25}
+.jt table{font:13px "JetBrains Mono",monospace}.jt td,.jt th{padding:4px 8px}
+.jt tr.keep td{background:color-mix(in srgb,var(--y) 55%,transparent)}
+.jt td.na{color:var(--mut)}
+
+.fig svg .pb{fill:var(--ink);opacity:.75}
+.fig svg .mb{fill:var(--y);stroke:var(--yi);stroke-width:.5}
+.fig svg .pick{stroke:var(--bad);stroke-width:2}
+.fig svg .mu,.fig svg .truth{stroke:var(--bad);stroke-width:2}
+.fig svg .grid{stroke:var(--line);stroke-width:1}
+.fig svg .ciOk{stroke:var(--ink);stroke-width:2.2}.fig svg .ciBad{stroke:var(--bad);stroke-width:3}
+.fig svg .dotOk{fill:var(--ink)}.fig svg .dotBad{fill:var(--bad)}
+.rd{font-size:15px;padding:10px 14px;border-top:1px solid var(--line)}
+.bygrid{display:grid;grid-template-columns:repeat(40,1fr);gap:2px;padding:12px 14px}
+.bygrid i{display:block;aspect-ratio:1/1;border-radius:1px}
+.tp{background:var(--y);outline:1px solid var(--yi)}.fn{background:transparent;outline:2px solid var(--yi);outline-offset:-2px}
+.fp{background:var(--bad)}.tn{background:var(--pl)}
+:root[data-theme=dark] .fn{outline-color:var(--y)}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .fn{outline-color:var(--y)}}
+.kf{display:inline-block;width:12px;height:12px;vertical-align:-1px;border-radius:2px}
+.chips{display:flex;flex-wrap:wrap;gap:4px;padding:12px 14px 0}
+.chip{font:13px "JetBrains Mono",monospace;padding:3px 7px;border-radius:12px;border:1px solid var(--line)}
+.chip.A{background:var(--pl2)}.chip.B{background:var(--y);color:var(--yi);border-color:var(--yi)}
+.figs img{display:block;max-width:100%;height:auto;margin:8px 0;border:1px solid var(--line);border-radius:6px;background:#fff}
+.anat2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0}
+@media(max-width:700px){.anat2{grid-template-columns:1fr}}
+
+.fig svg .lvl{fill:none;stroke:var(--line);stroke-width:1.2}
+.fig svg .minpt{fill:var(--ok)}
+.fig svg .gdpath{fill:none;stroke:var(--bad);stroke-width:2}
+.fig svg .ball{fill:var(--y);stroke:var(--yi);stroke-width:2}
+.fig svg .startpt{fill:var(--ink)}
+.fig svg .grid0{stroke:var(--pl);stroke-width:1}
+.fig svg .tgrid{stroke:var(--blue);stroke-width:1;opacity:.45}
+.fig svg .usq{fill:color-mix(in srgb,var(--y) 60%,transparent);stroke:var(--yi);stroke-width:1}
+.fig svg .vu{stroke:#c2410c;stroke-width:3}.fig svg .vv{stroke:var(--blue);stroke-width:3}
+.fig svg .fu{fill:#c2410c}.fig svg .fv{fill:var(--blue)}
+.fig svg .hdl{fill:transparent;stroke:var(--mut);stroke-dasharray:3 3;cursor:grab;touch-action:none}
+.fig svg .proj{stroke:var(--ink);stroke-width:6;opacity:.5}.fig svg .projl{stroke:var(--mut);stroke-dasharray:4 4}
+.fig svg .curve{fill:none;stroke:var(--ink);stroke-width:2.5}
+.fig svg .tang{stroke:var(--ok);stroke-width:2.5}.fig svg .sec{stroke:var(--bad);stroke-width:2;stroke-dasharray:6 4}
+#gdSvg,#vecSvg{cursor:crosshair;touch-action:none}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0;align-items:start}
+@media(max-width:700px){.two{grid-template-columns:1fr}}
+.two .side{padding:14px;font-size:15px;border-left:1px solid var(--line)}
+@media(max-width:700px){.two .side{border-left:0;border-top:1px solid var(--line)}}
+.mut{color:var(--mut)}.cu{color:#c2410c;font-weight:700}.cv{color:var(--blue);font-weight:700}
+.pres{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.pres .btn{min-height:40px;padding:6px 10px}
+#cgSvg .nd rect{fill:var(--pl2);stroke:var(--ink);stroke-width:1.5}
+#cgSvg .nd.now rect{fill:var(--y);stroke:var(--yi)}
+#cgSvg .nd.now text{fill:var(--yi)}
+#cgSvg .gr{fill:var(--bad);font-weight:700}
+#cgSvg .hid{opacity:.12}
+#cgSvg .gr.hid{opacity:0}
+#cgSvg .edge{stroke:var(--mut);stroke-width:1.5;fill:none}
+.topnav{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between;padding:10px max(5vw,16px);border-bottom:1px solid var(--line);font-size:15px}
+.topnav a{text-decoration:none}.topnav a:hover{text-decoration:underline}
+.kid{border-left:4px solid var(--blue);background:var(--pl2);padding:10px 14px;margin:12px 0;border-radius:0 6px 6px 0}
+.net{border-left:4px solid #9333ea;background:var(--pl2);padding:10px 14px;margin:12px 0;border-radius:0 6px 6px 0}
+.prod{border-left:4px solid var(--ok);background:var(--pl2);padding:10px 14px;margin:12px 0;border-radius:0 6px 6px 0}
+.alt .kid,.alt .net,.alt .prod,.alt .recap,.alt .worked{background:var(--bg)}
+.kid>b:first-child,.net>b:first-child,.prod>b:first-child,.jb>b:first-child,.trap>b:first-child{display:block;font-size:14px;margin-bottom:2px}
+.worked{border:1px solid var(--line);border-radius:8px;padding:12px 16px;margin:14px 0;background:var(--pl2)}
+.worked h4{margin:0 0 6px;font-size:16px}
+.recap{border:2px solid var(--ink);border-radius:8px;padding:10px 16px;margin:20px 0 6px;background:var(--pl2)}
+.recap h4{margin:0 0 4px;font-size:15px}
+.recap ul{margin:4px 0}
+.src{font-size:14px;color:var(--mut);margin:6px 0 14px}
+.src b{color:var(--ink)}
+.vids li{margin:.5em 0}
+.quiz details summary{font-weight:500}
+.quiz details>div{padding-top:6px}
+.pillrow{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
+.pill{font:13px "JetBrains Mono",monospace;padding:4px 9px;border-radius:14px;border:1px solid var(--line);background:var(--bg)}
+.pill.on{background:var(--y);color:var(--yi);border-color:var(--yi)}
+.tok{display:inline-block;font:14px "JetBrains Mono",monospace;padding:2px 6px;margin:2px;border-radius:4px;border:1px solid var(--line);cursor:pointer;background:var(--bg)}
+.tok.sel{outline:3px solid var(--y)}
+.chunkview{font:14px/1.9 "JetBrains Mono",monospace;padding:12px 14px;white-space:pre-wrap;overflow-wrap:anywhere}
+.chunkview span{border-radius:3px;padding:1px 0}
+.k0{background:color-mix(in srgb,#2f6fde 25%,transparent)}.k1{background:color-mix(in srgb,#ffe600 55%,transparent)}.k2{background:color-mix(in srgb,#15803d 25%,transparent)}.k3{background:color-mix(in srgb,#c2410c 25%,transparent)}
+.ov{text-decoration:underline wavy var(--bad);text-underline-offset:4px}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(260px,100%),1fr));gap:12px;margin:14px 0}
+.cards>div{border:1px solid var(--line);border-radius:8px;padding:12px 14px;background:var(--bg)}
+.cards h5{margin:0 0 4px;font-size:15px}
+.cards p{font-size:15px;margin:.3em 0}
+textarea.box{width:100%;min-height:110px;font:15px/1.5 "JetBrains Mono",monospace;padding:10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink)}
+.meter{display:grid;grid-template-columns:minmax(0,11em) minmax(0,1fr) 4.5em;gap:8px;align-items:center;font-size:15px;margin:4px 0}
+.meter i{display:block;height:16px;background:var(--ink);border-radius:3px;transition:width .2s}
+.meter i.hot{background:var(--bad)}
+.meter span:last-child{text-align:right;font-family:"JetBrains Mono",monospace;font-size:13px}
+.chnav{display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between;margin-top:18px}
+.trace{font:14px/1.6 "JetBrains Mono",monospace;padding:12px 14px;max-height:360px;overflow:auto}
+.trace div{padding:3px 8px;border-radius:4px;margin:2px 0;border-left:4px solid var(--line);white-space:pre-wrap;overflow-wrap:anywhere}
+.trace .t-th{border-left-color:var(--blue)}.trace .t-act{border-left-color:#9333ea}.trace .t-obs{border-left-color:var(--ok)}.trace .t-ans{border-left-color:var(--ink);font-weight:700}.trace .t-err{border-left-color:var(--bad);color:var(--bad)}.trace .t-sys{border-left-color:var(--y)}
+.trace div.now{background:var(--y);color:var(--yi)}
+.kv{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;padding:10px 14px}
+.kv div{border:1px solid var(--line);border-radius:6px;padding:8px 10px;background:var(--pl2)}
+.kv b{display:block;font:700 20px "JetBrains Mono",monospace}
+.kv small{color:var(--mut);font-size:13px}
+.kv .bad b{color:var(--bad)}.kv .good b{color:var(--ok)}
+.flow{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:12px 14px}
+.flow span{font:13px "JetBrains Mono",monospace;padding:6px 10px;border:1px solid var(--line);border-radius:6px;background:var(--pl2)}
+.flow span.hot{background:var(--y);color:var(--yi);border-color:var(--yi)}
+.flow span.dead{opacity:.45;text-decoration:line-through}
+.flow i{font-style:normal;color:var(--mut)}
+.btnrow{display:flex;flex-wrap:wrap;gap:8px;padding:10px 14px}
+
+</style>
+</head>
+<body>
+<nav class="topnav"><a href="/media-ai/">Beyond text: audio, video and image generation · all chapters</a><span><a href="/media-ai/ch05/">← Ch 5</a> · Chapter 6 of 9 · <a href="/media-ai/ch07/">Ch 7 →</a></span></nav>
+<section class="band">
+ <div class="wrap">
+  <div class="meta"><span>Beyond text · Chapter 6 of 9</span><span>core path about 3 hours · everything about 6 hours</span><span>5 tested exercises</span></div>
+  <h1>Diffusion from scratch: noise, schedules, samplers and guidance</h1>
+  <p>Every image generator you have heard of since 2022 (Stable Diffusion, SDXL, FLUX, Imagen, Midjourney's engines) is built on one surprisingly boring idea: <b>destroy photos with noise on purpose, then train a network to point at the noise</b>. This chapter builds that idea from zero, with nothing bolted on, then adds the three things that turned it into Stable Diffusion: a faster walk (DDIM), a smaller room to walk in (the VAE latent) and a way to read a prompt (CLIP plus classifier-free guidance). By the end, every knob in a Stable Diffusion call is something you have computed by hand.</p>
+  <p class="src">Built from <b>Agentic AI 25 · Live class: Diffusion models</b> and <b>Agentic AI 26 · Diffusion models best practices, Parts 0–4</b>: the Larkspur Staging case study, what diffusers is, the first render, Part 1 applications and the responsibility box, Part 2 unconditional diffusion (forward process, linear vs cosine schedules, the model's one skill with <code>google/ddpm-bedroom-256</code>, sampling), Part 3 DDPM vs DDIM and what a scheduler is, Part 4 latent diffusion (VAE, CLIP, cross-attention, CFG, negative prompts). Extra material added: exact schedule numbers, SNR in decibels, the oracle DDIM sampler, latent arithmetic and the "why it works" maths in kid-sized steps.</p>
+  <div class="fig" aria-label="The forward process with two noise schedules">
+   <div style="padding:14px 14px 0"><div class="ctl">
+    <div><label for="fpT">Timestep t: <span id="fpTv"></span></label><input type="range" id="fpT" min="0" max="999" step="1" value="500"></div>
+    <div><button class="btn" id="fpNew" type="button">New noise ε</button></div>
+   </div></div>
+   <div style="display:flex;flex-wrap:wrap;gap:18px;justify-content:center;align-items:center;padding:8px 14px">
+    <figure style="margin:0;text-align:center"><canvas id="fpLin" width="64" height="64" style="width:192px;height:192px;image-rendering:pixelated;border:1px solid var(--line)"></canvas><figcaption class="cap" style="padding:4px 0">linear schedule</figcaption></figure>
+    <figure style="margin:0;text-align:center"><canvas id="fpCos" width="64" height="64" style="width:192px;height:192px;image-rendering:pixelated;border:1px solid var(--line)"></canvas><figcaption class="cap" style="padding:4px 0">cosine schedule</figcaption></figure>
+    <div id="fpCurve" style="flex:1 1 320px;max-width:380px"></div>
+   </div>
+   <div class="kv" id="fpOut"></div>
+   <div class="rd" id="fpRead"></div>
+   <div class="cap">A tiny 64 × 64 "bedroom" (wall, window, bed, pillow, lamp) noised with x<sub>t</sub> = √ᾱ<sub>t</sub>·x₀ + √(1 − ᾱ<sub>t</sub>)·ε, using the same noise ε for both rows. Left: DDPM's linear schedule. Right: the cosine schedule. Slide t to 600 and compare: the left is static, the right is still a room.</div>
+  </div>
+ </div>
+</section>
+<div class="tocwrap"><nav class="toc" aria-label="Sections"><a href="#p1">1 · What it's used for</a><a href="#p2">2 · The forward process</a><a href="#p3">3 · Schedules</a><a href="#p4">4 · The one skill</a><a href="#p5">5 · Sampling, DDPM, DDIM</a><a href="#p6">6 · Latent diffusion</a><a href="#p7">7 · Guidance</a><a href="#p8">8 · The whole machine</a><a href="#vids">Videos</a><a href="#quiz">Quick check</a><a href="#lab">Lab</a></nav></div>
+
+<section class="band alt" id="p1"><div class="wrap">
+ <h2>1 · What the world does with diffusion (and the case study)</h2>
+ <p>The notebooks follow one fictional company the whole way: <b>Larkspur Staging Co.</b>, a boutique studio that makes listing photos for estate agents and small hotels. Their core service is <b>staging</b>: making an empty or messy room look like somewhere you'd want to live.</p>
+ <div class="scroll"><table class="stack"><thead><tr><th></th><th>Physical staging</th><th>Larkspur's "Easel" engine (goal)</th></tr></thead><tbody>
+  <tr><td>Cost per listing</td><td>$2,000–$8,000 (furniture rental, movers, stylist)</td><td>tens of dollars of compute</td></tr>
+  <tr><td>Turnaround</td><td>3–10 days</td><td>minutes</td></tr>
+  <tr><td>"Can we see it in walnut instead of oak?"</td><td>another truck</td><td>another seed</td></tr>
+  <tr><td>Re-render the exact same look at print size</td><td>impossible</td><td><b>only if we engineer for it</b> (Chapter 7)</td></tr>
+ </tbody></table></div>
+ <p>Four product lines pay the bills, and each one is a different diffusion technique:</p>
+ <div class="scroll"><table class="stack"><thead><tr><th>Application</th><th>Who uses it in production</th><th>Larkspur product</th><th>Where in this course</th></tr></thead><tbody>
+  <tr><td><b>Text-to-image</b></td><td>stock imagery, ad creative, concept art, architecture visuals, game assets</td><td>Concept boards ("six Japandi bedrooms by Friday")</td><td>Ch 6–7</td></tr>
+  <tr><td><b>Inpainting</b> (masked edit)</td><td>photo retouching, object removal, virtual staging, product placement</td><td>Declutter / restage</td><td>Ch 7–8</td></tr>
+  <tr><td><b>Super-resolution</b></td><td>print, restoration, satellite and medical enhancement</td><td>Print-ready enlargements</td><td>Ch 7, 9</td></tr>
+  <tr><td><b>Image-to-image</b></td><td>style transfer, sketch → render, "same but different"</td><td>Style variations ("same room, moodier")</td><td>Ch 8</td></tr>
+  <tr><td>Outpainting, video, 3-D, audio</td><td>film previs, VFX plates, textures, music tools</td><td>watch-list</td><td>Ch 8–9</td></tr>
+ </tbody></table></div>
+ <p>Look at what every row shares: <b>the model is being told what to do</b>, by a prompt, a mask or a low-resolution photo. That steering is called <b>conditioning</b>. It's the difference between a demo and a product. But to see the machinery clearly, we first take every bit of steering away.</p>
+ <div class="jb"><b>Jargon buster</b><b>Diffusion model</b>: a network that turns noise into an image by removing a little noise many times. <b>Conditioning</b>: extra input that steers it (text, mask, image). <b>Unconditional</b>: no steering at all; it draws "a" plausible image. <b>diffusers</b>: Hugging Face's Python library of diffusion models, schedulers and pipelines.</div>
+ <div class="trap"><b>The responsibility box (five minutes now saves lawsuits later)</b>
+ <ul>
+  <li><b>Disclosure.</b> Property-listing boards and consumer-protection rules generally require virtually staged photos to be labelled. Larkspur ships every image with metadata (the params sidecar in Chapter 7) and a "virtually staged" tag, in the same spirit as C2PA content credentials.</li>
+  <li><b>Model licences are real licences.</b> SD 1.5 and SDXL ship under Open RAIL licences with use restrictions; FLUX.1-dev is non-commercial; FLUX.1-schnell and Qwen-Image are Apache 2.0. "Open weights" does not mean "do anything". Legal reads these before procurement.</li>
+  <li><b>Data provenance.</b> LSUN (the bedroom dataset below) was scraped from the web for research; LAION-scale scraping is being litigated in several jurisdictions. Know what your model saw.</li>
+  <li><b>People.</b> Bedrooms are safe territory; faces, real people and brands are not. Keep the safety-checker choice (Chapter 7) a decision, not an accident.</li>
+ </ul></div>
+ <div class="recap"><h4>Recap</h4><ul><li>Four money-making techniques: text-to-image, inpainting, super-resolution, image-to-image.</li><li>All of them are conditioning on top of one loop.</li><li>Labels, licences, provenance and people are part of the engineering, not an afterthought.</li></ul></div>
+</div></section>
+
+<section class="band" id="p2"><div class="wrap">
+ <h2>2 · The forward process: destroying a photo on purpose</h2>
+ <p>Diffusion has exactly two moving parts:</p>
+<pre>FORWARD (fixed arithmetic, no learning)   photo ──► + a little noise ──► … ──► pure static
+                                           x₀        x₁                         x_T
+
+REVERSE (learned)                     pure static ──► − a little noise ──► … ──► new photo
+                                           x_T        x_{T−1}                     x₀</pre>
+ <p>The forward process is one line. To make a version of photo x₀ at noise level t (t runs 0 to 999):</p>
+<pre>x_t  =  √ᾱ_t · x₀   +   √(1 − ᾱ_t) · ε
+        ─────────       ─────────────
+        the photo,       fresh Gaussian noise,
+        faded            scaled up</pre>
+ <p><b>ᾱ<sub>t</sub></b> (say "alpha-bar at t") is <b>the fraction of the photo's signal that survives at step t</b>: 1.0 is untouched, about 0.0 is pure static. ε (epsilon) is a fresh array of random numbers from a bell curve with mean 0 and spread 1, the same shape as the image.</p>
+ <div class="kid"><b>Like you're ten</b>Take a photo and a glass of sand. Mix in a pinch of sand: you still see the photo. Mix in a bucket: all you see is sand. ᾱ is "how much photo is left in the mix". The trick of diffusion is training a helper who, looking at any mix, can say "this much of it is sand, and here's exactly where".</div>
+ <div class="worked"><h4>Worked example: one pixel through the forward process (linear schedule)</h4>
+ <p>A pixel of bright window has value x₀ = 0.9 (images are scaled to −1 … 1). The noise drawn for it is ε = −0.5.</p>
+ <ol>
+  <li><b>t = 100.</b> ᾱ = 0.8951, so √ᾱ = 0.946 and √(1 − ᾱ) = 0.324. x₁₀₀ = 0.946 × 0.9 + 0.324 × (−0.5) = 0.851 − 0.162 = <b>0.689</b>. Still clearly bright.</li>
+  <li><b>t = 500.</b> ᾱ = 0.0778, so √ᾱ = 0.279 and √(1 − ᾱ) = 0.960. x₅₀₀ = 0.251 − 0.480 = <b>−0.229</b>. The noise now outweighs the window.</li>
+  <li><b>t = 900.</b> ᾱ = 0.0003, so √ᾱ = 0.016 and √(1 − ᾱ) ≈ 1.000. x₉₀₀ = 0.014 − 0.500 = <b>−0.486</b>. Basically just the noise.</li>
+ </ol>
+ <p>Why the square roots? Signal and noise are independent, so their <i>variances</i> add. If x₀ and ε each have spread 1, then x<sub>t</sub> has variance ᾱ + (1 − ᾱ) = 1 at every t. The square roots keep the image at the same overall "loudness" while swapping photo for noise. That's why it's called <b>variance-preserving</b>.</p></div>
+ <h3>The point people usually miss: t is a dial, not a place you walk to</h3>
+ <p>Each noisy image is computed <b>directly from the clean photo, in one line</b>. You don't need x₄₉₉ to make x₅₀₀. In the notebook, five timesteps are drawn at random and shown out of order to make this impossible to misread; only after that are they sorted. The hero figure works the same way: drag the slider anywhere and the image is recomputed from x₀.</p>
+ <p>Three facts you can check with your own eyes on the slider:</p>
+ <ol>
+  <li><b>Gradual.</b> Neighbouring steps look almost identical, so undoing <i>one</i> step is a small, learnable task. Making a bedroom from static in a single shot is the impossible version of the same problem.</li>
+  <li><b>Free.</b> Any photo + any t + any noise = one training example, made with one line of arithmetic on a CPU. Training data for the reverse process is unlimited and costs nothing (Exercise f2 builds this pipeline).</li>
+  <li><b>The schedule is a choice.</b> When a model card says "cosine schedule", it means one particular curve of ᾱ values.</li>
+ </ol>
+ <div class="net"><b>.NET bridge</b>The forward process is a pure function: <code>Func&lt;Image, int, Noise, Image&gt;</code> with no state and no loop. A model's training set is effectively <code>Enumerable.Range(0, ∞).Select(_ =&gt; Noisify(RandomPhoto(), rng.Next(1000), RandomNoise()))</code>: lazy and endless.</div>
+ <div class="recap"><h4>Recap</h4><ul><li>x<sub>t</sub> = √ᾱ<sub>t</sub>·x₀ + √(1 − ᾱ<sub>t</sub>)·ε, one line, no loop.</li><li>ᾱ is "how much photo is left".</li><li>The square roots keep the variance at 1.</li></ul></div>
+</div></section>
+
+<section class="band alt" id="p3"><div class="wrap">
+ <h2>3 · Noise schedules: linear vs cosine, by the numbers</h2>
+ <p>The list of 1,000 ᾱ values is the <b>noise schedule</b>. Two dominate:</p>
+ <ul>
+  <li><b>Linear</b> (DDPM, Ho et al. 2020): each step removes a fraction β<sub>t</sub> of what's left, with β growing evenly from 0.0001 to 0.02. Then ᾱ<sub>t</sub> = (1 − β₀)(1 − β₁)…(1 − β<sub>t</sub>), a running product.</li>
+  <li><b>Cosine</b> (Nichol and Dhariwal 2021, <code>squaredcos_cap_v2</code> in diffusers): ᾱ follows a cos² curve, gentle at the start and end.</li>
+ </ul>
+ <div class="worked"><h4>Worked example: the first steps of the linear schedule</h4>
+ <ol>
+  <li>t = 0: β = 0.0001, so ᾱ₀ = 1 − 0.0001 = <b>0.9999</b>.</li>
+  <li>t = 1: β ≈ 0.00012, so ᾱ₁ = 0.9999 × 0.99988 ≈ <b>0.9998</b>.</li>
+  <li>Each early step barely matters, but β keeps growing and the product keeps shrinking. By t = 100, ᾱ = 0.8951; by t = 250, 0.5214; by t = 500, only <b>0.0778</b> (7.8% of the photo).</li>
+ </ol></div>
+ <p>Exercise f1 measures both schedules exactly. These are the numbers you will get:</p>
+ <div class="scroll"><table class="stack"><thead><tr><th>Measure</th><th>Linear</th><th>Cosine</th><th>What it means</th></tr></thead><tbody>
+  <tr><td>ᾱ at t = 100</td><td>0.8951</td><td>0.9716</td><td>cosine destroys more gently at the start</td></tr>
+  <tr><td>ᾱ at t = 500 (halfway)</td><td>0.0786</td><td>0.4938</td><td>halfway through, cosine still keeps half the photo</td></tr>
+  <tr><td>Half-life (first t with ᾱ &lt; 0.5)</td><td><b>259</b></td><td><b>496</b></td><td>linear has lost half the photo after a quarter of the steps</td></tr>
+  <tr><td>"Wasted" steps (ᾱ &lt; 0.01)</td><td><b>32.7%</b></td><td><b>6.5%</b></td><td>a third of linear's training steps are pure static</td></tr>
+  <tr><td>SNR crosses 0 dB at</td><td>t ≈ 259</td><td>t ≈ 496</td><td>after this point there is more noise than photo</td></tr>
+ </tbody></table></div>
+ <div class="worked"><h4>Worked example: signal-to-noise ratio in decibels</h4>
+ <p>SNR = ᾱ ÷ (1 − ᾱ): how much photo per unit of noise. Decibels turn ratios into an easy scale: dB = 10 × log₁₀(ratio).</p>
+ <ol>
+  <li>t = 0: ᾱ = 0.9999, ratio = 0.9999 ÷ 0.0001 = 9,999, so 10 × log₁₀(9,999) = <b>40.0 dB</b>. Nearly pure photo.</li>
+  <li>t = 250: ᾱ = 0.5214, ratio = 0.5214 ÷ 0.4786 = 1.089, so <b>0.4 dB</b>. Almost exactly half and half.</li>
+  <li>t = 500: ratio = 0.0778 ÷ 0.9222 = 0.0844, so <b>−10.7 dB</b>. Ten times more noise than photo.</li>
+  <li>t = 999: <b>−43.9 dB</b>. Static.</li>
+ </ol></div>
+ <p>Why it matters: the model spends its training budget evenly over all 1,000 timesteps (t is drawn uniformly). On the linear schedule, about 327 of every 1,000 training examples are "find the noise in pure noise", which teaches almost nothing about rooms. Cosine spends that budget where structure is still there to be recovered. That's the whole case for it, and why most modern models use cosine-like or shifted schedules.</p>
+ <div class="trap"><b>Trap</b>A schedule is baked into a trained model. You can't swap the training schedule of a downloaded checkpoint, but you <i>can</i> swap the <b>sampler</b> (next section). People mix up the two because both live in the "scheduler" object.</div>
+ <div class="recap"><h4>Recap</h4><ul><li>Linear: half-life 259, a third of steps wasted.</li><li>Cosine: half-life 496, 6.5% wasted.</li><li>The schedule decides where the training budget goes.</li></ul></div>
+</div></section>
+
+<section class="band" id="p4"><div class="wrap">
+ <h2>4 · The model's one skill: point at the noise</h2>
+ <p>Training is one flashcard, repeated a few billion times:</p>
+<pre>take a photo x₀ · pick a random t · draw noise ε · build x_t
+        ↓
+    ε̂ = model(x_t, t)            ← the model's ONLY output: "which noise is in here?"
+        ↓
+    loss = mean((ε̂ − ε)²)        ← ordinary regression (mean squared error). That's the whole objective.</pre>
+ <p>Notice what the model is <i>not</i> asked to do: not "draw a bedroom", not "judge if this is realistic". Just "point at the noise". It's boring, supervised and stable to train, and that boringness is why diffusion scaled when earlier approaches (GANs) kept collapsing. The second input, t, tells the one network which noise level it's looking at.</p>
+ <div class="kid"><b>Like you're ten</b>Imagine a teacher who scribbles over a drawing with a pencil and asks you: "show me which lines are my scribbles". You never have to invent a drawing; you only learn to spot scribbles. Later, if someone hands you a page that is <i>only</i> scribbles and you keep erasing "the scribbles" a bit at a time, a drawing appears, because your idea of "not scribble" is shaped like the drawings you practised on.</div>
+ <p>The network is a <b>UNet</b>: a convolutional network that takes an image and returns something image-shaped. It shrinks the image step by step (to see the big picture), then grows it back (to place detail), with <b>skip connections</b> that pass fine detail straight across from the shrinking half to the growing half. In diffusers it's <code>UNet2DModel</code>.</p>
+ <h3>Why predicting the noise is enough</h3>
+ <p>If you know the noise, you can solve the forward equation for the photo:</p>
+<pre>x̂₀ = (x_t − √(1 − ᾱ_t) · ε̂) ÷ √ᾱ_t</pre>
+ <div class="worked"><h4>Worked example: recovering the window pixel, and why late steps are hard</h4>
+ <ol>
+  <li>From Section 2: at t = 100, x₁₀₀ = 0.689. If the model predicts ε̂ = −0.5 exactly: x̂₀ = (0.689 − 0.324 × (−0.5)) ÷ 0.946 = (0.689 + 0.162) ÷ 0.946 = <b>0.90</b>. Perfect.</li>
+  <li>Same pixel at t = 900: x₉₀₀ = −0.486, √ᾱ = 0.016. With the true noise: (−0.486 + 0.500) ÷ 0.016 ≈ 0.9. Still perfect, in theory.</li>
+  <li>But make the prediction 10% wrong, ε̂ = −0.45: (−0.486 + 0.450) ÷ 0.016 = <b>−2.25</b>. Wildly wrong, because dividing by 0.016 multiplies every error by about 60.</li>
+ </ol>
+ <p>So at high noise the model <b>can't</b> recover the original. Exercise f2 tests exactly this.</p></div>
+ <p>The notebook loads <code>google/ddpm-bedroom-256</code>, Ho et al.'s 2020 model trained on LSUN bedrooms (the same kind of photos as Larkspur's archive), noises a real archive photo and asks it to recover:</p>
+ <ul>
+  <li><b>t = 100</b>: the recovery is nearly the original. Easy exam.</li>
+  <li><b>t = 700</b>: too much is gone, so the model produces <i>a plausible bedroom consistent with whatever survived</i>. The furniture moves. That is generation peeking through, and it's the entire reason this works: a model that could only recover the exact input would be a denoiser, not a generator.</li>
+ </ul>
+ <p>The <code>mse</code> numbers printed under those images <i>are</i> the training loss. Every model in this course, up to the 32-billion-parameter ones in Chapter 7, was pre-trained by minimising that column.</p>
+ <div class="net"><b>.NET bridge</b>Training is an xUnit theory with infinite generated <code>[MemberData]</code>: each case is (x<sub>t</sub>, t) and the expected answer is ε. The "test" is graded by squared error instead of pass/fail, and the network adjusts after every batch.</div>
+ <div class="recap"><h4>Recap</h4><ul><li>One objective: predict ε, loss = MSE.</li><li>Knowing ε̂ gives x̂₀, but errors are multiplied by 1 ÷ √ᾱ.</li><li>At high noise the model invents, which is what makes it a generator.</li></ul></div>
+</div></section>
+
+<section class="band alt" id="p5"><div class="wrap">
+ <h2>5 · Sampling: DDPM, DDIM and what a scheduler really is</h2>
+ <p>If the model can turn a 70%-destroyed photo into a plausible bedroom, what happens if we give it a <b>100%</b>-destroyed photo, pure noise? That's <b>sampling</b>: start from static, ask "what noise is in here?", remove a small slice of it, repeat. <code>DDPMPipeline</code> (the smallest pipeline in diffusers: just <code>.unet</code> and <code>.scheduler</code>) does exactly this. Its whole API is <code>batch_size</code>, <code>num_inference_steps</code> and <code>generator</code> (the seed). <b>There is no prompt argument. There is nowhere to put one.</b></p>
+ <p>In the notebook, the 114-million-parameter 2020 model produces a bedroom that never existed, at 256 pixels, in well over a minute on a laptop. Two honest problems follow: it's <b>slow</b> (Larkspur sells 40-photo packages) and it's <b>deaf</b> (you can't ask for "Japandi" or "morning light").</p>
+ <h3>What a scheduler actually is</h3>
+ <p>The <b>scheduler</b> is the most misunderstood object in the library. It has <b>zero learned weights</b>: it's a table of numbers plus arithmetic, and it has two jobs.</p>
+<pre>AT TRAINING TIME   how much noise belongs at timestep t?         ← the ᾱ table
+AT SAMPLING TIME   given the model's prediction ε̂ at step t,
+                   what is the next, slightly cleaner x?         ← scheduler.step(...)</pre>
+ <p>Its entire API is three calls in a loop:</p>
+<pre>scheduler.set_timesteps(1000)                        # "we'll take 1000 stops"
+x = torch.randn(1, 3, 256, 256)                      # pure static
+for t in scheduler.timesteps:                        # 999, 998, …, 1, 0
+    eps_hat = unet(x, t).sample                      # "which noise is in here?"
+    x = scheduler.step(eps_hat, t, x).prev_sample    # remove a slice (and maybe add a puff back)</pre>
+ <h3>DDPM vs DDIM: one letter, 20× the speed</h3>
+ <div class="scroll"><table class="stack"><thead><tr><th></th><th>Expands to</th><th>What it is</th><th>Trained?</th></tr></thead><tbody>
+  <tr><td><b>DDPM</b></td><td>Denoising Diffusion <b>Probabilistic</b> Models (Ho et al. 2020)</td><td>the original recipe: how to <i>train</i>, and a way to sample with 1,000 small randomised steps</td><td>this is the training recipe</td></tr>
+  <tr><td><b>DDIM</b></td><td>Denoising Diffusion <b>Implicit</b> Models (Song et al. 2020)</td><td>a different way to <i>sample</i> from a model trained the DDPM way</td><td><b>no</b>: reuses the DDPM weights</td></tr>
+ </tbody></table></div>
+ <p>DDPM's step adds a small amount of <i>fresh</i> random noise back at every stop (the "probabilistic"), which is why it must walk in tiny increments. DDIM drops that re-injected randomness. With η = 0 each step is:</p>
+<pre>x̂₀     = (x_t − √(1 − ᾱ_t) · ε̂) ÷ √ᾱ_t           # where does the model think we're heading?
+x_prev = √ᾱ_prev · x̂₀ + √(1 − ᾱ_prev) · ε̂        # jump to a less noisy level along that line</pre>
+ <p>The route becomes <b>deterministic</b>, fixed by the starting noise alone, and a smooth deterministic route can be <b>subsampled</b>: you may skip stops. 1,000 → 50 → 25, same weights, no retraining.</p>
+ <div class="worked"><h4>Worked example: the bill for steps</h4>
+ <ol>
+  <li>Cost of a render ≈ steps × cost of one UNet call.</li>
+  <li>DDPM: 1,000 steps. DDIM: 50 steps. Ratio 1,000 ÷ 50 = <b>20× less work</b> for the same model.</li>
+  <li>diffusers' default "leading" spacing for 50 steps uses step = 1,000 ÷ 50 = 20, so the timesteps are 980, 960, …, 20, 0. Exercise f3 builds this list and a full DDIM sampler.</li>
+  <li>Modern solvers (DPM++ and UniPC) reach full quality in about 20 steps: 50× less than DDPM.</li>
+ </ol></div>
+ <p>What determinism buys in production:</p>
+ <ul>
+  <li><b>Same start noise → the same image, exactly.</b> The seed alone is the handle. All of Chapter 7's reproducibility is built on this.</li>
+  <li><b>The step count is a dial.</b> You choose 20 or 50 and fix the price of a render before you make it.</li>
+ </ul>
+ <div class="trap"><b>Trap</b>Swapping DDPM for DDIM does <b>not</b> give you the same bedroom faster. It gives you a <i>different</i> bedroom, fast. Two samplers on one model are two different samples: compare them for character, not for a match.</div>
+ <div class="kid"><b>Like you're ten</b>DDPM walks down a foggy hill one tiny step at a time and gets spun around a little after every step. DDIM is the same walker on the same hill, but nobody spins them, so they can take big strides in a straight line and still arrive at the bottom.</div>
+ <div class="recap"><h4>Recap</h4><ul><li>DDIM is a walk, not a model.</li><li>A scheduler has zero weights and three calls.</li><li>Deterministic walks can skip steps; 1,000 → 50 is 20× cheaper.</li></ul></div>
+</div></section>
+
+<section class="band" id="p6"><div class="wrap">
+ <h2>6 · Latent diffusion: Stable Diffusion opened on the table</h2>
+ <p>Even a 25-step walk runs the UNet over <b>every pixel, at every step</b>. 256 pixels was affordable; Larkspur sells 4K. Stable Diffusion (Rombach et al. 2022, <i>Latent Diffusion Models</i>) adds two fixes to the same loop.</p>
+ <h3>Fix 1: don't diffuse pixels</h3>
+ <p>Most pixels are redundant to the eye. Learn a good compressor first, then run the whole noisy walk in the compressed space. The compressor is a <b>VAE</b> (variational autoencoder): an <i>encoder</i> that squeezes an image into a much smaller array called the <b>latent</b>, and a <i>decoder</i> that rebuilds it. It never sees noise; its only job is a faithful round trip. In diffusers it's <code>AutoencoderKL</code>, about 84 million parameters.</p>
+ <div class="worked"><h4>Worked example: 48× fewer numbers (Exercise f5)</h4>
+ <ol>
+  <li>A 512 × 512 colour photo: 512 × 512 × 3 = <b>786,432</b> numbers.</li>
+  <li>The latent shrinks each side by 8 and keeps 4 channels: 4 × 64 × 64 = <b>16,384</b> numbers.</li>
+  <li>786,432 ÷ 16,384 = <b>48×</b> fewer numbers.</li>
+  <li>The UNet's cost scales with the <i>area</i> it runs on: 512² ÷ 64² = 64× less area per step (about 50× less work in practice, because the UNet has more channels in latent space). That's the difference between a data centre and a laptop.</li>
+  <li>Side effect: width and height must be multiples of 8, or the latent shape doesn't divide. Exercise f5 makes you raise an error for that.</li>
+ </ol></div>
+ <div class="trap"><b>Trap</b>The VAE round trip is lossy at the finest scale. Fine text and hair-thin edges are the casualties. Remember this when a client's logo has to survive: composite the real logo back afterwards (Chapter 8).</div>
+ <h3>Fix 2: let the UNet read</h3>
+ <p>A frozen <b>CLIP text encoder</b> (about 123 million parameters) turns the prompt into <b>77 vectors of 768 numbers</b>. At every step, the UNet looks at them through <b>cross-attention</b>: every latent patch asks every word vector "does the brief say anything about me?". That per-step re-reading is why prompts steer <i>composition</i>, not just style.</p>
+<pre>              THE STABLE DIFFUSION ASSEMBLY LINE
+                                                     "japandi bedroom…"
+                                                            │
+                                                       [tokenizer]
+                                                            │
+                                                   [CLIP text encoder]   (frozen, ~123M)
+                                                            │  77 × 768 word vectors
+                                                            ▼
+   noise z_T ──►┌──────────── UNet (~860M) ───────────┐
+   4 × 64 × 64  │  predicts noise in LATENT space,     │◄─── scheduler
+                │  reads the text through              │     (the walk, 0 weights)
+                │  CROSS-ATTENTION at every step       │
+                └──────────────┬───────────────────────┘
+                               │  × 20–50 steps
+                               ▼
+                        clean latent z₀  ──►  [VAE decoder ~84M]  ──►  512 × 512 × 3 photo</pre>
+ <div class="worked"><h4>Worked example: the 77-token limit</h4>
+ <ol>
+  <li>CLIP has 77 slots. One is the start token and one is the end token, leaving 75 for the prompt.</li>
+  <li>A 90-token prompt: the first 75 tokens are read, the last 15 are <b>silently dropped</b>. diffusers prints a warning; most people never see it.</li>
+  <li>So the most important words go first. Exercise f5 simulates this with one token per word (real tokenizers often split words into several tokens, so the real limit arrives sooner).</li>
+ </ol></div>
+ <p>The cast, with the reason each name matters:</p>
+ <ul>
+  <li><b>tokenizer + text_encoder</b> (CLIP, frozen): the UNet learned to read CLIP's language, not the other way round. Chapter 7's textual-inversion trick lives entirely inside this part.</li>
+  <li><b>unet</b> (<code>UNet2DConditionModel</code>, ~860M): the only diffusion-trained part. "Condition" in the name is the text.</li>
+  <li><b>scheduler</b> (0 parameters): the walk from Section 5, unchanged.</li>
+  <li><b>vae</b> (~84M): the doors between pixel world and latent world, used once at the end.</li>
+  <li><b>safety_checker / feature_extractor</b>: optional; the notebook disables them in its first render and Chapter 7 discusses when that's acceptable.</li>
+ </ul>
+ <div class="net"><b>.NET bridge</b>The VAE is like a serializer: <code>Encode</code> to a compact wire format, do all the heavy work on the compact form, <code>Decode</code> once at the edge. Same reason you don't run business logic on raw HTTP bytes.</div>
+ <div class="recap"><h4>Recap</h4><ul><li>VAE: 786,432 → 16,384 numbers (48×).</li><li>CLIP: 77 slots × 768 numbers, frozen.</li><li>Cross-attention lets every step re-read the prompt.</li></ul></div>
+</div></section>
+
+<section class="band alt" id="p7"><div class="wrap">
+ <h2>7 · Classifier-free guidance and the negative prompt</h2>
+ <p>Here is all of Stable Diffusion in ten lines. You've met every line except one:</p>
+<pre>emb  = text_encoder(tokenizer(prompt))     # the brief      → 77 × 768 vectors
+emb0 = text_encoder(tokenizer(""))         # a BLANK brief  → 77 × 768 vectors
+z    = randn(1, 4, 64, 64)                 # seeded latent static, not pixels
+
+for t in scheduler.timesteps:              # 20–50 stops: exactly Section 5's loop
+    eps_tx = unet(z, t, emb)               # "where's the noise?" having read the brief
+    eps_un = unet(z, t, emb0)              # "where's the noise?" having read nothing
+    eps    = eps_un + guidance * (eps_tx - eps_un)     # ← the one extra line
+    z      = scheduler.step(eps, t, z)     # identical call to Section 5
+
+image = vae.decode(z)                      # latent → pixels, once, at the end</pre>
+ <p>The UNet is asked the same question twice. The difference between the two answers, ε<sub>text</sub> − ε<sub>uncond</sub>, is precisely <b>what the prompt contributes</b>. Classifier-free guidance (CFG) multiplies that difference: <code>guidance</code> is an extrapolation knob, and 7.5 means "apply the brief's influence 7.5 times".</p>
+ <div class="worked"><h4>Worked example: CFG on three numbers (Exercise f4)</h4>
+ <p>ε<sub>uncond</sub> = [0.10, −0.20, 0.30], ε<sub>text</sub> = [0.30, −0.10, 0.10], guidance g = 7.5.</p>
+ <ol>
+  <li>Difference: [0.30 − 0.10, −0.10 − (−0.20), 0.10 − 0.30] = [0.20, 0.10, −0.20].</li>
+  <li>Times 7.5: [1.50, 0.75, −1.50].</li>
+  <li>Add back ε<sub>uncond</sub>: [0.10 + 1.50, −0.20 + 0.75, 0.30 − 1.50] = <b>[1.60, 0.55, −1.20]</b>.</li>
+  <li>Check the edges: g = 1 gives exactly ε<sub>text</sub> (no amplification); g = 0 gives ε<sub>uncond</sub> (prompt ignored).</li>
+ </ol></div>
+ <div class="scroll"><table class="stack"><thead><tr><th>Guidance</th><th>Behaviour</th></tr></thead><tbody>
+  <tr><td>0</td><td>ignores the prompt</td></tr>
+  <tr><td>1</td><td>free-associates: the prompt's influence isn't amplified at all</td></tr>
+  <tr><td>≈ 5–9</td><td>obedient and natural: the working range you'll sweep in Chapter 7</td></tr>
+  <tr><td>20</td><td>prompt tunnel vision: fried colours, poster-like images</td></tr>
+ </tbody></table></div>
+ <p>Two consequences engineers care about:</p>
+ <ul>
+  <li><b>Cost.</b> Every guided step costs <b>2 UNet passes</b>. 25 steps at g = 7.5 = 50 UNet calls. diffusers skips the blank pass when g ≤ 1, which is why 1-step "turbo" models (Chapter 7) throw CFG away entirely.</li>
+  <li><b>Negative prompts.</b> <code>negative_prompt</code> is nothing but <b>replacing the blank brief</b> with words you want to steer away from: ε = ε<sub>neg</sub> + g · (ε<sub>text</sub> − ε<sub>neg</sub>). Same line, no new machinery. That's why negatives only work when guidance is on.</li>
+ </ul>
+ <div class="kid"><b>Like you're ten</b>You ask two friends to point towards the park. One heard the word "park", one didn't. The arrow from the confused friend to the one who heard is "the direction the word 'park' adds". Guidance 7.5 means: walk 7.5 times further along that arrow than the friend who heard. Too far, and you overshoot into the lake: that's the "fried" look.</div>
+ <div class="recap"><h4>Recap</h4><ul><li>ε = ε<sub>uncond</sub> + g · (ε<sub>text</sub> − ε<sub>uncond</sub>).</li><li>Guidance doubles UNet calls.</li><li>A negative prompt replaces the blank brief.</li></ul></div>
+</div></section>
+
+<section class="band" id="p8"><div class="wrap">
+ <h2>8 · The whole machine, and why "latent" won</h2>
+ <div class="scroll"><table class="stack"><thead><tr><th></th><th>Where diffusion runs</th><th>512-px cost per step</th><th>Typical steps</th><th>Feel</th></tr></thead><tbody>
+  <tr><td>DDPM 2020 (Sections 2–5)</td><td>pixels, 256²</td><td>~50× more</td><td>1,000</td><td>overnight batch</td></tr>
+  <tr><td>SD 1.5</td><td>latents, 64²</td><td>1×</td><td>20–50</td><td>interactive</td></tr>
+ </tbody></table></div>
+ <p>Compression (VAE) + fast walks (the DDIM family) + text steering (CLIP + CFG). That triple <i>is</i> Stable Diffusion, and each section of this chapter owns one leg of it.</p>
+ <div class="worked"><h4>Worked example: pricing one render (Exercise f5)</h4>
+ <ol>
+  <li>25 DDIM steps at g = 7.5 → 2 × 25 = 50 UNet calls.</li>
+  <li>At 512 × 512, relative cost 1.0 → <b>50 units</b>.</li>
+  <li>At 1024 × 1024: area 4× → 200 units. Same prompt, four times the bill, before you've changed a single model.</li>
+  <li>A 1-step turbo model at g = 0, 512 px: 1 unit, 50× cheaper (with trade-offs covered in Chapter 7).</li>
+ </ol></div>
+ <div class="prod"><b>Production lens</b>
+ <ul>
+  <li><b>Offline mode.</b> The notebook pre-fetches weights and sets <code>HF_HUB_OFFLINE=1</code> so <code>from_pretrained</code> never touches the network. That's how a production image service should behave: no surprise downloads, no dependency on an upstream outage.</li>
+  <li><b>Precision.</b> fp16 halves memory and roughly doubles speed on GPU or Apple MPS. CPUs have no fast fp16 path, so stay in fp32 there.</li>
+  <li><b>Seeds on a CPU generator.</b> <code>torch.Generator("cpu").manual_seed(n)</code> draws the 4 × 64 × 64 starting latent identically on every machine. It is the only randomness in a DDIM-style render.</li>
+  <li><b>Cost is part of the curriculum.</b> The notebook times every cell; do the same in your services (Chapter 7's render bill).</li>
+ </ul></div>
+ <div class="recap"><h4>Chapter recap</h4><ul>
+  <li>Forward: x<sub>t</sub> = √ᾱ·x₀ + √(1 − ᾱ)·ε, a dial, not a walk.</li>
+  <li>Schedule: cosine keeps structure longer (half-life 496 vs 259).</li>
+  <li>Training: predict ε with MSE; unlimited free data.</li>
+  <li>Sampling: DDIM walks deterministically and skips steps (20× cheaper).</li>
+  <li>Latents: 48× fewer numbers; CLIP: 77 × 768; CFG: 2 passes per step; negative prompt = replaced blank.</li>
+ </ul></div>
+</div></section>
+
+<section class="band alt" id="vids"><div class="wrap">
+ <h2>Videos and reading</h2>
+ <ul class="vids">
+  <li><a href="https://huggingface.co/docs/diffusers/quicktour">Hugging Face diffusers · Quickstart</a>: load a model and a scheduler and run the denoising loop from Section 5 yourself.</li>
+  <li><a href="https://lilianweng.github.io/posts/2021-07-11-diffusion-models/">Lilian Weng · What are diffusion models?</a>: the maths of forward, reverse, DDIM and guidance in one long, careful post.</li>
+  <li><a href="https://jalammar.github.io/illustrated-stable-diffusion/">Jay Alammar · The illustrated Stable Diffusion</a>: pictures of every box in Section 6.</li>
+  <li><a href="https://huggingface.co/learn/diffusion-course/unit1/1">Hugging Face diffusion course · Unit 1</a>: train a tiny unconditional model in Colab with diffusers.</li>
+  <li>Papers: <a href="https://arxiv.org/abs/2006.11239">DDPM</a> (Ho et al. 2020), <a href="https://arxiv.org/abs/2010.02502">DDIM</a> (Song et al. 2020), <a href="https://arxiv.org/abs/2102.09672">Improved DDPM / cosine schedule</a> (Nichol and Dhariwal 2021), <a href="https://arxiv.org/abs/2112.10752">Latent Diffusion</a> (Rombach et al. 2022), <a href="https://arxiv.org/abs/2207.12598">Classifier-free guidance</a> (Ho and Salimans 2022).</li>
+ </ul>
+</div></section>
+
+<section class="band" id="quiz"><div class="wrap quiz">
+ <h2>Quick check</h2>
+ <details><summary>1. To make x₅₀₀, do you need x₄₉₉?</summary><div>No. x<sub>t</sub> is computed directly from x₀ in one line; t is a dial.</div></details>
+ <details><summary>2. ᾱ = 0.25 at some t. What are the two coefficients?</summary><div>√0.25 = 0.5 on the photo and √0.75 ≈ 0.866 on the noise. Check: 0.25 + 0.75 = 1, variance preserved.</div></details>
+ <details><summary>3. Why is cosine preferred over linear?</summary><div>Linear wastes about a third of training steps on pure static (ᾱ &lt; 0.01); cosine only 6.5%, so the budget goes where structure can still be recovered.</div></details>
+ <details><summary>4. What is the model's single output?</summary><div>Its prediction ε̂ of the noise in x<sub>t</sub>, trained with mean squared error.</div></details>
+ <details><summary>5. How many trained weights does a scheduler have?</summary><div>Zero. It's a table of ᾱ values plus the step arithmetic.</div></details>
+ <details><summary>6. You switch DDPM to DDIM with the same seed. Same image?</summary><div>No: a different sample, much faster. DDIM is deterministic, so the same seed with DDIM always gives the same DDIM image.</div></details>
+ <details><summary>7. 30 steps at guidance 7: how many UNet calls?</summary><div>60, because each guided step runs the conditional and unconditional passes.</div></details>
+ <details><summary>8. Why does a negative prompt do nothing at guidance 1?</summary><div>At g = 1, ε = ε<sub>text</sub> exactly; the negative (which replaced the blank) is multiplied away. diffusers also skips that pass entirely.</div></details>
+ <details><summary>9. Why must SD image sizes be multiples of 8?</summary><div>The VAE shrinks each side by 8 to make the latent; other sizes don't divide evenly.</div></details>
+</div></section>
+
+<section class="band alt" id="lab"><div class="wrap">
+ <h2>Lab: schedules, the forward process, a DDIM sampler, guidance and latent arithmetic</h2>
+ 
+<div class="lab" data-id="f1">
+ <h4>Exercise f1 · Noise schedules: linear vs cosine, by the numbers <span class="tag core">CORE</span> <span class="mins">about 35 min</span></h4>
+ <p>A noise schedule is a list of T = 1000 numbers ᾱ<sub>t</sub> (alpha-bar): the fraction of the original image's signal that survives at step t. Build both classic schedules and measure them.</p>
+<ol>
+<li><code>linear_alpha_bar(T=1000, b0=1e-4, b1=0.02)</code>: β<sub>t</sub> = <code>np.linspace(b0, b1, T)</code>; α<sub>t</sub> = 1 − β<sub>t</sub>; ᾱ<sub>t</sub> = cumulative product of α (DDPM, Ho et al. 2020).</li>
+<li><code>cosine_alpha_bar(T=1000, s=0.008)</code>: f(u) = cos²(((u ÷ T) + s) ÷ (1 + s) × π ÷ 2) for u = 0 … T; ᾱ<sub>t</sub> = f(t + 1) ÷ f(0) for t = 0 … T − 1 (Nichol &amp; Dhariwal 2021). Then derive β<sub>t</sub> = 1 − ᾱ<sub>t</sub> ÷ ᾱ<sub>t−1</sub> (with ᾱ<sub>−1</sub> = 1), clip β to at most 0.999, and rebuild ᾱ as the cumulative product of 1 − β so it is consistent.</li>
+<li><code>half_life(ab)</code>: the first t where ᾱ<sub>t</sub> &lt; 0.5.</li>
+<li><code>wasted_fraction(ab, eps=0.01)</code>: the share of steps (rounded to 3) where ᾱ<sub>t</sub> &lt; eps: steps that are effectively pure static and teach the model little.</li>
+</ol>
+ <textarea class="ed" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Code editor for exercise f1">import numpy as np
+
+def linear_alpha_bar(T=1000, b0=1e-4, b1=0.02):
+    return np.ones(T)
+
+def cosine_alpha_bar(T=1000, s=0.008):
+    return np.ones(T)
+
+def half_life(ab):
+    return 0
+
+def wasted_fraction(ab, eps=0.01):
+    return 0.0
+
+# ---------- tests: leave these below, press Run ----------
+lin, cos = linear_alpha_bar(), cosine_alpha_bar()
+assert lin.shape == cos.shape == (1000,)
+assert abs(lin[0] - 0.9999) &lt; 1e-9 and lin[-1] &lt; 1e-4
+assert np.all(np.diff(lin) &lt; 0) and np.all(np.diff(cos) &lt;= 0)
+assert half_life(lin) == 259, half_life(lin)
+assert half_life(cos) == 496, half_life(cos)
+wl, wc = wasted_fraction(lin), wasted_fraction(cos)
+assert wl == 0.327 and wc == 0.065, (wl, wc)
+assert abs(lin[499] - 0.0786) &lt; 1e-3 and abs(cos[499] - 0.4938) &lt; 1e-3, (lin[499], cos[499])
+print(f&quot;half the signal gone at t={half_life(lin)} (linear) vs t={half_life(cos)} (cosine)&quot;)
+print(f&quot;steps that are basically static: linear {wl:.0%}, cosine {wc:.0%}&quot;)
+print(&quot;✅ f1 passed&quot;)
+</textarea>
+ <div class="btns"><button class="btn pri run">Run tests</button><button class="btn reset">Reset</button><button class="btn copy" data-l="Copy code">Copy code</button><span class="status" aria-live="polite"></span></div>
+ <pre class="out" aria-live="polite"></pre>
+ <details><summary>Show solution (try for 20 minutes first)</summary>
+  <div class="btns"><button class="btn copysol" data-l="Copy solution">Copy solution</button></div>
+  <pre class="sol"><code>import numpy as np
+
+def linear_alpha_bar(T=1000, b0=1e-4, b1=0.02):
+    return np.cumprod(1 - np.linspace(b0, b1, T))
+
+def cosine_alpha_bar(T=1000, s=0.008):
+    u = np.arange(T + 1)
+    f = np.cos(((u / T) + s) / (1 + s) * np.pi / 2) ** 2
+    ab = f[1:] / f[0]
+    prev = np.concatenate([[1.0], ab[:-1]])
+    beta = np.clip(1 - ab / prev, 0, 0.999)
+    return np.cumprod(1 - beta)
+
+def half_life(ab):
+    return int(np.argmax(ab &lt; 0.5))
+
+def wasted_fraction(ab, eps=0.01):
+    return round(float(np.mean(ab &lt; eps)), 3)</code></pre>
+ </details>
+</div>
+ 
+<div class="lab" data-id="f2">
+ <h4>Exercise f2 · The forward process and its inverse <span class="tag core">CORE</span> <span class="mins">about 30 min</span></h4>
+ <p>The forward process jumps straight to any noise level in one line, no loop: <code>x_t = √ᾱ_t · x₀ + √(1 − ᾱ_t) · ε</code>. If you know the noise ε (which is exactly what the model learns to predict), you can solve for x₀.</p>
+<ol>
+<li><code>q_sample(x0, t, eps, ab)</code>: return x_t.</li>
+<li><code>predict_x0(xt, t, eps_hat, ab)</code>: x̂₀ = (x_t − √(1 − ᾱ_t) · ε̂) ÷ √ᾱ_t.</li>
+<li><code>snr_db(t, ab)</code>: signal-to-noise ratio of step t in dB: 10 · log10(ᾱ_t ÷ (1 − ᾱ_t)), rounded to 1.</li>
+<li><code>training_example(x0, ab, rng)</code>: draw t = <code>rng.integers(0, len(ab))</code> then ε = <code>rng.standard_normal(x0.shape)</code> (in that order), return <code>(t, x_t, ε)</code>. This is the whole data pipeline of diffusion training: free, unlimited examples.</li>
+<li><code>loss(eps_hat, eps)</code>: mean squared error, as a float.</li>
+</ol>
+ <textarea class="ed" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Code editor for exercise f2">import numpy as np
+
+def q_sample(x0, t, eps, ab):
+    return x0
+
+def predict_x0(xt, t, eps_hat, ab):
+    return xt
+
+def snr_db(t, ab):
+    return 0.0
+
+def training_example(x0, ab, rng):
+    return 0, x0, np.zeros_like(x0)
+
+def loss(eps_hat, eps):
+    return 0.0
+
+# ---------- tests: leave these below, press Run ----------
+ab = np.cumprod(1 - np.linspace(1e-4, 0.02, 1000))
+rng = np.random.default_rng(0)
+x0 = rng.uniform(-1, 1, (8, 8))
+eps = rng.standard_normal((8, 8))
+x100, x900 = q_sample(x0, 100, eps, ab), q_sample(x0, 900, eps, ab)
+assert np.corrcoef(x0.ravel(), x100.ravel())[0, 1] &gt; 0.8 and abs(np.corrcoef(x0.ravel(), x900.ravel())[0, 1]) &lt; 0.2
+assert np.allclose(predict_x0(x900, 900, eps, ab), x0), &quot;with the true noise, even t=900 is recoverable&quot;
+wrong = predict_x0(x900, 900, eps * 0.9, ab)
+assert np.abs(wrong - x0).mean() &gt; 1, &quot;a 10% error in eps at t=900 is a disaster: tiny sqrt(ab) amplifies it&quot;
+assert snr_db(0, ab) == 40.0 and snr_db(250, ab) == 0.4 and snr_db(300, ab) &lt; 0 &lt; snr_db(240, ab)
+t, xt, e = training_example(x0, ab, np.random.default_rng(7))
+assert t == int(np.random.default_rng(7).integers(0, 1000)) and np.allclose(xt, q_sample(x0, t, e, ab))
+assert loss(eps, eps) == 0.0 and abs(loss(np.zeros(4), np.ones(4)) - 1.0) &lt; 1e-12
+print(&quot;SNR at t=0:&quot;, snr_db(0, ab), &quot;dB; t=500:&quot;, snr_db(500, ab), &quot;dB; t=999:&quot;, snr_db(999, ab), &quot;dB&quot;)
+print(&quot;✅ f2 passed&quot;)
+</textarea>
+ <div class="btns"><button class="btn pri run">Run tests</button><button class="btn reset">Reset</button><button class="btn copy" data-l="Copy code">Copy code</button><span class="status" aria-live="polite"></span></div>
+ <pre class="out" aria-live="polite"></pre>
+ <details><summary>Show solution (try for 20 minutes first)</summary>
+  <div class="btns"><button class="btn copysol" data-l="Copy solution">Copy solution</button></div>
+  <pre class="sol"><code>import numpy as np
+
+def q_sample(x0, t, eps, ab):
+    return np.sqrt(ab[t]) * x0 + np.sqrt(1 - ab[t]) * eps
+
+def predict_x0(xt, t, eps_hat, ab):
+    return (xt - np.sqrt(1 - ab[t]) * eps_hat) / np.sqrt(ab[t])
+
+def snr_db(t, ab):
+    return round(float(10 * np.log10(ab[t] / (1 - ab[t]))), 1)
+
+def training_example(x0, ab, rng):
+    t = int(rng.integers(0, len(ab)))
+    eps = rng.standard_normal(x0.shape)
+    return t, q_sample(x0, t, eps, ab), eps
+
+def loss(eps_hat, eps):
+    return float(np.mean((eps_hat - eps) ** 2))</code></pre>
+ </details>
+</div>
+ 
+<div class="lab" data-id="f3">
+ <h4>Exercise f3 · A DDIM sampler, with a perfect oracle <span class="tag stretch">STRETCH</span> <span class="mins">about 45 min</span></h4>
+ <p>DDIM is not a new model; it's a different <b>walk</b> using the same noise-predicting network. With η = 0 each step is deterministic: estimate x̂₀ from the current noise prediction, then jump to the previous (less noisy) timestep: <code>x_prev = √ᾱ_prev · x̂₀ + √(1 − ᾱ_prev) · ε̂</code>.</p>
+<ol>
+<li><code>ddim_timesteps(T, n)</code>: diffusers' default "leading" spacing: step = T // n, timesteps = <code>list(range(0, T, step))[:n]</code> reversed (largest first). For T = 1000, n = 50: 980, 960, …, 0.</li>
+<li><code>ddim_step(x, t, t_prev, eps_hat, ab)</code>: one step as above; for the final step pass t_prev = −1 and use ᾱ_prev = 1.0.</li>
+<li><code>sample(x_T, model, ab, n)</code>: run the walk over ddim_timesteps(len(ab), n), with <code>eps_hat = model(x, t)</code> each step, and t_prev = the next timestep in the list (−1 after the last). Return the final x and the number of model calls.</li>
+</ol>
+<p>The test uses an <b>oracle</b> model that knows the target image, to show that the walk itself is exact; a real UNet only approximates the oracle, and that approximation is everything that makes images.</p>
+ <textarea class="ed" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Code editor for exercise f3">import numpy as np
+
+def ddim_timesteps(T, n):
+    return list(range(T))[::-1]
+
+def ddim_step(x, t, t_prev, eps_hat, ab):
+    return x
+
+def sample(x_T, model, ab, n):
+    return x_T, 0
+
+# ---------- tests: leave these below, press Run ----------
+ab = np.cumprod(1 - np.linspace(1e-4, 0.02, 1000))
+ts = ddim_timesteps(1000, 50)
+assert ts[:3] == [980, 960, 940] and ts[-1] == 0 and len(ts) == 50
+assert ddim_timesteps(1000, 25)[:2] == [960, 920]
+rng = np.random.default_rng(1)
+target = rng.uniform(-1, 1, (6, 6))
+def oracle(x, t):
+    return (x - np.sqrt(ab[t]) * target) / np.sqrt(1 - ab[t])
+x_T = rng.standard_normal((6, 6))
+out, calls = sample(x_T, oracle, ab, 50)
+assert calls == 50 and np.allclose(out, target, atol=1e-6)
+out20, calls20 = sample(x_T, oracle, ab, 20)
+assert calls20 == 20 and np.allclose(out20, target, atol=1e-6), &quot;fewer stops, same destination: that&#x27;s the DDIM bargain&quot;
+again, _ = sample(x_T, oracle, ab, 20)
+assert np.array_equal(again, out20), &quot;deterministic: same start noise, same image&quot;
+print(&quot;50 steps vs 1000: 20x fewer UNet calls; 20 steps: 50x fewer&quot;)
+print(&quot;✅ f3 passed&quot;)
+</textarea>
+ <div class="btns"><button class="btn pri run">Run tests</button><button class="btn reset">Reset</button><button class="btn copy" data-l="Copy code">Copy code</button><span class="status" aria-live="polite"></span></div>
+ <pre class="out" aria-live="polite"></pre>
+ <details><summary>Show solution (try for 20 minutes first)</summary>
+  <div class="btns"><button class="btn copysol" data-l="Copy solution">Copy solution</button></div>
+  <pre class="sol"><code>import numpy as np
+
+def ddim_timesteps(T, n):
+    step = T // n
+    return list(range(0, T, step))[:n][::-1]
+
+def ddim_step(x, t, t_prev, eps_hat, ab):
+    x0 = (x - np.sqrt(1 - ab[t]) * eps_hat) / np.sqrt(ab[t])
+    a_prev = 1.0 if t_prev &lt; 0 else ab[t_prev]
+    return np.sqrt(a_prev) * x0 + np.sqrt(1 - a_prev) * eps_hat
+
+def sample(x_T, model, ab, n):
+    ts = ddim_timesteps(len(ab), n)
+    x, calls = x_T, 0
+    for i, t in enumerate(ts):
+        eps_hat = model(x, t); calls += 1
+        x = ddim_step(x, t, ts[i + 1] if i + 1 &lt; len(ts) else -1, eps_hat, ab)
+    return x, calls</code></pre>
+ </details>
+</div>
+ 
+<div class="lab" data-id="f4">
+ <h4>Exercise f4 · Classifier-free guidance and the negative prompt <span class="tag core">CORE</span> <span class="mins">about 30 min</span></h4>
+ <p>Every guided step asks the UNet "where's the noise?" twice: once having read the prompt (ε<sub>text</sub>) and once with a blank prompt (ε<sub>uncond</sub>). The difference is what the prompt contributes; CFG turns it up: <code>ε = ε_uncond + g · (ε_text − ε_uncond)</code>.</p>
+<ol>
+<li><code>cfg(eps_uncond, eps_text, g)</code>: the combined prediction.</li>
+<li><code>with_negative(eps_neg, eps_text, g)</code>: a negative prompt simply <b>replaces</b> the blank prompt: same formula with ε<sub>neg</sub> in place of ε<sub>uncond</sub>.</li>
+<li><code>unet_calls(steps, g)</code>: 2 × steps when g &gt; 1 (diffusers skips the unconditional pass when guidance ≤ 1); else steps.</li>
+<li><code>describe(g)</code>: <code>"ignores the prompt"</code> if g == 0, <code>"free-associates"</code> if g ≤ 1, <code>"obedient and natural"</code> if g ≤ 9, else <code>"fried and poster-like"</code>.</li>
+</ol>
+ <textarea class="ed" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Code editor for exercise f4">import numpy as np
+
+def cfg(eps_uncond, eps_text, g):
+    return eps_text
+
+def with_negative(eps_neg, eps_text, g):
+    return eps_text
+
+def unet_calls(steps, g):
+    return steps
+
+def describe(g):
+    return &quot;obedient and natural&quot;
+
+# ---------- tests: leave these below, press Run ----------
+u = np.array([0.10, -0.20, 0.30]); tx = np.array([0.30, -0.10, 0.10])
+assert np.allclose(cfg(u, tx, 1.0), tx) and np.allclose(cfg(u, tx, 0.0), u)
+assert np.allclose(cfg(u, tx, 7.5), [1.6, 0.55, -1.2]), cfg(u, tx, 7.5)
+neg = np.array([0.0, -0.3, 0.5])
+assert np.allclose(with_negative(neg, tx, 7.5), neg + 7.5 * (tx - neg))
+assert unet_calls(25, 7.5) == 50 and unet_calls(1, 0.0) == 1 and unet_calls(4, 1.0) == 4
+assert [describe(g) for g in (0, 1, 7.5, 20)] == [&quot;ignores the prompt&quot;, &quot;free-associates&quot;, &quot;obedient and natural&quot;, &quot;fried and poster-like&quot;]
+print(&quot;CFG 7.5 pushes&quot;, u, &quot;→&quot;, cfg(u, tx, 7.5))
+print(&quot;✅ f4 passed&quot;)
+</textarea>
+ <div class="btns"><button class="btn pri run">Run tests</button><button class="btn reset">Reset</button><button class="btn copy" data-l="Copy code">Copy code</button><span class="status" aria-live="polite"></span></div>
+ <pre class="out" aria-live="polite"></pre>
+ <details><summary>Show solution (try for 20 minutes first)</summary>
+  <div class="btns"><button class="btn copysol" data-l="Copy solution">Copy solution</button></div>
+  <pre class="sol"><code>import numpy as np
+
+def cfg(eps_uncond, eps_text, g):
+    return eps_uncond + g * (eps_text - eps_uncond)
+
+def with_negative(eps_neg, eps_text, g):
+    return cfg(eps_neg, eps_text, g)
+
+def unet_calls(steps, g):
+    return 2 * steps if g &gt; 1 else steps
+
+def describe(g):
+    if g == 0:
+        return &quot;ignores the prompt&quot;
+    if g &lt;= 1:
+        return &quot;free-associates&quot;
+    if g &lt;= 9:
+        return &quot;obedient and natural&quot;
+    return &quot;fried and poster-like&quot;</code></pre>
+ </details>
+</div>
+ 
+<div class="lab" data-id="f5">
+ <h4>Exercise f5 · Latent diffusion arithmetic: why Stable Diffusion runs on a laptop <span class="tag core">CORE</span> <span class="mins">about 30 min</span></h4>
+ <p>Stable Diffusion runs the whole noisy walk on a small <b>latent</b> made by a VAE: 8× smaller in each side, 4 channels. Do the sums that justify it.</p>
+<ol>
+<li><code>latent_shape(h, w, f=8, c=4)</code> → <code>(c, h // f, w // f)</code>. Raise <code>ValueError</code> if h or w is not a multiple of f.</li>
+<li><code>compression(h, w)</code>: pixel numbers (h × w × 3) ÷ latent numbers, as a float rounded to 1.</li>
+<li><code>relative_cost(h1, w1, h2, w2)</code>: UNet cost scales with the area it runs on: (h1 × w1) ÷ (h2 × w2), rounded to 1.</li>
+<li><code>clip_truncate(words, limit=77)</code>: CLIP reads 77 token slots including a start and an end token. With one token per word (a simplification), return <code>(kept_words, dropped_words)</code>: the first limit − 2 words are kept.</li>
+<li><code>render_cost(steps, g, h, w)</code>: UNet calls × relative cost vs a 512 × 512 image (use unet_calls from guidance: 2 × steps if g &gt; 1 else steps), rounded to 1.</li>
+</ol>
+ <textarea class="ed" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Code editor for exercise f5">def latent_shape(h, w, f=8, c=4):
+    return (c, h, w)
+
+def compression(h, w):
+    return 1.0
+
+def relative_cost(h1, w1, h2, w2):
+    return 1.0
+
+def clip_truncate(words, limit=77):
+    return words, []
+
+def render_cost(steps, g, h, w):
+    return float(steps)
+
+# ---------- tests: leave these below, press Run ----------
+assert latent_shape(512, 512) == (4, 64, 64) and latent_shape(1024, 1024) == (4, 128, 128)
+try:
+    latent_shape(500, 512); raise AssertionError(&quot;must reject 500&quot;)
+except ValueError:
+    pass
+assert compression(512, 512) == 48.0, &quot;786,432 numbers → 16,384&quot;
+assert relative_cost(512, 512, 64, 64) == 64.0, &quot;pixel-space diffusion at 512 would be 64x the work per step&quot;
+assert relative_cost(1024, 1024, 512, 512) == 4.0
+prompt = (&quot;interior design photograph of a japandi style bedroom low oak platform bed cream linen bedding paper lantern &quot;
+          &quot;soft morning light through sheer curtains editorial magazine photography high detail &quot;).split() * 3
+kept, dropped = clip_truncate(prompt)
+assert len(kept) == 75 and len(dropped) == len(prompt) - 75 and dropped[0] == prompt[75]
+assert render_cost(25, 7.5, 512, 512) == 50.0 and render_cost(1, 0.0, 512, 512) == 1.0
+assert render_cost(30, 7.0, 1024, 1024) == 240.0
+print(&quot;SD 1.5 latent:&quot;, latent_shape(512, 512), &quot;| 48x fewer numbers | SDXL 1024² at 30 steps with CFG =&quot;, render_cost(30, 7.0, 1024, 1024), &quot;x a 1-step 512² Turbo render&quot;)
+print(&quot;✅ f5 passed&quot;)
+</textarea>
+ <div class="btns"><button class="btn pri run">Run tests</button><button class="btn reset">Reset</button><button class="btn copy" data-l="Copy code">Copy code</button><span class="status" aria-live="polite"></span></div>
+ <pre class="out" aria-live="polite"></pre>
+ <details><summary>Show solution (try for 20 minutes first)</summary>
+  <div class="btns"><button class="btn copysol" data-l="Copy solution">Copy solution</button></div>
+  <pre class="sol"><code>def latent_shape(h, w, f=8, c=4):
+    if h % f or w % f:
+        raise ValueError(&quot;height and width must be multiples of 8&quot;)
+    return (c, h // f, w // f)
+
+def compression(h, w):
+    c, a, b = latent_shape(h, w)
+    return round(h * w * 3 / (c * a * b), 1)
+
+def relative_cost(h1, w1, h2, w2):
+    return round(h1 * w1 / (h2 * w2), 1)
+
+def clip_truncate(words, limit=77):
+    k = limit - 2
+    return words[:k], words[k:]
+
+def render_cost(steps, g, h, w):
+    calls = 2 * steps if g &gt; 1 else steps
+    return round(calls * h * w / (512 * 512), 1)</code></pre>
+ </details>
+</div>
+ <h3>Homework (free Colab GPU)</h3>
+ <ol>
+  <li>Load <code>google/ddpm-bedroom-256</code> with <code>DDPMPipeline</code>. Noise one LSUN-style photo to t = 100 and t = 700 using <code>scheduler.add_noise</code>, predict the noise with the UNet, recover x̂₀ with your f2 function, and print the MSE for each.</li>
+  <li>Swap in <code>DDIMScheduler.from_config(pipe.scheduler.config)</code> and sample at 1,000 (DDPM), 50 and 25 steps with the same seed. Time each run and compute the speed-up.</li>
+  <li>With <code>runwayml/stable-diffusion-v1-5</code> (or its maintained mirror), render one prompt at guidance 1, 4, 7.5, 12 and 20 with a fixed CPU generator. Describe each in one word, and compare with your f4 <code>describe()</code>.</li>
+ </ol>
+ <div class="foot">git commit -m "media ch06: noise schedules, forward process and x0 recovery, DDIM sampler with an oracle, classifier-free guidance, latent diffusion arithmetic"</div>
+ <div class="chnav"><a class="btn" href="/media-ai/ch05/">← Inside video models</a><a class="btn pri" href="/media-ai/ch07/">Next: Diffusers in production →</a></div>
+</div></section>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const KEYPREFIX = "media-ch06-";
+/* ---------- hero: the forward process, two schedules side by side ---------- */
+{
+  const T = 1000, N = 64;
+  const lin = [], cos = [];
+  { let p = 1; for (let t = 0; t < T; t++) { p *= 1 - (1e-4 + (0.02 - 1e-4) * t / (T - 1)); lin.push(p); } }
+  { const s = 0.008, f = u => Math.cos(((u / T) + s) / (1 + s) * Math.PI / 2) ** 2, f0 = f(0);
+    let p = 1, prev = 1; for (let t = 0; t < T; t++) { const ab = f(t + 1) / f0; const b = Math.min(0.999, Math.max(0, 1 - ab / prev)); prev = ab; p *= 1 - b; cos.push(p); } }
+  // a tiny synthetic "bedroom": wall, floor, window, bed, pillow, lamp; values in [-1, 1]
+  const x0 = new Float32Array(N * N);
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+    let v = y < 40 ? 0.35 : -0.25;                                  // wall / floor
+    if (x > 38 && x < 58 && y > 6 && y < 26) v = 0.95;               // window
+    if ((x === 48) && y > 6 && y < 26) v = 0.2;                      // window bar
+    if (x > 8 && x < 44 && y > 30 && y < 50) v = -0.75;              // bed
+    if (x > 10 && x < 22 && y > 32 && y < 38) v = 0.8;               // pillow
+    if (x > 50 && x < 56 && y > 34 && y < 50) v = -0.5;              // lamp stand
+    if (x > 47 && x < 59 && y > 28 && y < 35) v = 0.7;               // lamp shade
+    x0[y * N + x] = v;
+  }
+  let seed = 7;
+  const rnd = () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let r = Math.imul(seed ^ seed >>> 15, 1 | seed); r = r + Math.imul(r ^ r >>> 7, 61 | r) ^ r; return ((r ^ r >>> 14) >>> 0) / 4294967296; };
+  let eps;
+  const newNoise = () => { eps = new Float32Array(N * N); for (let i = 0; i < N * N; i++) { const u = Math.max(1e-12, rnd()), v = rnd(); eps[i] = Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); } };
+  newNoise();
+  function paint(id, ab) {
+    const c = $(id), g = c.getContext("2d"), im = g.createImageData(N, N), a = Math.sqrt(ab), b = Math.sqrt(1 - ab);
+    for (let i = 0; i < N * N; i++) { const v = a * x0[i] + b * eps[i], p = Math.max(0, Math.min(255, (v + 1) * 127.5)); im.data[4 * i] = im.data[4 * i + 1] = im.data[4 * i + 2] = p; im.data[4 * i + 3] = 255; }
+    g.putImageData(im, 0, 0);
+  }
+  function curve(t) {
+    const W = 360, H = 170, L = 34, R = 10, Tp = 10, B = 26, X = i => L + (W - L - R) * i / (T - 1), Y = v => Tp + (H - Tp - B) * (1 - v);
+    const path = arr => arr.map((v, i) => (i ? "L" : "M") + X(i).toFixed(1) + " " + Y(v).toFixed(1)).filter((_, i) => i % 5 === 0 || i === T - 1).join(" ");
+    let s = `<svg viewBox="0 0 ${W} ${H}" style="width:100%;max-width:${W}px;display:block;margin:auto" role="img" aria-label="alpha-bar curves">`;
+    [0, 0.5, 1].forEach(v => s += `<line x1="${L}" x2="${W - R}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/><text x="${L - 4}" y="${Y(v) + 4}" font-size="10" text-anchor="end" fill="var(--mut)">${v}</text>`);
+    [0, 250, 500, 750, 999].forEach(v => s += `<text x="${X(v)}" y="${H - 8}" font-size="10" text-anchor="middle" fill="var(--mut)">${v}</text>`);
+    s += `<path d="${path(lin)}" fill="none" stroke="var(--bad)" stroke-width="2"/><path d="${path(cos)}" fill="none" stroke="var(--ok)" stroke-width="2" stroke-dasharray="6 3"/>`;
+    s += `<line x1="${X(t)}" x2="${X(t)}" y1="${Tp}" y2="${H - B}" stroke="var(--ink)" stroke-width="1.5"/>`;
+    s += `<circle cx="${X(t)}" cy="${Y(lin[t])}" r="4" fill="var(--bad)"/><circle cx="${X(t)}" cy="${Y(cos[t])}" r="4" fill="var(--ok)"/>`;
+    s += `<text x="${W - R}" y="${Tp + 12}" font-size="11" text-anchor="end" fill="var(--bad)">linear (DDPM 2020)</text><text x="${W - R}" y="${Tp + 26}" font-size="11" text-anchor="end" fill="var(--ok)">cosine (squaredcos_cap_v2)</text>`;
+    return s + `<text x="${(L + W) / 2}" y="${H}" font-size="10" text-anchor="middle" fill="var(--mut)">timestep t</text></svg>`;
+  }
+  const snr = ab => (10 * Math.log10(ab / (1 - ab))).toFixed(1);
+  function draw() {
+    const t = +$("fpT").value;
+    $("fpTv").textContent = t;
+    paint("fpLin", lin[t]); paint("fpCos", cos[t]);
+    $("fpCurve").innerHTML = curve(t);
+    const sl = Math.sqrt(lin[t]), sc = Math.sqrt(cos[t]);
+    $("fpOut").innerHTML =
+      `<div class="${lin[t] < 0.01 ? "bad" : ""}"><b>ᾱ = ${lin[t].toFixed(4)}</b><small>linear: x_t = ${sl.toFixed(3)}·x₀ + ${Math.sqrt(1 - lin[t]).toFixed(3)}·ε · SNR ${snr(lin[t])} dB</small></div>` +
+      `<div class="${cos[t] < 0.01 ? "bad" : "good"}"><b>ᾱ = ${cos[t].toFixed(4)}</b><small>cosine: x_t = ${sc.toFixed(3)}·x₀ + ${Math.sqrt(1 - cos[t]).toFixed(3)}·ε · SNR ${snr(cos[t])} dB</small></div>` +
+      `<div><b>259 vs 496</b><small>step where half the signal is gone (linear vs cosine)</small></div>` +
+      `<div><b>32.7% vs 6.5%</b><small>steps that are basically static (ᾱ &lt; 0.01)</small></div>`;
+    $("fpRead").innerHTML = lin[t] < 0.01 && cos[t] > 0.05
+      ? `At t = ${t} the linear row is <b>pure static</b> (${(lin[t] * 100).toFixed(2)}% of the photo left) while cosine still keeps <b>${(cos[t] * 100).toFixed(1)}%</b>: there is still a room to recover. Training steps spent here on the linear schedule teach the model almost nothing.`
+      : t < 60 ? `Early steps: both rows are nearly the photo. Undoing <b>one</b> of these small steps is an easy, learnable task, which is the whole trick of diffusion.`
+      : `Each image was computed <b>directly from the clean photo in one line</b>, not by walking through the earlier steps. Drag t anywhere: it is a dial, not a place you walk to. Press "new noise" to draw a different ε.`;
+  }
+  $("fpT").addEventListener("input", draw);
+  $("fpNew").addEventListener("click", () => { newNoise(); draw(); });
+  draw();
+}
+
+/* ---------- exercises: editor + Pyodide runner ---------- */
+const store = {
+  get(k){ try { return localStorage.getItem(k); } catch { return null; } },
+  set(k, v){ try { localStorage.setItem(k, v); } catch {} },
+  del(k){ try { localStorage.removeItem(k); } catch {} }
+};
+let pyPromise = null;
+function loadPy(){
+  if (!pyPromise) pyPromise = new Promise((res, rej) => {
+    const base = "https://cdn.jsdelivr.net/pyodide/v0.26.4/full/";
+    const s = document.createElement("script");
+    s.src = base + "pyodide.js";
+    s.onload = () => loadPyodide({ indexURL: base }).then(res, rej);
+    s.onerror = () => rej(new Error("Could not download Python. Run the code on your machine instead (copy it into a .py file)."));
+    document.head.appendChild(s);
+  }).catch(e => { pyPromise = null; throw e; });
+  return pyPromise;
+}
+let busy = false;
+async function runLab(lab){
+  if (busy) return;
+  const ed = lab.querySelector(".ed"), out = lab.querySelector(".out"), st = lab.querySelector(".status");
+  busy = true; out.className = "out show"; out.textContent = "";
+  st.textContent = pyPromise ? "running…" : "loading Python (about 10 MB, first time only)…";
+  let text = "", images = [];
+  let figs = lab.querySelector(".figs");
+  if (!figs) { figs = document.createElement("div"); figs.className = "figs"; out.after(figs); }
+  figs.innerHTML = "";
+  try {
+    const py = await loadPy();
+    st.textContent = "running…";
+    await new Promise(r => setTimeout(r, 20));
+    py.setStdout({ batched: s => { text += s + "\n"; } });
+    py.setStderr({ batched: s => { text += s + "\n"; } });
+    let code = ed.value;
+    const usesAsync = /asyncio\.run\(/.test(code);
+    if (usesAsync) code = code.replace(/^asyncio\.run\(/gm, "await (");
+    if (/^\s*(from|import)\s+(numpy|pandas|pydantic|matplotlib|scipy)/m.test(code)) { st.textContent = "loading libraries (first time only)…"; await py.loadPackagesFromImports(code); st.textContent = "running…"; }
+    py.runPython("import warnings; warnings.filterwarnings('ignore', category=DeprecationWarning)");
+    const ns = py.globals.get("dict")();
+    py.runPython(`import os, sys
+os.environ.setdefault("MPLBACKEND", "Agg")
+if "matplotlib.pyplot" in sys.modules:
+    sys.modules["matplotlib.pyplot"].close("all")
+__images__ = []
+def show(fig):
+    import io, base64
+    buf = io.BytesIO()
+    fig.savefig(buf, format="png", dpi=100)
+    __images__.append(base64.b64encode(buf.getvalue()).decode())
+`, { globals: ns });
+    try {
+      if (usesAsync) await py.runPythonAsync(code, { globals: ns }); else py.runPython(code, { globals: ns });
+      out.classList.add(text.includes("✅") ? "ok" : "show");
+    } catch (e) {
+      const lines = String(e.message).split("\n").filter(l => !l.includes("/lib/python3") || l.includes("<exec>"));
+      const tb = lines.filter(l => !/_pyodide|pyodide\/|^\s+\^+$|\.run\(globals|coroutine = eval/.test(l)).slice(-14).join("\n");
+      text += "\n" + tb.replace(/File "<exec>"/g, "your code");
+      out.classList.add("err");
+    } finally {
+      const im = ns.get("__images__");
+      if (im) { images = im.toJs(); im.destroy(); }
+      ns.destroy();
+    }
+    st.textContent = out.classList.contains("err") ? "not yet: read the last line of the error" : (text.includes("✅") ? "passed" : "ran");
+  } catch (e) {
+    text = e.message; st.textContent = ""; out.classList.add("err");
+  }
+  out.textContent = text.trim() || "(no output)";
+  for (const b64 of images) { const img = new Image(); img.src = "data:image/png;base64," + b64; img.alt = "Figure drawn by your code"; figs.appendChild(img); }
+  busy = false;
+}
+async function copyText(btn, txt){
+  try { await navigator.clipboard.writeText(txt); btn.textContent = "Copied"; }
+  catch { btn.textContent = "Select and copy manually"; }
+  setTimeout(() => btn.textContent = btn.dataset.l, 1500);
+}
+for (const lab of document.querySelectorAll(".lab[data-id]")) {
+  const id = lab.dataset.id, ed = lab.querySelector(".ed"), key = KEYPREFIX + id;
+  const orig = ed.value;
+  const saved = store.get(key); if (saved) ed.value = saved;
+  const fit = () => { ed.style.height = "auto"; ed.style.height = Math.min(ed.scrollHeight + 4, 640) + "px"; };
+  fit();
+  ed.addEventListener("input", () => { store.set(key, ed.value); fit(); });
+  ed.addEventListener("keydown", e => {
+    if (e.key === "Tab" && !e.shiftKey) { e.preventDefault(); ed.setRangeText("    ", ed.selectionStart, ed.selectionEnd, "end"); store.set(key, ed.value); }
+    if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); runLab(lab); }
+  });
+  lab.querySelector(".run").addEventListener("click", () => runLab(lab));
+  lab.querySelector(".reset").addEventListener("click", () => { ed.value = orig; store.del(key); fit(); lab.querySelector(".out").className = "out"; lab.querySelector(".status").textContent = ""; });
+  const cb = lab.querySelector(".copy"); cb.addEventListener("click", () => copyText(cb, ed.value));
+  const sb = lab.querySelector(".copysol"); sb.addEventListener("click", () => copyText(sb, lab.querySelector(".sol code").textContent));
+}
+
+}
+</script>
+<script src="/assets/site.js" defer></script>
+</body></html>

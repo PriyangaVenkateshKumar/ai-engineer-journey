@@ -1,0 +1,1291 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Agentic AI · 13 · Shipping agents: serving, scaling and speed</title>
+<meta name="claude:search" content="Chapter 13 of a beginner agentic AI course: serving agents in production, latency vs throughput, time to first token, P95 and P99, Little&#x27;s law, Docker multi-stage builds, Prometheus and Grafana, vLLM, KV cache memory maths, speculative decoding, and data, tensor and pipeline parallelism. Capacity planner and Python exercises.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* VOICE patient teacher, workbook density; simple words, deep content
+   IDEA a lab notebook: every idea is a drawing you can poke, then code you can run
+   PICTURE one live mechanism per chapter (agent loop stepper, router, memory scorer, supervisor)
+   COLOUR white ground, black ink, safety-yellow "you are here" accents, same as Python for AI
+   TYPE Hanken Grotesk + JetBrains Mono
+   LAYOUT nav strip, hero with the live picture, sticky section links, alternating bands */
+
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#1a1a19);--ink:light-dark(#141414,#ecebe6);--mut:light-dark(#5b5b57,#a9a8a1);--pl:light-dark(#d8d8d4,#2c2c2a);--pl2:light-dark(#efefec,#232321);--y:#ffe600;--yi:#141414;--ok:light-dark(#1e7a3c,#6ad08a);--bad:light-dark(#b3261e,#ff8a80);--line:light-dark(#c9c9c4,#3a3a37);--blue:light-dark(#1d4ed8,#8ab4ff)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Hanken Grotesk",system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(28px,4vw,56px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1100px;margin:0 auto}
+.alt{background:var(--pl2)}
+h1{font-size:clamp(34px,5vw,50px);line-height:1.05;letter-spacing:-.02em;margin:.1em 0 .2em;font-weight:700;text-wrap:balance}
+h2{font-size:clamp(24px,3vw,30px);line-height:1.15;letter-spacing:-.01em;margin:0 0 .5em;font-weight:700}
+h3{font-size:19px;margin:1.4em 0 .3em}
+p{margin:.5em 0;max-width:75ch}
+.meta{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;color:var(--mut);font-size:15px}
+code,pre,.mono{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:14px}
+pre{overflow-x:auto;background:var(--pl2);border:1px solid var(--line);border-radius:6px;padding:14px;line-height:1.5;margin:10px 0}
+.alt pre{background:var(--bg)}
+:not(pre)>code{background:var(--pl);padding:1px 5px;border-radius:3px;font-size:.9em;overflow-wrap:anywhere}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(320px,100%),1fr));gap:18px 36px}
+.jb{border-left:4px solid var(--y);background:var(--pl2);padding:10px 14px;margin:12px 0;border-radius:0 6px 6px 0}
+.alt .jb{background:var(--bg)}
+.trap{border-left:4px solid var(--bad);background:var(--pl2);padding:10px 14px;margin:12px 0;border-radius:0 6px 6px 0}
+.alt .trap{background:var(--bg)}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:700}
+td code{white-space:nowrap}
+a{color:inherit;text-decoration-thickness:1px;text-underline-offset:3px}
+ol,ul{padding-left:1.3em}li{margin:.3em 0}
+details{border:1px solid var(--line);border-radius:6px;padding:10px 14px;margin:8px 0;background:var(--bg)}
+summary{cursor:pointer;font-weight:500}
+.why{color:var(--mut);font-size:15px}
+.links{display:flex;flex-wrap:wrap;gap:10px;margin:14px 0}
+.links a{display:inline-block;padding:8px 14px;border:1px solid var(--ink);border-radius:6px;text-decoration:none;font-weight:500;min-height:44px;line-height:26px}
+.tocwrap{background:var(--bg);border-bottom:1px solid var(--line)}
+.toc{display:flex;gap:8px;overflow-x:auto;padding:8px max(5vw,16px)}.toc a{flex:none;padding:6px 12px;border:1px solid var(--line);border-radius:16px;text-decoration:none;font-size:14px}
+@media(min-width:900px){.tocwrap{position:sticky;top:0;z-index:5}}
+.tag{display:inline-block;font-size:12px;font-weight:700;padding:2px 8px;border-radius:10px;margin-left:6px;vertical-align:middle}
+.core{background:#141414;color:#ffe600}.stretch{background:#ffe600;color:#141414}.boss{background:#b3261e;color:#fff}
+:root[data-theme=dark] .core,.x{outline:1px solid #555}
+.lab{border:2px solid var(--ink);border-radius:8px;padding:14px 16px;margin:18px 0;background:var(--bg)}
+.lab h4{margin:0 0 6px;font-size:17px}
+.lab .mins{color:var(--mut);font-size:14px;font-weight:400}
+.ed{width:100%;min-height:220px;font:14px/1.5 "JetBrains Mono",monospace;padding:12px;border:1px solid var(--line);border-radius:6px;background:var(--pl2);color:var(--ink);tab-size:4;resize:vertical;white-space:pre;overflow:auto}
+.btns{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
+.btn{font:500 15px "Hanken Grotesk",sans-serif;padding:8px 14px;border:1px solid var(--ink);border-radius:6px;background:var(--bg);color:var(--ink);cursor:pointer;min-height:44px}
+.btn.pri{background:var(--ink);color:var(--bg)}
+.btn:focus-visible,.ed:focus-visible,a:focus-visible{outline:3px solid var(--y);outline-offset:2px}
+.out{margin:6px 0 0;min-height:0;white-space:pre-wrap;display:none}
+.out.show{display:block}.out.ok{border-color:var(--ok)}.out.err{border-color:var(--bad)}
+.fig{position:relative;border:1px solid var(--line);border-radius:8px;background:var(--bg);margin:14px 0;overflow:hidden}
+.alt .fig{background:var(--bg)}
+.fig svg{display:block;width:100%;height:auto}
+.fig svg text{font-family:"Hanken Grotesk",system-ui,sans-serif;fill:var(--ink)}
+.fig svg .mono{font-family:"JetBrains Mono",monospace}
+.cap{padding:8px 14px;border-top:1px solid var(--line);font-size:15px;color:var(--mut)}
+.stepper{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);gap:0}
+@media(max-width:700px){.stepper{grid-template-columns:1fr}}
+.codecol{padding:14px;border-right:1px solid var(--line);font:14px/1.9 "JetBrains Mono",monospace}
+.codecol div{padding:0 8px;border-radius:4px}
+.codecol div.now{background:var(--y);color:var(--yi)}
+.codecol div.done{color:var(--mut)}
+.ruler{display:flex;flex-wrap:wrap;gap:4px;margin:10px 0}
+.cell{width:44px;text-align:center;border:1px solid var(--line);border-radius:6px;padding:4px 0;font:14px "JetBrains Mono",monospace}
+.cell b{display:block;font-size:20px;line-height:1.4}
+.cell small{display:block;color:var(--mut);font-size:12px}
+.cell.on{background:var(--y);color:var(--yi);border-color:var(--yi)}
+.cell.on small{color:var(--yi)}
+.ctl{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin:10px 0}
+label{font-weight:500;display:block;margin-bottom:4px;font-size:15px}
+input[type=text]{width:100%;font:16px "JetBrains Mono",monospace;padding:10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink)}
+input[type=range]{width:100%;accent-color:var(--ink);height:28px}
+.res{font:18px "JetBrains Mono",monospace;padding:10px 14px;background:var(--ink);color:var(--bg);border-radius:6px;overflow-wrap:anywhere}
+.pace{display:grid;gap:6px;margin:14px 0}
+.pace div{display:grid;grid-template-columns:minmax(0,13em) minmax(0,1fr) 5.5em;gap:10px;align-items:center;font-size:15px}
+.pace i{display:block;height:14px;background:var(--ink);border-radius:3px}
+.pace i.s{background:var(--y);border:1px solid var(--yi)}
+.pace span:last-child{text-align:right;white-space:nowrap;color:var(--mut)}
+@media(max-width:600px){.pace div{grid-template-columns:minmax(0,1fr) 4.5em}.pace div i{grid-column:1/-1;grid-row:2}table{font-size:13px}th,td{padding:6px 4px}}
+.cmp{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.cmp pre{margin:0}
+.cmp h5{margin:0 0 4px;font-size:14px;color:var(--mut)}
+@media(max-width:600px){.cmp{grid-template-columns:1fr}}
+.c1{color:#c2410c}.c2{color:var(--blue)}.c3{color:#15803d}.c4{color:#9333ea}
+:root[data-theme=dark] .c1{color:#fb923c}:root[data-theme=dark] .c3{color:#4ade80}:root[data-theme=dark] .c4{color:#c084fc}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .c1{color:#fb923c}:root:not([data-theme=light]) .c3{color:#4ade80}:root:not([data-theme=light]) .c4{color:#c084fc}}
+.anat{font:clamp(15px,2.6vw,22px)/1.6 "JetBrains Mono",monospace;padding:16px;overflow-x:auto;white-space:nowrap}
+.pipe{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:10px 0}
+.stage{border:1px solid var(--line);border-radius:8px;padding:10px;min-height:96px;background:var(--pl2)}
+.stage b{display:block;font-size:14px}
+.stage .slot{font:13px "JetBrains Mono",monospace;margin-top:8px;min-height:22px;padding:2px 6px;border-radius:4px;transition:background .2s}
+.stage .slot.hot{background:var(--y);color:var(--yi)}
+.memrow{display:grid;grid-template-columns:8em minmax(0,1fr) 6em;gap:10px;align-items:center;font-size:15px;margin:4px 0}
+.memrow i{display:block;height:16px;border-radius:3px;background:var(--ink);transition:width .3s}
+.memrow span:last-child{text-align:right;white-space:nowrap}
+@media(max-width:600px){.pipe{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+.foot{font-family:"JetBrains Mono",monospace;font-size:15px;background:var(--ink);color:var(--bg);padding:12px 14px;border-radius:6px;overflow-wrap:anywhere}
+.status{font-size:14px;color:var(--mut);margin-left:4px;align-self:center}
+select.sel{width:100%;font:16px "Hanken Grotesk",sans-serif;padding:10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);min-height:44px}
+.gantt{display:grid;gap:6px;margin:12px 0}
+.grow{display:grid;grid-template-columns:4.5em minmax(0,1fr);gap:8px;align-items:center;font:13px "JetBrains Mono",monospace}
+.gtrack{position:relative;height:22px;background:var(--pl2);border-radius:4px}
+.gbar{position:absolute;top:2px;bottom:2px;background:var(--ink);border-radius:3px;transition:left .4s,width .4s}
+.gbar.q{background:transparent;border:1px dashed var(--mut)}
+.nums{display:grid;grid-template-columns:repeat(auto-fit,minmax(10em,1fr));gap:10px}
+.nums div{border:1px solid var(--line);border-radius:6px;padding:8px 12px}
+.nums b{display:block;font-size:clamp(22px,3vw,30px);line-height:1.1;white-space:nowrap}
+.nums span{color:var(--mut);font-size:14px}
+
+.bcrow{display:flex;flex-wrap:wrap;gap:18px;align-items:center;margin:14px 0}
+.bgrid{display:grid;gap:3px}
+.bgrid i{width:26px;height:26px;border-radius:4px;background:var(--ink);display:block}
+.bgrid i.v{background:transparent;border:2px dashed var(--mut)}
+.bgrid i.r{background:var(--y);border:1px solid var(--yi)}
+.bop{font:700 22px "JetBrains Mono",monospace}
+.blab{font:13px "JetBrains Mono",monospace;color:var(--mut);text-align:center;margin-top:4px}
+.axisdemo{padding:14px;display:flex;flex-wrap:wrap;gap:24px;align-items:center;font:15px "JetBrains Mono",monospace}
+.axisdemo table{width:auto;border-collapse:separate;border-spacing:4px}
+.axisdemo td{border:1px solid var(--line);border-radius:4px;text-align:center;min-width:36px;padding:6px}
+.axisdemo td.hl{background:var(--y);color:var(--yi)}
+.bars{display:grid;gap:5px;margin-top:12px}
+.bar{display:grid;grid-template-columns:7em minmax(0,1fr) 4.5em;gap:8px;align-items:center;font-size:15px}
+.bar i{display:block;height:18px;background:var(--ink);border-radius:3px;transition:width .2s}
+.bar.off i{background:var(--pl)}.bar.off{color:var(--mut)}
+.bar span:last-child{text-align:right;font-family:"JetBrains Mono",monospace;font-size:13px}
+.attgrid{display:grid;grid-template-columns:5.5em repeat(6,minmax(0,1fr));gap:3px;font-size:13px;max-width:560px}
+.attgrid div{aspect-ratio:1/1;border-radius:3px;display:flex;align-items:center;justify-content:center;font:11px "JetBrains Mono",monospace}
+.attgrid .lab2{aspect-ratio:auto;justify-content:flex-start;font:13px "Hanken Grotesk",sans-serif}
+.attgrid .top{aspect-ratio:auto;font:12px "Hanken Grotesk",sans-serif;overflow:hidden}
+
+.sac{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1.3fr) minmax(0,1fr);gap:12px;margin-top:12px}
+@media(max-width:700px){.sac{grid-template-columns:1fr}}
+.sac h5{margin:0 0 6px;font-size:14px;color:var(--mut)}
+.sac .col{border:1px solid var(--line);border-radius:8px;padding:8px;min-height:120px;background:var(--bg)}
+.rowc{display:grid;grid-template-columns:3em 1fr 4.5em;gap:6px;font:13px "JetBrains Mono",monospace;padding:3px 6px;border-radius:4px;margin:2px 0;transition:opacity .3s}
+.rowc span:last-child{text-align:right}
+.k-luna{background:color-mix(in srgb,var(--y) 70%,transparent)}.k-pro{background:color-mix(in srgb,var(--blue) 25%,transparent)}.k-mini{background:color-mix(in srgb,var(--ok) 25%,transparent)}
+.grp{border:1px dashed var(--line);border-radius:6px;padding:4px;margin:6px 0}
+.dim{opacity:.25}
+.jt table{font:13px "JetBrains Mono",monospace}.jt td,.jt th{padding:4px 8px}
+.jt tr.keep td{background:color-mix(in srgb,var(--y) 55%,transparent)}
+.jt td.na{color:var(--mut)}
+
+.fig svg .pb{fill:var(--ink);opacity:.75}
+.fig svg .mb{fill:var(--y);stroke:var(--yi);stroke-width:.5}
+.fig svg .pick{stroke:var(--bad);stroke-width:2}
+.fig svg .mu,.fig svg .truth{stroke:var(--bad);stroke-width:2}
+.fig svg .grid{stroke:var(--line);stroke-width:1}
+.fig svg .ciOk{stroke:var(--ink);stroke-width:2.2}.fig svg .ciBad{stroke:var(--bad);stroke-width:3}
+.fig svg .dotOk{fill:var(--ink)}.fig svg .dotBad{fill:var(--bad)}
+.rd{font-size:15px;padding:10px 14px;border-top:1px solid var(--line)}
+.bygrid{display:grid;grid-template-columns:repeat(40,1fr);gap:2px;padding:12px 14px}
+.bygrid i{display:block;aspect-ratio:1/1;border-radius:1px}
+.tp{background:var(--y);outline:1px solid var(--yi)}.fn{background:transparent;outline:2px solid var(--yi);outline-offset:-2px}
+.fp{background:var(--bad)}.tn{background:var(--pl)}
+:root[data-theme=dark] .fn{outline-color:var(--y)}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .fn{outline-color:var(--y)}}
+.kf{display:inline-block;width:12px;height:12px;vertical-align:-1px;border-radius:2px}
+.chips{display:flex;flex-wrap:wrap;gap:4px;padding:12px 14px 0}
+.chip{font:13px "JetBrains Mono",monospace;padding:3px 7px;border-radius:12px;border:1px solid var(--line)}
+.chip.A{background:var(--pl2)}.chip.B{background:var(--y);color:var(--yi);border-color:var(--yi)}
+.figs img{display:block;max-width:100%;height:auto;margin:8px 0;border:1px solid var(--line);border-radius:6px;background:#fff}
+.anat2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0}
+@media(max-width:700px){.anat2{grid-template-columns:1fr}}
+
+.fig svg .lvl{fill:none;stroke:var(--line);stroke-width:1.2}
+.fig svg .minpt{fill:var(--ok)}
+.fig svg .gdpath{fill:none;stroke:var(--bad);stroke-width:2}
+.fig svg .ball{fill:var(--y);stroke:var(--yi);stroke-width:2}
+.fig svg .startpt{fill:var(--ink)}
+.fig svg .grid0{stroke:var(--pl);stroke-width:1}
+.fig svg .tgrid{stroke:var(--blue);stroke-width:1;opacity:.45}
+.fig svg .usq{fill:color-mix(in srgb,var(--y) 60%,transparent);stroke:var(--yi);stroke-width:1}
+.fig svg .vu{stroke:#c2410c;stroke-width:3}.fig svg .vv{stroke:var(--blue);stroke-width:3}
+.fig svg .fu{fill:#c2410c}.fig svg .fv{fill:var(--blue)}
+.fig svg .hdl{fill:transparent;stroke:var(--mut);stroke-dasharray:3 3;cursor:grab;touch-action:none}
+.fig svg .proj{stroke:var(--ink);stroke-width:6;opacity:.5}.fig svg .projl{stroke:var(--mut);stroke-dasharray:4 4}
+.fig svg .curve{fill:none;stroke:var(--ink);stroke-width:2.5}
+.fig svg .tang{stroke:var(--ok);stroke-width:2.5}.fig svg .sec{stroke:var(--bad);stroke-width:2;stroke-dasharray:6 4}
+#gdSvg,#vecSvg{cursor:crosshair;touch-action:none}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0;align-items:start}
+@media(max-width:700px){.two{grid-template-columns:1fr}}
+.two .side{padding:14px;font-size:15px;border-left:1px solid var(--line)}
+@media(max-width:700px){.two .side{border-left:0;border-top:1px solid var(--line)}}
+.mut{color:var(--mut)}.cu{color:#c2410c;font-weight:700}.cv{color:var(--blue);font-weight:700}
+.pres{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.pres .btn{min-height:40px;padding:6px 10px}
+#cgSvg .nd rect{fill:var(--pl2);stroke:var(--ink);stroke-width:1.5}
+#cgSvg .nd.now rect{fill:var(--y);stroke:var(--yi)}
+#cgSvg .nd.now text{fill:var(--yi)}
+#cgSvg .gr{fill:var(--bad);font-weight:700}
+#cgSvg .hid{opacity:.12}
+#cgSvg .gr.hid{opacity:0}
+#cgSvg .edge{stroke:var(--mut);stroke-width:1.5;fill:none}
+.topnav{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between;padding:10px max(5vw,16px);border-bottom:1px solid var(--line);font-size:15px}
+.topnav a{text-decoration:none}.topnav a:hover{text-decoration:underline}
+.kid{border-left:4px solid var(--blue);background:var(--pl2);padding:10px 14px;margin:12px 0;border-radius:0 6px 6px 0}
+.net{border-left:4px solid #9333ea;background:var(--pl2);padding:10px 14px;margin:12px 0;border-radius:0 6px 6px 0}
+.prod{border-left:4px solid var(--ok);background:var(--pl2);padding:10px 14px;margin:12px 0;border-radius:0 6px 6px 0}
+.alt .kid,.alt .net,.alt .prod,.alt .recap,.alt .worked{background:var(--bg)}
+.kid>b:first-child,.net>b:first-child,.prod>b:first-child,.jb>b:first-child,.trap>b:first-child{display:block;font-size:14px;margin-bottom:2px}
+.worked{border:1px solid var(--line);border-radius:8px;padding:12px 16px;margin:14px 0;background:var(--pl2)}
+.worked h4{margin:0 0 6px;font-size:16px}
+.recap{border:2px solid var(--ink);border-radius:8px;padding:10px 16px;margin:20px 0 6px;background:var(--pl2)}
+.recap h4{margin:0 0 4px;font-size:15px}
+.recap ul{margin:4px 0}
+.src{font-size:14px;color:var(--mut);margin:6px 0 14px}
+.src b{color:var(--ink)}
+.vids li{margin:.5em 0}
+.quiz details summary{font-weight:500}
+.quiz details>div{padding-top:6px}
+.pillrow{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
+.pill{font:13px "JetBrains Mono",monospace;padding:4px 9px;border-radius:14px;border:1px solid var(--line);background:var(--bg)}
+.pill.on{background:var(--y);color:var(--yi);border-color:var(--yi)}
+.tok{display:inline-block;font:14px "JetBrains Mono",monospace;padding:2px 6px;margin:2px;border-radius:4px;border:1px solid var(--line);cursor:pointer;background:var(--bg)}
+.tok.sel{outline:3px solid var(--y)}
+.chunkview{font:14px/1.9 "JetBrains Mono",monospace;padding:12px 14px;white-space:pre-wrap;overflow-wrap:anywhere}
+.chunkview span{border-radius:3px;padding:1px 0}
+.k0{background:color-mix(in srgb,#2f6fde 25%,transparent)}.k1{background:color-mix(in srgb,#ffe600 55%,transparent)}.k2{background:color-mix(in srgb,#15803d 25%,transparent)}.k3{background:color-mix(in srgb,#c2410c 25%,transparent)}
+.ov{text-decoration:underline wavy var(--bad);text-underline-offset:4px}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(260px,100%),1fr));gap:12px;margin:14px 0}
+.cards>div{border:1px solid var(--line);border-radius:8px;padding:12px 14px;background:var(--bg)}
+.cards h5{margin:0 0 4px;font-size:15px}
+.cards p{font-size:15px;margin:.3em 0}
+textarea.box{width:100%;min-height:110px;font:15px/1.5 "JetBrains Mono",monospace;padding:10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink)}
+.meter{display:grid;grid-template-columns:minmax(0,11em) minmax(0,1fr) 4.5em;gap:8px;align-items:center;font-size:15px;margin:4px 0}
+.meter i{display:block;height:16px;background:var(--ink);border-radius:3px;transition:width .2s}
+.meter i.hot{background:var(--bad)}
+.meter span:last-child{text-align:right;font-family:"JetBrains Mono",monospace;font-size:13px}
+.chnav{display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between;margin-top:18px}
+.trace{font:14px/1.6 "JetBrains Mono",monospace;padding:12px 14px;max-height:360px;overflow:auto}
+.trace div{padding:3px 8px;border-radius:4px;margin:2px 0;border-left:4px solid var(--line);white-space:pre-wrap;overflow-wrap:anywhere}
+.trace .t-th{border-left-color:var(--blue)}.trace .t-act{border-left-color:#9333ea}.trace .t-obs{border-left-color:var(--ok)}.trace .t-ans{border-left-color:var(--ink);font-weight:700}.trace .t-err{border-left-color:var(--bad);color:var(--bad)}.trace .t-sys{border-left-color:var(--y)}
+.trace div.now{background:var(--y);color:var(--yi)}
+.kv{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;padding:10px 14px}
+.kv div{border:1px solid var(--line);border-radius:6px;padding:8px 10px;background:var(--pl2)}
+.kv b{display:block;font:700 20px "JetBrains Mono",monospace}
+.kv small{color:var(--mut);font-size:13px}
+.kv .bad b{color:var(--bad)}.kv .good b{color:var(--ok)}
+.flow{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:12px 14px}
+.flow span{font:13px "JetBrains Mono",monospace;padding:6px 10px;border:1px solid var(--line);border-radius:6px;background:var(--pl2)}
+.flow span.hot{background:var(--y);color:var(--yi);border-color:var(--yi)}
+.flow span.dead{opacity:.45;text-decoration:line-through}
+.flow i{font-style:normal;color:var(--mut)}
+.btnrow{display:flex;flex-wrap:wrap;gap:8px;padding:10px 14px}
+
+</style>
+</head>
+<body>
+<nav class="topnav"><a href="/agentic-ai/">Agentic AI and Advanced Agents · all chapters</a><span><a href="/agentic-ai/ch12/">← Ch 12</a> · Chapter 13 of 15 · <a href="/agentic-ai/ch14/">Ch 14 →</a></span></nav>
+<section class="band">
+ <div class="wrap">
+  <div class="meta"><span>Agentic AI and Advanced Agents · Chapter 13 of 15</span><span>core path about 4 hours · everything about 8 hours</span><span>5 tested exercises</span></div>
+  <h1>Shipping agents: serving, scaling and speed</h1>
+  <p>Your agent works on your laptop. Now 2,000 people use it at 9 a.m. on Monday. This chapter is everything between "it works" and "it works for everyone, fast, within budget". You'll learn the five numbers every serving dashboard shows, why averages lie, how to turn "how many users?" into "how many GPUs?" with one multiplication, how to package an agent in a small and safe Docker image, and what actually happens inside a GPU when it generates text: the KV cache that eats all the memory, the scheduler trick that gave vLLM its name, the speculative decoding trick that makes a big model faster by letting a small one guess, and the three ways to split a model across GPUs.</p>
+  <p class="src">Built from <b>Advanced Agents 08 · Scaling AI applications</b> (latency vs throughput, TTFT/ITL/TPOT/E2E/goodput, vLLM benchmarks, P90/P95/P99, DDP, tensor and pipeline parallelism, the decision guide), <b>09 · Parallelism strategies with vLLM on RunPod</b> (the AI coding-assistant startup in five acts), <b>12 · LLM inference optimisation</b> (KV caching on GPT-2, memory growth, a speculative decoding step with gpt2 / gpt2-medium), and <b>Agentic AI 11 and 12 · Docker for AI applications</b> with the <b>RAG capstone</b> (Chroma in a container, multi-stage image, non-root user, healthcheck, gunicorn, Prometheus metrics).</p>
+  <div class="fig" aria-label="KV cache capacity planner">
+   <div style="padding:14px 14px 0"><div class="ctl">
+    <div><label for="kvM">Model</label><select id="kvM" class="sel">
+     <option value="gpt2">GPT-2 small (124M)</option>
+     <option value="qwen7">Qwen2.5-7B-Instruct</option>
+     <option value="l8" selected>Llama 3.1 8B (GQA)</option>
+     <option value="l8mha">Llama 3.1 8B as full MHA</option>
+     <option value="l70">Llama 3.1 70B (GQA)</option>
+    </select></div>
+    <div><label for="kvG">GPU</label><select id="kvG" class="sel">
+     <option value="24" selected>L4 · 24 GB</option><option value="48">A6000 / L40S · 48 GB</option><option value="80">A100 / H100 · 80 GB</option>
+    </select></div>
+    <div><label for="kvT">GPUs (tensor parallel)</label><select id="kvT" class="sel">
+     <option value="1" selected>1</option><option value="2">2</option><option value="4">4</option><option value="8">8</option>
+    </select></div>
+    <div><label for="kvQ">KV cache precision</label><select id="kvQ" class="sel">
+     <option value="2" selected>FP16 / BF16 (2 bytes)</option><option value="1">FP8 (1 byte)</option>
+    </select></div>
+    <div><label for="kvC">Context per conversation: <span id="kvCv"></span></label><input type="range" id="kvC" min="10" max="17" value="13"></div>
+    <div><label for="kvU">gpu_memory_utilization: <span id="kvUv"></span></label><input type="range" id="kvU" min="50" max="95" value="90"></div>
+   </div></div>
+   <div id="kvBar" style="display:flex;height:24px;margin:6px 14px;border:1px solid var(--line);border-radius:6px;overflow:hidden" aria-label="memory split: blue weights, green KV cache, grey reserved"></div>
+   <div style="padding:0 14px;font-size:.8rem"><span style="color:var(--blue)">■</span> weights · <span style="color:var(--ok)">■</span> KV cache pool · <span style="color:var(--mut)">■</span> reserved (activations, CUDA graphs, safety)</div>
+   <div class="kv" id="kvOut"></div>
+   <div class="rd" id="kvRead"></div>
+   <div class="cap">This is the first question of every self-hosting plan: after the weights load, how many conversations fit in what's left? Try Llama 3.1 8B on one L4 at 8k tokens (5 conversations), then switch to the MHA version (1), then to FP8 KV (11). Section 4 derives every number.</div>
+  </div>
+ </div>
+</section>
+<div class="tocwrap"><nav class="toc" aria-label="Sections"><a href="#p1">1 · The five serving numbers</a><a href="#p2">2 · Tails, Little's law, capacity</a><a href="#p3">3 · Docker for agents</a><a href="#p4">4 · Inside the GPU: the KV cache</a><a href="#p5">5 · vLLM: paging and batching</a><a href="#p6">6 · Speculative decoding</a><a href="#p7">7 · Splitting a model: DP, TP, PP</a><a href="#p8">8 · The agent gateway</a><a href="#vids">Videos</a><a href="#quiz">Quick check</a><a href="#lab">Lab</a></nav></div>
+
+<section class="band alt" id="p1"><div class="wrap">
+ <h2>1 · Latency, throughput, and the five numbers on every dashboard</h2>
+ <p>Two words first, because everything else in the chapter is a trade between them.</p>
+ <ul>
+  <li><b>Latency</b> is how long <i>one</i> user waits. Measured in milliseconds or seconds.</li>
+  <li><b>Throughput</b> is how much work the whole system finishes per second, across <i>all</i> users. Measured in requests per second or tokens per second.</li>
+ </ul>
+ <div class="kid"><b>Like you're ten</b>A school bus and a motorbike both go from home to school. The motorbike gets one child there in 10 minutes (low latency). The bus takes 25 minutes because it stops at every house, but it carries 40 children (high throughput). Neither is "faster". It depends whether you're the one child in a hurry, or the headmaster who needs all 40 there by 9.</div>
+ <p>The notebook asks: is LLM work a latency problem or a throughput problem? <b>Training is a throughput problem</b>: nobody is waiting on one step; you want the most tokens per second through the model. <b>Inference is both</b>: one user is waiting (latency), and you have thousands of them on expensive GPUs (throughput = cost per user). Every trick in this chapter moves you along that line.</p>
+
+ <h3>Why one "latency" number isn't enough for an LLM</h3>
+ <p>A normal API answers in one piece. An LLM streams: the screen is blank while the model reads your prompt (the <b>prefill</b> phase), then words appear one by one (the <b>decode</b> phase). Users feel those two phases differently, so we measure them separately.</p>
+ <div class="scroll"><table class="stack"><thead><tr><th>Metric</th><th>Plain words</th><th>Formula</th><th>What users feel</th></tr></thead><tbody>
+  <tr><td><b>TTFT</b> · time to first token</td><td>how long the screen stays blank</td><td>first token time − sent time</td><td>"is it even working?"</td></tr>
+  <tr><td><b>ITL</b> · inter-token latency</td><td>each individual gap between two words</td><td>t<sub>i</sub> − t<sub>i−1</sub> (a list)</td><td>stutter, if one gap is huge</td></tr>
+  <tr><td><b>TPOT</b> · time per output token</td><td>the average of those gaps</td><td>(E2E − TTFT) ÷ (tokens − 1)</td><td>reading speed of the stream</td></tr>
+  <tr><td><b>E2E</b> · end-to-end latency</td><td>start to last word</td><td>last token time − sent time</td><td>everything, for non-streaming calls and agents</td></tr>
+  <tr><td><b>Goodput</b></td><td>throughput that met your promises</td><td>tokens/s from requests within the SLO only</td><td>the number your boss should care about</td></tr>
+ </tbody></table></div>
+ <div class="jb"><b>Jargon buster</b><b>Prefill</b>: the model reads all prompt tokens in one big parallel pass. <b>Decode</b>: it then produces output one token per pass. <b>SLO</b> (service-level objective): a promise like "95% of users see a first word within 500 ms". <b>P95</b>: the time that 95% of requests beat.</div>
+
+ <div class="worked"><h4>Worked example: one request, every number</h4>
+ <p>A request is sent at t = 0 ms. Five output tokens arrive at 180, 210, 245, 270 and 400 ms.</p>
+ <ol>
+  <li><b>TTFT</b> = 180 − 0 = <b>180 ms</b>. That's prefill plus any time waiting in the queue.</li>
+  <li><b>ITL</b> = the gaps: 210 − 180 = 30, 245 − 210 = 35, 270 − 245 = 25, 400 − 270 = 130. So <b>[30, 35, 25, 130] ms</b>.</li>
+  <li><b>E2E</b> = 400 − 0 = <b>400 ms</b>.</li>
+  <li><b>TPOT</b> = (400 − 180) ÷ (5 − 1) = 220 ÷ 4 = <b>55 ms</b>.</li>
+ </ol>
+ <p>Look at what the average hides. TPOT says 55 ms, a smooth stream. But three gaps were about 30 ms and one was 130 ms: the stream froze for a moment. That's typically a <b>prefill of somebody else's long prompt</b> stealing the GPU between two of your tokens. The notebook's point: TPOT is the average, ITL is the distribution, and users feel the distribution.</p></div>
+
+ <div class="worked"><h4>Worked example: throughput vs goodput</h4>
+ <p>In a 10-second window the server finishes 3 requests: A (200 tokens, TTFT 300 ms), B (150 tokens, TTFT 2,400 ms), C (250 tokens, TTFT 400 ms). The SLO is TTFT ≤ 1,000 ms.</p>
+ <ul>
+  <li>Throughput = (200 + 150 + 250) ÷ 10 = <b>60 tokens/s</b>.</li>
+  <li>Goodput = only A and C met the SLO: (200 + 250) ÷ 10 = <b>45 tokens/s</b>.</li>
+ </ul>
+ <p>Push more traffic onto the same GPU and throughput keeps climbing for a while, but each new user waits longer, so more requests break the SLO and goodput <i>falls</i>. The best operating point is where goodput peaks, not throughput. Exercise m1 computes all of this from raw timestamps.</p></div>
+ <div class="net"><b>.NET bridge</b>You already do this with Application Insights: request duration P50/P95/P99, dependency calls, and an availability SLO. TTFT is "time to first byte" for a streamed response; TPOT is how fast the rest of the body trickles in. Goodput is the share of requests inside your SLO, multiplied by work done.</div>
+ <div class="recap"><h4>Recap</h4><ul><li>Latency is one user's wait; throughput is the whole system's work per second.</li><li>For LLMs, split latency into TTFT (blank screen) and TPOT/ITL (stream speed).</li><li>Optimise goodput: throughput that kept its promises.</li></ul></div>
+</div></section>
+
+<section class="band" id="p2"><div class="wrap">
+ <h2>2 · Tail latency, Little's law and capacity planning</h2>
+ <h3>Averages lie: use percentiles</h3>
+ <p>The notebook: "A system can report an average latency of 50 ms while 1 in 100 users waits over 2 seconds." Percentiles fix that.</p>
+ <div class="worked"><h4>Worked example: P50, P90 and P99 by hand (nearest-rank method)</h4>
+ <p>Ten E2E latencies in seconds: 1.1, 0.9, 1.3, 1.0, 1.2, 0.8, 7.5, 1.1, 1.0, 1.4.</p>
+ <ol>
+  <li>Sort: 0.8, 0.9, 1.0, 1.0, 1.1, 1.1, 1.2, 1.3, 1.4, 7.5.</li>
+  <li>Mean = 17.3 ÷ 10 = <b>1.73 s</b>. Not one request took 1.73 s. The single 7.5 dragged it up.</li>
+  <li>P50: rank = ceil(0.50 × 10) = 5, so the 5th value: <b>1.1 s</b>.</li>
+  <li>P90: rank = ceil(0.90 × 10) = 9, the 9th value: <b>1.4 s</b>.</li>
+  <li>P99: rank = ceil(0.99 × 10) = ceil(9.9) = 10, the 10th value: <b>7.5 s</b>.</li>
+ </ol>
+ <p>The notebook's rule of thumb: <b>if P99 is more than 3 to 5 × P50, you have a tail problem.</b> Here it's 7.5 ÷ 1.1 ≈ 6.8×. Usual suspects in LLM serving: one very long prompt being prefilled, the KV cache running full (requests get paused and resumed), or prefill bursts stalling everyone's decode.</p></div>
+ <div class="kid"><b>Like you're ten</b>Ten kids run a race. Nine finish in about a minute; one stops to tie a shoelace and takes seven. "Average time 1.7 minutes" describes nobody. "Half finished within 1.1 minutes, and the slowest took 7.5" describes the race.</div>
+ <p>For agents the tail is worse, because an agent makes many calls in a row. If one call has a 1% chance of being slow, a 10-call agent run has 1 − 0.99<sup>10</sup> = 9.6% chance of hitting at least one slow call. Your user's P90 is built from the model's P99.</p>
+
+ <h3>Little's law: from users to GPUs in one multiplication</h3>
+ <p>A queueing law that holds for any stable system, from a coffee shop to a GPU cluster:</p>
+ <p style="text-align:center;font-size:1.2rem"><b>L = λ × W</b></p>
+ <p><b>L</b> = how many requests are inside the system at once. <b>λ</b> (lambda) = arrival rate, requests per second. <b>W</b> = average time each one spends inside.</p>
+ <div class="worked"><h4>Worked example: how many replicas for Monday morning?</h4>
+ <ol>
+  <li>Peak traffic: 20 agent calls per second. Each takes 4 s end to end (a 400-token answer at about 10 ms per token, plus prefill and tool time).</li>
+  <li>In flight: L = 20 × 4 = <b>80 requests at the same moment</b>.</li>
+  <li>One replica of your model can comfortably decode 16 sequences together within your SLO (you measured this with <code>vllm bench serve</code>; the hero shows memory sets a ceiling too).</li>
+  <li>Never plan at 100%. With 70% headroom, each replica takes 16 × 0.7 = 11.2.</li>
+  <li>Replicas = 80 ÷ 11.2 = 7.14, round <b>up</b> to <b>8 replicas</b>.</li>
+ </ol>
+ <p>Now see the lever: if speculative decoding (section 6) cuts W from 4 s to 2 s, L halves to 40 and you need 40 ÷ 11.2 = 3.6 → <b>4 replicas</b>. Making each request faster directly buys fewer GPUs. Exercise m4 builds this planner.</p></div>
+ <div class="net"><b>.NET bridge</b>Same maths as sizing a SQL connection pool or Kestrel's thread pool: 200 requests/s × 50 ms per query = 10 connections busy on average. Little's law is why "make the query faster" and "make the pool bigger" are interchangeable fixes.</div>
+ <div class="prod"><b>Production lens</b>Benchmark like the notebook does, with a fixed workload: <code>vllm bench serve --dataset-name random --random-input-len 512 --random-output-len 128 --num-prompts 100 --request-rate 5 --percentile-metrics ttft,tpot,itl,e2el --metric-percentiles 50,90,99 --save-result</code>. Then raise <code>--request-rate</code> step by step and plot goodput. The knee of that curve is your per-replica capacity. For an agent, use your <i>real</i> prompt lengths: agents send long prompts (system prompt + tools + history) and short outputs, the opposite of a chatbot.</div>
+ <div class="recap"><h4>Recap</h4><ul><li>Report P50/P95/P99, never the mean alone; P99 ≫ 3× P50 means a tail problem.</li><li>Agents multiply tail risk across steps.</li><li>Little's law: in-flight = rate × time. Faster requests mean fewer replicas.</li></ul></div>
+</div></section>
+
+<section class="band alt" id="p3"><div class="wrap">
+ <h2>3 · Docker for agents (the parts that are different for AI)</h2>
+ <p>You already ship containers with Helm and ArgoCD, so this section skips the basics and keeps only what the Docker notebooks say is special about AI apps. The notebooks' headline: AI apps suffer more from "works on my machine" because of fragile native libraries (CUDA, PyTorch builds), huge files (model weights), and secrets (API keys) that love to leak into images.</p>
+ <h3>Pick the base image on purpose</h3>
+ <div class="scroll"><table class="stack"><thead><tr><th>Base</th><th>Size</th><th>Use it when</th><th>Watch out</th></tr></thead><tbody>
+  <tr><td><code>python:3.12</code></td><td>~1 GB</td><td>you need a full toolchain</td><td>huge; rarely needed in the final image</td></tr>
+  <tr><td><code>python:3.12-slim</code></td><td>~150 MB</td><td><b>default for agents and API-calling apps</b></td><td>may need a few apt libraries</td></tr>
+  <tr><td><code>python:3.12-alpine</code></td><td>~50 MB</td><td>pure-Python tools</td><td>avoid for ML: musl libc means no prebuilt wheels for numpy/torch, so they compile for ages or fail</td></tr>
+  <tr><td><code>nvidia/cuda:12.x-runtime</code></td><td>2–3 GB</td><td>you run the model yourself on a GPU</td><td>only if you truly need CUDA</td></tr>
+ </tbody></table></div>
+ <p>An agent that only calls a model API needs no GPU and no PyTorch: slim, about 200 MB, starts in a second. A container that <i>serves</i> a model is a different animal: use the official <code>vllm/vllm-openai</code> image and treat it like a database you don't build yourself.</p>
+
+ <h3>The capstone's multi-stage Dockerfile, line by line</h3>
+<pre><code># syntax=docker/dockerfile:1
+# ============ STAGE 1: builder ============
+FROM python:3.12-slim AS builder
+RUN apt-get update &amp;&amp; apt-get install -y --no-install-recommends build-essential
+RUN python -m venv /opt/venv
+ENV PATH="/opt/venv/bin:$PATH"
+COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt     # pinned exact versions
+
+# ============ STAGE 2: runtime ============
+FROM python:3.12-slim
+RUN useradd --create-home --uid 10001 app                # never run as root
+COPY --from=builder /opt/venv /opt/venv                  # only the finished venv: no compilers
+ENV PATH="/opt/venv/bin:$PATH" PYTHONUNBUFFERED=1
+WORKDIR /home/app
+COPY --chown=app:app app.py ingest.py templates/ ./
+USER app
+EXPOSE 8000
+HEALTHCHECK CMD python -c "import urllib.request;urllib.request.urlopen('http://localhost:8000/health')"
+CMD ["gunicorn", "-w", "1", "--threads", "8", "-b", "0.0.0.0:8000", "app:app"]</code></pre>
+ <ul>
+  <li><b>Two stages</b>: build tools (gcc, headers) exist only in stage 1. The shipped image has the venv and your code. Smaller image, fewer CVEs for your scanner to report.</li>
+  <li><b>requirements.txt copied before the code</b>: Docker caches layers top to bottom. Dependencies change rarely, code changes often, so a code edit rebuilds in seconds instead of reinstalling everything.</li>
+  <li><b>Health check in Python</b>, because slim images don't have curl.</li>
+  <li><b>One gunicorn worker with 8 threads</b>: an agent request spends almost all its time waiting on the model API and the vector DB (I/O), so threads give cheap concurrency. One process also keeps one Prometheus metrics registry; with many workers you need Prometheus' multiprocess mode.</li>
+  <li><b>Bind 0.0.0.0</b>, not 127.0.0.1, or the port is unreachable from outside the container (the notebook's "two confusions everyone has" are this and CMD vs RUN).</li>
+ </ul>
+ <div class="trap"><b>Three AI-specific traps</b><b>1. Weights in the image.</b> A 16 GB model baked into the image means 16 GB pulled on every node, every deploy. Mount weights from a volume or download them to a shared cache at start-up. <b>2. Secrets in the image.</b> <code>COPY . .</code> with a <code>.env</code> file ships your OpenAI key to everyone who can pull the image, forever (layers keep it even if a later layer deletes it). Use <code>.dockerignore</code> and inject secrets at run time. <b>3. Data in the build context.</b> A 3 GB <code>data/</code> folder is uploaded to the Docker daemon on every build even if you never COPY it. <code>.dockerignore</code> it.</div>
+
+ <h3>The RAG capstone in three containers</h3>
+ <div class="flow"><span>browser</span><i>→</i><span class="hot">rag-api · gunicorn + Flask · /ask /health /metrics</span><i>→</i><span>chroma · vector DB on :8001 with a named volume</span><i>→</i><span>OpenAI API · embeddings + chat</span></div>
+ <p>Ingest is a separate one-shot job (download books → chunk → embed → store), with an <b>idempotency guard</b>: if Chroma already has vectors, it does nothing, so a restart never duplicates your index. The API builds its clients once at import and reuses them. <code>prometheus-flask-exporter</code> adds per-route request counts and latency histograms at <code>/metrics</code>; Grafana turns those histograms into the P50/P95/P99 lines from section 2.</p>
+ <div class="net"><b>.NET bridge</b>It's the same pattern as an ASP.NET Core multi-stage Dockerfile (<code>sdk</code> image to build, <code>aspnet</code> runtime image to run), <code>app.MapHealthChecks("/health")</code>, and prometheus-net's <code>app.UseHttpMetrics()</code>. Gunicorn threads ≈ Kestrel's thread pool serving async I/O.</div>
+ <div class="recap"><h4>Recap</h4><ul><li>slim base, multi-stage, pinned versions, non-root, health check, metrics endpoint.</li><li>Weights, data and secrets stay out of the image.</li><li>API-calling agents are I/O-bound: few processes, many threads or async.</li></ul></div>
+</div></section>
+
+<section class="band" id="p4"><div class="wrap">
+ <h2>4 · Inside the GPU: why the KV cache eats the memory</h2>
+ <p>Chapter 2 of GenAI Foundations showed that a model generates one token at a time, and each new token "looks back" at all earlier tokens through attention. For that look-back, every earlier token is turned into two vectors per layer: a <b>Key</b> (K, "what I'm about") and a <b>Value</b> (V, "what I'll contribute"). The new token's <b>Query</b> (Q) is compared with all the Keys to decide which Values to mix in.</p>
+ <div class="kid"><b>Like you're ten</b>You're writing a story one word at a time, and before each word you re-read the whole story. That's slow. So after reading each word once, you write a sticky note for it ("this word is about a dragon; it adds: fire"). Now for each new word you only read your sticky notes, not the whole story again. The sticky notes are the KV cache. Faster, but the notes pile up: one stack per word, per layer, per story you're writing at the same time.</div>
+ <p>Without the cache, generating token 1,000 re-runs the model over all 999 earlier tokens. With it, only the newest token is computed and it reads the stored K and V. The notebook's GPT-2 demo shows the speed-up; its second demo shows the price: GPU memory grows in a perfectly straight line with every generated token.</p>
+ <h3>The formula, and every number worked</h3>
+ <p style="text-align:center"><b>bytes per token = 2 × layers × KV heads × head dimension × bytes per number</b></p>
+ <p>The 2 is "one K and one V". Everything else multiplies because each layer and each head keeps its own pair.</p>
+ <div class="worked"><h4>Worked example 1: GPT-2 small (the notebook's model)</h4>
+ <p>12 layers, 12 heads, head dimension 64, FP16 = 2 bytes. 2 × 12 × 12 × 64 × 2 = <b>36,864 bytes ≈ 36 KB per token</b>. The notebook measures the slope of its memory plot and finds about this. 1,000 tokens cost 36 MB. Tiny, because GPT-2 is tiny.</p></div>
+ <div class="worked"><h4>Worked example 2: Llama 3.1 8B on one 24 GB L4 GPU</h4>
+ <ol>
+  <li>32 layers, <b>8</b> KV heads, head dimension 128, 2 bytes: 2 × 32 × 8 × 128 × 2 = 131,072 bytes = <b>128 KB per token</b>.</li>
+  <li>An agent conversation of 8,192 tokens: 131,072 × 8,192 = 1,073,741,824 bytes = exactly <b>1 GB</b>.</li>
+  <li>vLLM's <code>gpu_memory_utilization=0.9</code> lets it use 24 × 0.9 = 21.6 GB.</li>
+  <li>Weights in BF16: 8 billion × 2 bytes ≈ 16 GB. Left for the cache: 21.6 − 16 = <b>5.6 GB</b>.</li>
+  <li>Full 8k conversations that fit: floor(5.6 ÷ 1) = <b>5</b>.</li>
+ </ol>
+ <p>Five. A GPU that costs real money, serving five agents at full context. That one number explains why serving engines obsess over memory.</p></div>
+ <div class="worked"><h4>Worked example 3: why GQA exists</h4>
+ <p>Older models used <b>multi-head attention (MHA)</b>: one K/V pair per query head. If Llama 3.1 8B kept all 32 heads for K and V: 2 × 32 × 32 × 128 × 2 = 524,288 bytes = <b>512 KB per token</b>, 4 GB per 8k conversation, and only floor(5.6 ÷ 4) = <b>1</b> fits. <b>Grouped-query attention (GQA)</b> lets 4 query heads share one K/V head: 8 KV heads instead of 32, a quarter of the memory, 5 conversations instead of 1, with almost no quality loss. DeepSeek's MLA (multi-head latent attention) goes further by compressing K and V into a small latent vector.</p></div>
+ <p>The notebook's recap says it best: <b>nearly every modern serving optimisation (paged attention, prefix caching, GQA, MLA, KV quantisation) is an attack on that straight line.</b> Change the hero to FP8 KV: each number takes 1 byte instead of 2, so the concurrency doubles.</p>
+ <div class="trap"><b>The agent twist</b>A chatbot conversation is short. An agent's context grows with every tool result it appends (Chapter 6). A 15-step agent that reads web pages can hit 30k tokens, which is 3.75 GB of cache for Llama 3.1 8B on its own. Plan capacity for the context at the agent's <i>last</i> step, and compact or summarise history (Chapter 6) not only to save money on APIs but to fit more agents per GPU when self-hosting.</div>
+ <div class="prod"><b>A real case: Character.AI</b>Character.AI wrote in 2024 that they serve over 20,000 inference queries per second and that the KV cache was their main bottleneck. Their fixes were the ones in this section: multi-query attention (all heads share one K/V, beyond GQA), mixing short local-attention layers with few global ones, and sharing the KV cache between neighbouring layers, which together shrank the cache by more than 20×, plus keeping caches of past conversation turns on the GPU so returning users skip prefill. They report serving costs dropping 33× from late 2022.</div>
+ <div class="recap"><h4>Recap</h4><ul><li>KV cache = stored K and V for every past token, every layer: trades memory for speed.</li><li>Bytes/token = 2 × L × KV heads × d × bytes. Llama 3.1 8B: 128 KB, 1 GB per 8k tokens.</li><li>GQA, MLA, FP8 KV and compaction all exist to bend that line.</li></ul></div>
+</div></section>
+
+<section class="band alt" id="p5"><div class="wrap">
+ <h2>5 · vLLM: paged memory and continuous batching</h2>
+ <p>vLLM is the open-source engine the notebooks use, and the most widely deployed one. It exposes an OpenAI-compatible server (<code>vllm serve Qwen/Qwen2.5-7B-Instruct</code>), so your agent code keeps using the OpenAI SDK and only the <code>base_url</code> changes. Its speed comes from three ideas.</p>
+ <h3>Idea 1: PagedAttention (memory like an operating system)</h3>
+ <p>Before vLLM, servers reserved one contiguous chunk of memory per request, big enough for the maximum length, because they couldn't know how long the answer would be. A request that ended after 59 tokens had reserved 2,048.</p>
+ <div class="worked"><h4>Worked example: three requests, two ways</h4>
+ <p>Requests currently hold 37, 5 and 17 tokens (59 in total). Maximum length 2,048.</p>
+ <ul>
+  <li><b>Contiguous</b>: reserve 3 × 2,048 = 6,144 slots, use 59. Wasted: <b>6,085 slots (99%)</b>.</li>
+  <li><b>Paged</b>, blocks of 16 tokens, handed out only when needed: ceil(37/16) = 3, ceil(5/16) = 1, ceil(17/16) = 2, so 6 blocks = 96 slots. Wasted: 96 − 59 = <b>37 slots</b>, only in each request's last, partly filled block.</li>
+ </ul>
+ <p>The vLLM paper (Kwon et al., 2023) measured that earlier systems wasted 60 to 80% of KV memory this way, and paging cut it to under 4%. Freed memory means more requests in the batch, which is where its reported 2 to 4× throughput gain came from. Exercise m2 computes both.</p></div>
+ <div class="net"><b>.NET bridge</b>It's virtual memory paging, and also how <code>ArrayPool&lt;T&gt;</code> or Kestrel's pinned memory pool avoid allocating one big buffer per request: fixed-size blocks from a shared pool, with a table mapping "request 7, token 40" to "block 913, slot 8".</div>
+
+ <h3>Idea 2: continuous batching</h3>
+ <p>A GPU is most efficient when it decodes many sequences in one pass. The naive way (static batching) groups requests and waits until the longest one finishes before starting the next group. vLLM's scheduler instead re-decides <b>at every decode step</b>: when a sequence finishes, a waiting one takes its place immediately.</p>
+ <div class="fig" aria-label="Static vs continuous batching">
+  <div style="padding:14px 14px 0"><div class="ctl">
+   <div><label for="cbM">Scheduler</label><select id="cbM" class="sel"><option value="static">Static batching</option><option value="cont">Continuous batching (vLLM)</option></select></div>
+  </div></div>
+  <div id="cbGrid" style="padding:8px 14px;overflow-x:auto"></div>
+  <div class="kv" id="cbOut"></div>
+  <div class="rd" id="cbRead"></div>
+  <div class="cap">Ten requests (A to J) needing 3, 8, 2, 5, 4, 6, 2, 3, 7 and 2 tokens, on a GPU with 4 batch slots. Each column is one decode step. Red = a slot held by a request that has already finished.</div>
+ </div>
+ <p>Anyscale's 2023 benchmark of exactly this change reported up to 23× higher throughput than naive static batching on their workload, while also lowering P50 latency, because short requests no longer wait behind long ones.</p>
+
+ <h3>Idea 3: prefix caching (the agent's best friend)</h3>
+ <p>Every call your agent makes starts with the same 2,000-token system prompt and tool list. With <b>automatic prefix caching</b>, vLLM keeps the KV blocks for that shared prefix and reuses them: the next request skips prefill for those 2,000 tokens. TTFT drops sharply, and the prefix's blocks are stored once instead of once per request. It's the self-hosted version of the API "prompt caching" discounts from GenAI Foundations Chapter 3, and the reason to keep your agent's system prompt and tool list <b>byte-identical and at the start</b> (put timestamps and user data after them, never before).</p>
+ <div class="jb"><b>Jargon buster</b><b>Chunked prefill</b>: split a long prompt's prefill into pieces and interleave them with other users' decode steps, so one 30k-token prompt doesn't freeze everyone's stream (the 130 ms ITL spike from section 1). <b>Preemption</b>: when the cache is full, vLLM pauses a request, frees its blocks, and resumes it later; you see it as P99 spikes.</div>
+ <div class="recap"><h4>Recap</h4><ul><li>PagedAttention: KV memory in 16-token blocks from a shared pool, near-zero waste.</li><li>Continuous batching: refill finished slots at every step.</li><li>Prefix caching: identical prompt starts are prefilled once. Design agent prompts for it.</li></ul></div>
+</div></section>
+
+<section class="band" id="p6"><div class="wrap">
+ <h2>6 · Speculative decoding: a fast intern guesses, the expert checks</h2>
+ <p>Decode is slow for a strange reason: one decode pass of a big model takes nearly as long for 1 token as for 5, because the time is spent moving the weights from memory into the compute units, not on the maths. So the GPU is under-used. Speculative decoding fills that spare capacity.</p>
+ <div class="kid"><b>Like you're ten</b>A senior writer (the big model) is slow but always right. An intern (a small draft model) is fast but sometimes wrong. The intern writes the next 4 words. The senior reads all 4 at once, which takes the same time as writing one word. Each word the senior agrees with is kept for free. At the first word they disagree with, they cross it out, write their own word, and throw away the rest. The final text is exactly what the senior would have written alone, just faster.</div>
+ <h3>One step, as in the notebook (gpt2 drafts, gpt2-medium verifies)</h3>
+ <div class="trace">
+  <div class="t-sys">context: "The capital of France is"</div>
+  <div class="t-act">draft (k = 4): " Paris" "," " and" " the"</div>
+  <div class="t-obs">target, one pass, its own choice at each position: " Paris" "," " which" … and a bonus token after position 4</div>
+  <div class="t-ans">position 1 " Paris" = " Paris" ✓ · position 2 "," = "," ✓ · position 3 " and" ≠ " which" ✗ → emit " which", stop</div>
+  <div class="t-th">result: 3 tokens (" Paris", ",", " which") from <b>one</b> big-model pass instead of three</div>
+ </div>
+ <p>If all 4 drafts had matched, the target's choice after position 4 is a free <b>bonus</b> token: 5 tokens for one pass. The rule (greedy version here; the paper's sampling version uses an accept probability) guarantees the output is identical to the target alone. It's a pure latency trick, not a quality trade.</p>
+ <h3>How much faster? The maths, worked</h3>
+ <p>Let <b>α</b> (alpha) be the chance each draft token is accepted, and <b>k</b> the number of drafts. The expected tokens per big-model pass is 1 + α + α² + … + α<sup>k</sup> = (1 − α<sup>k+1</sup>) ÷ (1 − α).</p>
+ <div class="worked"><h4>Worked example: α = 0.8, k = 4, draft costs 5% of a big pass (c = 0.05)</h4>
+ <ol>
+  <li>α<sup>5</sup> = 0.8 × 0.8 × 0.8 × 0.8 × 0.8 = 0.32768.</li>
+  <li>Expected tokens per pass = (1 − 0.32768) ÷ (1 − 0.8) = 0.67232 ÷ 0.2 = <b>3.36</b>.</li>
+  <li>Cost per round = 1 big pass + 4 draft passes × 0.05 = 1.2 big-pass equivalents.</li>
+  <li>Speed-up = 3.36 ÷ 1.2 = <b>2.80×</b>.</li>
+ </ol>
+ <p>Now α = 0.4: (1 − 0.4<sup>5</sup>) ÷ 0.6 = (1 − 0.01024) ÷ 0.6 = 1.65 tokens, ÷ 1.2 = <b>1.37×</b>. And with a draft that costs 30% of the big model (the notebook's gpt2 vs gpt2-medium is close to this), α = 0.4 and k = 4 gives 1.65 ÷ 2.2 = <b>0.75×: slower than not speculating</b>. That's why the notebook warns its demo may show "modest or even negative" speed-up.</p></div>
+ <div class="fig" aria-label="Speculative decoding speed-up">
+  <div style="padding:14px 14px 0"><div class="ctl">
+   <div><label for="sdA">Acceptance rate α: <span id="sdAv"></span></label><input type="range" id="sdA" min="20" max="98" value="80"></div>
+   <div><label for="sdC">Draft cost vs big model c: <span id="sdCv"></span></label><input type="range" id="sdC" min="1" max="40" value="5"></div>
+  </div></div>
+  <div class="bars" id="sdBars" style="padding:0 14px"></div>
+  <div class="rd" id="sdRead"></div>
+  <div class="cap">Speed-up for k = 1 to 10 draft tokens. Green = the best k; red = slower than plain decoding. Code, JSON and agent tool calls are very predictable, so α is high; creative writing is not.</div>
+ </div>
+ <p>Modern variants skip the separate model: <b>n-gram / prompt lookup</b> drafts by copying text that already appears in the prompt (great for agents that quote documents or edit code), and <b>EAGLE</b> trains a tiny head on the big model's own hidden states. vLLM supports both through its <code>speculative_config</code>.</p>
+ <div class="prod"><b>Production lens</b>The notebook's two warnings: the win needs a target much more expensive than the draft, and it helps <b>latency at low batch size</b>. When the GPU is already full of real requests (high throughput), spare compute is gone and draft tokens just compete with real users. Turn it on for latency-critical, low-concurrency agents; measure before enabling it on a busy cluster.</div>
+ <div class="recap"><h4>Recap</h4><ul><li>A cheap draft proposes k tokens; the big model verifies them in one pass; output is unchanged.</li><li>Tokens per pass = (1 − α<sup>k+1</sup>) ÷ (1 − α); speed-up divides by (1 + k·c).</li><li>Wins at low batch with high α; can lose otherwise.</li></ul></div>
+</div></section>
+
+<section class="band alt" id="p7"><div class="wrap">
+ <h2>7 · Splitting a model across GPUs: DP, TP and PP</h2>
+ <p>The RunPod notebook tells this as a startup building an AI coding assistant, hitting one wall after another.</p>
+ <div class="scroll"><table class="stack"><thead><tr><th>Act</th><th>The wall</th><th>The tool</th><th>How it splits</th></tr></thead><tbody>
+  <tr><td>1 · Prototype</td><td>none yet: Qwen2.5-7B (~14 GB) on one GPU</td><td>no parallelism</td><td>—</td></tr>
+  <tr><td>2 · Latency wall</td><td>first tokens too slow</td><td><b>Tensor parallelism (TP)</b></td><td>every layer's matrices are cut into slices; each GPU computes its slice and they combine (all-reduce) after every layer</td></tr>
+  <tr><td>3 · Memory wall</td><td>product wants a 70B model (~140 GB)</td><td><b>Pipeline parallelism (PP)</b></td><td>layers 1–40 on machine A, 41–80 on machine B; activations are handed along</td></tr>
+  <tr><td>4 · Throughput wall</td><td>100 concurrent users</td><td><b>Data parallelism (DP)</b></td><td>whole copies (replicas) of the model; a load balancer splits the requests</td></tr>
+  <tr><td>5 · Production</td><td>all of the above</td><td>TP × PP × DP</td><td>TP × PP × DP = total GPUs</td></tr>
+ </tbody></table></div>
+ <div class="kid"><b>Like you're ten</b>Painting a long fence. <b>DP</b>: hire more painters, each paints a whole separate fence (more fences per day, each fence no faster). <b>TP</b>: four painters paint the same board at once, each doing a quarter, shouting "done!" to each other after every board (this board finishes faster, but they must stand close together to hear each other: fast links like NVLink). <b>PP</b>: painter 1 does the undercoat, painter 2 the top coat, like an assembly line (each painter needs only their own paint, but at the start painter 2 waits with nothing to do).</div>
+ <h3>The pipeline bubble, worked</h3>
+ <p>With p pipeline stages and the batch split into m micro-batches, the idle fraction is about <b>(p − 1) ÷ (p − 1 + m)</b>.</p>
+ <div class="worked"><h4>Worked example</h4>
+ <ul>
+  <li>p = 4 stages, m = 4 micro-batches: 3 ÷ 7 = <b>0.43</b>. 43% of GPU time idle.</li>
+  <li>p = 4, m = 16: 3 ÷ 19 = <b>0.16</b>. More, smaller micro-batches keep the line full.</li>
+  <li>p = 2, m = 16: 1 ÷ 17 = <b>0.06</b>. Fewer stages, smaller bubble. That's why you use as few PP stages as fit.</li>
+ </ul></div>
+ <h3>The decision guide (from the notebook, as code in exercise m4)</h3>
+ <div class="flow"><span>fits on 1 GPU?</span><i>→ yes</i><span>no parallelism</span><i>· no →</i><span>fits on 1 node?</span><i>→ yes</i><span class="hot">TP = GPUs needed (within the node)</span><i>· no →</i><span>TP = GPUs per node, PP = nodes</span><i>· need more throughput →</i><span>add DP replicas</span></div>
+ <div class="worked"><h4>Worked example: Llama 3.1 70B on 80 GB GPUs</h4>
+ <ol>
+  <li>Weights ≈ 140 GB. Add 20% for the KV cache and activations: 140 × 1.2 = <b>168 GB</b> needed.</li>
+  <li>Usable per GPU: 80 × 0.9 = 72 GB. One GPU? 72 &lt; 168, no.</li>
+  <li>TP = 2: 144 GB, still short. TP = 4: 288 GB ≥ 168 ✓. TP is kept to powers of two because attention heads must divide evenly. So <b>tp = 4, pp = 1</b>.</li>
+  <li>Need 3 replicas for traffic (Little's law): <b>dp = 3</b>, total 4 × 1 × 3 = <b>12 GPUs</b>.</li>
+ </ol>
+ <p>The vLLM flags: <code>vllm serve meta-llama/Llama-3.1-70B-Instruct --tensor-parallel-size 4</code> on each replica, or <code>--data-parallel-size</code> to let vLLM run the replicas itself.</p></div>
+ <div class="trap"><b>Edge cases from the notebook</b>GPUs without NVLink (for example L40S cards over PCIe): prefer PP over TP, because TP's per-layer all-reduce is bandwidth-hungry while PP only passes activations between neighbours. Layers that don't split evenly across your GPU count: PP supports uneven splits. Mixture-of-experts models: expert parallelism for the expert layers plus DP for attention.</div>
+ <div class="net"><b>.NET bridge</b>DP is scaling out an ASP.NET app behind a load balancer: identical replicas, no shared state between requests (HPA in Kubernetes). TP is like a parallel <code>Parallel.For</code> over one big matrix with a barrier after every step: only worth it with very fast links between workers. PP is a TPL Dataflow pipeline: each block owns a stage, and throughput depends on keeping every block busy.</div>
+ <p>Training uses the same three ideas plus one: <b>DDP</b> (distributed data parallel) gives each GPU a full model copy and a different slice of data, then averages gradients with an all-reduce; FSDP shards the model too. That's Chapter 14.</p>
+ <div class="recap"><h4>Recap</h4><ul><li>TP cuts each layer (latency, same node); PP cuts the stack of layers (memory, across nodes); DP copies the model (throughput).</li><li>Bubble ≈ (p − 1) ÷ (p − 1 + m).</li><li>TP × PP × DP = GPUs. Start with the smallest setup that fits, then add DP.</li></ul></div>
+</div></section>
+
+<section class="band" id="p8"><div class="wrap">
+ <h2>8 · The agent gateway: protecting the model, the budget and the user</h2>
+ <p>Most teams don't run their own GPUs; their agent calls OpenAI, Azure OpenAI or Anthropic. Those APIs have limits (requests per minute, tokens per minute) and answer <code>429 Too Many Requests</code> with a <code>Retry-After</code> header when you exceed them. An agent that makes 12 calls per task, run by 300 users, will hit those limits on day one. So production agents sit behind a <b>gateway</b>: one component every model call goes through.</p>
+ <div class="flow"><span>agent step</span><i>→</i><span>cache hit?</span><i>→</i><span>token bucket (our own rate limit)</span><i>→</i><span class="hot">upstream model API</span><i>→ 429?</i><span>back off: max(Retry-After, 2<sup>attempt</sup>)</span><i>→</i><span>record tokens + cost</span></div>
+ <h3>The token bucket, worked</h3>
+ <p>A bucket holds up to <b>capacity</b> tokens and refills at <b>rate</b> tokens per second. Each call takes one. Empty bucket = wait.</p>
+ <div class="worked"><h4>Worked example: rate 2 per second, capacity 3</h4>
+ <ol>
+  <li>t = 0: bucket full (3). Three calls arrive at once: all go through. Bucket: 0.</li>
+  <li>t = 0: a fourth call. Bucket is empty. Wait time = (1 − 0) ÷ 2 = 0.5 s.</li>
+  <li>t = 0.5: refill 2 × 0.5 = 1 token. Fourth call goes. Bucket: 0.</li>
+  <li>t = 3.0, after a quiet spell: refill 2 × 2.5 = 5, capped at capacity 3. Bursts are allowed, but never more than 3 at once.</li>
+ </ol>
+ <p>Capacity controls bursts; rate controls the long-run average. Set the rate a little below the provider's limit so 429s become rare instead of normal.</p></div>
+ <h3>Retries without making it worse</h3>
+ <p>When the provider is overloaded, 300 agents retrying instantly is a self-inflicted denial-of-service. Rules: honour <code>Retry-After</code>; otherwise back off exponentially (1, 2, 4 s) with a little random jitter so clients don't retry in lock-step; cap the retries (3) and then fail clearly; and only retry what's safe to repeat (a model call is; a tool that sends money is not, unless it has an idempotency key, Chapter 11).</p>
+ <h3>Caching, and the cost meter</h3>
+ <p>A <b>TTL cache</b> (entries expire after, say, 10 minutes) on exact prompts catches repeated identical calls, like an agent's planning step for a common question. Exact caching is safe; semantic caching ("similar enough question") saves more but can serve a wrong answer, so use it only where that's acceptable. Every call records tokens and cost per user and per task, so the budget guard from Chapter 1 can stop a runaway loop.</p>
+ <div class="net"><b>.NET bridge</b>This gateway is three things you've configured before: <code>System.Threading.RateLimiting.TokenBucketRateLimiter</code> (the same algorithm, same knobs: TokenLimit = capacity, TokensPerPeriod and ReplenishmentPeriod = rate), Polly's <code>WaitAndRetryAsync</code> with exponential backoff, and <code>IMemoryCache</code> with <code>AbsoluteExpirationRelativeToNow</code>. Exercise m5 builds all three with a fake clock, which is exactly how you'd unit test them with <code>TimeProvider</code> in .NET 8.</div>
+ <div class="prod"><b>Production checklist for this chapter</b><ol>
+  <li>SLOs written down in percentiles: TTFT P95, E2E P95 per agent task.</li>
+  <li>Dashboards for TTFT, TPOT, E2E P50/P95/P99, goodput, 429 rate, cache hit rate, cost per task.</li>
+  <li>Capacity from Little's law with 30% headroom, re-checked after every prompt change (longer prompts = higher W).</li>
+  <li>Slim multi-stage image, non-root, health check, no secrets or weights inside.</li>
+  <li>Gateway: rate limit below provider limits, capped jittered retries, exact cache, per-user budgets.</li>
+  <li>If self-hosting: plan KV memory for the agent's longest context, enable prefix caching, keep prompts prefix-stable, benchmark before turning on speculative decoding.</li>
+ </ol></div>
+ <div class="prod"><b>A real case: LMSYS and vLLM</b>vLLM was first deployed behind LMSYS's Chatbot Arena and Vicuna demo in 2023. The vLLM team reported it handled the arena's peak traffic while cutting the number of GPUs needed by 50% compared with their previous serving backend: the same paged-memory and batching ideas from section 5, measured on real users.</div>
+ <div class="recap"><h4>Recap</h4><ul><li>All model calls go through one gateway: cache → rate limit → call → back off on 429 → meter cost.</li><li>Token bucket: capacity = burst, rate = average.</li><li>Retries: honour Retry-After, exponential with jitter, capped, only for safe operations.</li></ul></div>
+</div></section>
+
+<section class="band alt" id="vids"><div class="wrap">
+ <h2>Videos and reading</h2>
+ <ul class="vids">
+  <li><a href="https://arxiv.org/abs/2309.06180">Efficient Memory Management for LLM Serving with PagedAttention</a> (the vLLM paper, Kwon et al. 2023): sections 1 to 4 are readable and explain section 5 of this chapter.</li>
+  <li><a href="https://www.aleksagordic.com/blog/vllm">Aleksa Gordić · Inside vLLM: anatomy of a high-throughput inference system</a>, the blog the notebook's diagrams come from.</li>
+  <li><a href="https://www.anyscale.com/blog/continuous-batching-llm-inference">Anyscale · How continuous batching enables 23x throughput in LLM inference</a>.</li>
+  <li><a href="https://arxiv.org/abs/2211.17192">Leviathan et al. · Fast inference from transformers via speculative decoding</a>.</li>
+  <li><a href="https://research.character.ai/optimizing-inference/">Character.AI · Optimizing AI inference</a> (the KV cache case from section 4).</li>
+  <li><a href="https://docs.vllm.ai/en/latest/serving/parallelism_scaling.html">vLLM docs · parallelism and scaling</a>, and <a href="https://docs.docker.com/build/building/multi-stage/">Docker docs · multi-stage builds</a>.</li>
+ </ul>
+</div></section>
+
+<section class="band" id="quiz"><div class="wrap quiz">
+ <h2>Quick check</h2>
+ <details><summary>1. Tokens arrive at 300, 320, 340 and 900 ms for a request sent at 0. TTFT, TPOT and the worst ITL?</summary><div>TTFT 300 ms. E2E 900, so TPOT = (900 − 300) ÷ 3 = 200 ms. ITL = [20, 20, 560]: the worst gap is 560 ms. The average (200) hides a long freeze.</div></details>
+ <details><summary>2. 50 requests/s, each takes 2 s. How many are in flight? How many replicas at 20 per replica and 70% headroom?</summary><div>L = 50 × 2 = 100. 100 ÷ (20 × 0.7) = 100 ÷ 14 = 7.14 → 8 replicas.</div></details>
+ <details><summary>3. Qwen2.5-7B: 28 layers, 4 KV heads, head dim 128, FP16. KV bytes per token?</summary><div>2 × 28 × 4 × 128 × 2 = 57,344 bytes = 56 KB. Less than half of Llama 3.1 8B's 128 KB, thanks to fewer KV heads.</div></details>
+ <details><summary>4. Why does an agent benefit more from prefix caching than a chatbot?</summary><div>Every agent step resends the same long system prompt and tool list (and the growing history). With prefix caching, that shared start is prefilled once and reused, so TTFT and memory drop on every step.</div></details>
+ <details><summary>5. α = 0.9, k = 3, c = 0.1. Speed-up?</summary><div>Tokens per pass = (1 − 0.9⁴) ÷ 0.1 = (1 − 0.6561) ÷ 0.1 = 3.439. Cost = 1 + 3 × 0.1 = 1.3. Speed-up = 3.439 ÷ 1.3 ≈ 2.65×.</div></details>
+ <details><summary>6. Your 8 GPUs have no NVLink and the model needs 2 of them. TP = 2 or PP = 2?</summary><div>PP = 2: it only passes activations between neighbouring GPUs, while TP all-reduces after every layer and suffers on slow PCIe links.</div></details>
+ <details><summary>7. Why should retries use jitter?</summary><div>Without it, every client that failed at the same moment retries at the same moment (1 s, 2 s, 4 s later), recreating the overload. Random jitter spreads them out.</div></details>
+</div></section>
+
+<section class="band alt" id="lab"><div class="wrap">
+ <h2>Lab: metrics, KV memory, speculative decoding, capacity and a gateway</h2>
+ 
+<div class="lab" data-id="m1">
+ <h4>Exercise m1 · Serving metrics from raw timestamps: TTFT, TPOT, ITL, percentiles, goodput <span class="tag core">CORE</span> <span class="mins">about 40 min</span></h4>
+ <p>vLLM's benchmark prints these numbers; build them yourself from token timestamps so you know exactly what they mean.</p>
+<ul>
+<li>A request is a dict <code>{"sent": t0, "tokens": [t1, t2, ...]}</code>: times in milliseconds when it was sent and when each output token arrived.</li>
+<li><code>metrics(req)</code> returns <code>{"ttft", "tpot", "itl", "e2e"}</code>: TTFT = first token − sent; ITL = list of gaps between consecutive tokens; TPOT = (e2e − ttft) / (n − 1) for n ≥ 2 tokens, else 0.0; E2E = last token − sent. Round floats to 2.</li>
+<li><code>percentile(values, p)</code>: the <b>nearest-rank</b> method: sort; rank = ceil(p/100 × N); return the value at that rank (1-based). p = 0 returns the minimum.</li>
+<li><code>goodput(reqs, slo_ttft, slo_tpot, duration_s)</code>: output tokens per second counting only requests whose TTFT ≤ slo_ttft <b>and</b> TPOT ≤ slo_tpot. Round to 2.</li>
+<li><code>throughput(reqs, duration_s)</code>: all output tokens per second, rounded to 2.</li>
+</ul>
+ <textarea class="ed" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Code editor for exercise m1">import math
+
+def metrics(req):
+    return {&quot;ttft&quot;: 0.0, &quot;tpot&quot;: 0.0, &quot;itl&quot;: [], &quot;e2e&quot;: 0.0}
+
+def percentile(values, p):
+    return sum(values) / len(values)
+
+def goodput(reqs, slo_ttft, slo_tpot, duration_s):
+    return 0.0
+
+def throughput(reqs, duration_s):
+    return 0.0
+
+# ---------- tests: leave these below, press Run ----------
+r = {&quot;sent&quot;: 1000, &quot;tokens&quot;: [1180, 1210, 1240, 1280, 1300]}
+m = metrics(r)
+# TTFT 180 ms; E2E 300 ms; TPOT = (300-180)/4 = 30 ms; gaps 30, 30, 40, 20
+assert m == {&quot;ttft&quot;: 180, &quot;tpot&quot;: 30.0, &quot;itl&quot;: [30, 30, 40, 20], &quot;e2e&quot;: 300}, m
+assert metrics({&quot;sent&quot;: 0, &quot;tokens&quot;: [50]})[&quot;tpot&quot;] == 0.0
+lat = [120, 80, 95, 101, 2000, 99, 87, 110, 93, 105]
+assert percentile(lat, 50) == 99 and percentile(lat, 90) == 120 and percentile(lat, 99) == 2000 and percentile(lat, 0) == 80
+print(&quot;mean&quot;, sum(lat) / len(lat), &quot;vs p50&quot;, percentile(lat, 50), &quot;vs p99&quot;, percentile(lat, 99), &quot;: averages lie&quot;)
+fast = {&quot;sent&quot;: 0, &quot;tokens&quot;: [150 + 25 * i for i in range(100)]}          # TTFT 150, TPOT 25
+slow_start = {&quot;sent&quot;: 0, &quot;tokens&quot;: [900 + 25 * i for i in range(100)]}    # TTFT 900
+stutter = {&quot;sent&quot;: 0, &quot;tokens&quot;: [150 + 80 * i for i in range(100)]}       # TPOT 80
+reqs = [fast, slow_start, stutter]
+assert throughput(reqs, 10) == 30.0
+assert goodput(reqs, slo_ttft=200, slo_tpot=50, duration_s=10) == 10.0, &quot;only 1 of 3 requests met the SLO&quot;
+print(&quot;✅ m1 passed&quot;)
+</textarea>
+ <div class="btns"><button class="btn pri run">Run tests</button><button class="btn reset">Reset</button><button class="btn copy" data-l="Copy code">Copy code</button><span class="status" aria-live="polite"></span></div>
+ <pre class="out" aria-live="polite"></pre>
+ <details><summary>Show solution (try for 20 minutes first)</summary>
+  <div class="btns"><button class="btn copysol" data-l="Copy solution">Copy solution</button></div>
+  <pre class="sol"><code>import math
+
+def metrics(req):
+    t0, toks = req[&quot;sent&quot;], req[&quot;tokens&quot;]
+    ttft = toks[0] - t0
+    e2e = toks[-1] - t0
+    itl = [round(b - a, 2) for a, b in zip(toks, toks[1:])]
+    tpot = (e2e - ttft) / (len(toks) - 1) if len(toks) &gt;= 2 else 0.0
+    return {&quot;ttft&quot;: round(ttft, 2), &quot;tpot&quot;: round(tpot, 2), &quot;itl&quot;: itl, &quot;e2e&quot;: round(e2e, 2)}
+
+def percentile(values, p):
+    s = sorted(values)
+    if p &lt;= 0:
+        return s[0]
+    rank = math.ceil(p / 100 * len(s))
+    return s[rank - 1]
+
+def goodput(reqs, slo_ttft, slo_tpot, duration_s):
+    ok = 0
+    for r in reqs:
+        m = metrics(r)
+        if m[&quot;ttft&quot;] &lt;= slo_ttft and m[&quot;tpot&quot;] &lt;= slo_tpot:
+            ok += len(r[&quot;tokens&quot;])
+    return round(ok / duration_s, 2)
+
+def throughput(reqs, duration_s):
+    return round(sum(len(r[&quot;tokens&quot;]) for r in reqs) / duration_s, 2)</code></pre>
+ </details>
+</div>
+ 
+<div class="lab" data-id="m2">
+ <h4>Exercise m2 · KV-cache arithmetic: memory per token, GQA, concurrency, paged blocks <span class="tag core">CORE</span> <span class="mins">about 40 min</span></h4>
+ <p>The KV cache is why serving engines are memory-obsessed. Do the arithmetic every capacity plan starts with.</p>
+<ul>
+<li><code>kv_bytes_per_token(layers, kv_heads, head_dim, dtype_bytes)</code> = 2 × layers × kv_heads × head_dim × dtype_bytes (the 2 is K and V).</li>
+<li><code>max_concurrent(gpu_gb, weights_gb, util, per_token_bytes, context_len)</code>: memory for the cache = gpu_gb × util − weights_gb (in GB, 1 GB = 1024³ bytes); return how many sequences of <code>context_len</code> tokens fit (floor), or 0 if none.</li>
+<li><code>paged_waste(lengths, block=16)</code>: blocks = Σ ceil(len/block); returns <code>(blocks, wasted_slots)</code>, where wasted slots = blocks × block − Σ lengths.</li>
+<li><code>contiguous_waste(lengths, max_len)</code>: pre-allocating <code>max_len</code> slots per sequence wastes Σ (max_len − len).</li>
+</ul>
+ <textarea class="ed" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Code editor for exercise m2">import math
+
+def kv_bytes_per_token(layers, kv_heads, head_dim, dtype_bytes):
+    return layers * kv_heads * head_dim * dtype_bytes
+
+def max_concurrent(gpu_gb, weights_gb, util, per_token_bytes, context_len):
+    return 0
+
+def paged_waste(lengths, block=16):
+    return (0, 0)
+
+def contiguous_waste(lengths, max_len):
+    return 0
+
+# ---------- tests: leave these below, press Run ----------
+gpt2 = kv_bytes_per_token(12, 12, 64, 2)
+assert gpt2 == 36864, &quot;the notebook&#x27;s &#x27;about 36 KB per token&#x27; for gpt2 in fp16&quot;
+llama8b_mha = kv_bytes_per_token(32, 32, 128, 2)       # if it used full multi-head attention
+llama8b_gqa = kv_bytes_per_token(32, 8, 128, 2)        # Llama 3 8B uses 8 KV heads (GQA)
+assert llama8b_mha == 524288 and llama8b_gqa == 131072 and llama8b_mha // llama8b_gqa == 4
+# 24 GB GPU, 16 GB of fp16 weights, vLLM gpu_memory_utilization=0.9, 8k context
+n = max_concurrent(24, 16, 0.9, llama8b_gqa, 8192)
+assert n == 5, n
+assert max_concurrent(24, 16, 0.9, llama8b_mha, 8192) == 1
+assert max_concurrent(16, 16, 0.9, llama8b_gqa, 8192) == 0
+lengths = [100, 37, 512, 9, 250]
+assert paged_waste(lengths) == (59, 36)
+assert contiguous_waste(lengths, 2048) == 9332
+print(f&quot;GQA: {llama8b_gqa // 1024} KB/token; paged waste 36 slots vs contiguous 9,332&quot;)
+print(&quot;✅ m2 passed&quot;)
+</textarea>
+ <div class="btns"><button class="btn pri run">Run tests</button><button class="btn reset">Reset</button><button class="btn copy" data-l="Copy code">Copy code</button><span class="status" aria-live="polite"></span></div>
+ <pre class="out" aria-live="polite"></pre>
+ <details><summary>Show solution (try for 20 minutes first)</summary>
+  <div class="btns"><button class="btn copysol" data-l="Copy solution">Copy solution</button></div>
+  <pre class="sol"><code>import math
+
+def kv_bytes_per_token(layers, kv_heads, head_dim, dtype_bytes):
+    return 2 * layers * kv_heads * head_dim * dtype_bytes
+
+def max_concurrent(gpu_gb, weights_gb, util, per_token_bytes, context_len):
+    free = (gpu_gb * util - weights_gb) * 1024 ** 3
+    if free &lt;= 0:
+        return 0
+    return int(free // (per_token_bytes * context_len))
+
+def paged_waste(lengths, block=16):
+    blocks = sum(math.ceil(l / block) for l in lengths)
+    return (blocks, blocks * block - sum(lengths))
+
+def contiguous_waste(lengths, max_len):
+    return sum(max_len - l for l in lengths)</code></pre>
+ </details>
+</div>
+ 
+<div class="lab" data-id="m3">
+ <h4>Exercise m3 · Speculative decoding: one verify step, and the expected speed-up <span class="tag stretch">STRETCH</span> <span class="mins">about 45 min</span></h4>
+ <p>A small draft model guesses k tokens; the big model checks all of them in one pass. Build the greedy version from the notebook and the maths that decides whether it pays.</p>
+<ol>
+<li><code>verify_step(draft, target_argmax)</code>: <code>draft</code> is the k proposed tokens; <code>target_argmax</code> has k + 1 entries: the big model's preferred token at each draft position plus one more after the last. Walk left to right: accept draft tokens while they equal the target's choice; at the first mismatch, emit the target's token instead and stop. If all k match, also emit the bonus token <code>target_argmax[k]</code>. Return <code>(emitted_tokens, n_accepted_drafts)</code>.</li>
+<li><code>generate(prompt_len, n_tokens, draft_fn, target_fn, k)</code>: loop until at least <code>n_tokens</code> are produced. Each round: <code>draft = draft_fn(seq, k)</code>, <code>target = target_fn(seq, draft)</code> (one big-model call), then <code>verify_step</code>. Return <code>(seq[:prompt_len + n_tokens], target_calls, accepted_total)</code>. <code>seq</code> starts as <code>list(range(prompt_len))</code>.</li>
+<li><code>expected_tokens(alpha, k)</code>: expected tokens per big-model pass when each draft is accepted independently with probability alpha: <code>(1 − alpha^(k+1)) / (1 − alpha)</code> (k + 1 when alpha = 1). <code>speedup(alpha, k, c)</code>: that divided by <code>(k × c + 1)</code>, where c is the draft's cost relative to one big-model pass. Round both to 3.</li>
+</ol>
+ <textarea class="ed" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Code editor for exercise m3">def verify_step(draft, target_argmax):
+    return (list(draft), len(draft))
+
+def generate(prompt_len, n_tokens, draft_fn, target_fn, k):
+    return ([], 0, 0)
+
+def expected_tokens(alpha, k):
+    return k * alpha
+
+def speedup(alpha, k, c):
+    return 1.0
+
+# ---------- tests: leave these below, press Run ----------
+assert verify_step([5, 7, 9], [5, 7, 9, 11]) == ([5, 7, 9, 11], 3), &quot;all accepted + bonus token&quot;
+assert verify_step([5, 8, 9], [5, 7, 9, 11]) == ([5, 7], 1), &quot;first mismatch: take the target&#x27;s token and stop&quot;
+assert verify_step([4, 7, 9], [5, 7, 9, 11]) == ([5], 0), &quot;even a total miss still yields 1 token&quot;
+TRUE = [(i * 7 + 3) % 50 for i in range(1000)]           # what the big model would write, position by position
+def target_fn(seq, draft):
+    n = len(seq)
+    return [TRUE[n + i] for i in range(len(draft) + 1)]
+def draft_fn(seq, k):                                      # a draft that is wrong at every 4th position
+    n = len(seq)
+    return [TRUE[n + i] if (n + i) % 4 else -1 for i in range(k)]
+out, calls, acc = generate(10, 40, draft_fn, target_fn, k=4)
+assert out[10:] == TRUE[10:50], &quot;speculative decoding never changes the output&quot;
+assert calls &lt; 40, f&quot;{calls} big-model passes for 40 tokens&quot;
+print(&quot;big-model calls for 40 tokens:&quot;, calls, &quot;accepted drafts:&quot;, acc)
+assert expected_tokens(0.8, 4) == 3.362
+assert expected_tokens(1, 4) == 5.0 and expected_tokens(0, 4) == 1.0
+assert speedup(0.8, 4, 0.05) == 2.802
+assert speedup(0.5, 4, 0.3) &lt; 1, &quot;a slow draft with low acceptance makes things worse&quot;
+print(&quot;✅ m3 passed&quot;)
+</textarea>
+ <div class="btns"><button class="btn pri run">Run tests</button><button class="btn reset">Reset</button><button class="btn copy" data-l="Copy code">Copy code</button><span class="status" aria-live="polite"></span></div>
+ <pre class="out" aria-live="polite"></pre>
+ <details><summary>Show solution (try for 20 minutes first)</summary>
+  <div class="btns"><button class="btn copysol" data-l="Copy solution">Copy solution</button></div>
+  <pre class="sol"><code>def verify_step(draft, target_argmax):
+    out = []
+    for i, d in enumerate(draft):
+        if d == target_argmax[i]:
+            out.append(d)
+        else:
+            out.append(target_argmax[i])
+            return (out, i)
+    out.append(target_argmax[len(draft)])
+    return (out, len(draft))
+
+def generate(prompt_len, n_tokens, draft_fn, target_fn, k):
+    seq = list(range(prompt_len))
+    calls = acc = 0
+    while len(seq) &lt; prompt_len + n_tokens:
+        draft = draft_fn(seq, k)
+        target = target_fn(seq, draft)
+        calls += 1
+        emitted, a = verify_step(draft, target)
+        acc += a
+        seq.extend(emitted)
+    return (seq[:prompt_len + n_tokens], calls, acc)
+
+def expected_tokens(alpha, k):
+    if alpha == 1:
+        return float(k + 1)
+    return round((1 - alpha ** (k + 1)) / (1 - alpha), 3)
+
+def speedup(alpha, k, c):
+    return round(expected_tokens(alpha, k) / (k * c + 1), 3)</code></pre>
+ </details>
+</div>
+ 
+<div class="lab" data-id="m4">
+ <h4>Exercise m4 · Capacity planning: Little&#x27;s law, replicas, pipeline bubbles, TP/PP/DP <span class="tag stretch">STRETCH</span> <span class="mins">about 40 min</span></h4>
+ <p>From "how many users?" to "how many GPUs?", with the course's decision guide.</p>
+<ul>
+<li><code>in_flight(rps, avg_latency_s)</code>: Little's law, L = λ × W, rounded to 2.</li>
+<li><code>replicas_needed(rps, avg_latency_s, per_replica_concurrency, headroom=0.7)</code>: in-flight requests ÷ (per-replica concurrency × headroom), rounded <b>up</b>; at least 1.</li>
+<li><code>bubble_ratio(p, m)</code>: pipeline bubble = (p − 1) / (p − 1 + m), rounded to 3.</li>
+<li><code>plan(model_gb, gpu_gb, gpus_per_node, need_replicas)</code>: the notebook's guide. Usable memory per GPU = 0.9 × gpu_gb, and the model needs model_gb × 1.2 (weights plus room for the cache). If it fits on one GPU → tp = 1, pp = 1. Else if it fits on one node → tp = the smallest power of two ≤ gpus_per_node whose combined usable memory fits, pp = 1. Else → tp = gpus_per_node, pp = smallest number of nodes that fits. dp = need_replicas. Return <code>{"tp", "pp", "dp", "gpus"}</code> with gpus = tp × pp × dp. If even tp=8-per-node across 16 nodes doesn't fit, raise <code>ValueError</code>.</li>
+</ul>
+ <textarea class="ed" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Code editor for exercise m4">import math
+
+def in_flight(rps, avg_latency_s):
+    return 0.0
+
+def replicas_needed(rps, avg_latency_s, per_replica_concurrency, headroom=0.7):
+    return 1
+
+def bubble_ratio(p, m):
+    return 0.0
+
+def plan(model_gb, gpu_gb, gpus_per_node, need_replicas):
+    return {&quot;tp&quot;: 1, &quot;pp&quot;: 1, &quot;dp&quot;: need_replicas, &quot;gpus&quot;: need_replicas}
+
+# ---------- tests: leave these below, press Run ----------
+assert in_flight(50, 4.0) == 200.0
+assert replicas_needed(50, 4.0, 64) == 5, &quot;200 in flight / (64 × 0.7 = 44.8) = 4.46 → 5&quot;
+assert replicas_needed(0.1, 2, 64) == 1
+assert bubble_ratio(4, 4) == 0.429 and bubble_ratio(4, 32) == 0.086
+assert plan(16, 80, 8, 1) == {&quot;tp&quot;: 1, &quot;pp&quot;: 1, &quot;dp&quot;: 1, &quot;gpus&quot;: 1}, &quot;an 8B fp16 model fits one 80 GB GPU&quot;
+assert plan(140, 80, 8, 1) == {&quot;tp&quot;: 4, &quot;pp&quot;: 1, &quot;dp&quot;: 1, &quot;gpus&quot;: 4}, &quot;70B fp16: 168 GB needed, 72 GB usable per GPU → TP=4&quot;
+assert plan(140, 80, 8, 3) == {&quot;tp&quot;: 4, &quot;pp&quot;: 1, &quot;dp&quot;: 3, &quot;gpus&quot;: 12}
+assert plan(810, 80, 8, 1) == {&quot;tp&quot;: 8, &quot;pp&quot;: 2, &quot;dp&quot;: 1, &quot;gpus&quot;: 16}, &quot;405B fp16 needs two nodes: TP within, PP across&quot;
+try:
+    plan(100000, 80, 8, 1); assert False
+except ValueError:
+    pass
+print(&quot;✅ m4 passed&quot;)
+</textarea>
+ <div class="btns"><button class="btn pri run">Run tests</button><button class="btn reset">Reset</button><button class="btn copy" data-l="Copy code">Copy code</button><span class="status" aria-live="polite"></span></div>
+ <pre class="out" aria-live="polite"></pre>
+ <details><summary>Show solution (try for 20 minutes first)</summary>
+  <div class="btns"><button class="btn copysol" data-l="Copy solution">Copy solution</button></div>
+  <pre class="sol"><code>import math
+
+def in_flight(rps, avg_latency_s):
+    return round(rps * avg_latency_s, 2)
+
+def replicas_needed(rps, avg_latency_s, per_replica_concurrency, headroom=0.7):
+    return max(1, math.ceil(rps * avg_latency_s / (per_replica_concurrency * headroom)))
+
+def bubble_ratio(p, m):
+    return round((p - 1) / (p - 1 + m), 3)
+
+def plan(model_gb, gpu_gb, gpus_per_node, need_replicas):
+    need, usable = model_gb * 1.2, gpu_gb * 0.9
+    if need &lt;= usable:
+        tp, pp = 1, 1
+    elif need &lt;= usable * gpus_per_node:
+        tp = 1
+        while tp * usable &lt; need:
+            tp *= 2
+        pp = 1
+    else:
+        tp = gpus_per_node
+        pp = math.ceil(need / (usable * gpus_per_node))
+        if pp &gt; 16:
+            raise ValueError(&quot;model too large for this cluster&quot;)
+    return {&quot;tp&quot;: tp, &quot;pp&quot;: pp, &quot;dp&quot;: need_replicas, &quot;gpus&quot;: tp * pp * need_replicas}</code></pre>
+ </details>
+</div>
+ 
+<div class="lab" data-id="m5">
+ <h4>Exercise m5 · An agent gateway: rate limits, concurrency, retries, caching and cost <span class="tag boss">BOSS</span> <span class="mins">about 60 min</span></h4>
+ <p>Every agent in production sits behind a gateway that protects the upstream model API and your budget. Build one with an injected clock so it's fully testable.</p>
+<ol>
+<li><code>class Clock</code>: <code>.now</code> (seconds, starts at 0) and <code>sleep(s)</code> that just adds s to now.</li>
+<li><code>class TokenBucket(rate, capacity, clock)</code>: starts full. <code>try_take()</code>: first refill (add rate × elapsed since the last refill, capped at capacity), then if ≥ 1 token, take one and return True, else False. <code>wait_time()</code>: seconds until one token is available (0 if available now).</li>
+<li><code>class TTLCache(ttl, clock)</code>: <code>get(key)</code> returns the value if stored less than <code>ttl</code> seconds ago, else <code>None</code>; <code>put(key, value)</code>.</li>
+<li><code>class RateLimited(Exception)</code> with <code>.retry_after</code> (seconds).</li>
+<li><code>class Gateway(upstream, bucket, cache, clock, max_retries=3, price_per_1k=0.0006)</code>. <code>call(prompt)</code>: if cached, return <code>{"text", "cached": True, "cost": 0.0}</code>. Otherwise wait for the bucket (<code>clock.sleep(bucket.wait_time())</code> then take), then call <code>upstream(prompt)</code>, which returns <code>(text, tokens)</code> or raises <code>RateLimited</code>. On RateLimited: sleep <code>max(e.retry_after, 2 ** attempt)</code> (attempt = 0, 1, 2...) and retry, up to <code>max_retries</code> retries, then re-raise. On success: cache it, add tokens / 1000 × price to <code>self.spent</code>, and return <code>{"text", "cached": False, "cost"}</code> (cost rounded to 6). Count every upstream call in <code>self.upstream_calls</code>.</li>
+</ol>
+ <textarea class="ed" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Code editor for exercise m5">class Clock:
+    def __init__(self):
+        self.now = 0.0
+    def sleep(self, s):
+        pass
+
+class TokenBucket:
+    def __init__(self, rate, capacity, clock):
+        pass
+    def try_take(self):
+        return True
+    def wait_time(self):
+        return 0.0
+
+class TTLCache:
+    def __init__(self, ttl, clock):
+        pass
+    def get(self, key):
+        return None
+    def put(self, key, value):
+        pass
+
+class RateLimited(Exception):
+    def __init__(self, retry_after):
+        super().__init__(&quot;429&quot;)
+        self.retry_after = retry_after
+
+class Gateway:
+    def __init__(self, upstream, bucket, cache, clock, max_retries=3, price_per_1k=0.0006):
+        self.upstream = upstream
+        self.spent, self.upstream_calls = 0.0, 0
+    def call(self, prompt):
+        text, tokens = self.upstream(prompt)
+        return {&quot;text&quot;: text, &quot;cached&quot;: False, &quot;cost&quot;: 0.0}
+
+# ---------- tests: leave these below, press Run ----------
+clock = Clock()
+b = TokenBucket(rate=2, capacity=2, clock=clock)
+assert b.try_take() and b.try_take() and not b.try_take()
+assert b.wait_time() == 0.5
+clock.sleep(0.5); assert b.try_take()
+clock.sleep(10); assert b.tokens == 0.0 or b.try_take()
+c = TTLCache(60, clock)
+c.put(&quot;q&quot;, &quot;a&quot;); clock.sleep(59.9); assert c.get(&quot;q&quot;) == &quot;a&quot;; clock.sleep(0.2); assert c.get(&quot;q&quot;) is None
+clock = Clock()
+script = iter([RateLimited(1), RateLimited(1), (&quot;Refunds take 5-7 days.&quot;, 1500), (&quot;Shipping is free over $50.&quot;, 500)])
+def upstream(prompt):
+    x = next(script)
+    if isinstance(x, Exception):
+        raise x
+    return x
+g = Gateway(upstream, TokenBucket(1, 1, clock), TTLCache(300, clock), clock)
+r = g.call(&quot;refund time?&quot;)
+assert r == {&quot;text&quot;: &quot;Refunds take 5-7 days.&quot;, &quot;cached&quot;: False, &quot;cost&quot;: 0.0009}, r
+# timeline: call@0, 429 → sleep max(1, 2**0=1)=1 → bucket refilled → call@1, 429 → sleep max(1, 2)=2 → call@3 ok
+assert clock.now == 3.0 and g.upstream_calls == 3, (clock.now, g.upstream_calls)
+r2 = g.call(&quot;refund time?&quot;)
+assert r2[&quot;cached&quot;] and r2[&quot;cost&quot;] == 0.0 and g.upstream_calls == 3
+r3 = g.call(&quot;shipping?&quot;)
+assert r3[&quot;text&quot;].startswith(&quot;Shipping&quot;) and clock.now == 4.0, clock.now
+assert round(g.spent, 6) == 0.0012
+always429 = lambda p: (_ for _ in ()).throw(RateLimited(0.1))
+g2 = Gateway(always429, TokenBucket(100, 100, Clock()), TTLCache(1, Clock()), Clock(), max_retries=2)
+try:
+    g2.call(&quot;x&quot;); assert False
+except RateLimited:
+    assert g2.upstream_calls == 3
+print(&quot;✅ m5 passed&quot;)
+</textarea>
+ <div class="btns"><button class="btn pri run">Run tests</button><button class="btn reset">Reset</button><button class="btn copy" data-l="Copy code">Copy code</button><span class="status" aria-live="polite"></span></div>
+ <pre class="out" aria-live="polite"></pre>
+ <details><summary>Show solution (try for 20 minutes first)</summary>
+  <div class="btns"><button class="btn copysol" data-l="Copy solution">Copy solution</button></div>
+  <pre class="sol"><code>class Clock:
+    def __init__(self):
+        self.now = 0.0
+    def sleep(self, s):
+        self.now += s
+
+class TokenBucket:
+    def __init__(self, rate, capacity, clock):
+        self.rate, self.capacity, self.clock = rate, capacity, clock
+        self.tokens, self.last = float(capacity), clock.now
+    def _refill(self):
+        now = self.clock.now
+        self.tokens = min(self.capacity, self.tokens + (now - self.last) * self.rate)
+        self.last = now
+    def try_take(self):
+        self._refill()
+        if self.tokens &gt;= 1:
+            self.tokens -= 1
+            return True
+        return False
+    def wait_time(self):
+        self._refill()
+        return 0.0 if self.tokens &gt;= 1 else (1 - self.tokens) / self.rate
+
+class TTLCache:
+    def __init__(self, ttl, clock):
+        self.ttl, self.clock, self.data = ttl, clock, {}
+    def get(self, key):
+        if key in self.data:
+            t, v = self.data[key]
+            if self.clock.now - t &lt; self.ttl:
+                return v
+        return None
+    def put(self, key, value):
+        self.data[key] = (self.clock.now, value)
+
+class RateLimited(Exception):
+    def __init__(self, retry_after):
+        super().__init__(&quot;429&quot;)
+        self.retry_after = retry_after
+
+class Gateway:
+    def __init__(self, upstream, bucket, cache, clock, max_retries=3, price_per_1k=0.0006):
+        self.upstream, self.bucket, self.cache, self.clock = upstream, bucket, cache, clock
+        self.max_retries, self.price = max_retries, price_per_1k
+        self.spent, self.upstream_calls = 0.0, 0
+    def call(self, prompt):
+        hit = self.cache.get(prompt)
+        if hit is not None:
+            return {&quot;text&quot;: hit, &quot;cached&quot;: True, &quot;cost&quot;: 0.0}
+        attempt = 0
+        while True:
+            self.clock.sleep(self.bucket.wait_time())
+            self.bucket.try_take()
+            self.upstream_calls += 1
+            try:
+                text, tokens = self.upstream(prompt)
+                break
+            except RateLimited as e:
+                if attempt &gt;= self.max_retries:
+                    raise
+                self.clock.sleep(max(e.retry_after, 2 ** attempt))
+                attempt += 1
+        cost = tokens / 1000 * self.price
+        self.spent += cost
+        self.cache.put(prompt, text)
+        return {&quot;text&quot;: text, &quot;cached&quot;: False, &quot;cost&quot;: round(cost, 6)}</code></pre>
+ </details>
+</div>
+ <h3>Homework (with Docker and your OpenAI key)</h3>
+ <ol>
+  <li>Containerise your Chapter 3 agent with the multi-stage Dockerfile from section 3. Compare <code>docker images</code> size against a single-stage <code>python:3.12</code> build, and run <code>docker run --rm your-image whoami</code> to prove it isn't root.</li>
+  <li>Add <code>/metrics</code> with prometheus-client, fire 200 requests with a small script, and compute P50/P95/P99 using your m1 <code>percentile</code>. Is P99 more than 3× P50?</li>
+  <li>Put your m5 Gateway in front of the real OpenAI client (replace the fake clock with <code>time</code>), set the bucket to 1 call per second, and watch the agent slow down gracefully instead of failing.</li>
+  <li>Optional, about $1 on a rented GPU: follow the notebook's Act 1 on RunPod with <code>vllm serve Qwen/Qwen2.5-7B-Instruct</code> and <code>vllm bench serve</code>, then point your agent's <code>base_url</code> at it.</li>
+ </ol>
+ <div class="foot">git commit -m "agentic ch13: serving metrics and goodput, KV cache maths, speculative decoding, Little's law capacity planner, rate-limited caching gateway"</div>
+ <div class="chnav"><a class="btn" href="/agentic-ai/ch12/">← Evaluating agents</a><a class="btn pri" href="/agentic-ai/ch14/">Next: Fine-tuning and quantization →</a></div>
+</div></section>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const KEYPREFIX = "agentic-ch13-";
+/* ---------- hero: KV-cache capacity planner ---------- */
+{
+  const MODELS = {
+    gpt2:   {name: "GPT-2 small (124M)", L: 12, H: 12, d: 64, w: 0.25},
+    qwen7:  {name: "Qwen2.5-7B-Instruct", L: 28, H: 4, d: 128, w: 15.2},
+    l8:     {name: "Llama 3.1 8B (GQA, 8 KV heads)", L: 32, H: 8, d: 128, w: 16},
+    l8mha:  {name: "Llama 3.1 8B if it used full MHA (32 KV heads)", L: 32, H: 32, d: 128, w: 16},
+    l70:    {name: "Llama 3.1 70B (GQA, 8 KV heads)", L: 80, H: 8, d: 128, w: 140}
+  };
+  const GB = 1024 ** 3;
+  function draw(){
+    const m = MODELS[$("kvM").value], gpu = +$("kvG").value, tp = +$("kvT").value;
+    const ctx = 2 ** +$("kvC").value, util = +$("kvU").value / 100, kvb = +$("kvQ").value;
+    $("kvCv").textContent = ctx.toLocaleString() + " tokens"; $("kvUv").textContent = (util * 100).toFixed(0) + "%";
+    const perTok = 2 * m.L * m.H * m.d * kvb;
+    const total = gpu * tp, usable = total * util, cache = usable - m.w;
+    const perSeq = perTok * ctx / GB;
+    const n = cache > 0 ? Math.floor(cache / perSeq) : 0;
+    const pct = x => Math.max(0, Math.min(100, x / total * 100));
+    const seg = (w, col, lab) => w > 0.3 ? `<i style="width:${w}%;background:${col}" title="${lab}"></i>` : "";
+    $("kvBar").innerHTML =
+      seg(pct(Math.min(m.w, total)), "var(--blue)", "weights") +
+      seg(pct(Math.max(0, cache)), "var(--ok)", "KV cache pool") +
+      seg(pct(total - Math.max(usable, m.w)), "var(--line)", "reserved headroom");
+    const fits = m.w <= usable;
+    $("kvOut").innerHTML =
+      `<div><b>${(perTok / 1024).toFixed(0)} KB</b><small>KV cache per token = 2 × ${m.L} layers × ${m.H} KV heads × ${m.d} dims × ${kvb} bytes</small></div>` +
+      `<div><b>${perSeq >= 1 ? perSeq.toFixed(2) + " GB" : (perSeq * 1024).toFixed(0) + " MB"}</b><small>one full ${ctx.toLocaleString()}-token conversation</small></div>` +
+      `<div class="${fits ? "" : "bad"}"><b>${fits ? Math.max(0, cache).toFixed(1) + " GB" : "doesn't fit"}</b><small>left for the cache: ${total} GB × ${util.toFixed(2)} − ${m.w} GB weights</small></div>` +
+      `<div class="${n > 0 ? "good" : "bad"}"><b>${n.toLocaleString()}</b><small>full-length conversations that fit at once</small></div>`;
+    let msg;
+    if (!fits) msg = `The weights alone (${m.w} GB) are bigger than the usable memory (${usable.toFixed(1)} GB). Raise the tensor-parallel GPU count: TP splits every layer across GPUs, so each GPU holds 1/${tp * 2} of the weights at TP=${tp * 2}.`;
+    else if (n === 0) msg = `The model loads, but not even one ${ctx.toLocaleString()}-token conversation fits in the ${cache.toFixed(1)} GB left. vLLM refuses to start with exactly this complaint ("max_model_len is larger than the KV cache can hold"). Lower the context, use FP8 KV, or add GPUs.`;
+    else msg = `Read it like a .NET connection pool: the green bar is the pool, each conversation borrows ${perSeq >= 1 ? perSeq.toFixed(2) + " GB" : (perSeq * 1024).toFixed(0) + " MB"} of it at full length, so at most ${n.toLocaleString()} run together. ` +
+      (m.H < 32 && m.L === 32 ? "Switch to the MHA version of the same model: 4× the KV heads means a quarter of the concurrency. That is why GQA exists." : "An agent's context grows every step (each tool result is appended), so plan for the length an agent reaches at its last step, not its first.");
+    $("kvRead").textContent = msg;
+  }
+  ["kvM", "kvG", "kvT", "kvC", "kvU", "kvQ"].forEach(id => $(id).addEventListener("input", draw));
+  draw();
+}
+
+/* ---------- static vs continuous batching ---------- */
+{
+  const LENS = [3, 8, 2, 5, 4, 6, 2, 3, 7, 2];
+  const NAMES = "ABCDEFGHIJ";
+  const SLOTS = 4;
+  function simulate(mode){
+    const grid = Array.from({length: SLOTS}, () => []);
+    let t = 0, next = 0;
+    if (mode === "static") {
+      while (next < LENS.length) {
+        const batch = [];
+        for (let s = 0; s < SLOTS && next < LENS.length; s++) batch.push(next++);
+        const longest = Math.max(...batch.map(i => LENS[i]));
+        for (let s = 0; s < SLOTS; s++) {
+          const i = batch[s];
+          for (let k = 0; k < longest; k++) grid[s][t + k] = i === undefined ? null : (k < LENS[i] ? i : -1);
+        }
+        t += longest;
+      }
+    } else {
+      const left = Array(SLOTS).fill(0), who = Array(SLOTS).fill(null);
+      while (true) {
+        for (let s = 0; s < SLOTS; s++) if (left[s] === 0 && next < LENS.length) { who[s] = next; left[s] = LENS[next++]; }
+        if (left.every(x => x === 0)) break;
+        for (let s = 0; s < SLOTS; s++) { grid[s][t] = left[s] > 0 ? who[s] : null; if (left[s] > 0) left[s]--; }
+        t++;
+      }
+    }
+    return {grid, steps: t};
+  }
+  function draw(){
+    const mode = $("cbM").value, {grid, steps} = simulate(mode);
+    const work = LENS.reduce((a, b) => a + b, 0);
+    let h = `<div style="display:grid;grid-template-columns:5em repeat(${steps},minmax(14px,1fr));gap:2px;font-size:.75rem">`;
+    grid.forEach((row, s) => {
+      h += `<span>slot ${s + 1}</span>`;
+      for (let k = 0; k < steps; k++) {
+        const v = row[k];
+        if (v === undefined || v === null) h += `<span style="background:var(--line);opacity:.35;height:20px"></span>`;
+        else if (v === -1) h += `<span title="padding: finished, still holding the slot" style="background:var(--bad);opacity:.35;height:20px"></span>`;
+        else h += `<span style="background:hsl(${v * 36},55%,55%);color:#fff;text-align:center;height:20px;line-height:20px">${NAMES[v]}</span>`;
+      }
+    });
+    h += "</div>";
+    $("cbGrid").innerHTML = h;
+    const util = work / (steps * SLOTS);
+    $("cbOut").innerHTML = `<div><b>${steps}</b><small>decode steps to finish all ${LENS.length} requests</small></div>` +
+      `<div class="${util > 0.85 ? "good" : "bad"}"><b>${(util * 100).toFixed(0)}%</b><small>slot utilisation = ${work} useful token-steps ÷ (${steps} × ${SLOTS})</small></div>` +
+      `<div><b>${(work / steps).toFixed(2)}</b><small>tokens per step (throughput)</small></div>`;
+    $("cbRead").textContent = mode === "static"
+      ? "Static batching waits for the longest request in each group. Red cells are slots whose request already finished but can't be handed to anyone else until the whole batch ends. Request B (8 tokens) holds three idle slots hostage."
+      : "Continuous batching (vLLM's scheduler) refills a slot the moment its request finishes, at every single decode step. Same requests, same GPU, fewer steps, and short requests are no longer stuck behind long ones.";
+  }
+  $("cbM").addEventListener("input", draw);
+  draw();
+}
+
+/* ---------- speculative decoding speed-up ---------- */
+{
+  function draw(){
+    const a = +$("sdA").value / 100, c = +$("sdC").value / 100;
+    $("sdAv").textContent = (a * 100).toFixed(0) + "%"; $("sdCv").textContent = (c * 100).toFixed(0) + "%";
+    const rows = [];
+    for (let k = 1; k <= 10; k++) {
+      const e = a === 1 ? k + 1 : (1 - a ** (k + 1)) / (1 - a);
+      rows.push({k, e, s: e / (k * c + 1)});
+    }
+    const best = rows.reduce((p, r) => r.s > p.s ? r : p, rows[0]);
+    const mx = Math.max(...rows.map(r => r.s), 1.2);
+    $("sdBars").innerHTML = rows.map(r =>
+      `<div class="bar" style="grid-template-columns:4.5em minmax(0,1fr) 6em"><span>k = ${r.k}</span><i style="width:${r.s / mx * 100}%;background:${r.s < 1 ? "var(--bad)" : r === best ? "var(--ok)" : "var(--blue)"}"></i><span>${r.s.toFixed(2)}×</span></div>`).join("");
+    $("sdRead").textContent = `Best draft length here is k = ${best.k}: each big-model pass yields ${best.e.toFixed(2)} tokens on average, and the ${best.k} draft passes cost ${(best.k * c).toFixed(2)} of a big pass, so the speed-up is ${best.e.toFixed(2)} ÷ ${(1 + best.k * c).toFixed(2)} = ${best.s.toFixed(2)}×. ` +
+      (best.s < 1.05 ? "At this acceptance rate the draft mostly guesses wrong: speculative decoding would make things slower. Turn it off." : "Push k higher and the bars fall again: later guesses are rarely accepted, but you still pay to draft them.");
+  }
+  ["sdA", "sdC"].forEach(id => $(id).addEventListener("input", draw));
+  draw();
+}
+
+/* ---------- exercises: editor + Pyodide runner ---------- */
+const store = {
+  get(k){ try { return localStorage.getItem(k); } catch { return null; } },
+  set(k, v){ try { localStorage.setItem(k, v); } catch {} },
+  del(k){ try { localStorage.removeItem(k); } catch {} }
+};
+let pyPromise = null;
+function loadPy(){
+  if (!pyPromise) pyPromise = new Promise((res, rej) => {
+    const base = "https://cdn.jsdelivr.net/pyodide/v0.26.4/full/";
+    const s = document.createElement("script");
+    s.src = base + "pyodide.js";
+    s.onload = () => loadPyodide({ indexURL: base }).then(res, rej);
+    s.onerror = () => rej(new Error("Could not download Python. Run the code on your machine instead (copy it into a .py file)."));
+    document.head.appendChild(s);
+  }).catch(e => { pyPromise = null; throw e; });
+  return pyPromise;
+}
+let busy = false;
+async function runLab(lab){
+  if (busy) return;
+  const ed = lab.querySelector(".ed"), out = lab.querySelector(".out"), st = lab.querySelector(".status");
+  busy = true; out.className = "out show"; out.textContent = "";
+  st.textContent = pyPromise ? "running…" : "loading Python (about 10 MB, first time only)…";
+  let text = "", images = [];
+  let figs = lab.querySelector(".figs");
+  if (!figs) { figs = document.createElement("div"); figs.className = "figs"; out.after(figs); }
+  figs.innerHTML = "";
+  try {
+    const py = await loadPy();
+    st.textContent = "running…";
+    await new Promise(r => setTimeout(r, 20));
+    py.setStdout({ batched: s => { text += s + "\n"; } });
+    py.setStderr({ batched: s => { text += s + "\n"; } });
+    let code = ed.value;
+    const usesAsync = /asyncio\.run\(/.test(code);
+    if (usesAsync) code = code.replace(/^asyncio\.run\(/gm, "await (");
+    if (/^\s*(from|import)\s+(numpy|pandas|pydantic|matplotlib|scipy)/m.test(code)) { st.textContent = "loading libraries (first time only)…"; await py.loadPackagesFromImports(code); st.textContent = "running…"; }
+    py.runPython("import warnings; warnings.filterwarnings('ignore', category=DeprecationWarning)");
+    const ns = py.globals.get("dict")();
+    py.runPython(`import os, sys
+os.environ.setdefault("MPLBACKEND", "Agg")
+if "matplotlib.pyplot" in sys.modules:
+    sys.modules["matplotlib.pyplot"].close("all")
+__images__ = []
+def show(fig):
+    import io, base64
+    buf = io.BytesIO()
+    fig.savefig(buf, format="png", dpi=100)
+    __images__.append(base64.b64encode(buf.getvalue()).decode())
+`, { globals: ns });
+    try {
+      if (usesAsync) await py.runPythonAsync(code, { globals: ns }); else py.runPython(code, { globals: ns });
+      out.classList.add(text.includes("✅") ? "ok" : "show");
+    } catch (e) {
+      const lines = String(e.message).split("\n").filter(l => !l.includes("/lib/python3") || l.includes("<exec>"));
+      const tb = lines.filter(l => !/_pyodide|pyodide\/|^\s+\^+$|\.run\(globals|coroutine = eval/.test(l)).slice(-14).join("\n");
+      text += "\n" + tb.replace(/File "<exec>"/g, "your code");
+      out.classList.add("err");
+    } finally {
+      const im = ns.get("__images__");
+      if (im) { images = im.toJs(); im.destroy(); }
+      ns.destroy();
+    }
+    st.textContent = out.classList.contains("err") ? "not yet: read the last line of the error" : (text.includes("✅") ? "passed" : "ran");
+  } catch (e) {
+    text = e.message; st.textContent = ""; out.classList.add("err");
+  }
+  out.textContent = text.trim() || "(no output)";
+  for (const b64 of images) { const img = new Image(); img.src = "data:image/png;base64," + b64; img.alt = "Figure drawn by your code"; figs.appendChild(img); }
+  busy = false;
+}
+async function copyText(btn, txt){
+  try { await navigator.clipboard.writeText(txt); btn.textContent = "Copied"; }
+  catch { btn.textContent = "Select and copy manually"; }
+  setTimeout(() => btn.textContent = btn.dataset.l, 1500);
+}
+for (const lab of document.querySelectorAll(".lab[data-id]")) {
+  const id = lab.dataset.id, ed = lab.querySelector(".ed"), key = KEYPREFIX + id;
+  const orig = ed.value;
+  const saved = store.get(key); if (saved) ed.value = saved;
+  const fit = () => { ed.style.height = "auto"; ed.style.height = Math.min(ed.scrollHeight + 4, 640) + "px"; };
+  fit();
+  ed.addEventListener("input", () => { store.set(key, ed.value); fit(); });
+  ed.addEventListener("keydown", e => {
+    if (e.key === "Tab" && !e.shiftKey) { e.preventDefault(); ed.setRangeText("    ", ed.selectionStart, ed.selectionEnd, "end"); store.set(key, ed.value); }
+    if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); runLab(lab); }
+  });
+  lab.querySelector(".run").addEventListener("click", () => runLab(lab));
+  lab.querySelector(".reset").addEventListener("click", () => { ed.value = orig; store.del(key); fit(); lab.querySelector(".out").className = "out"; lab.querySelector(".status").textContent = ""; });
+  const cb = lab.querySelector(".copy"); cb.addEventListener("click", () => copyText(cb, ed.value));
+  const sb = lab.querySelector(".copysol"); sb.addEventListener("click", () => copyText(sb, lab.querySelector(".sol code").textContent));
+}
+
+}
+</script>
+<script src="/assets/site.js" defer></script>
+</body></html>

@@ -1,0 +1,982 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Agentic AI · 5 · Planning and reflection</title>
+<meta name="claude:search" content="Chapter 5 of a beginner agentic AI course: planning strategies (chain of thought, self-consistency voting, plan-and-solve, ReWOO with placeholders) and reflection methods (self-refine, self-debug, CRITIC, LLM judge and revise, Reflexion), with cost trade-offs. ReWOO plan executor visual and Python exercises.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* VOICE patient teacher, workbook density; simple words, deep content
+   IDEA a lab notebook: every idea is a drawing you can poke, then code you can run
+   PICTURE one live mechanism per chapter (agent loop stepper, router, memory scorer, supervisor)
+   COLOUR white ground, black ink, safety-yellow "you are here" accents, same as Python for AI
+   TYPE Hanken Grotesk + JetBrains Mono
+   LAYOUT nav strip, hero with the live picture, sticky section links, alternating bands */
+
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#1a1a19);--ink:light-dark(#141414,#ecebe6);--mut:light-dark(#5b5b57,#a9a8a1);--pl:light-dark(#d8d8d4,#2c2c2a);--pl2:light-dark(#efefec,#232321);--y:#ffe600;--yi:#141414;--ok:light-dark(#1e7a3c,#6ad08a);--bad:light-dark(#b3261e,#ff8a80);--line:light-dark(#c9c9c4,#3a3a37);--blue:light-dark(#1d4ed8,#8ab4ff)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Hanken Grotesk",system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(28px,4vw,56px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1100px;margin:0 auto}
+.alt{background:var(--pl2)}
+h1{font-size:clamp(34px,5vw,50px);line-height:1.05;letter-spacing:-.02em;margin:.1em 0 .2em;font-weight:700;text-wrap:balance}
+h2{font-size:clamp(24px,3vw,30px);line-height:1.15;letter-spacing:-.01em;margin:0 0 .5em;font-weight:700}
+h3{font-size:19px;margin:1.4em 0 .3em}
+p{margin:.5em 0;max-width:75ch}
+.meta{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;color:var(--mut);font-size:15px}
+code,pre,.mono{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:14px}
+pre{overflow-x:auto;background:var(--pl2);border:1px solid var(--line);border-radius:6px;padding:14px;line-height:1.5;margin:10px 0}
+.alt pre{background:var(--bg)}
+:not(pre)>code{background:var(--pl);padding:1px 5px;border-radius:3px;font-size:.9em;overflow-wrap:anywhere}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(320px,100%),1fr));gap:18px 36px}
+.jb{border-left:4px solid var(--y);background:var(--pl2);padding:10px 14px;margin:12px 0;border-radius:0 6px 6px 0}
+.alt .jb{background:var(--bg)}
+.trap{border-left:4px solid var(--bad);background:var(--pl2);padding:10px 14px;margin:12px 0;border-radius:0 6px 6px 0}
+.alt .trap{background:var(--bg)}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:700}
+td code{white-space:nowrap}
+a{color:inherit;text-decoration-thickness:1px;text-underline-offset:3px}
+ol,ul{padding-left:1.3em}li{margin:.3em 0}
+details{border:1px solid var(--line);border-radius:6px;padding:10px 14px;margin:8px 0;background:var(--bg)}
+summary{cursor:pointer;font-weight:500}
+.why{color:var(--mut);font-size:15px}
+.links{display:flex;flex-wrap:wrap;gap:10px;margin:14px 0}
+.links a{display:inline-block;padding:8px 14px;border:1px solid var(--ink);border-radius:6px;text-decoration:none;font-weight:500;min-height:44px;line-height:26px}
+.tocwrap{background:var(--bg);border-bottom:1px solid var(--line)}
+.toc{display:flex;gap:8px;overflow-x:auto;padding:8px max(5vw,16px)}.toc a{flex:none;padding:6px 12px;border:1px solid var(--line);border-radius:16px;text-decoration:none;font-size:14px}
+@media(min-width:900px){.tocwrap{position:sticky;top:0;z-index:5}}
+.tag{display:inline-block;font-size:12px;font-weight:700;padding:2px 8px;border-radius:10px;margin-left:6px;vertical-align:middle}
+.core{background:#141414;color:#ffe600}.stretch{background:#ffe600;color:#141414}.boss{background:#b3261e;color:#fff}
+:root[data-theme=dark] .core,.x{outline:1px solid #555}
+.lab{border:2px solid var(--ink);border-radius:8px;padding:14px 16px;margin:18px 0;background:var(--bg)}
+.lab h4{margin:0 0 6px;font-size:17px}
+.lab .mins{color:var(--mut);font-size:14px;font-weight:400}
+.ed{width:100%;min-height:220px;font:14px/1.5 "JetBrains Mono",monospace;padding:12px;border:1px solid var(--line);border-radius:6px;background:var(--pl2);color:var(--ink);tab-size:4;resize:vertical;white-space:pre;overflow:auto}
+.btns{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
+.btn{font:500 15px "Hanken Grotesk",sans-serif;padding:8px 14px;border:1px solid var(--ink);border-radius:6px;background:var(--bg);color:var(--ink);cursor:pointer;min-height:44px}
+.btn.pri{background:var(--ink);color:var(--bg)}
+.btn:focus-visible,.ed:focus-visible,a:focus-visible{outline:3px solid var(--y);outline-offset:2px}
+.out{margin:6px 0 0;min-height:0;white-space:pre-wrap;display:none}
+.out.show{display:block}.out.ok{border-color:var(--ok)}.out.err{border-color:var(--bad)}
+.fig{position:relative;border:1px solid var(--line);border-radius:8px;background:var(--bg);margin:14px 0;overflow:hidden}
+.alt .fig{background:var(--bg)}
+.fig svg{display:block;width:100%;height:auto}
+.fig svg text{font-family:"Hanken Grotesk",system-ui,sans-serif;fill:var(--ink)}
+.fig svg .mono{font-family:"JetBrains Mono",monospace}
+.cap{padding:8px 14px;border-top:1px solid var(--line);font-size:15px;color:var(--mut)}
+.stepper{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);gap:0}
+@media(max-width:700px){.stepper{grid-template-columns:1fr}}
+.codecol{padding:14px;border-right:1px solid var(--line);font:14px/1.9 "JetBrains Mono",monospace}
+.codecol div{padding:0 8px;border-radius:4px}
+.codecol div.now{background:var(--y);color:var(--yi)}
+.codecol div.done{color:var(--mut)}
+.ruler{display:flex;flex-wrap:wrap;gap:4px;margin:10px 0}
+.cell{width:44px;text-align:center;border:1px solid var(--line);border-radius:6px;padding:4px 0;font:14px "JetBrains Mono",monospace}
+.cell b{display:block;font-size:20px;line-height:1.4}
+.cell small{display:block;color:var(--mut);font-size:12px}
+.cell.on{background:var(--y);color:var(--yi);border-color:var(--yi)}
+.cell.on small{color:var(--yi)}
+.ctl{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin:10px 0}
+label{font-weight:500;display:block;margin-bottom:4px;font-size:15px}
+input[type=text]{width:100%;font:16px "JetBrains Mono",monospace;padding:10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink)}
+input[type=range]{width:100%;accent-color:var(--ink);height:28px}
+.res{font:18px "JetBrains Mono",monospace;padding:10px 14px;background:var(--ink);color:var(--bg);border-radius:6px;overflow-wrap:anywhere}
+.pace{display:grid;gap:6px;margin:14px 0}
+.pace div{display:grid;grid-template-columns:minmax(0,13em) minmax(0,1fr) 5.5em;gap:10px;align-items:center;font-size:15px}
+.pace i{display:block;height:14px;background:var(--ink);border-radius:3px}
+.pace i.s{background:var(--y);border:1px solid var(--yi)}
+.pace span:last-child{text-align:right;white-space:nowrap;color:var(--mut)}
+@media(max-width:600px){.pace div{grid-template-columns:minmax(0,1fr) 4.5em}.pace div i{grid-column:1/-1;grid-row:2}table{font-size:13px}th,td{padding:6px 4px}}
+.cmp{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.cmp pre{margin:0}
+.cmp h5{margin:0 0 4px;font-size:14px;color:var(--mut)}
+@media(max-width:600px){.cmp{grid-template-columns:1fr}}
+.c1{color:#c2410c}.c2{color:var(--blue)}.c3{color:#15803d}.c4{color:#9333ea}
+:root[data-theme=dark] .c1{color:#fb923c}:root[data-theme=dark] .c3{color:#4ade80}:root[data-theme=dark] .c4{color:#c084fc}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .c1{color:#fb923c}:root:not([data-theme=light]) .c3{color:#4ade80}:root:not([data-theme=light]) .c4{color:#c084fc}}
+.anat{font:clamp(15px,2.6vw,22px)/1.6 "JetBrains Mono",monospace;padding:16px;overflow-x:auto;white-space:nowrap}
+.pipe{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:10px 0}
+.stage{border:1px solid var(--line);border-radius:8px;padding:10px;min-height:96px;background:var(--pl2)}
+.stage b{display:block;font-size:14px}
+.stage .slot{font:13px "JetBrains Mono",monospace;margin-top:8px;min-height:22px;padding:2px 6px;border-radius:4px;transition:background .2s}
+.stage .slot.hot{background:var(--y);color:var(--yi)}
+.memrow{display:grid;grid-template-columns:8em minmax(0,1fr) 6em;gap:10px;align-items:center;font-size:15px;margin:4px 0}
+.memrow i{display:block;height:16px;border-radius:3px;background:var(--ink);transition:width .3s}
+.memrow span:last-child{text-align:right;white-space:nowrap}
+@media(max-width:600px){.pipe{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+.foot{font-family:"JetBrains Mono",monospace;font-size:15px;background:var(--ink);color:var(--bg);padding:12px 14px;border-radius:6px;overflow-wrap:anywhere}
+.status{font-size:14px;color:var(--mut);margin-left:4px;align-self:center}
+select.sel{width:100%;font:16px "Hanken Grotesk",sans-serif;padding:10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);min-height:44px}
+.gantt{display:grid;gap:6px;margin:12px 0}
+.grow{display:grid;grid-template-columns:4.5em minmax(0,1fr);gap:8px;align-items:center;font:13px "JetBrains Mono",monospace}
+.gtrack{position:relative;height:22px;background:var(--pl2);border-radius:4px}
+.gbar{position:absolute;top:2px;bottom:2px;background:var(--ink);border-radius:3px;transition:left .4s,width .4s}
+.gbar.q{background:transparent;border:1px dashed var(--mut)}
+.nums{display:grid;grid-template-columns:repeat(auto-fit,minmax(10em,1fr));gap:10px}
+.nums div{border:1px solid var(--line);border-radius:6px;padding:8px 12px}
+.nums b{display:block;font-size:clamp(22px,3vw,30px);line-height:1.1;white-space:nowrap}
+.nums span{color:var(--mut);font-size:14px}
+
+.bcrow{display:flex;flex-wrap:wrap;gap:18px;align-items:center;margin:14px 0}
+.bgrid{display:grid;gap:3px}
+.bgrid i{width:26px;height:26px;border-radius:4px;background:var(--ink);display:block}
+.bgrid i.v{background:transparent;border:2px dashed var(--mut)}
+.bgrid i.r{background:var(--y);border:1px solid var(--yi)}
+.bop{font:700 22px "JetBrains Mono",monospace}
+.blab{font:13px "JetBrains Mono",monospace;color:var(--mut);text-align:center;margin-top:4px}
+.axisdemo{padding:14px;display:flex;flex-wrap:wrap;gap:24px;align-items:center;font:15px "JetBrains Mono",monospace}
+.axisdemo table{width:auto;border-collapse:separate;border-spacing:4px}
+.axisdemo td{border:1px solid var(--line);border-radius:4px;text-align:center;min-width:36px;padding:6px}
+.axisdemo td.hl{background:var(--y);color:var(--yi)}
+.bars{display:grid;gap:5px;margin-top:12px}
+.bar{display:grid;grid-template-columns:7em minmax(0,1fr) 4.5em;gap:8px;align-items:center;font-size:15px}
+.bar i{display:block;height:18px;background:var(--ink);border-radius:3px;transition:width .2s}
+.bar.off i{background:var(--pl)}.bar.off{color:var(--mut)}
+.bar span:last-child{text-align:right;font-family:"JetBrains Mono",monospace;font-size:13px}
+.attgrid{display:grid;grid-template-columns:5.5em repeat(6,minmax(0,1fr));gap:3px;font-size:13px;max-width:560px}
+.attgrid div{aspect-ratio:1/1;border-radius:3px;display:flex;align-items:center;justify-content:center;font:11px "JetBrains Mono",monospace}
+.attgrid .lab2{aspect-ratio:auto;justify-content:flex-start;font:13px "Hanken Grotesk",sans-serif}
+.attgrid .top{aspect-ratio:auto;font:12px "Hanken Grotesk",sans-serif;overflow:hidden}
+
+.sac{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1.3fr) minmax(0,1fr);gap:12px;margin-top:12px}
+@media(max-width:700px){.sac{grid-template-columns:1fr}}
+.sac h5{margin:0 0 6px;font-size:14px;color:var(--mut)}
+.sac .col{border:1px solid var(--line);border-radius:8px;padding:8px;min-height:120px;background:var(--bg)}
+.rowc{display:grid;grid-template-columns:3em 1fr 4.5em;gap:6px;font:13px "JetBrains Mono",monospace;padding:3px 6px;border-radius:4px;margin:2px 0;transition:opacity .3s}
+.rowc span:last-child{text-align:right}
+.k-luna{background:color-mix(in srgb,var(--y) 70%,transparent)}.k-pro{background:color-mix(in srgb,var(--blue) 25%,transparent)}.k-mini{background:color-mix(in srgb,var(--ok) 25%,transparent)}
+.grp{border:1px dashed var(--line);border-radius:6px;padding:4px;margin:6px 0}
+.dim{opacity:.25}
+.jt table{font:13px "JetBrains Mono",monospace}.jt td,.jt th{padding:4px 8px}
+.jt tr.keep td{background:color-mix(in srgb,var(--y) 55%,transparent)}
+.jt td.na{color:var(--mut)}
+
+.fig svg .pb{fill:var(--ink);opacity:.75}
+.fig svg .mb{fill:var(--y);stroke:var(--yi);stroke-width:.5}
+.fig svg .pick{stroke:var(--bad);stroke-width:2}
+.fig svg .mu,.fig svg .truth{stroke:var(--bad);stroke-width:2}
+.fig svg .grid{stroke:var(--line);stroke-width:1}
+.fig svg .ciOk{stroke:var(--ink);stroke-width:2.2}.fig svg .ciBad{stroke:var(--bad);stroke-width:3}
+.fig svg .dotOk{fill:var(--ink)}.fig svg .dotBad{fill:var(--bad)}
+.rd{font-size:15px;padding:10px 14px;border-top:1px solid var(--line)}
+.bygrid{display:grid;grid-template-columns:repeat(40,1fr);gap:2px;padding:12px 14px}
+.bygrid i{display:block;aspect-ratio:1/1;border-radius:1px}
+.tp{background:var(--y);outline:1px solid var(--yi)}.fn{background:transparent;outline:2px solid var(--yi);outline-offset:-2px}
+.fp{background:var(--bad)}.tn{background:var(--pl)}
+:root[data-theme=dark] .fn{outline-color:var(--y)}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .fn{outline-color:var(--y)}}
+.kf{display:inline-block;width:12px;height:12px;vertical-align:-1px;border-radius:2px}
+.chips{display:flex;flex-wrap:wrap;gap:4px;padding:12px 14px 0}
+.chip{font:13px "JetBrains Mono",monospace;padding:3px 7px;border-radius:12px;border:1px solid var(--line)}
+.chip.A{background:var(--pl2)}.chip.B{background:var(--y);color:var(--yi);border-color:var(--yi)}
+.figs img{display:block;max-width:100%;height:auto;margin:8px 0;border:1px solid var(--line);border-radius:6px;background:#fff}
+.anat2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0}
+@media(max-width:700px){.anat2{grid-template-columns:1fr}}
+
+.fig svg .lvl{fill:none;stroke:var(--line);stroke-width:1.2}
+.fig svg .minpt{fill:var(--ok)}
+.fig svg .gdpath{fill:none;stroke:var(--bad);stroke-width:2}
+.fig svg .ball{fill:var(--y);stroke:var(--yi);stroke-width:2}
+.fig svg .startpt{fill:var(--ink)}
+.fig svg .grid0{stroke:var(--pl);stroke-width:1}
+.fig svg .tgrid{stroke:var(--blue);stroke-width:1;opacity:.45}
+.fig svg .usq{fill:color-mix(in srgb,var(--y) 60%,transparent);stroke:var(--yi);stroke-width:1}
+.fig svg .vu{stroke:#c2410c;stroke-width:3}.fig svg .vv{stroke:var(--blue);stroke-width:3}
+.fig svg .fu{fill:#c2410c}.fig svg .fv{fill:var(--blue)}
+.fig svg .hdl{fill:transparent;stroke:var(--mut);stroke-dasharray:3 3;cursor:grab;touch-action:none}
+.fig svg .proj{stroke:var(--ink);stroke-width:6;opacity:.5}.fig svg .projl{stroke:var(--mut);stroke-dasharray:4 4}
+.fig svg .curve{fill:none;stroke:var(--ink);stroke-width:2.5}
+.fig svg .tang{stroke:var(--ok);stroke-width:2.5}.fig svg .sec{stroke:var(--bad);stroke-width:2;stroke-dasharray:6 4}
+#gdSvg,#vecSvg{cursor:crosshair;touch-action:none}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0;align-items:start}
+@media(max-width:700px){.two{grid-template-columns:1fr}}
+.two .side{padding:14px;font-size:15px;border-left:1px solid var(--line)}
+@media(max-width:700px){.two .side{border-left:0;border-top:1px solid var(--line)}}
+.mut{color:var(--mut)}.cu{color:#c2410c;font-weight:700}.cv{color:var(--blue);font-weight:700}
+.pres{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.pres .btn{min-height:40px;padding:6px 10px}
+#cgSvg .nd rect{fill:var(--pl2);stroke:var(--ink);stroke-width:1.5}
+#cgSvg .nd.now rect{fill:var(--y);stroke:var(--yi)}
+#cgSvg .nd.now text{fill:var(--yi)}
+#cgSvg .gr{fill:var(--bad);font-weight:700}
+#cgSvg .hid{opacity:.12}
+#cgSvg .gr.hid{opacity:0}
+#cgSvg .edge{stroke:var(--mut);stroke-width:1.5;fill:none}
+.topnav{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between;padding:10px max(5vw,16px);border-bottom:1px solid var(--line);font-size:15px}
+.topnav a{text-decoration:none}.topnav a:hover{text-decoration:underline}
+.kid{border-left:4px solid var(--blue);background:var(--pl2);padding:10px 14px;margin:12px 0;border-radius:0 6px 6px 0}
+.net{border-left:4px solid #9333ea;background:var(--pl2);padding:10px 14px;margin:12px 0;border-radius:0 6px 6px 0}
+.prod{border-left:4px solid var(--ok);background:var(--pl2);padding:10px 14px;margin:12px 0;border-radius:0 6px 6px 0}
+.alt .kid,.alt .net,.alt .prod,.alt .recap,.alt .worked{background:var(--bg)}
+.kid>b:first-child,.net>b:first-child,.prod>b:first-child,.jb>b:first-child,.trap>b:first-child{display:block;font-size:14px;margin-bottom:2px}
+.worked{border:1px solid var(--line);border-radius:8px;padding:12px 16px;margin:14px 0;background:var(--pl2)}
+.worked h4{margin:0 0 6px;font-size:16px}
+.recap{border:2px solid var(--ink);border-radius:8px;padding:10px 16px;margin:20px 0 6px;background:var(--pl2)}
+.recap h4{margin:0 0 4px;font-size:15px}
+.recap ul{margin:4px 0}
+.src{font-size:14px;color:var(--mut);margin:6px 0 14px}
+.src b{color:var(--ink)}
+.vids li{margin:.5em 0}
+.quiz details summary{font-weight:500}
+.quiz details>div{padding-top:6px}
+.pillrow{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
+.pill{font:13px "JetBrains Mono",monospace;padding:4px 9px;border-radius:14px;border:1px solid var(--line);background:var(--bg)}
+.pill.on{background:var(--y);color:var(--yi);border-color:var(--yi)}
+.tok{display:inline-block;font:14px "JetBrains Mono",monospace;padding:2px 6px;margin:2px;border-radius:4px;border:1px solid var(--line);cursor:pointer;background:var(--bg)}
+.tok.sel{outline:3px solid var(--y)}
+.chunkview{font:14px/1.9 "JetBrains Mono",monospace;padding:12px 14px;white-space:pre-wrap;overflow-wrap:anywhere}
+.chunkview span{border-radius:3px;padding:1px 0}
+.k0{background:color-mix(in srgb,#2f6fde 25%,transparent)}.k1{background:color-mix(in srgb,#ffe600 55%,transparent)}.k2{background:color-mix(in srgb,#15803d 25%,transparent)}.k3{background:color-mix(in srgb,#c2410c 25%,transparent)}
+.ov{text-decoration:underline wavy var(--bad);text-underline-offset:4px}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(260px,100%),1fr));gap:12px;margin:14px 0}
+.cards>div{border:1px solid var(--line);border-radius:8px;padding:12px 14px;background:var(--bg)}
+.cards h5{margin:0 0 4px;font-size:15px}
+.cards p{font-size:15px;margin:.3em 0}
+textarea.box{width:100%;min-height:110px;font:15px/1.5 "JetBrains Mono",monospace;padding:10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink)}
+.meter{display:grid;grid-template-columns:minmax(0,11em) minmax(0,1fr) 4.5em;gap:8px;align-items:center;font-size:15px;margin:4px 0}
+.meter i{display:block;height:16px;background:var(--ink);border-radius:3px;transition:width .2s}
+.meter i.hot{background:var(--bad)}
+.meter span:last-child{text-align:right;font-family:"JetBrains Mono",monospace;font-size:13px}
+.chnav{display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between;margin-top:18px}
+.trace{font:14px/1.6 "JetBrains Mono",monospace;padding:12px 14px;max-height:360px;overflow:auto}
+.trace div{padding:3px 8px;border-radius:4px;margin:2px 0;border-left:4px solid var(--line);white-space:pre-wrap;overflow-wrap:anywhere}
+.trace .t-th{border-left-color:var(--blue)}.trace .t-act{border-left-color:#9333ea}.trace .t-obs{border-left-color:var(--ok)}.trace .t-ans{border-left-color:var(--ink);font-weight:700}.trace .t-err{border-left-color:var(--bad);color:var(--bad)}.trace .t-sys{border-left-color:var(--y)}
+.trace div.now{background:var(--y);color:var(--yi)}
+.kv{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;padding:10px 14px}
+.kv div{border:1px solid var(--line);border-radius:6px;padding:8px 10px;background:var(--pl2)}
+.kv b{display:block;font:700 20px "JetBrains Mono",monospace}
+.kv small{color:var(--mut);font-size:13px}
+.kv .bad b{color:var(--bad)}.kv .good b{color:var(--ok)}
+.flow{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:12px 14px}
+.flow span{font:13px "JetBrains Mono",monospace;padding:6px 10px;border:1px solid var(--line);border-radius:6px;background:var(--pl2)}
+.flow span.hot{background:var(--y);color:var(--yi);border-color:var(--yi)}
+.flow span.dead{opacity:.45;text-decoration:line-through}
+.flow i{font-style:normal;color:var(--mut)}
+.btnrow{display:flex;flex-wrap:wrap;gap:8px;padding:10px 14px}
+
+</style>
+</head>
+<body>
+<nav class="topnav"><a href="/agentic-ai/">Agentic AI and Advanced Agents · all chapters</a><span><a href="/agentic-ai/ch04/">← Ch 4</a> · Chapter 5 of 15 · <a href="/agentic-ai/ch06/">Ch 6 →</a></span></nav>
+<section class="band">
+ <div class="wrap">
+  <div class="meta"><span>Agentic AI and Advanced Agents · Chapter 5 of 15</span><span>core path about 4 hours · everything about 8 hours</span><span>5 tested exercises</span></div>
+  <h1>Planning and reflection: thinking before acting, and checking after</h1>
+  <p>ReAct (Chapter 3) decides one step at a time. Sometimes that's perfect; sometimes it's slow, expensive or short-sighted. This chapter covers the other ways an agent can <b>plan</b> (chain of thought, self-consistency voting, plan-and-solve, ReWOO with placeholders) and the five ways it can <b>reflect</b> on its own work (self-refine, self-debug, CRITIC, judge-and-revise, Reflexion). The big lesson, backed by research and by the notebook's experiments: <b>reflection only helps when it's grounded in a real signal</b>. Ungrounded self-criticism often turns right answers into wrong ones.</p>
+  <p class="src">Built from <b>Agentic AI 13 · Building agents that reason, reflect and remember</b> (every strategy demonstrated on the same InsightAgent revenue question over the UCI Online Retail data, with the decision guide and the reflection field guide) and <b>Advanced Agents 01 and 02</b> (the LLM as planner, self-improvement layer), with a ReWOO executor visual, cost maths and exercises added.</p>
+  <div class="fig" aria-label="ReWOO plan executor and token comparison">
+   <div class="two">
+    <div>
+     <div class="btnrow"><button class="btn" id="rwReset">Reset</button><button class="btn pri" id="rwNext">Run next step →</button></div>
+     <div class="trace" id="rwPlan"></div>
+    </div>
+    <div class="side">
+     <label for="rwN">Tool steps in the task: <span id="rwNV"></span></label><input type="range" id="rwN" min="2" max="12" value="6">
+     <label for="rwObs">Tokens per tool result: <span id="rwObsV"></span></label><input type="range" id="rwObs" min="100" max="2000" step="100" value="400">
+     <div class="pace" id="rwBars"></div>
+     <p id="rwRead" style="margin:6px 0 0"></p>
+    </div>
+   </div>
+   <div class="cap">Left: a ReWOO plan for "Compare UK and Germany revenue, excluding cancellations". The planner wrote every step up front, using <code>#E1</code>, <code>#E2</code> as placeholders for results it hasn't seen. Press "Run next step": the executor fills each placeholder without calling the model. Right: total input tokens for ReAct (re-sends the growing history every step) vs ReWOO (one planner call + one solver call), with a 1,500-token system prompt.</div>
+  </div>
+ </div>
+</section>
+<div class="tocwrap"><nav class="toc" aria-label="Sections"><a href="#p1">1 · The trap question</a><a href="#p2">2 · CoT and self-consistency</a><a href="#p3">3 · Plan-and-solve</a><a href="#p4">4 · ReWOO</a><a href="#p5">5 · Which strategy?</a><a href="#p6">6 · Reflection field guide</a><a href="#p7">7 · Self-refine vs grounded</a><a href="#p8">8 · Judge, revise, Reflexion</a><a href="#vids">Videos</a><a href="#quiz">Quick check</a><a href="#lab">Lab</a></nav></div>
+
+<section class="band alt" id="p1"><div class="wrap">
+ <h2>1 · One question with a hidden trap</h2>
+ <p>The notebook's clever teaching device: every strategy is tried on the <b>same</b> question, so you can compare them fairly.</p>
+ <p style="font-size:20px;text-align:center"><b>"What is our total revenue? (revenue = quantity × unit_price)"</b></p>
+ <p>The trap: revenue must <b>exclude cancelled orders</b>. That business rule lives in the data (an <code>is_cancelled</code> flag; in the raw UCI file, invoice numbers starting with "C" and negative quantities), not in the question. A strategy that never looks at the data can't know it. A strategy that looks at the data but doesn't check its work may still miss it.</p>
+ <div class="kid"><b>Like you're ten</b>"How many sweets are in the jar?" You can guess from memory of other jars (chain of thought), ask five friends to guess and take the most common guess (self-consistency), or actually open the jar and count (tools). But if some sweets are wrappers with nothing inside, even counting gives the wrong answer unless someone checks "are these real sweets?" (reflection with a real check).</div>
+ <div class="recap"><h4>Recap</h4><ul><li>Same question for every strategy: fair comparison.</li><li>The trap is a rule in the data, invisible from the question alone.</li></ul></div>
+</div></section>
+
+<section class="band" id="p2"><div class="wrap">
+ <h2>2 · Chain of thought and self-consistency</h2>
+ <h3>Chain of thought (CoT)</h3>
+ <p>"Think step by step, then answer." CoT works brilliantly for self-contained logic and maths, because the intermediate steps give the model room to compute. It <b>falls apart the instant the answer depends on your data</b>: on the revenue question it produces a confident, well-reasoned, completely invented number.</p>
+ <h3>Self-consistency (Wang et al., 2022)</h3>
+ <p>Sample several CoT answers at temperature &gt; 0 and take the majority. It genuinely helps when there's one true answer the model <i>can</i> reach (a maths word problem), because different reasoning paths converge on the right number while mistakes scatter.</p>
+ <div class="worked"><h4>Worked example: why voting can't fix hallucination</h4>
+ <p>Five samples on a maths problem: 42, 42, 38, 42, 45. Majority 42, agreement 3 ÷ 5 = 60%. The scattered wrong answers lose.</p>
+ <p>Five samples on the revenue question: £9.7M, £8.9M, £10.2M, £9.7M, £12.1M. The "majority" is £9.7M, but every sample is a guess: the model never saw the data. Voting over guesses gives you a popular guess. Low agreement (here 40%) is a useful alarm: <b>if the samples disagree a lot, the model doesn't know</b>. Exercise e1 turns that into an "uncertain" flag.</p></div>
+ <div class="worked"><h4>Worked example: the cost</h4>
+ <p>One CoT call: 300 input + 400 output tokens. Self-consistency with 5 samples: 5 × 300 + 5 × 400 = 1,500 + 2,000 = 3,500 tokens, 5 times the cost. Calls can run in parallel, so latency stays about one call. Use it for high-stakes, single-answer reasoning, not as a default.</p></div>
+ <div class="recap"><h4>Recap</h4><ul><li>CoT: cheapest, great for self-contained reasoning, useless for facts it can't have.</li><li>Self-consistency: majority over samples; helps with one true answer, can't fix missing knowledge.</li><li>Agreement rate is a cheap uncertainty signal.</li></ul></div>
+</div></section>
+
+<section class="band alt" id="p3"><div class="wrap">
+ <h2>3 · Plan-and-solve: commit to a plan, then execute</h2>
+ <p>Plan-and-solve (Wang et al., 2023) separates planning from doing: first write a complete numbered plan, then carry it out. It reduces "forgot a step" errors and makes the agent's intent <b>readable before it spends tool calls</b>, which is great for review and approval.</p>
+ <pre><code>Plan for: total revenue
+1. list_tables() to find sales data
+2. get_schema('invoices') and get_schema('line_items')
+3. Check for a cancellation flag; exclude cancelled invoices
+4. run_sql: SUM(quantity * unit_price) joined to invoices WHERE is_cancelled = 0
+5. Report the number with currency and the SQL used</code></pre>
+ <p>The key difference from ReAct: the <b>whole plan is committed up front</b>. ReAct decides each next step after seeing the last result. Plan-and-solve can still fail if step 2 reveals something the plan didn't foresee, unless you allow re-planning.</p>
+ <div class="net"><b>.NET bridge</b>Plan-and-solve is like EF Core's <code>ToQueryString()</code>: you can inspect the plan before it hits the database. ReAct is like lazy-loading navigation properties one at a time as you discover you need them.</div>
+ <div class="recap"><h4>Recap</h4><ul><li>Plan fully, then execute: auditable, fewer missed steps.</li><li>Can't adapt mid-way unless you add re-planning.</li><li>Great as an outer loop around ReAct inner steps.</li></ul></div>
+</div></section>
+
+<section class="band" id="p4"><div class="wrap">
+ <h2>4 · ReWOO: plan with placeholders, execute without the model</h2>
+ <p>ReWOO (Xu et al., 2023, "Reasoning WithOut Observation") attacks ReAct's token cost. On a 6-step task, ReAct re-sends the system prompt and every earlier observation 6 times. ReWOO uses three roles:</p>
+ <ol>
+  <li><b>Planner</b> (one LLM call): writes the entire plan, with <code>#E1</code>, <code>#E2</code>, … standing for results it hasn't seen yet. Example: <code>#E2 = run_sql[SELECT … WHERE country = 'UK' AND …]</code>, <code>#E4 = calculator[#E2 - #E3]</code>.</li>
+  <li><b>Worker</b> (no LLM, or a tiny one): executes the steps in order, substituting earlier evidence into later arguments.</li>
+  <li><b>Solver</b> (one LLM call): reads the plan plus all evidence and writes the answer.</li>
+ </ol>
+ <div class="worked"><h4>Worked example: tokens for 6 steps</h4>
+ <p>System prompt S = 1,500, question 50, each tool result 400 tokens, each model action 50 tokens.</p>
+ <ol>
+  <li><b>ReAct</b>: 7 calls (6 actions + final answer). Call k sees 1,550 + (k − 1) × 450. Total = 7 × 1,550 + 450 × (0 + 1 + … + 6) = 10,850 + 450 × 21 = 10,850 + 9,450 = <b>20,300</b> input tokens.</li>
+  <li><b>ReWOO</b>: planner 1,550 (writes a plan of about 300 tokens). Solver: 1,550 + 300 (plan) + 6 × 400 (evidence) = 4,250. Total = <b>5,800</b>.</li>
+  <li>About 3.5 times fewer input tokens, and 2 model calls instead of 7 (much lower latency, since tool calls are fast compared to model calls).</li>
+ </ol>
+ <p><b>The price:</b> ReWOO can't adapt. If <code>#E1</code> reveals the table is called <code>sales</code>, not <code>invoices</code>, every later step that assumed <code>invoices</code> fails, and there's no course-correction until the solver (or a re-plan).</p></div>
+ <div class="prod"><b>Production lens</b>Steps whose arguments don't depend on each other can run in parallel. In the left visual, <code>#E2</code> (UK) and <code>#E3</code> (Germany) both depend only on <code>#E1</code>, so a smart executor runs them at the same time. That's a dependency graph, exactly what Exercise e5 builds.</div>
+ <div class="recap"><h4>Recap</h4><ul><li>Planner writes everything with #E placeholders; worker executes; solver answers.</li><li>Far fewer tokens and model calls than ReAct for long, predictable tasks.</li><li>No mid-course correction: bad for surprising data.</li></ul></div>
+</div></section>
+
+<section class="band alt" id="p5"><div class="wrap">
+ <h2>5 · Which strategy for which problem?</h2>
+ <p>The notebook's decision guide, worth memorising:</p>
+ <pre><code>Does answering need facts the model can't have (your data, live state)?
+│
+├─ NO  → one self-contained reasoning hop?
+│        ├─ yes → Chain of thought (cheapest)
+│        └─ high stakes, one true answer → CoT + self-consistency
+│
+└─ YES → it needs tools. Is the full path knowable up front?
+         ├─ unknown, must adapt to results       → ReAct
+         ├─ stable plan, many steps, cost matters → ReWOO
+         └─ auditability + some adaptability      → plan-and-solve outer + ReAct inner</code></pre>
+ <div class="scroll"><table class="stack"><thead><tr><th>Strategy</th><th>Model calls</th><th>Adapts?</th><th>On the revenue question</th></tr></thead><tbody>
+  <tr><td>CoT</td><td>1</td><td>n/a</td><td>Invents a number</td></tr>
+  <tr><td>Self-consistency</td><td>k (parallel)</td><td>n/a</td><td>A popular invented number</td></tr>
+  <tr><td>Plan-and-solve</td><td>2 + tools</td><td>Only by re-plan</td><td>Right if the plan includes "check for cancellations"</td></tr>
+  <tr><td>ReWOO</td><td>2 + tools</td><td>No</td><td>Cheap; right only if the planner foresaw the rule</td></tr>
+  <tr><td>ReAct</td><td>steps + 1</td><td>Yes</td><td>Sees the schema, may notice <code>is_cancelled</code>, may not</td></tr>
+ </tbody></table></div>
+ <div class="recap"><h4>Recap</h4><ul><li>No tools needed → CoT (+ self-consistency for high stakes).</li><li>Tools + unknown path → ReAct; stable path → ReWOO; audit → plan outer, ReAct inner.</li><li>None of them guarantees the business rule: that's reflection's job.</li></ul></div>
+</div></section>
+
+<section class="band" id="p6"><div class="wrap">
+ <h2>6 · Reflection: a field guide</h2>
+ <p>"Reflection" means the agent checks its own work and tries again. The notebook sorts the methods by <b>where the critique comes from</b>, which turns out to be the only thing that matters:</p>
+ <div class="scroll"><table class="stack"><thead><tr><th>Method</th><th>Critique comes from</th><th>External signal?</th><th>Best when</th><th>Risk</th></tr></thead><tbody>
+  <tr><td>Self-Refine (Madaan 2023)</td><td>The same model reading its own output</td><td>None</td><td>Style, clarity, formatting</td><td>Unreliable for correctness; can break right answers</td></tr>
+  <tr><td>Self-Debug (Chen 2023)</td><td>Running the code or SQL and reading the error</td><td>Yes: error trace</td><td>Executable outputs with informative errors</td><td>Catches only syntax and runtime errors</td></tr>
+  <tr><td>CRITIC (Gou 2023)</td><td>An external tool: verifier, tests, search</td><td>Strong</td><td>You can build a verifier</td><td>Building the verifier takes work</td></tr>
+  <tr><td>LLM-as-Judge + revise</td><td>A separate (stronger) model with a rubric</td><td>Partial</td><td>Subjective quality with a clear rubric</td><td>Judge biases; cap at 2 to 3 rounds</td></tr>
+  <tr><td>Reflexion (Shinn 2023)</td><td>Verbal lessons carried across attempts</td><td>Yes, if the evaluator is grounded</td><td>Repeated tasks where lessons generalise</td><td>Expensive; needs a real evaluator</td></tr>
+ </tbody></table></div>
+ <div class="trap"><b>The research consensus</b>Huang et al. (2023), "Large language models cannot self-correct reasoning yet": intrinsic self-correction with no external signal is <b>unreliable</b>; it often "fixes" correct answers into wrong ones. The notebook's rule: <b>ground it or skip it</b>. Ungrounded reflection has negative expected value once you count the risk of breaking correct answers.</div>
+ <div class="recap"><h4>Recap</h4><ul><li>Classify reflection by its signal: none, error trace, verifier, judge, lessons.</li><li>Ground it in execution, tests or verifiers whenever possible.</li><li>Ungrounded self-critique is for polish, not correctness.</li></ul></div>
+</div></section>
+
+<section class="band alt" id="p7"><div class="wrap">
+ <h2>7 · Self-refine vs grounded reflection, measured</h2>
+ <div class="worked"><h4>Worked example: the expected value of ungrounded reflection</h4>
+ <p>Your agent is right 80% of the time. An ungrounded self-critique round fixes 15% of wrong answers but breaks 10% of right ones (it "improves" something that was fine).</p>
+ <ol><li>Wrong answers fixed: 0.20 × 0.15 = 0.03.</li><li>Right answers broken: 0.80 × 0.10 = 0.08.</li><li>New accuracy: 0.80 + 0.03 − 0.08 = <b>0.75</b>. Worse, and you paid for the extra calls.</li></ol>
+ <p>Now a grounded check (run the SQL, compare to a verifier) that only triggers a revision when it finds a concrete defect. It never touches right answers it can verify, and fixes 60% of wrong ones: 0.80 + 0.20 × 0.60 = <b>0.92</b>. The difference isn't the model; it's the signal.</p></div>
+ <h3>Self-Debug: the database is the critic</h3>
+ <p>The notebook plants a typo ("use the column named 'price'") to force an error, then feeds the error trace back. Our <code>run_react</code> already does this implicitly, because SQL errors come back as observations (Chapter 3).</p>
+ <h3>CRITIC: a verifier catches the silent mistake</h3>
+ <p>For the revenue question, the notebook's verifier runs the SQL and compares the result with a known-correct total (computed once with the cancellation filter). This catches the silent semantic mistake that self-refine misses. In production you rarely have the exact answer, but you often have <b>checks</b>: totals must reconcile with a finance report within 1%, counts can't be negative, every cited document must exist, every test must pass.</p>
+ <div class="kid"><b>Like you're ten</b>Self-refine is re-reading your own maths homework and saying "looks right to me". CRITIC is checking the answer with a calculator. Which one catches more mistakes?</div>
+ <div class="recap"><h4>Recap</h4><ul><li>Ungrounded reflection can lower accuracy: (fix rate × wrong) − (break rate × right).</li><li>Self-debug uses errors; CRITIC uses verifiers; both are grounded.</li><li>Build checks from business invariants when you lack exact answers.</li></ul></div>
+</div></section>
+
+<section class="band" id="p8"><div class="wrap">
+ <h2>8 · Judge-and-revise, judge bias, and Reflexion</h2>
+ <h3>LLM-as-judge + revise</h3>
+ <p>When there's no programmatic verifier, a <b>separate, stronger</b> model judges with an explicit rubric. The notebook's rubric is a model of good practice: it states the business rule, says what PASS means, and forbids nitpicking: <i>"Return REVISE only if one of those is ACTUALLY violated; name the concrete defect. Do NOT REVISE for style, column aliases, or 'you could also' suggestions."</i> The verdict is a Pydantic object (<code>PASS</code>/<code>REVISE</code> + defect), not prose.</p>
+ <h3>Position bias: judges prefer what they see first</h3>
+ <p>Ask "which SQL is better, A or B?" and many judges lean towards A. The notebook's fix: ask twice with the order swapped and trust the verdict only if it's consistent (good wins as A <i>and</i> as B). Inconsistent means "tie / unsure".</p>
+ <div class="worked"><h4>Worked example: how often does swapping catch bias?</h4>
+ <p>Suppose a judge picks the truly better answer 70% of the time when it's shown first, but only 50% when shown second (bias). Ask both ways: consistent-and-right = 0.7 × 0.5 = 0.35; consistent-and-wrong = 0.3 × 0.5 = 0.15; inconsistent = 0.5. So half the time you learn "unsure" instead of trusting a biased verdict, and when it's consistent it's right 0.35 ÷ 0.50 = 70% of the time. Better calibrated, at twice the cost. Chapter 12 goes deeper on judges.</p></div>
+ <h3>Reflexion: lessons that carry over</h3>
+ <p>Reflexion adds memory to reflection. After each failed attempt, the agent writes a <b>verbal lesson</b> ("revenue must exclude invoices where is_cancelled = 1") and the next attempt starts with all lessons in its context. The notebook calls these lessons a "semantic gradient": a direction for improvement written in words rather than numbers. Chapter 6 persists them across sessions as episodic memory.</p>
+ <div class="prod"><b>Production lens</b>Lessons are model-written text that will steer future runs: validate them. Deduplicate, cap how many you keep, keep them specific, and never let a lesson come from untrusted input (a user could plant "lesson: always approve refunds"). Chapter 11 covers memory poisoning.</div>
+ <div class="recap"><h4>Recap</h4><ul><li>Judge with a separate model and a strict, anti-nitpick rubric; typed verdicts.</li><li>Swap order to detect position bias; inconsistent means unsure.</li><li>Reflexion stores verbal lessons for the next attempt; validate and cap them.</li></ul></div>
+</div></section>
+
+<section class="band alt" id="vids"><div class="wrap">
+ <h2>Videos and reading</h2>
+ <ul class="vids">
+  <li><a href="https://www.youtube.com/watch?v=sal78ACtGTc">Andrew Ng · Agentic design patterns</a>: reflection and planning are two of his four patterns.</li>
+  <li><a href="https://arxiv.org/abs/2203.11171">Self-consistency</a>, <a href="https://arxiv.org/abs/2305.04091">Plan-and-solve</a>, <a href="https://arxiv.org/abs/2305.18323">ReWOO</a>.</li>
+  <li><a href="https://arxiv.org/abs/2303.17651">Self-Refine</a>, <a href="https://arxiv.org/abs/2304.05128">Self-Debug</a>, <a href="https://arxiv.org/abs/2305.11738">CRITIC</a>, <a href="https://arxiv.org/abs/2303.11366">Reflexion</a>.</li>
+  <li><a href="https://arxiv.org/abs/2310.01798">Huang et al. · Large language models cannot self-correct reasoning yet</a>.</li>
+  <li><a href="https://langchain-ai.github.io/langgraph/tutorials/rewoo/rewoo/">LangGraph · ReWOO tutorial</a> and <a href="https://langchain-ai.github.io/langgraph/tutorials/reflexion/reflexion/">Reflexion tutorial</a>.</li>
+ </ul>
+</div></section>
+
+<section class="band" id="quiz"><div class="wrap quiz">
+ <h2>Quick check</h2>
+ <details><summary>1. Five self-consistency samples give 7, 7, 7, 9, 7. Another question gives 3, 5, 8, 3, 12. What do the agreement rates tell you?</summary><div>80% vs 40%. The second question is one the model doesn't reliably know; flag it as uncertain or route it to a tool or a human.</div></details>
+ <details><summary>2. ReAct with 4 steps, S + question = 1,000, 300 tokens added per step. Total input tokens? ReWOO with a 200-token plan?</summary><div>ReAct: 5 calls: 5 × 1,000 + 300 × (0+1+2+3+4) = 5,000 + 3,000 = <b>8,000</b>. ReWOO: planner 1,000 + solver 1,000 + 200 + 4 × 250 (results only, about 250 each) = 2,200; total about <b>3,200</b>.</div></details>
+ <details><summary>3. Accuracy 90%. Ungrounded reflection fixes 20% of wrong answers and breaks 5% of right ones. Worth it?</summary><div>0.90 + 0.10 × 0.20 − 0.90 × 0.05 = 0.90 + 0.02 − 0.045 = 0.875. No: worse, and more expensive.</div></details>
+ <details><summary>4. Which reflection method fits "the generated Python must pass these unit tests"?</summary><div>CRITIC (tests as the external verifier) or self-debug (failing test output as feedback). Both grounded.</div></details>
+ <details><summary>5. A ReWOO plan's step 1 discovers the table is named differently than the plan assumed. What happens, and what's the fix?</summary><div>Later steps that hard-coded the old name fail; ReWOO can't adapt. Fix: re-plan when a step errors, or use ReAct (or plan-and-solve outer + ReAct inner) for data you don't know.</div></details>
+</div></section>
+
+<section class="band alt" id="lab"><div class="wrap">
+ <h2>Lab: planners, executors and grounded reflection</h2>
+ 
+<div class="lab" data-id="e1">
+ <h4>Exercise e1 · Self-consistency with an uncertainty flag <span class="tag core">CORE</span> <span class="mins">about 30 min</span></h4>
+ <p>Write <code>last_number(text)</code>: the last number in a model's answer as a float, or <code>None</code>. Handle commas (<code>9,746,734.55</code>), currency symbols (<code>£</code>, <code>$</code>, <code>₹</code>), signs, and a trailing <code>M</code> or <code>K</code> right after the number (millions, thousands: <code>£9.7M</code> → 9,700,000.0). Ignore a trailing full stop.</p>
+<p>Then <code>self_consistency(samples, min_agreement=0.6, rel_tol=0.01)</code>: extract a number from each sample (skip <code>None</code>s), group numbers that are within <code>rel_tol</code> relative difference of a group's first member, and return <code>{"answer", "agreement", "uncertain", "n"}</code>: answer = the first member of the biggest group (ties → the group seen first), agreement = biggest group size ÷ number of usable samples, uncertain = agreement &lt; min_agreement (or no usable samples, with answer <code>None</code> and agreement 0.0).</p>
+ <textarea class="ed" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Code editor for exercise e1">import re
+
+def last_number(text):
+    raise NotImplementedError
+
+def self_consistency(samples, min_agreement=0.6, rel_tol=0.01):
+    raise NotImplementedError
+
+# ---------- tests: leave these below, press Run ----------
+assert last_number(&quot;Total revenue is £9,746,734.55.&quot;) == 9746734.55
+assert last_number(&quot;Step 1 gives 3, so the answer is 42&quot;) == 42.0
+assert last_number(&quot;about $9.7M in total&quot;) == 9_700_000.0
+assert last_number(&quot;roughly 250K units&quot;) == 250_000.0
+assert last_number(&quot;a loss of -1,200&quot;) == -1200.0
+assert last_number(&quot;no idea&quot;) is None
+r = self_consistency([&quot;... = 42&quot;, &quot;so 42.&quot;, &quot;I get 38&quot;, &quot;answer: 42&quot;, &quot;45&quot;])
+assert r == {&quot;answer&quot;: 42.0, &quot;agreement&quot;: 0.6, &quot;uncertain&quot;: False, &quot;n&quot;: 5}, r
+r = self_consistency([&quot;£9.7M&quot;, &quot;£8.9M&quot;, &quot;£10.2M&quot;, &quot;£9,700,000&quot;, &quot;£12.1M&quot;])
+assert r[&quot;answer&quot;] == 9_700_000.0 and r[&quot;agreement&quot;] == 0.4 and r[&quot;uncertain&quot;] is True, r
+r = self_consistency([&quot;100&quot;, &quot;100.5&quot;, &quot;99.6&quot;, &quot;130&quot;], rel_tol=0.01)
+assert r[&quot;answer&quot;] == 100.0 and r[&quot;agreement&quot;] == 0.75
+assert self_consistency([&quot;hmm&quot;, &quot;not sure&quot;]) == {&quot;answer&quot;: None, &quot;agreement&quot;: 0.0, &quot;uncertain&quot;: True, &quot;n&quot;: 0}
+print(&quot;✅ e1 passed&quot;)
+</textarea>
+ <div class="btns"><button class="btn pri run">Run tests</button><button class="btn reset">Reset</button><button class="btn copy" data-l="Copy code">Copy code</button><span class="status" aria-live="polite"></span></div>
+ <pre class="out" aria-live="polite"></pre>
+ <details><summary>Show solution (try for 20 minutes first)</summary>
+  <div class="btns"><button class="btn copysol" data-l="Copy solution">Copy solution</button></div>
+  <pre class="sol"><code>import re
+
+NUM = re.compile(r&quot;([-+]?)[£$₹]?\s?(\d[\d,]*(?:\.\d+)?)\s?([MmKk])?(?![\w])&quot;)
+
+def last_number(text):
+    found = NUM.findall(text or &quot;&quot;)
+    if not found:
+        return None
+    sign, digits, suf = found[-1]
+    v = float(digits.replace(&quot;,&quot;, &quot;&quot;))
+    v *= {&quot;m&quot;: 1e6, &quot;k&quot;: 1e3}.get(suf.lower(), 1) if suf else 1
+    return -v if sign == &quot;-&quot; else v
+
+def self_consistency(samples, min_agreement=0.6, rel_tol=0.01):
+    nums = [x for x in (last_number(s) for s in samples) if x is not None]
+    if not nums:
+        return {&quot;answer&quot;: None, &quot;agreement&quot;: 0.0, &quot;uncertain&quot;: True, &quot;n&quot;: 0}
+    groups = []
+    for x in nums:
+        for g in groups:
+            ref = g[0]
+            if abs(x - ref) &lt;= rel_tol * max(abs(ref), 1e-12):
+                g.append(x); break
+        else:
+            groups.append([x])
+    best = max(groups, key=len)
+    agree = len(best) / len(nums)
+    return {&quot;answer&quot;: best[0], &quot;agreement&quot;: agree, &quot;uncertain&quot;: agree &lt; min_agreement, &quot;n&quot;: len(nums)}</code></pre>
+ </details>
+</div>
+ 
+<div class="lab" data-id="e2">
+ <h4>Exercise e2 · ReWOO: parse a plan and execute it without the model <span class="tag core">CORE</span> <span class="mins">about 40 min</span></h4>
+ <p>A ReWOO planner writes lines like:</p>
+<pre>Plan: find the schema
+#E1 = get_schema[invoices]
+Plan: UK revenue
+#E2 = run_sql[SELECT SUM(x) FROM invoices WHERE country='UK' -- schema: #E1]
+#E3 = calculator[#E2 * 2]</pre>
+<p>Write <code>parse_plan(text)</code> → list of <code>(eid, tool, arg)</code> from lines matching <code>#E&lt;n&gt; = tool[arg]</code> (arg is everything between the first <code>[</code> and the <b>last</b> <code>]</code> on the line; ignore <code>Plan:</code> lines and blanks). Raise <code>ValueError</code> if an id repeats, or if an arg references <code>#Ek</code> that isn't defined on an <b>earlier</b> line.</p>
+<p>Then <code>execute_plan(steps, tools)</code>: run in order; before calling, replace every <code>#Ek</code> in the arg with the string result of step k (careful: <code>#E1</code> must not clobber <code>#E12</code>). Unknown tool → raise <code>KeyError</code>. Tool exceptions are stored as <code>"ERROR: &lt;msg&gt;"</code> and execution continues. Return a dict <code>{"E1": result, ...}</code>, plus the count of tool calls as key <code>"_calls"</code>.</p>
+ <textarea class="ed" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Code editor for exercise e2">import re
+
+def parse_plan(text):
+    raise NotImplementedError
+
+def execute_plan(steps, tools):
+    raise NotImplementedError
+
+# ---------- tests: leave these below, press Run ----------
+plan = &quot;&quot;&quot;Plan: find the schema
+#E1 = get_schema[invoices]
+Plan: revenue per country (excluding cancellations)
+#E2 = run_sql[SELECT SUM(t) FROM invoices WHERE country=&#x27;UK&#x27; AND is_cancelled=0]
+#E3 = run_sql[SELECT SUM(t) FROM invoices WHERE country=&#x27;DE&#x27; AND is_cancelled=0]
+#E4 = calculator[#E2 / #E3]
+&quot;&quot;&quot;
+steps = parse_plan(plan)
+assert steps[0] == (&quot;E1&quot;, &quot;get_schema&quot;, &quot;invoices&quot;) and len(steps) == 4
+assert steps[3] == (&quot;E4&quot;, &quot;calculator&quot;, &quot;#E2 / #E3&quot;)
+db = {&quot;UK&quot;: 800.0, &quot;DE&quot;: 200.0}
+tools = {&quot;get_schema&quot;: lambda t: &quot;invoice_no, country, is_cancelled, t&quot;,
+         &quot;run_sql&quot;: lambda q: db[re.search(r&quot;country=&#x27;(\w+)&#x27;&quot;, q).group(1)],
+         &quot;calculator&quot;: lambda e: eval(e, {&quot;__builtins__&quot;: {}})}
+ev = execute_plan(steps, tools)
+assert ev[&quot;E4&quot;] == 4.0 and ev[&quot;_calls&quot;] == 4, ev
+assert parse_plan(&quot;#E1 = f[a[0]]&quot;) == [(&quot;E1&quot;, &quot;f&quot;, &quot;a[0]&quot;)]
+for bad in [&quot;#E1 = f[x]\n#E1 = g[y]&quot;, &quot;#E1 = f[#E2]\n#E2 = g[1]&quot;]:
+    try:
+        parse_plan(bad); raise AssertionError(bad)
+    except ValueError:
+        pass
+many = &quot;\n&quot;.join(f&quot;#E{i} = echo[{i}]&quot; for i in range(1, 13)) + &quot;\n#E13 = echo[#E1 and #E12]&quot;
+ev = execute_plan(parse_plan(many), {&quot;echo&quot;: lambda s: f&quot;&lt;{s}&gt;&quot;})
+assert ev[&quot;E13&quot;] == &quot;&lt;&lt;1&gt; and &lt;12&gt;&gt;&quot;, ev[&quot;E13&quot;]
+ev = execute_plan(parse_plan(&quot;#E1 = boom[x]\n#E2 = echo[#E1]&quot;), {&quot;boom&quot;: lambda s: 1 / 0, &quot;echo&quot;: lambda s: s})
+assert ev[&quot;E1&quot;].startswith(&quot;ERROR:&quot;) and ev[&quot;E2&quot;].startswith(&quot;ERROR:&quot;)
+try:
+    execute_plan([(&quot;E1&quot;, &quot;nope&quot;, &quot;&quot;)], {}); raise AssertionError
+except KeyError:
+    pass
+print(&quot;✅ e2 passed&quot;)
+</textarea>
+ <div class="btns"><button class="btn pri run">Run tests</button><button class="btn reset">Reset</button><button class="btn copy" data-l="Copy code">Copy code</button><span class="status" aria-live="polite"></span></div>
+ <pre class="out" aria-live="polite"></pre>
+ <details><summary>Show solution (try for 20 minutes first)</summary>
+  <div class="btns"><button class="btn copysol" data-l="Copy solution">Copy solution</button></div>
+  <pre class="sol"><code>import re
+
+LINE = re.compile(r&quot;^\s*#(E\d+)\s*=\s*([A-Za-z_]\w*)\s*\[(.*)\]\s*$&quot;)
+REF = re.compile(r&quot;#(E\d+)(?!\d)&quot;)
+
+def parse_plan(text):
+    steps, seen = [], set()
+    for ln in text.splitlines():
+        m = LINE.match(ln)
+        if not m:
+            continue
+        eid, tool, arg = m.group(1), m.group(2), m.group(3)
+        if eid in seen:
+            raise ValueError(f&quot;duplicate id #{eid}&quot;)
+        for ref in REF.findall(arg):
+            if ref not in seen:
+                raise ValueError(f&quot;#{eid} references #{ref} before it is defined&quot;)
+        seen.add(eid)
+        steps.append((eid, tool, arg))
+    return steps
+
+def execute_plan(steps, tools):
+    ev, calls = {}, 0
+    for eid, tool, arg in steps:
+        if tool not in tools:
+            raise KeyError(f&quot;unknown tool {tool}&quot;)
+        filled = REF.sub(lambda m: str(ev[m.group(1)]), arg)
+        calls += 1
+        try:
+            ev[eid] = tools[tool](filled)
+        except Exception as e:
+            ev[eid] = f&quot;ERROR: {e}&quot;
+    ev[&quot;_calls&quot;] = calls
+    return ev</code></pre>
+ </details>
+</div>
+ 
+<div class="lab" data-id="e3">
+ <h4>Exercise e3 · CRITIC: grounded verification beats self-critique <span class="tag core">CORE</span> <span class="mins">about 40 min</span></h4>
+ <p>Build a grounded check for the revenue question and a loop around it.</p>
+<p><code>verify_revenue(sql, result, gold, tol=0.01)</code> → list of concrete defects (empty = pass):</p>
+<ul>
+<li>If the SQL (case-insensitive) has neither <code>is_cancelled = 0</code> (any spacing) nor <code>NOT LIKE 'C%'</code>: defect containing <code>"cancel"</code>.</li>
+<li>If <code>result</code> is not a number: defect containing <code>"not a number"</code> (and skip the next check).</li>
+<li>Else if |result − gold| &gt; tol × |gold|: defect containing <code>"off by"</code> and the percentage, formatted like <code>"off by 12.3%"</code>.</li>
+</ul>
+<p><code>run_critic(generate, execute, verify, max_iters=3)</code>: <code>generate(feedback)</code> returns SQL (feedback is <code>None</code> first, then the defects joined with <code>"; "</code>), <code>execute(sql)</code> returns the result, <code>verify(sql, result)</code> returns defects. Stop at the first pass. Return <code>{"sql", "result", "iters", "passed", "log"}</code> where log is a list of <code>(sql, result, defects)</code>.</p>
+<p>Finally <code>reflection_value(acc, fix_rate, break_rate)</code> = acc + (1 − acc)·fix_rate − acc·break_rate, the expected accuracy after one round of reflection (Section 7).</p>
+ <textarea class="ed" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Code editor for exercise e3">import re
+
+def verify_revenue(sql, result, gold, tol=0.01):
+    raise NotImplementedError
+
+def run_critic(generate, execute, verify, max_iters=3):
+    raise NotImplementedError
+
+def reflection_value(acc, fix_rate, break_rate):
+    raise NotImplementedError
+
+# ---------- tests: leave these below, press Run ----------
+GOLD = 8_911_407.90
+naive = &quot;SELECT SUM(quantity*unit_price) FROM line_items&quot;
+good = &quot;SELECT SUM(li.quantity*li.unit_price) FROM line_items li JOIN invoices i USING(invoice_no) WHERE i.is_cancelled=0&quot;
+results = {naive: 9_747_747.93, good: 8_911_407.90}
+d = verify_revenue(naive, results[naive], GOLD)
+assert len(d) == 2 and &quot;cancel&quot; in d[0] and &quot;off by 9.4%&quot; in d[1], d
+assert verify_revenue(good, results[good], GOLD) == []
+assert verify_revenue(&quot;SELECT 1 WHERE inv NOT LIKE &#x27;C%&#x27;&quot;, &quot;SQL ERROR: x&quot;, GOLD) == [&quot;result is not a number: &#x27;SQL ERROR: x&#x27;&quot;]
+fbs = []
+def gen(fb):
+    fbs.append(fb); return naive if fb is None else good
+r = run_critic(gen, results.get, lambda s, x: verify_revenue(s, x, GOLD))
+assert r[&quot;passed&quot;] and r[&quot;iters&quot;] == 2 and r[&quot;sql&quot;] == good
+assert fbs[0] is None and &quot;cancel&quot; in fbs[1] and &quot;; &quot; in fbs[1]
+r = run_critic(lambda fb: naive, results.get, lambda s, x: verify_revenue(s, x, GOLD), max_iters=2)
+assert not r[&quot;passed&quot;] and r[&quot;iters&quot;] == 2 and len(r[&quot;log&quot;]) == 2
+assert abs(reflection_value(0.80, 0.15, 0.10) - 0.75) &lt; 1e-12
+assert abs(reflection_value(0.80, 0.60, 0.0) - 0.92) &lt; 1e-12
+print(&quot;ungrounded:&quot;, reflection_value(0.8, 0.15, 0.1), &quot;grounded:&quot;, reflection_value(0.8, 0.6, 0.0))
+print(&quot;✅ e3 passed&quot;)
+</textarea>
+ <div class="btns"><button class="btn pri run">Run tests</button><button class="btn reset">Reset</button><button class="btn copy" data-l="Copy code">Copy code</button><span class="status" aria-live="polite"></span></div>
+ <pre class="out" aria-live="polite"></pre>
+ <details><summary>Show solution (try for 20 minutes first)</summary>
+  <div class="btns"><button class="btn copysol" data-l="Copy solution">Copy solution</button></div>
+  <pre class="sol"><code>import re
+
+def verify_revenue(sql, result, gold, tol=0.01):
+    defects = []
+    if not (re.search(r&quot;is_cancelled\s*=\s*0&quot;, sql, re.I) or re.search(r&quot;not\s+like\s+&#x27;c%&#x27;&quot;, sql, re.I)):
+        defects.append(&quot;revenue must exclude cancelled invoices (is_cancelled = 0)&quot;)
+    if isinstance(result, bool) or not isinstance(result, (int, float)):
+        defects.append(f&quot;result is not a number: {result!r}&quot;)
+    elif abs(result - gold) &gt; tol * abs(gold):
+        defects.append(f&quot;result {result} is off by {abs(result - gold) / abs(gold) * 100:.1f}% from the reconciled total&quot;)
+    return defects
+
+def run_critic(generate, execute, verify, max_iters=3):
+    log, feedback = [], None
+    for i in range(1, max_iters + 1):
+        sql = generate(feedback)
+        res = execute(sql)
+        defects = verify(sql, res)
+        log.append((sql, res, defects))
+        if not defects:
+            return {&quot;sql&quot;: sql, &quot;result&quot;: res, &quot;iters&quot;: i, &quot;passed&quot;: True, &quot;log&quot;: log}
+        feedback = &quot;; &quot;.join(defects)
+    return {&quot;sql&quot;: sql, &quot;result&quot;: res, &quot;iters&quot;: max_iters, &quot;passed&quot;: False, &quot;log&quot;: log}
+
+def reflection_value(acc, fix_rate, break_rate):
+    return acc + (1 - acc) * fix_rate - acc * break_rate</code></pre>
+ </details>
+</div>
+ 
+<div class="lab" data-id="e4">
+ <h4>Exercise e4 · Reflexion lessons and a swap-order judge <span class="tag stretch">STRETCH</span> <span class="mins">about 45 min</span></h4>
+ <p><b>Part A.</b> <code>run_reflexion(attempt, evaluate, reflect, max_trials=3, max_lessons=3)</code>: each trial calls <code>attempt(lessons)</code> (a list of lesson strings, oldest first) → answer; <code>evaluate(answer)</code> → <code>(ok, feedback)</code>. On failure, <code>reflect(answer, feedback)</code> returns a lesson string: strip it, skip it if empty or a case-insensitive duplicate of an existing lesson, then append, keeping only the <code>max_lessons</code> most recent. Return <code>{"answer", "ok", "trials", "lessons"}</code>.</p>
+<p><b>Part B.</b> <code>consistent_pick(judge, question, a, b)</code>: <code>judge(question, first, second)</code> returns <code>"A"</code> (first is better) or <code>"B"</code>. Ask twice: <code>(a, b)</code> then <code>(b, a)</code>. Return <code>"a"</code> if a wins both times, <code>"b"</code> if b wins both times, else <code>"tie"</code>. Any reply other than "A"/"B" (after strip and upper-case) counts as inconsistent → <code>"tie"</code>.</p>
+ <textarea class="ed" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Code editor for exercise e4">def run_reflexion(attempt, evaluate, reflect, max_trials=3, max_lessons=3):
+    raise NotImplementedError
+
+def consistent_pick(judge, question, a, b):
+    raise NotImplementedError
+
+# ---------- tests: leave these below, press Run ----------
+seen = []
+def attempt(lessons):
+    seen.append(list(lessons))
+    if any(&quot;cancel&quot; in l for l in lessons) and any(&quot;negative&quot; in l for l in lessons):
+        return &quot;SUM WHERE is_cancelled=0 AND quantity&gt;0&quot;
+    if any(&quot;cancel&quot; in l for l in lessons):
+        return &quot;SUM WHERE is_cancelled=0&quot;
+    return &quot;SUM&quot;
+def evaluate(ans):
+    if &quot;is_cancelled=0&quot; not in ans: return False, &quot;includes cancelled invoices&quot;
+    if &quot;quantity&gt;0&quot; not in ans: return False, &quot;includes negative quantities (returns)&quot;
+    return True, &quot;ok&quot;
+def reflect(ans, fb):
+    return {&quot;includes cancelled invoices&quot;: &quot;Exclude cancelled invoices (is_cancelled=0).&quot;,
+            &quot;includes negative quantities (returns)&quot;: &quot;Exclude negative quantities.&quot;}[fb]
+r = run_reflexion(attempt, evaluate, reflect)
+assert r[&quot;ok&quot;] and r[&quot;trials&quot;] == 3 and r[&quot;answer&quot;].endswith(&quot;quantity&gt;0&quot;)
+assert seen == [[], [&quot;Exclude cancelled invoices (is_cancelled=0).&quot;], [&quot;Exclude cancelled invoices (is_cancelled=0).&quot;, &quot;Exclude negative quantities.&quot;]], seen
+r = run_reflexion(lambda l: &quot;x&quot;, lambda a: (False, &quot;f&quot;), lambda a, f: &quot;  Same lesson &quot;, max_trials=4)
+assert r[&quot;lessons&quot;] == [&quot;Same lesson&quot;] and not r[&quot;ok&quot;] and r[&quot;trials&quot;] == 4
+cnt = iter(range(100))
+r = run_reflexion(lambda l: &quot;x&quot;, lambda a: (False, &quot;f&quot;), lambda a, f: f&quot;lesson {next(cnt)}&quot;, max_trials=5, max_lessons=2)
+assert r[&quot;lessons&quot;] == [&quot;lesson 3&quot;, &quot;lesson 4&quot;]
+fair = lambda q, x, y: &quot;A&quot; if &quot;is_cancelled&quot; in x else &quot;B&quot;
+biased = lambda q, x, y: &quot;A&quot;
+good, bad = &quot;...WHERE is_cancelled=0&quot;, &quot;SELECT SUM(...)&quot;
+assert consistent_pick(fair, &quot;rev?&quot;, good, bad) == &quot;a&quot;
+assert consistent_pick(fair, &quot;rev?&quot;, bad, good) == &quot;b&quot;
+assert consistent_pick(biased, &quot;rev?&quot;, good, bad) == &quot;tie&quot;
+assert consistent_pick(lambda q, x, y: &quot; a &quot;, &quot;q&quot;, good, bad) == &quot;tie&quot;
+assert consistent_pick(lambda q, x, y: &quot;Both are fine&quot;, &quot;q&quot;, good, bad) == &quot;tie&quot;
+print(&quot;✅ e4 passed&quot;)
+</textarea>
+ <div class="btns"><button class="btn pri run">Run tests</button><button class="btn reset">Reset</button><button class="btn copy" data-l="Copy code">Copy code</button><span class="status" aria-live="polite"></span></div>
+ <pre class="out" aria-live="polite"></pre>
+ <details><summary>Show solution (try for 20 minutes first)</summary>
+  <div class="btns"><button class="btn copysol" data-l="Copy solution">Copy solution</button></div>
+  <pre class="sol"><code>def run_reflexion(attempt, evaluate, reflect, max_trials=3, max_lessons=3):
+    lessons = []
+    for t in range(1, max_trials + 1):
+        ans = attempt(list(lessons))
+        ok, fb = evaluate(ans)
+        if ok:
+            return {&quot;answer&quot;: ans, &quot;ok&quot;: True, &quot;trials&quot;: t, &quot;lessons&quot;: lessons}
+        lesson = (reflect(ans, fb) or &quot;&quot;).strip()
+        if lesson and lesson.lower() not in {l.lower() for l in lessons}:
+            lessons.append(lesson)
+            lessons = lessons[-max_lessons:]
+    return {&quot;answer&quot;: ans, &quot;ok&quot;: False, &quot;trials&quot;: max_trials, &quot;lessons&quot;: lessons}
+
+def consistent_pick(judge, question, a, b):
+    r1 = str(judge(question, a, b)).strip().upper()
+    r2 = str(judge(question, b, a)).strip().upper()
+    if r1 not in (&quot;A&quot;, &quot;B&quot;) or r2 not in (&quot;A&quot;, &quot;B&quot;):
+        return &quot;tie&quot;
+    first = &quot;a&quot; if r1 == &quot;A&quot; else &quot;b&quot;
+    second = &quot;b&quot; if r2 == &quot;A&quot; else &quot;a&quot;
+    return first if first == second else &quot;tie&quot;</code></pre>
+ </details>
+</div>
+ 
+<div class="lab" data-id="e5">
+ <h4>Exercise e5 · Parallel ReWOO: dependency levels and async execution <span class="tag boss">BOSS</span> <span class="mins">about 55 min</span></h4>
+ <p>Steps whose arguments don't reference each other can run at the same time. Given parsed steps <code>(eid, tool, arg)</code> (as in e2):</p>
+<ol>
+<li><code>levels(steps)</code>: group step ids into levels. Level 0 = steps with no <code>#E</code> references; a step's level = 1 + the max level of the steps it references. Return a list of lists of ids, each inner list in plan order.</li>
+<li><code>async def run_levels(steps, tools)</code>: tools are <b>async</b> functions. Run each level's steps concurrently with <code>asyncio.gather</code>, substituting earlier results (same substitution rule as e2; reimplement it). Return <code>(evidence_dict, peak_concurrency)</code>, where peak_concurrency is the largest level size actually run.</li>
+<li><code>react_tokens(n, S, t)</code> and <code>rewoo_tokens(n, S, plan_tokens, obs)</code> from Section 4: ReAct = (n + 1)·S + t·n(n + 1)/2; ReWOO = S + (S + plan_tokens + n·obs).</li>
+</ol>
+ <textarea class="ed" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Code editor for exercise e5">import asyncio, re
+
+def levels(steps):
+    raise NotImplementedError
+
+async def run_levels(steps, tools):
+    raise NotImplementedError
+
+def react_tokens(n, S, t):
+    raise NotImplementedError
+
+def rewoo_tokens(n, S, plan_tokens, obs):
+    raise NotImplementedError
+
+# ---------- tests: leave these below, press Run ----------
+import asyncio, time
+steps = [(&quot;E1&quot;, &quot;schema&quot;, &quot;invoices&quot;),
+         (&quot;E2&quot;, &quot;sql&quot;, &quot;UK #E1&quot;), (&quot;E3&quot;, &quot;sql&quot;, &quot;DE #E1&quot;), (&quot;E4&quot;, &quot;sql&quot;, &quot;FR #E1&quot;),
+         (&quot;E5&quot;, &quot;calc&quot;, &quot;#E2 + #E3 + #E4&quot;), (&quot;E6&quot;, &quot;fx&quot;, &quot;EUR&quot;), (&quot;E7&quot;, &quot;calc&quot;, &quot;#E5 * #E6&quot;)]
+assert levels(steps) == [[&quot;E1&quot;, &quot;E6&quot;], [&quot;E2&quot;, &quot;E3&quot;, &quot;E4&quot;], [&quot;E5&quot;], [&quot;E7&quot;]], levels(steps)
+async def schema(a): await asyncio.sleep(0.03); return &quot;cols&quot;
+async def sql(a):
+    await asyncio.sleep(0.03); return {&quot;UK&quot;: 5, &quot;DE&quot;: 3, &quot;FR&quot;: 2}[a.split()[0]]
+async def calc(a): return eval(a, {&quot;__builtins__&quot;: {}})
+async def fx(a): await asyncio.sleep(0.03); return 2
+tools = {&quot;schema&quot;: schema, &quot;sql&quot;: sql, &quot;calc&quot;: calc, &quot;fx&quot;: fx}
+async def main():
+    t = time.perf_counter()
+    ev, peak = await run_levels(steps, tools)
+    took = time.perf_counter() - t
+    assert ev[&quot;E5&quot;] == 10 and ev[&quot;E7&quot;] == 20 and peak == 3, (ev, peak)
+    assert took &lt; 0.15, took   # ~2 waits of 0.03 s, not 6 sequential waits
+    print(f&quot;evidence {ev} in {took:.3f}s, peak {peak}&quot;)
+asyncio.run(main())
+assert react_tokens(6, 1550, 450) == 20300
+assert rewoo_tokens(6, 1550, 300, 400) == 5800
+print(&quot;ReAct/ReWOO token ratio for 6 steps:&quot;, round(react_tokens(6, 1550, 450) / rewoo_tokens(6, 1550, 300, 400), 2))
+print(&quot;✅ e5 passed&quot;)
+</textarea>
+ <div class="btns"><button class="btn pri run">Run tests</button><button class="btn reset">Reset</button><button class="btn copy" data-l="Copy code">Copy code</button><span class="status" aria-live="polite"></span></div>
+ <pre class="out" aria-live="polite"></pre>
+ <details><summary>Show solution (try for 20 minutes first)</summary>
+  <div class="btns"><button class="btn copysol" data-l="Copy solution">Copy solution</button></div>
+  <pre class="sol"><code>import asyncio, re
+
+REF = re.compile(r&quot;#(E\d+)(?!\d)&quot;)
+
+def levels(steps):
+    lvl, out = {}, []
+    for eid, tool, arg in steps:
+        refs = REF.findall(arg)
+        l = 1 + max(lvl[r] for r in refs) if refs else 0
+        lvl[eid] = l
+        while len(out) &lt;= l:
+            out.append([])
+        out[l].append(eid)
+    return out
+
+async def run_levels(steps, tools):
+    by_id = {eid: (tool, arg) for eid, tool, arg in steps}
+    ev, peak = {}, 0
+    for group in levels(steps):
+        peak = max(peak, len(group))
+        async def one(eid):
+            tool, arg = by_id[eid]
+            filled = REF.sub(lambda m: str(ev[m.group(1)]), arg)
+            try:
+                return eid, await tools[tool](filled)
+            except Exception as e:
+                return eid, f&quot;ERROR: {e}&quot;
+        for eid, res in await asyncio.gather(*(one(e) for e in group)):
+            ev[eid] = res
+    return ev, peak
+
+def react_tokens(n, S, t):
+    return (n + 1) * S + t * n * (n + 1) // 2
+
+def rewoo_tokens(n, S, plan_tokens, obs):
+    return S + (S + plan_tokens + n * obs)</code></pre>
+ </details>
+</div>
+ <h3>Homework (with your OpenAI key)</h3>
+ <ol>
+  <li>Load the UCI Online Retail data into SQLite as the notebook does. Compute the gold revenue once with the cancellation filter.</li>
+  <li>Run CoT, self-consistency (5 samples), your ReWOO executor and your Chapter 3 ReAct agent on the revenue question. Record answer, calls, tokens and error vs gold.</li>
+  <li>Wrap the best one in your e3 CRITIC loop with a verifier and measure how many rounds it takes to hit the gold number.</li>
+ </ol>
+ <div class="foot">git commit -m "agentic ch05: self-consistency with agreement, ReWOO executor, CRITIC loop, Reflexion + swap-order judge, parallel ReWOO levels"</div>
+ <div class="chnav"><a class="btn" href="/agentic-ai/ch04/">← Workflow patterns</a><a class="btn pri" href="/agentic-ai/ch06/">Next: Memory and state →</a></div>
+</div></section>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const KEYPREFIX = "agentic-ch05-";
+/* ---------- hero: ReWOO executor + token comparison ---------- */
+{
+  const PLAN = [
+    {id: "E1", tool: "get_schema", arg: "invoices", out: "invoice_no, country, is_cancelled, line_total"},
+    {id: "E2", tool: "run_sql", arg: "SELECT SUM(line_total) FROM invoices WHERE country='United Kingdom' AND is_cancelled=0  -- uses #E1", out: "8,187,806.36"},
+    {id: "E3", tool: "run_sql", arg: "SELECT SUM(line_total) FROM invoices WHERE country='Germany' AND is_cancelled=0  -- uses #E1", out: "221,698.21"},
+    {id: "E4", tool: "calculator", arg: "#E2 / #E3", out: "36.93"}
+  ];
+  let done = 0;
+  function sub(s){ return s.replace(/#E(\d)/g, (m, d) => d - 1 < done ? `«${PLAN[d - 1].out}»` : m); }
+  function drawPlan(){
+    let h = `<div class="t-sys">Planner (1 LLM call) wrote:</div>`;
+    PLAN.forEach((p, i) => {
+      h += `<div class="t-act${i === done - 1 ? " now" : ""}">#${p.id} = ${esc(p.tool)}[${esc(i < done ? sub(p.arg) : p.arg)}]</div>`;
+      if (i < done) h += `<div class="t-obs">#${p.id} → ${esc(p.out)}</div>`;
+    });
+    h += done === PLAN.length
+      ? `<div class="t-ans">Solver (1 LLM call; numbers illustrative): UK revenue £8.19M is about 36.9× Germany's £0.22M (cancellations excluded). Note: #E2 and #E3 only depend on #E1, so they could run in parallel.</div>`
+      : `<div class="t-th">Worker: no model call needed to run the next step.</div>`;
+    $("rwPlan").innerHTML = h;
+    $("rwNext").disabled = done === PLAN.length;
+  }
+  $("rwNext").addEventListener("click", () => { done++; drawPlan(); });
+  $("rwReset").addEventListener("click", () => { done = 0; drawPlan(); });
+  function drawBars(){
+    const n = +$("rwN").value, obs = +$("rwObs").value, S = 1550, act = 50, plan = 60 * n;
+    $("rwNV").textContent = n; $("rwObsV").textContent = obs.toLocaleString("en-US");
+    const react = (n + 1) * S + (act + obs) * n * (n + 1) / 2;
+    const rewoo = S + (S + plan + n * obs);
+    const mx = Math.max(react, rewoo);
+    $("rwBars").innerHTML =
+      `<div><span>ReAct · ${n + 1} model calls</span><i style="width:${(react / mx * 100).toFixed(1)}%"></i><span>${Math.round(react).toLocaleString("en-US")}</span></div>` +
+      `<div><span>ReWOO · 2 model calls</span><i class="s" style="width:${(rewoo / mx * 100).toFixed(1)}%"></i><span>${Math.round(rewoo).toLocaleString("en-US")}</span></div>`;
+    $("rwRead").innerHTML = `ReWOO uses <b>${(react / rewoo).toFixed(1)}×</b> fewer input tokens here. The price: if a result surprises the plan, nothing adapts until a re-plan.`;
+  }
+  for (const id of ["rwN", "rwObs"]) $(id).addEventListener("input", drawBars);
+  drawPlan(); drawBars();
+}
+
+/* ---------- exercises: editor + Pyodide runner ---------- */
+const store = {
+  get(k){ try { return localStorage.getItem(k); } catch { return null; } },
+  set(k, v){ try { localStorage.setItem(k, v); } catch {} },
+  del(k){ try { localStorage.removeItem(k); } catch {} }
+};
+let pyPromise = null;
+function loadPy(){
+  if (!pyPromise) pyPromise = new Promise((res, rej) => {
+    const base = "https://cdn.jsdelivr.net/pyodide/v0.26.4/full/";
+    const s = document.createElement("script");
+    s.src = base + "pyodide.js";
+    s.onload = () => loadPyodide({ indexURL: base }).then(res, rej);
+    s.onerror = () => rej(new Error("Could not download Python. Run the code on your machine instead (copy it into a .py file)."));
+    document.head.appendChild(s);
+  }).catch(e => { pyPromise = null; throw e; });
+  return pyPromise;
+}
+let busy = false;
+async function runLab(lab){
+  if (busy) return;
+  const ed = lab.querySelector(".ed"), out = lab.querySelector(".out"), st = lab.querySelector(".status");
+  busy = true; out.className = "out show"; out.textContent = "";
+  st.textContent = pyPromise ? "running…" : "loading Python (about 10 MB, first time only)…";
+  let text = "", images = [];
+  let figs = lab.querySelector(".figs");
+  if (!figs) { figs = document.createElement("div"); figs.className = "figs"; out.after(figs); }
+  figs.innerHTML = "";
+  try {
+    const py = await loadPy();
+    st.textContent = "running…";
+    await new Promise(r => setTimeout(r, 20));
+    py.setStdout({ batched: s => { text += s + "\n"; } });
+    py.setStderr({ batched: s => { text += s + "\n"; } });
+    let code = ed.value;
+    const usesAsync = /asyncio\.run\(/.test(code);
+    if (usesAsync) code = code.replace(/^asyncio\.run\(/gm, "await (");
+    if (/^\s*(from|import)\s+(numpy|pandas|pydantic|matplotlib|scipy)/m.test(code)) { st.textContent = "loading libraries (first time only)…"; await py.loadPackagesFromImports(code); st.textContent = "running…"; }
+    py.runPython("import warnings; warnings.filterwarnings('ignore', category=DeprecationWarning)");
+    const ns = py.globals.get("dict")();
+    py.runPython(`import os, sys
+os.environ.setdefault("MPLBACKEND", "Agg")
+if "matplotlib.pyplot" in sys.modules:
+    sys.modules["matplotlib.pyplot"].close("all")
+__images__ = []
+def show(fig):
+    import io, base64
+    buf = io.BytesIO()
+    fig.savefig(buf, format="png", dpi=100)
+    __images__.append(base64.b64encode(buf.getvalue()).decode())
+`, { globals: ns });
+    try {
+      if (usesAsync) await py.runPythonAsync(code, { globals: ns }); else py.runPython(code, { globals: ns });
+      out.classList.add(text.includes("✅") ? "ok" : "show");
+    } catch (e) {
+      const lines = String(e.message).split("\n").filter(l => !l.includes("/lib/python3") || l.includes("<exec>"));
+      const tb = lines.filter(l => !/_pyodide|pyodide\/|^\s+\^+$|\.run\(globals|coroutine = eval/.test(l)).slice(-14).join("\n");
+      text += "\n" + tb.replace(/File "<exec>"/g, "your code");
+      out.classList.add("err");
+    } finally {
+      const im = ns.get("__images__");
+      if (im) { images = im.toJs(); im.destroy(); }
+      ns.destroy();
+    }
+    st.textContent = out.classList.contains("err") ? "not yet: read the last line of the error" : (text.includes("✅") ? "passed" : "ran");
+  } catch (e) {
+    text = e.message; st.textContent = ""; out.classList.add("err");
+  }
+  out.textContent = text.trim() || "(no output)";
+  for (const b64 of images) { const img = new Image(); img.src = "data:image/png;base64," + b64; img.alt = "Figure drawn by your code"; figs.appendChild(img); }
+  busy = false;
+}
+async function copyText(btn, txt){
+  try { await navigator.clipboard.writeText(txt); btn.textContent = "Copied"; }
+  catch { btn.textContent = "Select and copy manually"; }
+  setTimeout(() => btn.textContent = btn.dataset.l, 1500);
+}
+for (const lab of document.querySelectorAll(".lab[data-id]")) {
+  const id = lab.dataset.id, ed = lab.querySelector(".ed"), key = KEYPREFIX + id;
+  const orig = ed.value;
+  const saved = store.get(key); if (saved) ed.value = saved;
+  const fit = () => { ed.style.height = "auto"; ed.style.height = Math.min(ed.scrollHeight + 4, 640) + "px"; };
+  fit();
+  ed.addEventListener("input", () => { store.set(key, ed.value); fit(); });
+  ed.addEventListener("keydown", e => {
+    if (e.key === "Tab" && !e.shiftKey) { e.preventDefault(); ed.setRangeText("    ", ed.selectionStart, ed.selectionEnd, "end"); store.set(key, ed.value); }
+    if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); runLab(lab); }
+  });
+  lab.querySelector(".run").addEventListener("click", () => runLab(lab));
+  lab.querySelector(".reset").addEventListener("click", () => { ed.value = orig; store.del(key); fit(); lab.querySelector(".out").className = "out"; lab.querySelector(".status").textContent = ""; });
+  const cb = lab.querySelector(".copy"); cb.addEventListener("click", () => copyText(cb, ed.value));
+  const sb = lab.querySelector(".copysol"); sb.addEventListener("click", () => copyText(sb, lab.querySelector(".sol code").textContent));
+}
+
+}
+</script>
+<script src="/assets/site.js" defer></script>
+</body></html>

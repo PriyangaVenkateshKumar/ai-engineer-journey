@@ -1,0 +1,1054 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Agentic AI · 7 · Agent frameworks compared</title>
+<meta name="claude:search" content="Chapter 7 of a beginner agentic AI course: comparing the raw OpenAI SDK, LangChain, LangGraph, AutoGen, CrewAI, LlamaIndex and DSPy, decision rules and anti-patterns, debugging with LangGraph Studio, and building a tiny state-graph engine from scratch. Framework chooser and Python exercises.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* VOICE patient teacher, workbook density; simple words, deep content
+   IDEA a lab notebook: every idea is a drawing you can poke, then code you can run
+   PICTURE one live mechanism per chapter (agent loop stepper, router, memory scorer, supervisor)
+   COLOUR white ground, black ink, safety-yellow "you are here" accents, same as Python for AI
+   TYPE Hanken Grotesk + JetBrains Mono
+   LAYOUT nav strip, hero with the live picture, sticky section links, alternating bands */
+
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#1a1a19);--ink:light-dark(#141414,#ecebe6);--mut:light-dark(#5b5b57,#a9a8a1);--pl:light-dark(#d8d8d4,#2c2c2a);--pl2:light-dark(#efefec,#232321);--y:#ffe600;--yi:#141414;--ok:light-dark(#1e7a3c,#6ad08a);--bad:light-dark(#b3261e,#ff8a80);--line:light-dark(#c9c9c4,#3a3a37);--blue:light-dark(#1d4ed8,#8ab4ff)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Hanken Grotesk",system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(28px,4vw,56px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1100px;margin:0 auto}
+.alt{background:var(--pl2)}
+h1{font-size:clamp(34px,5vw,50px);line-height:1.05;letter-spacing:-.02em;margin:.1em 0 .2em;font-weight:700;text-wrap:balance}
+h2{font-size:clamp(24px,3vw,30px);line-height:1.15;letter-spacing:-.01em;margin:0 0 .5em;font-weight:700}
+h3{font-size:19px;margin:1.4em 0 .3em}
+p{margin:.5em 0;max-width:75ch}
+.meta{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;color:var(--mut);font-size:15px}
+code,pre,.mono{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:14px}
+pre{overflow-x:auto;background:var(--pl2);border:1px solid var(--line);border-radius:6px;padding:14px;line-height:1.5;margin:10px 0}
+.alt pre{background:var(--bg)}
+:not(pre)>code{background:var(--pl);padding:1px 5px;border-radius:3px;font-size:.9em;overflow-wrap:anywhere}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(320px,100%),1fr));gap:18px 36px}
+.jb{border-left:4px solid var(--y);background:var(--pl2);padding:10px 14px;margin:12px 0;border-radius:0 6px 6px 0}
+.alt .jb{background:var(--bg)}
+.trap{border-left:4px solid var(--bad);background:var(--pl2);padding:10px 14px;margin:12px 0;border-radius:0 6px 6px 0}
+.alt .trap{background:var(--bg)}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:700}
+td code{white-space:nowrap}
+a{color:inherit;text-decoration-thickness:1px;text-underline-offset:3px}
+ol,ul{padding-left:1.3em}li{margin:.3em 0}
+details{border:1px solid var(--line);border-radius:6px;padding:10px 14px;margin:8px 0;background:var(--bg)}
+summary{cursor:pointer;font-weight:500}
+.why{color:var(--mut);font-size:15px}
+.links{display:flex;flex-wrap:wrap;gap:10px;margin:14px 0}
+.links a{display:inline-block;padding:8px 14px;border:1px solid var(--ink);border-radius:6px;text-decoration:none;font-weight:500;min-height:44px;line-height:26px}
+.tocwrap{background:var(--bg);border-bottom:1px solid var(--line)}
+.toc{display:flex;gap:8px;overflow-x:auto;padding:8px max(5vw,16px)}.toc a{flex:none;padding:6px 12px;border:1px solid var(--line);border-radius:16px;text-decoration:none;font-size:14px}
+@media(min-width:900px){.tocwrap{position:sticky;top:0;z-index:5}}
+.tag{display:inline-block;font-size:12px;font-weight:700;padding:2px 8px;border-radius:10px;margin-left:6px;vertical-align:middle}
+.core{background:#141414;color:#ffe600}.stretch{background:#ffe600;color:#141414}.boss{background:#b3261e;color:#fff}
+:root[data-theme=dark] .core,.x{outline:1px solid #555}
+.lab{border:2px solid var(--ink);border-radius:8px;padding:14px 16px;margin:18px 0;background:var(--bg)}
+.lab h4{margin:0 0 6px;font-size:17px}
+.lab .mins{color:var(--mut);font-size:14px;font-weight:400}
+.ed{width:100%;min-height:220px;font:14px/1.5 "JetBrains Mono",monospace;padding:12px;border:1px solid var(--line);border-radius:6px;background:var(--pl2);color:var(--ink);tab-size:4;resize:vertical;white-space:pre;overflow:auto}
+.btns{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
+.btn{font:500 15px "Hanken Grotesk",sans-serif;padding:8px 14px;border:1px solid var(--ink);border-radius:6px;background:var(--bg);color:var(--ink);cursor:pointer;min-height:44px}
+.btn.pri{background:var(--ink);color:var(--bg)}
+.btn:focus-visible,.ed:focus-visible,a:focus-visible{outline:3px solid var(--y);outline-offset:2px}
+.out{margin:6px 0 0;min-height:0;white-space:pre-wrap;display:none}
+.out.show{display:block}.out.ok{border-color:var(--ok)}.out.err{border-color:var(--bad)}
+.fig{position:relative;border:1px solid var(--line);border-radius:8px;background:var(--bg);margin:14px 0;overflow:hidden}
+.alt .fig{background:var(--bg)}
+.fig svg{display:block;width:100%;height:auto}
+.fig svg text{font-family:"Hanken Grotesk",system-ui,sans-serif;fill:var(--ink)}
+.fig svg .mono{font-family:"JetBrains Mono",monospace}
+.cap{padding:8px 14px;border-top:1px solid var(--line);font-size:15px;color:var(--mut)}
+.stepper{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);gap:0}
+@media(max-width:700px){.stepper{grid-template-columns:1fr}}
+.codecol{padding:14px;border-right:1px solid var(--line);font:14px/1.9 "JetBrains Mono",monospace}
+.codecol div{padding:0 8px;border-radius:4px}
+.codecol div.now{background:var(--y);color:var(--yi)}
+.codecol div.done{color:var(--mut)}
+.ruler{display:flex;flex-wrap:wrap;gap:4px;margin:10px 0}
+.cell{width:44px;text-align:center;border:1px solid var(--line);border-radius:6px;padding:4px 0;font:14px "JetBrains Mono",monospace}
+.cell b{display:block;font-size:20px;line-height:1.4}
+.cell small{display:block;color:var(--mut);font-size:12px}
+.cell.on{background:var(--y);color:var(--yi);border-color:var(--yi)}
+.cell.on small{color:var(--yi)}
+.ctl{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin:10px 0}
+label{font-weight:500;display:block;margin-bottom:4px;font-size:15px}
+input[type=text]{width:100%;font:16px "JetBrains Mono",monospace;padding:10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink)}
+input[type=range]{width:100%;accent-color:var(--ink);height:28px}
+.res{font:18px "JetBrains Mono",monospace;padding:10px 14px;background:var(--ink);color:var(--bg);border-radius:6px;overflow-wrap:anywhere}
+.pace{display:grid;gap:6px;margin:14px 0}
+.pace div{display:grid;grid-template-columns:minmax(0,13em) minmax(0,1fr) 5.5em;gap:10px;align-items:center;font-size:15px}
+.pace i{display:block;height:14px;background:var(--ink);border-radius:3px}
+.pace i.s{background:var(--y);border:1px solid var(--yi)}
+.pace span:last-child{text-align:right;white-space:nowrap;color:var(--mut)}
+@media(max-width:600px){.pace div{grid-template-columns:minmax(0,1fr) 4.5em}.pace div i{grid-column:1/-1;grid-row:2}table{font-size:13px}th,td{padding:6px 4px}}
+.cmp{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.cmp pre{margin:0}
+.cmp h5{margin:0 0 4px;font-size:14px;color:var(--mut)}
+@media(max-width:600px){.cmp{grid-template-columns:1fr}}
+.c1{color:#c2410c}.c2{color:var(--blue)}.c3{color:#15803d}.c4{color:#9333ea}
+:root[data-theme=dark] .c1{color:#fb923c}:root[data-theme=dark] .c3{color:#4ade80}:root[data-theme=dark] .c4{color:#c084fc}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .c1{color:#fb923c}:root:not([data-theme=light]) .c3{color:#4ade80}:root:not([data-theme=light]) .c4{color:#c084fc}}
+.anat{font:clamp(15px,2.6vw,22px)/1.6 "JetBrains Mono",monospace;padding:16px;overflow-x:auto;white-space:nowrap}
+.pipe{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:10px 0}
+.stage{border:1px solid var(--line);border-radius:8px;padding:10px;min-height:96px;background:var(--pl2)}
+.stage b{display:block;font-size:14px}
+.stage .slot{font:13px "JetBrains Mono",monospace;margin-top:8px;min-height:22px;padding:2px 6px;border-radius:4px;transition:background .2s}
+.stage .slot.hot{background:var(--y);color:var(--yi)}
+.memrow{display:grid;grid-template-columns:8em minmax(0,1fr) 6em;gap:10px;align-items:center;font-size:15px;margin:4px 0}
+.memrow i{display:block;height:16px;border-radius:3px;background:var(--ink);transition:width .3s}
+.memrow span:last-child{text-align:right;white-space:nowrap}
+@media(max-width:600px){.pipe{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+.foot{font-family:"JetBrains Mono",monospace;font-size:15px;background:var(--ink);color:var(--bg);padding:12px 14px;border-radius:6px;overflow-wrap:anywhere}
+.status{font-size:14px;color:var(--mut);margin-left:4px;align-self:center}
+select.sel{width:100%;font:16px "Hanken Grotesk",sans-serif;padding:10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);min-height:44px}
+.gantt{display:grid;gap:6px;margin:12px 0}
+.grow{display:grid;grid-template-columns:4.5em minmax(0,1fr);gap:8px;align-items:center;font:13px "JetBrains Mono",monospace}
+.gtrack{position:relative;height:22px;background:var(--pl2);border-radius:4px}
+.gbar{position:absolute;top:2px;bottom:2px;background:var(--ink);border-radius:3px;transition:left .4s,width .4s}
+.gbar.q{background:transparent;border:1px dashed var(--mut)}
+.nums{display:grid;grid-template-columns:repeat(auto-fit,minmax(10em,1fr));gap:10px}
+.nums div{border:1px solid var(--line);border-radius:6px;padding:8px 12px}
+.nums b{display:block;font-size:clamp(22px,3vw,30px);line-height:1.1;white-space:nowrap}
+.nums span{color:var(--mut);font-size:14px}
+
+.bcrow{display:flex;flex-wrap:wrap;gap:18px;align-items:center;margin:14px 0}
+.bgrid{display:grid;gap:3px}
+.bgrid i{width:26px;height:26px;border-radius:4px;background:var(--ink);display:block}
+.bgrid i.v{background:transparent;border:2px dashed var(--mut)}
+.bgrid i.r{background:var(--y);border:1px solid var(--yi)}
+.bop{font:700 22px "JetBrains Mono",monospace}
+.blab{font:13px "JetBrains Mono",monospace;color:var(--mut);text-align:center;margin-top:4px}
+.axisdemo{padding:14px;display:flex;flex-wrap:wrap;gap:24px;align-items:center;font:15px "JetBrains Mono",monospace}
+.axisdemo table{width:auto;border-collapse:separate;border-spacing:4px}
+.axisdemo td{border:1px solid var(--line);border-radius:4px;text-align:center;min-width:36px;padding:6px}
+.axisdemo td.hl{background:var(--y);color:var(--yi)}
+.bars{display:grid;gap:5px;margin-top:12px}
+.bar{display:grid;grid-template-columns:7em minmax(0,1fr) 4.5em;gap:8px;align-items:center;font-size:15px}
+.bar i{display:block;height:18px;background:var(--ink);border-radius:3px;transition:width .2s}
+.bar.off i{background:var(--pl)}.bar.off{color:var(--mut)}
+.bar span:last-child{text-align:right;font-family:"JetBrains Mono",monospace;font-size:13px}
+.attgrid{display:grid;grid-template-columns:5.5em repeat(6,minmax(0,1fr));gap:3px;font-size:13px;max-width:560px}
+.attgrid div{aspect-ratio:1/1;border-radius:3px;display:flex;align-items:center;justify-content:center;font:11px "JetBrains Mono",monospace}
+.attgrid .lab2{aspect-ratio:auto;justify-content:flex-start;font:13px "Hanken Grotesk",sans-serif}
+.attgrid .top{aspect-ratio:auto;font:12px "Hanken Grotesk",sans-serif;overflow:hidden}
+
+.sac{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1.3fr) minmax(0,1fr);gap:12px;margin-top:12px}
+@media(max-width:700px){.sac{grid-template-columns:1fr}}
+.sac h5{margin:0 0 6px;font-size:14px;color:var(--mut)}
+.sac .col{border:1px solid var(--line);border-radius:8px;padding:8px;min-height:120px;background:var(--bg)}
+.rowc{display:grid;grid-template-columns:3em 1fr 4.5em;gap:6px;font:13px "JetBrains Mono",monospace;padding:3px 6px;border-radius:4px;margin:2px 0;transition:opacity .3s}
+.rowc span:last-child{text-align:right}
+.k-luna{background:color-mix(in srgb,var(--y) 70%,transparent)}.k-pro{background:color-mix(in srgb,var(--blue) 25%,transparent)}.k-mini{background:color-mix(in srgb,var(--ok) 25%,transparent)}
+.grp{border:1px dashed var(--line);border-radius:6px;padding:4px;margin:6px 0}
+.dim{opacity:.25}
+.jt table{font:13px "JetBrains Mono",monospace}.jt td,.jt th{padding:4px 8px}
+.jt tr.keep td{background:color-mix(in srgb,var(--y) 55%,transparent)}
+.jt td.na{color:var(--mut)}
+
+.fig svg .pb{fill:var(--ink);opacity:.75}
+.fig svg .mb{fill:var(--y);stroke:var(--yi);stroke-width:.5}
+.fig svg .pick{stroke:var(--bad);stroke-width:2}
+.fig svg .mu,.fig svg .truth{stroke:var(--bad);stroke-width:2}
+.fig svg .grid{stroke:var(--line);stroke-width:1}
+.fig svg .ciOk{stroke:var(--ink);stroke-width:2.2}.fig svg .ciBad{stroke:var(--bad);stroke-width:3}
+.fig svg .dotOk{fill:var(--ink)}.fig svg .dotBad{fill:var(--bad)}
+.rd{font-size:15px;padding:10px 14px;border-top:1px solid var(--line)}
+.bygrid{display:grid;grid-template-columns:repeat(40,1fr);gap:2px;padding:12px 14px}
+.bygrid i{display:block;aspect-ratio:1/1;border-radius:1px}
+.tp{background:var(--y);outline:1px solid var(--yi)}.fn{background:transparent;outline:2px solid var(--yi);outline-offset:-2px}
+.fp{background:var(--bad)}.tn{background:var(--pl)}
+:root[data-theme=dark] .fn{outline-color:var(--y)}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .fn{outline-color:var(--y)}}
+.kf{display:inline-block;width:12px;height:12px;vertical-align:-1px;border-radius:2px}
+.chips{display:flex;flex-wrap:wrap;gap:4px;padding:12px 14px 0}
+.chip{font:13px "JetBrains Mono",monospace;padding:3px 7px;border-radius:12px;border:1px solid var(--line)}
+.chip.A{background:var(--pl2)}.chip.B{background:var(--y);color:var(--yi);border-color:var(--yi)}
+.figs img{display:block;max-width:100%;height:auto;margin:8px 0;border:1px solid var(--line);border-radius:6px;background:#fff}
+.anat2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0}
+@media(max-width:700px){.anat2{grid-template-columns:1fr}}
+
+.fig svg .lvl{fill:none;stroke:var(--line);stroke-width:1.2}
+.fig svg .minpt{fill:var(--ok)}
+.fig svg .gdpath{fill:none;stroke:var(--bad);stroke-width:2}
+.fig svg .ball{fill:var(--y);stroke:var(--yi);stroke-width:2}
+.fig svg .startpt{fill:var(--ink)}
+.fig svg .grid0{stroke:var(--pl);stroke-width:1}
+.fig svg .tgrid{stroke:var(--blue);stroke-width:1;opacity:.45}
+.fig svg .usq{fill:color-mix(in srgb,var(--y) 60%,transparent);stroke:var(--yi);stroke-width:1}
+.fig svg .vu{stroke:#c2410c;stroke-width:3}.fig svg .vv{stroke:var(--blue);stroke-width:3}
+.fig svg .fu{fill:#c2410c}.fig svg .fv{fill:var(--blue)}
+.fig svg .hdl{fill:transparent;stroke:var(--mut);stroke-dasharray:3 3;cursor:grab;touch-action:none}
+.fig svg .proj{stroke:var(--ink);stroke-width:6;opacity:.5}.fig svg .projl{stroke:var(--mut);stroke-dasharray:4 4}
+.fig svg .curve{fill:none;stroke:var(--ink);stroke-width:2.5}
+.fig svg .tang{stroke:var(--ok);stroke-width:2.5}.fig svg .sec{stroke:var(--bad);stroke-width:2;stroke-dasharray:6 4}
+#gdSvg,#vecSvg{cursor:crosshair;touch-action:none}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0;align-items:start}
+@media(max-width:700px){.two{grid-template-columns:1fr}}
+.two .side{padding:14px;font-size:15px;border-left:1px solid var(--line)}
+@media(max-width:700px){.two .side{border-left:0;border-top:1px solid var(--line)}}
+.mut{color:var(--mut)}.cu{color:#c2410c;font-weight:700}.cv{color:var(--blue);font-weight:700}
+.pres{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.pres .btn{min-height:40px;padding:6px 10px}
+#cgSvg .nd rect{fill:var(--pl2);stroke:var(--ink);stroke-width:1.5}
+#cgSvg .nd.now rect{fill:var(--y);stroke:var(--yi)}
+#cgSvg .nd.now text{fill:var(--yi)}
+#cgSvg .gr{fill:var(--bad);font-weight:700}
+#cgSvg .hid{opacity:.12}
+#cgSvg .gr.hid{opacity:0}
+#cgSvg .edge{stroke:var(--mut);stroke-width:1.5;fill:none}
+.topnav{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between;padding:10px max(5vw,16px);border-bottom:1px solid var(--line);font-size:15px}
+.topnav a{text-decoration:none}.topnav a:hover{text-decoration:underline}
+.kid{border-left:4px solid var(--blue);background:var(--pl2);padding:10px 14px;margin:12px 0;border-radius:0 6px 6px 0}
+.net{border-left:4px solid #9333ea;background:var(--pl2);padding:10px 14px;margin:12px 0;border-radius:0 6px 6px 0}
+.prod{border-left:4px solid var(--ok);background:var(--pl2);padding:10px 14px;margin:12px 0;border-radius:0 6px 6px 0}
+.alt .kid,.alt .net,.alt .prod,.alt .recap,.alt .worked{background:var(--bg)}
+.kid>b:first-child,.net>b:first-child,.prod>b:first-child,.jb>b:first-child,.trap>b:first-child{display:block;font-size:14px;margin-bottom:2px}
+.worked{border:1px solid var(--line);border-radius:8px;padding:12px 16px;margin:14px 0;background:var(--pl2)}
+.worked h4{margin:0 0 6px;font-size:16px}
+.recap{border:2px solid var(--ink);border-radius:8px;padding:10px 16px;margin:20px 0 6px;background:var(--pl2)}
+.recap h4{margin:0 0 4px;font-size:15px}
+.recap ul{margin:4px 0}
+.src{font-size:14px;color:var(--mut);margin:6px 0 14px}
+.src b{color:var(--ink)}
+.vids li{margin:.5em 0}
+.quiz details summary{font-weight:500}
+.quiz details>div{padding-top:6px}
+.pillrow{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
+.pill{font:13px "JetBrains Mono",monospace;padding:4px 9px;border-radius:14px;border:1px solid var(--line);background:var(--bg)}
+.pill.on{background:var(--y);color:var(--yi);border-color:var(--yi)}
+.tok{display:inline-block;font:14px "JetBrains Mono",monospace;padding:2px 6px;margin:2px;border-radius:4px;border:1px solid var(--line);cursor:pointer;background:var(--bg)}
+.tok.sel{outline:3px solid var(--y)}
+.chunkview{font:14px/1.9 "JetBrains Mono",monospace;padding:12px 14px;white-space:pre-wrap;overflow-wrap:anywhere}
+.chunkview span{border-radius:3px;padding:1px 0}
+.k0{background:color-mix(in srgb,#2f6fde 25%,transparent)}.k1{background:color-mix(in srgb,#ffe600 55%,transparent)}.k2{background:color-mix(in srgb,#15803d 25%,transparent)}.k3{background:color-mix(in srgb,#c2410c 25%,transparent)}
+.ov{text-decoration:underline wavy var(--bad);text-underline-offset:4px}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(260px,100%),1fr));gap:12px;margin:14px 0}
+.cards>div{border:1px solid var(--line);border-radius:8px;padding:12px 14px;background:var(--bg)}
+.cards h5{margin:0 0 4px;font-size:15px}
+.cards p{font-size:15px;margin:.3em 0}
+textarea.box{width:100%;min-height:110px;font:15px/1.5 "JetBrains Mono",monospace;padding:10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink)}
+.meter{display:grid;grid-template-columns:minmax(0,11em) minmax(0,1fr) 4.5em;gap:8px;align-items:center;font-size:15px;margin:4px 0}
+.meter i{display:block;height:16px;background:var(--ink);border-radius:3px;transition:width .2s}
+.meter i.hot{background:var(--bad)}
+.meter span:last-child{text-align:right;font-family:"JetBrains Mono",monospace;font-size:13px}
+.chnav{display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between;margin-top:18px}
+.trace{font:14px/1.6 "JetBrains Mono",monospace;padding:12px 14px;max-height:360px;overflow:auto}
+.trace div{padding:3px 8px;border-radius:4px;margin:2px 0;border-left:4px solid var(--line);white-space:pre-wrap;overflow-wrap:anywhere}
+.trace .t-th{border-left-color:var(--blue)}.trace .t-act{border-left-color:#9333ea}.trace .t-obs{border-left-color:var(--ok)}.trace .t-ans{border-left-color:var(--ink);font-weight:700}.trace .t-err{border-left-color:var(--bad);color:var(--bad)}.trace .t-sys{border-left-color:var(--y)}
+.trace div.now{background:var(--y);color:var(--yi)}
+.kv{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;padding:10px 14px}
+.kv div{border:1px solid var(--line);border-radius:6px;padding:8px 10px;background:var(--pl2)}
+.kv b{display:block;font:700 20px "JetBrains Mono",monospace}
+.kv small{color:var(--mut);font-size:13px}
+.kv .bad b{color:var(--bad)}.kv .good b{color:var(--ok)}
+.flow{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:12px 14px}
+.flow span{font:13px "JetBrains Mono",monospace;padding:6px 10px;border:1px solid var(--line);border-radius:6px;background:var(--pl2)}
+.flow span.hot{background:var(--y);color:var(--yi);border-color:var(--yi)}
+.flow span.dead{opacity:.45;text-decoration:line-through}
+.flow i{font-style:normal;color:var(--mut)}
+.btnrow{display:flex;flex-wrap:wrap;gap:8px;padding:10px 14px}
+
+</style>
+</head>
+<body>
+<nav class="topnav"><a href="/agentic-ai/">Agentic AI and Advanced Agents · all chapters</a><span><a href="/agentic-ai/ch06/">← Ch 6</a> · Chapter 7 of 15 · <a href="/agentic-ai/ch08/">Ch 8 →</a></span></nav>
+<section class="band">
+ <div class="wrap">
+  <div class="meta"><span>Agentic AI and Advanced Agents · Chapter 7 of 15</span><span>core path about 4 hours · everything about 8 hours</span><span>5 tested exercises</span></div>
+  <h1>Agent frameworks compared: what each one actually does for you</h1>
+  <p>You now know how to build an agent from raw parts. That's the best position to judge frameworks, because you can see exactly which of your 200 lines each one replaces, and what it costs you in control and debuggability. This chapter tours the frameworks in the course notebooks: <b>LangChain</b> and <b>LangGraph</b> (with LangGraph Studio for debugging), <b>AutoGen</b>, <b>CrewAI</b>, <b>LlamaIndex</b> and <b>DSPy</b>. For each: the mental model, the core API, when it helps, when it hurts. In the lab you'll build tiny versions of their core ideas, so their magic is never mysterious again.</p>
+  <p class="src">Built from <b>Agentic AI 02 and 03 · LangChain and LangGraph deep dive</b> (raw SDK vs LangChain vs LangGraph, decision rules, anti-patterns, memory layers), <b>03 · LangGraph Studio guide</b> (threads, time travel, interrupts, smell → cause cheat sheet), <b>07 · AutoGen</b> and <b>07 · CrewAI</b> (end-to-end Text2SQL projects with <code>uv</code>), <b>14 · LlamaIndex and advanced RAG</b> (the Meridian Capital "Athena" case, response modes) and <b>19 · DSPy</b> (prompts as parameters), with a framework chooser and exercises added.</p>
+  <div class="fig" aria-label="Framework chooser">
+   <div style="padding:14px 14px 4px"><b>Tick what your feature needs:</b></div>
+   <div class="ctl" style="padding:0 14px" id="fwQs"></div>
+   <div class="rd" id="fwOut"></div>
+   <div class="cap">The chooser encodes the notebook's decision rules: start with the least machinery that does the job; move to a graph when you need loops, state-based routing, human approval or several agents on shared state. Frameworks can be combined: LlamaIndex for data, LangGraph for control, DSPy-compiled prompts inside nodes.</div>
+  </div>
+ </div>
+</section>
+<div class="tocwrap"><nav class="toc" aria-label="Sections"><a href="#p1">1 · What a framework buys</a><a href="#p2">2 · LangChain</a><a href="#p3">3 · LangGraph</a><a href="#p4">4 · Studio debugging</a><a href="#p5">5 · AutoGen</a><a href="#p6">6 · CrewAI</a><a href="#p7">7 · LlamaIndex</a><a href="#p8">8 · DSPy and choosing</a><a href="#vids">Videos</a><a href="#quiz">Quick check</a><a href="#lab">Lab</a></nav></div>
+
+<section class="band alt" id="p1"><div class="wrap">
+ <h2>1 · What a framework buys, and what it costs</h2>
+ <p>The notebook's comparison of the same weather agent written three ways:</p>
+ <div class="scroll"><table class="stack"><thead><tr><th>Axis</th><th>Raw SDK</th><th>LangChain</th><th>LangGraph <code>create_agent</code></th></tr></thead><tbody>
+  <tr><td>Boilerplate</td><td>High</td><td>Medium</td><td>Minimal</td></tr>
+  <tr><td>Control</td><td>Total</td><td>High</td><td>High (via middleware)</td></tr>
+  <tr><td>Tool calling</td><td>Hand-roll the JSON dance</td><td><code>.bind_tools()</code></td><td>Automatic</td></tr>
+  <tr><td>State and memory</td><td>Your problem</td><td>Pass the list yourself</td><td>Checkpointer + <code>thread_id</code></td></tr>
+  <tr><td>Streaming</td><td>Raw chunks</td><td>Runnable <code>.stream</code></td><td>Per-node events</td></tr>
+  <tr><td>Observability</td><td>None built in</td><td>LangSmith compatible</td><td>LangSmith native</td></tr>
+  <tr><td>Human in the loop</td><td>DIY</td><td>DIY</td><td><code>interrupt()</code> primitive</td></tr>
+ </tbody></table></div>
+ <div class="kid"><b>Like you're ten</b>Cooking from raw ingredients (raw SDK), using a meal kit with pre-chopped vegetables (LangChain), or a restaurant kitchen with stations and a head chef (LangGraph). The kit saves time on normal meals; the kitchen is worth it for a busy service; both are annoying if you only wanted toast.</div>
+ <div class="worked"><h4>Worked example: the "third feature" rule</h4>
+ <p>The notebook's rule of thumb: "Raw SDK becomes painful when you add the third of {retries, streaming, tools, memory, human-in-the-loop}. By the fourth, you're maintaining a worse LangGraph." Count for your feature: a nightly classifier needs 1 (retries): raw SDK. A support chatbot needs tools, memory, streaming and approval for refunds: 4, so use a framework.</p></div>
+ <div class="recap"><h4>Recap</h4><ul><li>Frameworks trade control and transparency for less boilerplate and built-in state, streaming, tracing and HITL.</li><li>Rule: once you need three of retries, streaming, tools, memory and HITL, use one.</li></ul></div>
+</div></section>
+
+<section class="band" id="p2"><div class="wrap">
+ <h2>2 · LangChain: building blocks and pipes</h2>
+ <div class="cards">
+  <div><h5><code>init_chat_model("openai:gpt-4o-mini")</code></h5><p>One entry point for any provider. Swap models by changing a string.</p></div>
+  <div><h5>Messages</h5><p><code>SystemMessage</code>, <code>HumanMessage</code>, <code>AIMessage</code> (with <code>.tool_calls</code>), <code>ToolMessage</code>: a universal format across providers.</p></div>
+  <div><h5><code>@tool</code></h5><p>Turns a typed, documented function into a tool spec (what you built in Exercise b1). Pydantic <code>args_schema</code> for richer schemas.</p></div>
+  <div><h5><code>.bind_tools()</code></h5><p>Attach tools to a model; the reply's <code>tool_calls</code> are already parsed.</p></div>
+  <div><h5><code>.with_structured_output(Model)</code></h5><p>Returns a validated Pydantic object instead of text.</p></div>
+  <div><h5>LCEL pipes</h5><p><code>prompt | model | parser</code>: each piece is a "Runnable" with <code>invoke</code>, <code>batch</code> and <code>stream</code>; <code>|</code> chains them. Exercise g1 builds this operator.</p></div>
+ </div>
+ <pre><code>from langchain.chat_models import init_chat_model
+from langchain_core.prompts import ChatPromptTemplate
+from langchain_core.output_parsers import StrOutputParser
+
+prompt = ChatPromptTemplate.from_messages([("system", "Summarise in {n} bullets."), ("human", "{text}")])
+chain = prompt | init_chat_model("openai:gpt-4o-mini", temperature=0) | StrOutputParser()
+print(chain.invoke({"n": 3, "text": ticket_text}))
+print(chain.batch([{"n": 3, "text": t} for t in tickets]))   # concurrent under the hood</code></pre>
+ <div class="net"><b>.NET bridge</b>LCEL is LINQ for LLM calls: small composable operators, lazily composed, then executed with <code>invoke</code> (like <code>ToList()</code>). <code>RunnableParallel</code> is <code>Task.WhenAll</code> over a dictionary. And Microsoft's own equivalents are <b>Semantic Kernel</b> and <b>Microsoft.Extensions.AI</b>'s <code>IChatClient</code> pipeline with middleware.</div>
+ <div class="trap"><b>Anti-patterns from the notebook</b>"I'll build my own retry loop around the SDK" (you'll rebuild rate-limit handling, backoff, streaming and logging over three PRs). "I'll parse the agent's message with regex to decide what to do next" (you're reinventing conditional edges badly: branch on a typed state field). "I'll store conversation history in a global Python list" (fine in a notebook; broken with two users or one restart).</div>
+ <div class="recap"><h4>Recap</h4><ul><li>LangChain = unified models, messages, tools, structured output and pipe composition.</li><li>Great for DAG-shaped flows: prompt → model → parser, fan-out/fan-in.</li><li>No loops or state-based branching: that's LangGraph.</li></ul></div>
+</div></section>
+
+<section class="band alt" id="p3"><div class="wrap">
+ <h2>3 · LangGraph: state machines for agents</h2>
+ <p>LangGraph models an app as a <b>graph</b>: nodes are functions that read state and return partial updates (Chapter 6), edges say what runs next, and conditional edges branch on state. Loops are allowed, which is what agents need.</p>
+ <pre><code>from langgraph.graph import StateGraph, START, END
+
+g = StateGraph(TicketState)
+g.add_node("classify", classify)
+g.add_node("lookup", lookup_order)
+g.add_node("draft", draft_reply)
+g.add_edge(START, "classify")
+g.add_conditional_edges("classify", lambda s: s["intent"], {"refund": "lookup", "status": "lookup", "other": "draft"})
+g.add_edge("lookup", "draft")
+g.add_edge("draft", END)
+app = g.compile(checkpointer=InMemorySaver(), interrupt_before=["draft"])
+app.invoke({"ticket": "Refund order 1005"}, config={"configurable": {"thread_id": "t-42"}})</code></pre>
+ <p>The notebook's decision rules for LangGraph:</p>
+ <ol>
+  <li>Use <b><code>create_agent</code></b> (a prebuilt ReAct graph) when you want a tool-using agent and the default loop is enough. Stop there until you feel friction.</li>
+  <li>Use a <b>custom <code>StateGraph</code></b> when you have any of: a loop bounded by a counter, routing based on LLM-evaluated content, human approval, or several agents on shared state.</li>
+  <li><b>Always add tracing</b> (LangSmith) once there's more than one LLM call. Cost: zero; debugging value: large.</li>
+ </ol>
+ <div class="trap"><b>LangGraph is overkill when</b>the whole path is <code>prompt.format() → model.invoke() → parser.parse()</code>. A graph adds a build step, a compile step and a mental model for zero benefit.</div>
+ <div class="recap"><h4>Recap</h4><ul><li>Nodes, edges, conditional edges, state with reducers, compile with a checkpointer.</li><li>Prebuilt <code>create_agent</code> first; custom graph when you need loops, state routing, HITL or multi-agent.</li></ul></div>
+</div></section>
+
+<section class="band" id="p4"><div class="wrap">
+ <h2>4 · Debugging graphs with LangGraph Studio</h2>
+ <p>Studio is a local visual debugger: run <code>langgraph dev</code> in a project with a <code>langgraph.json</code> (the notebook sets it up with <code>uv</code>: <code>uv init</code>, <code>uv add</code>, <code>uv run langgraph dev</code>) and a browser UI shows the graph, each thread's runs and the state after every node. Three workflows you'll use constantly: submit a run, continue the same thread (multi-turn memory), and <b>time travel</b>: replay or fork from any past step after editing its state. Breakpoints come in three flavours: static (set in the UI), compile-time (<code>interrupt_before</code>) and dynamic (<code>interrupt()</code> inside a node).</p>
+ <p>The notebook's smell → cause cheat sheet, the most useful table in this chapter:</p>
+ <div class="scroll"><table class="stack"><thead><tr><th>Smell</th><th>Likely cause</th></tr></thead><tbody>
+  <tr><td>Same node 3+ times in a row</td><td>Missing or loose termination condition; check <code>recursion_limit</code></td></tr>
+  <tr><td>Unreachable nodes</td><td>A forgotten edge, or a router's path map doesn't cover a return value</td></tr>
+  <tr><td>A state key grows forever across runs</td><td>Wrong reducer (<code>operator.add</code> where you wanted overwrite)</td></tr>
+  <tr><td>Routing oscillates between two nodes</td><td>The router reads a field that's written <i>after</i> it runs</td></tr>
+  <tr><td>Tool node returns no messages</td><td>The tool threw an exception that was swallowed</td></tr>
+  <tr><td>Router silently takes the "error" branch</td><td>An upstream node returned an incomplete state dict</td></tr>
+  <tr><td>Same input, different graph path</td><td>A non-deterministic node (random, time, external API) without a seed</td></tr>
+  <tr><td>Run ends without the synthesizer firing</td><td>The conditional edge map is missing the success key</td></tr>
+ </tbody></table></div>
+ <div class="prod"><b>Production lens</b><code>InMemorySaver</code> is fine for ten minutes. To come back to a thread tomorrow (or survive a restart), swap in <code>SqliteSaver</code> locally and Postgres in production. Several smells above are things your Exercise g4 compiler can catch <i>before</i> running: unknown nodes, unreachable nodes, missing map keys.</div>
+ <div class="recap"><h4>Recap</h4><ul><li>Studio = graph view, per-node state, threads, time travel, breakpoints.</li><li>Learn the smell → cause table; most graph bugs are edges, reducers or routers.</li></ul></div>
+</div></section>
+
+<section class="band alt" id="p5"><div class="wrap">
+ <h2>5 · AutoGen: agents that talk to each other</h2>
+ <p>AutoGen (from Microsoft Research) frames an application as <b>conversational agents exchanging messages</b>. You rarely write the loop. You create agents with a role (<code>system_message</code>) and a human-input policy, wire them into a conversation shape, give them tools and a code executor, and start everything with one <code>initiate_chat(...)</code>.</p>
+ <div class="scroll"><table class="stack"><thead><tr><th>Pattern</th><th>API</th><th>When</th><th>Watch out for</th></tr></thead><tbody>
+  <tr><td>Single reply</td><td><code>agent.generate_reply(messages=…)</code></td><td>One-shot</td><td>Stateless: you carry history</td></tr>
+  <tr><td>Two-agent chat</td><td><code>a.initiate_chat(b, message=…, max_turns=…)</code></td><td>Bounded back-and-forth</td><td>Needs <code>max_turns</code> or <code>is_termination_msg</code></td></tr>
+  <tr><td>Sequential chats</td><td><code>initiate_chats([…])</code></td><td>Multi-stage pipeline with carry-over</td><td>Summary quality propagates</td></tr>
+  <tr><td>Reflection</td><td>Writer + critic</td><td>One round of self-revision</td><td>More tokens; vague critics</td></tr>
+  <tr><td>Nested chats</td><td><code>register_nested_chats</code></td><td>A hidden review panel behind one agent</td><td>Harder to debug; costs add up</td></tr>
+  <tr><td>Tool use</td><td><code>register_function(fn, caller=, executor=)</code></td><td>Controlled function calls</td><td>Type hints are the contract</td></tr>
+  <tr><td>Code execution</td><td><code>LocalCommandLineCodeExecutor</code></td><td>Open-ended analysis the model writes</td><td>Sandbox it (Docker); never your home folder</td></tr>
+  <tr><td>Group chat</td><td><code>GroupChatManager</code></td><td>Several specialists, a manager picks who speaks</td><td>Chatty, expensive, hard to bound</td></tr>
+ </tbody></table></div>
+ <div class="net"><b>.NET bridge</b>AutoGen has an official .NET implementation too, and Microsoft's newer <b>Agent Framework</b> (successor to Semantic Kernel agents and AutoGen) targets both C# and Python. If your employer is a Microsoft shop, that's the likely production path; the concepts here transfer one to one.</div>
+ <div class="trap"><b>Termination is your job</b>Two chatty agents will politely thank each other forever. Every chat needs <code>max_turns</code> and a termination check (for example the critic replies "APPROVED"). Exercise g2 builds exactly this.</div>
+ <div class="recap"><h4>Recap</h4><ul><li>AutoGen = agents + conversation shapes + tools + code execution.</li><li>Always bound conversations; sandbox code execution.</li></ul></div>
+</div></section>
+
+<section class="band" id="p6"><div class="wrap">
+ <h2>6 · CrewAI: roles, tasks and crews</h2>
+ <p>CrewAI's mental model is a team: <b>Agents</b> (role, goal, backstory, tools), <b>Tasks</b> (description, expected output, assigned agent, context from earlier tasks), and a <b>Crew</b> that runs them with a <b>process</b>: <i>sequential</i> (tasks in list order, each seeing earlier outputs) or <i>hierarchical</i> (a manager LLM plans, delegates to the best agent and validates each step).</p>
+ <p>The notebook's trace shows the ReAct loop hiding inside: <code>Thought: I should call word_stats…</code> → <code>Using tool: word_stats</code> → <code>Tool Output: words=8…</code> → <code>Final Answer</code>. Same loop as Chapter 3, with a friendlier costume.</p>
+ <p>Its most important message: <b>"A framework is not reliability."</b> CrewAI gives you objects; reliability is engineered with the same levers as always:</p>
+ <div class="scroll"><table class="stack"><thead><tr><th>Lever</th><th>In the notebook's weather + Text2SQL crew</th></tr></thead><tbody>
+  <tr><td>Narrow role</td><td>"Weather Researcher", "Senior Database Analyst"</td></tr>
+  <tr><td>Tool contract</td><td>Pydantic <code>args_schema</code> on every tool</td></tr>
+  <tr><td>Error recovery</td><td>SQL errors returned to the agent as text, so it retries</td></tr>
+  <tr><td>Guardrail</td><td>SELECT/WITH only, single statement, read-only connection</td></tr>
+  <tr><td>Determinism</td><td><code>temperature=0</code></td></tr>
+  <tr><td>Schema grounding</td><td><code>list_tables</code> + <code>describe_table</code> before any SQL</td></tr>
+ </tbody></table></div>
+ <div class="recap"><h4>Recap</h4><ul><li>CrewAI = agents with roles + tasks with expected outputs + a sequential or hierarchical crew.</li><li>Inside, it's still ReAct; reliability levers are the same as from scratch.</li></ul></div>
+</div></section>
+
+<section class="band alt" id="p7"><div class="wrap">
+ <h2>7 · LlamaIndex: the data framework</h2>
+ <p>LlamaIndex is "data-centric": its strength is getting your documents into shape and querying them well. The notebook's case study is <b>Meridian Capital</b>, whose research assistant "Athena" answers analysts' questions over filings and reports. The only mental model you need:</p>
+ <pre><code>Documents ──parse──▶ Nodes ──index──▶ Index ──.as_query_engine()──▶ Query engine
+(your PDFs)          (chunks)          (structure)                    (ask questions)</code></pre>
+ <p>Configure once with <code>Settings</code> (LLM, embedding model, chunk size); wrap raw text as <code>Document</code> objects with metadata; always check the source nodes behind an answer. Then choose a <b>response mode</b>, the knob that controls how retrieved chunks become an answer:</p>
+ <div class="scroll"><table class="stack"><thead><tr><th>Mode</th><th>How it works</th><th>Use when</th><th>Cost</th></tr></thead><tbody>
+  <tr><td><code>compact</code> (default)</td><td>Stuff as many chunks as fit per call, then refine across calls</td><td>Most Q&amp;A</td><td>Low</td></tr>
+  <tr><td><code>refine</code></td><td>One call per chunk, improving the answer each time</td><td>Detail and accuracy over many chunks</td><td>High</td></tr>
+  <tr><td><code>tree_summarize</code></td><td>Summarise groups of chunks, then summarise the summaries, bottom-up</td><td>Summaries over many chunks</td><td>Medium</td></tr>
+ </tbody></table></div>
+ <div class="worked"><h4>Worked example: calls per mode</h4>
+ <p>10 retrieved chunks of 500 tokens; the context budget for chunks per call is 2,000 tokens (4 chunks).</p>
+ <ol><li><b>refine</b>: 10 calls, one per chunk, sequential. Slowest.</li>
+ <li><b>compact</b>: pack 4 + 4 + 2 → 3 calls (first answers, next two refine).</li>
+ <li><b>tree_summarize</b>: level 1 packs 4 + 4 + 2 → 3 summaries (calls can run in parallel); level 2: 3 short summaries fit in one call → 1. Total 4 calls, but only 2 sequential rounds.</li></ol>
+ <p>Exercise g5 builds all three and checks these counts.</p></div>
+ <p>LlamaIndex also has agents (<code>FunctionAgent</code>, <code>AgentWorkflow</code>) and the notebook pairs it with <b>Agno</b> for memory: "LlamaIndex for the data, Agno for the memory". Chapter 10 goes deep on agentic RAG.</p>
+ <div class="recap"><h4>Recap</h4><ul><li>LlamaIndex = documents → nodes → index → query engine, with metadata and sources.</li><li>Response modes trade calls for thoroughness: compact, refine, tree_summarize.</li></ul></div>
+</div></section>
+
+<section class="band" id="p8"><div class="wrap">
+ <h2>8 · DSPy, and choosing a stack</h2>
+ <p>DSPy (Stanford NLP) takes a different angle: <b>prompts are parameters, not source code</b>. You declare a task as a <i>signature</i> (inputs → outputs, with a docstring), pick a module (<code>Predict</code>, <code>ChainOfThought</code>, <code>ReAct</code>), define a metric, provide data, and an <b>optimizer</b> searches for the instructions and few-shot examples that maximise your metric, like training a model. Chapter 12 covers it properly, because it's really an evaluation-driven approach.</p>
+ <div class="scroll"><table class="stack"><thead><tr><th>Framework</th><th>Core idea</th><th>Reach for it when</th></tr></thead><tbody>
+  <tr><td>Raw SDK</td><td>You write everything</td><td>One or two calls; learning; maximum control</td></tr>
+  <tr><td>LangChain</td><td>Composable building blocks</td><td>DAG-shaped flows, provider portability</td></tr>
+  <tr><td>LangGraph</td><td>Stateful graphs with checkpoints</td><td>Loops, state routing, HITL, multi-agent, production agents</td></tr>
+  <tr><td>AutoGen / MS Agent Framework</td><td>Conversations between agents</td><td>Multi-agent dialogue, code-writing agents, Microsoft stack</td></tr>
+  <tr><td>CrewAI</td><td>Role-based teams and tasks</td><td>Quick role-based pipelines; readable for non-specialists</td></tr>
+  <tr><td>LlamaIndex</td><td>Data ingestion and retrieval</td><td>Document-heavy apps and RAG</td></tr>
+  <tr><td>DSPy</td><td>Compile prompts against a metric</td><td>You have labelled data and a metric; frequent model changes</td></tr>
+  <tr><td>OpenAI Agents SDK</td><td>Thin agent loop with handoffs and guardrails</td><td>OpenAI-centric apps that want minimal abstraction</td></tr>
+ </tbody></table></div>
+ <div class="prod"><b>Production lens: lock-in and churn</b>These libraries change fast (the notebooks pin exact versions for that reason). Keep your tools, prompts and business logic in plain Python modules, and make the framework a thin layer that wires them together. Then switching frameworks is a week, not a rewrite.</div>
+ <div class="recap"><h4>Recap</h4><ul><li>Each framework has one core idea; pick by that idea, not popularity.</li><li>Keep tools and logic framework-free; pin versions.</li></ul></div>
+</div></section>
+
+<section class="band alt" id="vids"><div class="wrap">
+ <h2>Videos and reading</h2>
+ <ul class="vids">
+  <li><a href="https://www.deeplearning.ai/short-courses/ai-agents-in-langgraph/">DeepLearning.AI · AI agents in LangGraph</a> (Harrison Chase and Rotem Weiss).</li>
+  <li><a href="https://academy.langchain.com/courses/intro-to-langgraph">LangChain Academy · Introduction to LangGraph</a> (free, with videos on state, memory, HITL and Studio).</li>
+  <li><a href="https://www.deeplearning.ai/short-courses/ai-agentic-design-patterns-with-autogen/">DeepLearning.AI · AI agentic design patterns with AutoGen</a>.</li>
+  <li><a href="https://www.deeplearning.ai/short-courses/multi-ai-agent-systems-with-crewai/">DeepLearning.AI · Multi AI agent systems with crewAI</a> (the L3 and L6 lessons the notebook references).</li>
+  <li><a href="https://www.deeplearning.ai/short-courses/building-agentic-rag-with-llamaindex/">DeepLearning.AI · Building agentic RAG with LlamaIndex</a>.</li>
+  <li><a href="https://dspy.ai/">DSPy documentation</a> and <a href="https://openai.github.io/openai-agents-python/">OpenAI Agents SDK docs</a>.</li>
+ </ul>
+</div></section>
+
+<section class="band" id="quiz"><div class="wrap quiz">
+ <h2>Quick check</h2>
+ <details><summary>1. A nightly job classifies 10,000 tickets with one prompt and writes results to a table. Which framework?</summary><div>Raw SDK (or LangChain <code>batch</code> if you like the pipe). One call per item, no loops, no state: anything more is overhead.</div></details>
+ <details><summary>2. Your graph's state key <code>notes</code> keeps growing across separate runs of the same thread. Likely cause?</summary><div><code>operator.add</code> reducer plus a checkpointed thread: each run appends to the previous run's list. Reset per run, or use overwrite for that key.</div></details>
+ <details><summary>3. Two AutoGen agents keep saying "Great, thanks!" to each other. Fix?</summary><div>Set <code>max_turns</code> and an <code>is_termination_msg</code> (e.g. reply contains "APPROVED" or "TERMINATE").</div></details>
+ <details><summary>4. tree_summarize over 20 chunks, 5 fit per call. How many calls and sequential rounds?</summary><div>Level 1: 4 calls (parallel). Level 2: the 4 summaries fit in one call: 1. Total 5 calls, 2 rounds.</div></details>
+ <details><summary>5. Why does the notebook insist a framework is not reliability?</summary><div>Frameworks provide structure, but correctness comes from narrow roles, typed tools, error recovery, guardrails, determinism and grounding, which you must design in any framework.</div></details>
+</div></section>
+
+<section class="band alt" id="lab"><div class="wrap">
+ <h2>Lab: rebuild each framework's core idea in 50 lines</h2>
+ 
+<div class="lab" data-id="g1">
+ <h4>Exercise g1 · LCEL in miniature: Runnables you can pipe <span class="tag core">CORE</span> <span class="mins">about 40 min</span></h4>
+ <p>Build the idea behind <code>prompt | model | parser</code>.</p>
+<ul>
+<li><code>class Runnable</code> wraps a function <code>fn(x)</code>. <code>invoke(x)</code> calls it. <code>batch(xs)</code> returns <code>[invoke(x) for x in xs]</code>.</li>
+<li><code>a | b</code> returns a new Runnable that runs a then b. Also support piping a plain function or a dict: <code>Runnable | fn</code> wraps fn, and a <b>dict</b> of runnables (or functions) becomes a <code>RunnableParallel</code>: it gives the same input to each and returns a dict of outputs. (Implement <code>__or__</code> and <code>__ror__</code> so <code>{"a": f} | r</code> also works.)</li>
+<li><code>with_retry(attempts=3, on=(Exception,))</code> returns a Runnable that retries <code>invoke</code> up to attempts times on those exceptions, then re-raises.</li>
+<li><code>with_fallbacks([r2, ...])</code> returns a Runnable that tries itself, then each fallback in order, returning the first success (raise the last error if all fail).</li>
+</ul>
+ <textarea class="ed" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Code editor for exercise g1">class Runnable:
+    def __init__(self, fn):
+        self.fn = fn
+    def invoke(self, x):
+        raise NotImplementedError
+
+def coerce(obj):
+    raise NotImplementedError
+
+# ---------- tests: leave these below, press Run ----------
+prompt = Runnable(lambda d: f&quot;Summarise in {d[&#x27;n&#x27;]} bullets: {d[&#x27;text&#x27;]}&quot;)
+model = Runnable(lambda p: {&quot;content&quot;: p.upper()})
+parser = lambda m: m[&quot;content&quot;]
+chain = prompt | model | parser
+assert chain.invoke({&quot;n&quot;: 2, &quot;text&quot;: &quot;hi&quot;}) == &quot;SUMMARISE IN 2 BULLETS: HI&quot;
+assert chain.batch([{&quot;n&quot;: 1, &quot;text&quot;: &quot;a&quot;}, {&quot;n&quot;: 3, &quot;text&quot;: &quot;b&quot;}]) == [&quot;SUMMARISE IN 1 BULLETS: A&quot;, &quot;SUMMARISE IN 3 BULLETS: B&quot;]
+both = Runnable(lambda t: t.strip()) | {&quot;words&quot;: lambda t: len(t.split()), &quot;chars&quot;: len}
+assert both.invoke(&quot;  agents loop  &quot;) == {&quot;words&quot;: 2, &quot;chars&quot;: 11}
+left = {&quot;up&quot;: str.upper, &quot;n&quot;: len} | Runnable(lambda d: f&quot;{d[&#x27;up&#x27;]}:{d[&#x27;n&#x27;]}&quot;)
+assert left.invoke(&quot;abc&quot;) == &quot;ABC:3&quot;
+calls = {&quot;n&quot;: 0}
+def flaky(x):
+    calls[&quot;n&quot;] += 1
+    if calls[&quot;n&quot;] &lt; 3: raise TimeoutError(&quot;429&quot;)
+    return x * 2
+assert Runnable(flaky).with_retry(attempts=3).invoke(5) == 10 and calls[&quot;n&quot;] == 3
+calls[&quot;n&quot;] = -10
+try:
+    Runnable(flaky).with_retry(attempts=2, on=(TimeoutError,)).invoke(1); raise AssertionError
+except TimeoutError:
+    pass
+big = Runnable(lambda x: (_ for _ in ()).throw(RuntimeError(&quot;big model down&quot;)))
+small = Runnable(lambda x: f&quot;small:{x}&quot;)
+assert big.with_fallbacks([small]).invoke(&quot;q&quot;) == &quot;small:q&quot;
+try:
+    big.with_fallbacks([big]).invoke(&quot;q&quot;); raise AssertionError
+except RuntimeError:
+    pass
+print(&quot;✅ g1 passed&quot;)
+</textarea>
+ <div class="btns"><button class="btn pri run">Run tests</button><button class="btn reset">Reset</button><button class="btn copy" data-l="Copy code">Copy code</button><span class="status" aria-live="polite"></span></div>
+ <pre class="out" aria-live="polite"></pre>
+ <details><summary>Show solution (try for 20 minutes first)</summary>
+  <div class="btns"><button class="btn copysol" data-l="Copy solution">Copy solution</button></div>
+  <pre class="sol"><code>class Runnable:
+    def __init__(self, fn):
+        self.fn = fn
+    def invoke(self, x):
+        return self.fn(x)
+    def batch(self, xs):
+        return [self.invoke(x) for x in xs]
+    def __or__(self, other):
+        nxt = coerce(other)
+        return Runnable(lambda x: nxt.invoke(self.invoke(x)))
+    def __ror__(self, other):
+        return coerce(other) | self
+    def with_retry(self, attempts=3, on=(Exception,)):
+        def run(x):
+            for i in range(attempts):
+                try:
+                    return self.invoke(x)
+                except on:
+                    if i == attempts - 1:
+                        raise
+        return Runnable(run)
+    def with_fallbacks(self, fallbacks):
+        chain = [self] + [coerce(f) for f in fallbacks]
+        def run(x):
+            err = None
+            for r in chain:
+                try:
+                    return r.invoke(x)
+                except Exception as e:
+                    err = e
+            raise err
+        return Runnable(run)
+
+class RunnableParallel(Runnable):
+    def __init__(self, steps):
+        self.steps = {k: coerce(v) for k, v in steps.items()}
+        super().__init__(lambda x: {k: r.invoke(x) for k, r in self.steps.items()})
+
+def coerce(obj):
+    if isinstance(obj, Runnable):
+        return obj
+    if isinstance(obj, dict):
+        return RunnableParallel(obj)
+    if callable(obj):
+        return Runnable(obj)
+    raise TypeError(f&quot;can&#x27;t pipe {obj!r}&quot;)</code></pre>
+ </details>
+</div>
+ 
+<div class="lab" data-id="g2">
+ <h4>Exercise g2 · AutoGen-style two-agent chat with termination <span class="tag core">CORE</span> <span class="mins">about 35 min</span></h4>
+ <p>Write <code>initiate_chat(sender, recipient, message, max_turns=10, is_termination_msg=lambda m: False)</code>. An agent is a dict <code>{"name": str, "reply": fn(history) → str}</code>; history is a list of <code>{"name", "content"}</code>.</p>
+<ul>
+<li>The sender's opening <code>message</code> is the first history entry. Then agents alternate: recipient replies, sender replies, recipient replies, …</li>
+<li>One <b>turn</b> = one reply by either agent. Stop after <code>max_turns</code> replies, or as soon as a reply makes <code>is_termination_msg(entry)</code> true (that reply is kept).</li>
+<li>Return <code>{"history", "summary", "turns", "stopped"}</code>: summary = the content of the last message; stopped = <code>"terminated"</code> or <code>"max_turns"</code>.</li>
+</ul>
+<p>The tests use a writer and a critic: the critic replies <code>"APPROVED"</code> once the draft mentions cancellations.</p>
+ <textarea class="ed" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Code editor for exercise g2">def initiate_chat(sender, recipient, message, max_turns=10, is_termination_msg=lambda m: False):
+    raise NotImplementedError
+
+# ---------- tests: leave these below, press Run ----------
+def writer_reply(h):
+    last = h[-1][&quot;content&quot;]
+    if &quot;cancel&quot; in last.lower():
+        return &quot;Draft v2: Revenue = SUM(qty*price) excluding cancelled invoices.&quot;
+    return &quot;Draft v1: Revenue = SUM(qty*price).&quot;
+def critic_reply(h):
+    last = h[-1][&quot;content&quot;]
+    return &quot;APPROVED&quot; if &quot;cancelled&quot; in last else &quot;Revise: exclude cancelled invoices.&quot;
+critic = {&quot;name&quot;: &quot;critic&quot;, &quot;reply&quot;: critic_reply}
+writer = {&quot;name&quot;: &quot;writer&quot;, &quot;reply&quot;: writer_reply}
+r = initiate_chat(critic, writer, &quot;Write the revenue definition.&quot;, max_turns=10, is_termination_msg=lambda m: m[&quot;content&quot;] == &quot;APPROVED&quot;)
+assert [e[&quot;name&quot;] for e in r[&quot;history&quot;]] == [&quot;critic&quot;, &quot;writer&quot;, &quot;critic&quot;, &quot;writer&quot;, &quot;critic&quot;], r[&quot;history&quot;]
+assert r[&quot;stopped&quot;] == &quot;terminated&quot; and r[&quot;turns&quot;] == 4 and r[&quot;summary&quot;] == &quot;APPROVED&quot;
+polite = {&quot;name&quot;: &quot;a&quot;, &quot;reply&quot;: lambda h: &quot;Great, thanks!&quot;}
+r2 = initiate_chat(polite, dict(polite, name=&quot;b&quot;), &quot;Hi&quot;, max_turns=6)
+assert r2[&quot;stopped&quot;] == &quot;max_turns&quot; and r2[&quot;turns&quot;] == 6 and len(r2[&quot;history&quot;]) == 7
+print([e[&quot;content&quot;] for e in r[&quot;history&quot;]])
+print(&quot;✅ g2 passed&quot;)
+</textarea>
+ <div class="btns"><button class="btn pri run">Run tests</button><button class="btn reset">Reset</button><button class="btn copy" data-l="Copy code">Copy code</button><span class="status" aria-live="polite"></span></div>
+ <pre class="out" aria-live="polite"></pre>
+ <details><summary>Show solution (try for 20 minutes first)</summary>
+  <div class="btns"><button class="btn copysol" data-l="Copy solution">Copy solution</button></div>
+  <pre class="sol"><code>def initiate_chat(sender, recipient, message, max_turns=10, is_termination_msg=lambda m: False):
+    history = [{&quot;name&quot;: sender[&quot;name&quot;], &quot;content&quot;: message}]
+    speakers = [recipient, sender]
+    for t in range(max_turns):
+        agent = speakers[t % 2]
+        entry = {&quot;name&quot;: agent[&quot;name&quot;], &quot;content&quot;: agent[&quot;reply&quot;](list(history))}
+        history.append(entry)
+        if is_termination_msg(entry):
+            return {&quot;history&quot;: history, &quot;summary&quot;: entry[&quot;content&quot;], &quot;turns&quot;: t + 1, &quot;stopped&quot;: &quot;terminated&quot;}
+    return {&quot;history&quot;: history, &quot;summary&quot;: history[-1][&quot;content&quot;], &quot;turns&quot;: max_turns, &quot;stopped&quot;: &quot;max_turns&quot;}</code></pre>
+ </details>
+</div>
+ 
+<div class="lab" data-id="g3">
+ <h4>Exercise g3 · CrewAI-style crew: sequential and hierarchical <span class="tag core">CORE</span> <span class="mins">about 40 min</span></h4>
+ <p>Agents are dicts <code>{"role", "skills": set[str], "run": fn(task_description, context) → str}</code>. Tasks are dicts <code>{"name", "description", "needs": skill, "agent": role or None, "context": [names of earlier tasks]}</code>.</p>
+<p><code>kickoff(agents, tasks, process="sequential", manager=None)</code> runs tasks in list order and returns <code>{"outputs": {task_name: output}, "assignments": {task_name: role}, "final": last output}</code>:</p>
+<ul>
+<li><b>Context</b>: <code>context</code> is the list of outputs of the named tasks (in that order). A name that hasn't run yet → <code>ValueError</code>.</li>
+<li><b>sequential</b>: each task must name its <code>agent</code> (a role that exists), else <code>ValueError</code>.</li>
+<li><b>hierarchical</b>: the <code>manager(task, candidates)</code> function picks a role from the candidates, which are the roles whose skills include <code>task["needs"]</code> (in agent-list order). If there are no candidates → <code>ValueError</code>. If the manager returns a role that's not a candidate, fall back to the first candidate (validate the manager's output!).</li>
+</ul>
+ <textarea class="ed" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Code editor for exercise g3">def kickoff(agents, tasks, process=&quot;sequential&quot;, manager=None):
+    raise NotImplementedError
+
+# ---------- tests: leave these below, press Run ----------
+agents = [
+  {&quot;role&quot;: &quot;Weather Researcher&quot;, &quot;skills&quot;: {&quot;weather&quot;}, &quot;run&quot;: lambda d, c: &quot;Chennai 31C humid&quot;},
+  {&quot;role&quot;: &quot;Senior Database Analyst&quot;, &quot;skills&quot;: {&quot;sql&quot;}, &quot;run&quot;: lambda d, c: &quot;23 orders delayed in Chennai&quot;},
+  {&quot;role&quot;: &quot;Writer&quot;, &quot;skills&quot;: {&quot;writing&quot;, &quot;sql&quot;}, &quot;run&quot;: lambda d, c: &quot;Report: &quot; + &quot; | &quot;.join(c)},
+]
+tasks = [
+  {&quot;name&quot;: &quot;weather&quot;, &quot;description&quot;: &quot;Get Chennai weather&quot;, &quot;needs&quot;: &quot;weather&quot;, &quot;agent&quot;: &quot;Weather Researcher&quot;, &quot;context&quot;: []},
+  {&quot;name&quot;: &quot;orders&quot;, &quot;description&quot;: &quot;Count delayed orders in Chennai&quot;, &quot;needs&quot;: &quot;sql&quot;, &quot;agent&quot;: &quot;Senior Database Analyst&quot;, &quot;context&quot;: []},
+  {&quot;name&quot;: &quot;report&quot;, &quot;description&quot;: &quot;Write the ops note&quot;, &quot;needs&quot;: &quot;writing&quot;, &quot;agent&quot;: &quot;Writer&quot;, &quot;context&quot;: [&quot;weather&quot;, &quot;orders&quot;]},
+]
+r = kickoff(agents, tasks)
+assert r[&quot;final&quot;] == &quot;Report: Chennai 31C humid | 23 orders delayed in Chennai&quot;
+assert r[&quot;assignments&quot;][&quot;orders&quot;] == &quot;Senior Database Analyst&quot;
+seen = []
+def manager(t, cands):
+    seen.append((t[&quot;name&quot;], cands)); return &quot;Intern&quot; if t[&quot;name&quot;] == &quot;orders&quot; else cands[-1]
+r = kickoff(agents, [dict(t, agent=None) for t in tasks], process=&quot;hierarchical&quot;, manager=manager)
+assert seen[1] == (&quot;orders&quot;, [&quot;Senior Database Analyst&quot;, &quot;Writer&quot;])
+assert r[&quot;assignments&quot;] == {&quot;weather&quot;: &quot;Weather Researcher&quot;, &quot;orders&quot;: &quot;Senior Database Analyst&quot;, &quot;report&quot;: &quot;Writer&quot;}, r[&quot;assignments&quot;]
+for bad_tasks, proc in [([dict(tasks[2], context=[&quot;nope&quot;])], &quot;sequential&quot;), ([dict(tasks[0], agent=&quot;Ghost&quot;)], &quot;sequential&quot;),
+                        ([dict(tasks[0], needs=&quot;legal&quot;)], &quot;hierarchical&quot;)]:
+    try:
+        kickoff(agents, bad_tasks, process=proc, manager=manager); raise AssertionError(bad_tasks)
+    except ValueError:
+        pass
+print(&quot;✅ g3 passed&quot;)
+</textarea>
+ <div class="btns"><button class="btn pri run">Run tests</button><button class="btn reset">Reset</button><button class="btn copy" data-l="Copy code">Copy code</button><span class="status" aria-live="polite"></span></div>
+ <pre class="out" aria-live="polite"></pre>
+ <details><summary>Show solution (try for 20 minutes first)</summary>
+  <div class="btns"><button class="btn copysol" data-l="Copy solution">Copy solution</button></div>
+  <pre class="sol"><code>def kickoff(agents, tasks, process=&quot;sequential&quot;, manager=None):
+    by_role = {a[&quot;role&quot;]: a for a in agents}
+    outputs, assign = {}, {}
+    for t in tasks:
+        ctx = []
+        for n in t.get(&quot;context&quot;, []):
+            if n not in outputs:
+                raise ValueError(f&quot;task {t[&#x27;name&#x27;]} needs {n}, which has not run&quot;)
+            ctx.append(outputs[n])
+        if process == &quot;sequential&quot;:
+            role = t.get(&quot;agent&quot;)
+            if role not in by_role:
+                raise ValueError(f&quot;task {t[&#x27;name&#x27;]} has no valid agent&quot;)
+        elif process == &quot;hierarchical&quot;:
+            cands = [a[&quot;role&quot;] for a in agents if t[&quot;needs&quot;] in a[&quot;skills&quot;]]
+            if not cands:
+                raise ValueError(f&quot;no agent can do {t[&#x27;needs&#x27;]}&quot;)
+            role = manager(t, cands)
+            if role not in cands:
+                role = cands[0]
+        else:
+            raise ValueError(&quot;unknown process&quot;)
+        outputs[t[&quot;name&quot;]] = by_role[role][&quot;run&quot;](t[&quot;description&quot;], ctx)
+        assign[t[&quot;name&quot;]] = role
+    return {&quot;outputs&quot;: outputs, &quot;assignments&quot;: assign, &quot;final&quot;: outputs[tasks[-1][&quot;name&quot;]] if tasks else None}</code></pre>
+ </details>
+</div>
+ 
+<div class="lab" data-id="g4">
+ <h4>Exercise g4 · A StateGraph builder with a validating compiler <span class="tag stretch">STRETCH</span> <span class="mins">about 50 min</span></h4>
+ <p>Build a LangGraph-shaped API that catches Studio's smells before running.</p>
+<p><code>StateGraph(reducers=None)</code> with <code>add_node(name, fn)</code>, <code>add_edge(src, dst)</code>, <code>add_conditional_edges(src, router, path_map)</code> (router(state) returns a key of path_map), <code>set_entry_point(name)</code>. Use <code>"END"</code> as the end marker. <code>compile()</code> checks, raising <code>GraphError</code> with a message naming the problem:</p>
+<ul>
+<li>an entry point is set and exists; every edge source and destination exists (or is END);</li>
+<li>each node has exactly one outgoing rule (one plain edge or one conditional edge) → else "no outgoing" / "two outgoing";</li>
+<li>every node is reachable from the entry → else "unreachable: X";</li>
+<li>END is reachable from the entry.</li>
+</ul>
+<p>It returns an object with <code>invoke(state, recursion_limit=25)</code>: runs nodes, merging each node's partial update (keys with a reducer use it, others overwrite). If a router returns a key missing from its path_map, raise <code>GraphError("router ... returned ...")</code>. Exceeding recursion_limit node runs raises <code>GraphError("recursion limit")</code>. Returns the final state.</p>
+ <textarea class="ed" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Code editor for exercise g4">import operator
+
+class GraphError(Exception):
+    pass
+
+class StateGraph:
+    def __init__(self, reducers=None):
+        raise NotImplementedError
+
+# ---------- tests: leave these below, press Run ----------
+def build():
+    g = StateGraph(reducers={&quot;notes&quot;: operator.add})
+    g.add_node(&quot;classify&quot;, lambda s: {&quot;intent&quot;: &quot;refund&quot; if &quot;refund&quot; in s[&quot;ticket&quot;] else &quot;status&quot;, &quot;notes&quot;: [&quot;classified&quot;]})
+    g.add_node(&quot;lookup&quot;, lambda s: {&quot;order&quot;: &quot;1005&quot;, &quot;notes&quot;: [&quot;looked up&quot;]})
+    g.add_node(&quot;draft&quot;, lambda s: {&quot;reply&quot;: f&quot;{s[&#x27;intent&#x27;]} for {s.get(&#x27;order&#x27;)}&quot;, &quot;notes&quot;: [&quot;drafted&quot;]})
+    g.set_entry_point(&quot;classify&quot;)
+    g.add_conditional_edges(&quot;classify&quot;, lambda s: s[&quot;intent&quot;], {&quot;refund&quot;: &quot;lookup&quot;, &quot;status&quot;: &quot;draft&quot;})
+    g.add_edge(&quot;lookup&quot;, &quot;draft&quot;)
+    g.add_edge(&quot;draft&quot;, &quot;END&quot;)
+    return g
+app = build().compile()
+out = app.invoke({&quot;ticket&quot;: &quot;refund order 1005&quot;, &quot;notes&quot;: []})
+assert out[&quot;reply&quot;] == &quot;refund for 1005&quot; and out[&quot;notes&quot;] == [&quot;classified&quot;, &quot;looked up&quot;, &quot;drafted&quot;]
+out = app.invoke({&quot;ticket&quot;: &quot;where is it&quot;, &quot;notes&quot;: []})
+assert out[&quot;reply&quot;] == &quot;status for None&quot; and out[&quot;notes&quot;] == [&quot;classified&quot;, &quot;drafted&quot;]
+def expect(g, words):
+    try:
+        g.compile(); raise AssertionError(&quot;should not compile&quot;)
+    except GraphError as e:
+        assert all(w in str(e) for w in words), str(e)
+g = build(); g.add_node(&quot;audit&quot;, lambda s: {}); g.add_edge(&quot;audit&quot;, &quot;END&quot;); expect(g, [&quot;unreachable&quot;, &quot;audit&quot;])
+g = build(); g.add_edge(&quot;draft&quot;, &quot;lookup&quot;); expect(g, [&quot;two outgoing&quot;])
+g = build(); g.add_node(&quot;orphan&quot;, lambda s: {}); expect(g, [&quot;no outgoing&quot;])
+g = build(); g.set_entry_point(&quot;nope&quot;); expect(g, [&quot;entry&quot;])
+g = StateGraph(); g.add_node(&quot;a&quot;, lambda s: {}); g.add_node(&quot;b&quot;, lambda s: {}); g.set_entry_point(&quot;a&quot;); g.add_edge(&quot;a&quot;, &quot;b&quot;); g.add_edge(&quot;b&quot;, &quot;a&quot;); expect(g, [&quot;END&quot;])
+g = StateGraph(); g.add_node(&quot;a&quot;, lambda s: {&quot;i&quot;: s.get(&quot;i&quot;, 0) + 1}); g.set_entry_point(&quot;a&quot;)
+g.add_conditional_edges(&quot;a&quot;, lambda s: &quot;again&quot; if s[&quot;i&quot;] &lt; 100 else &quot;stop&quot;, {&quot;again&quot;: &quot;a&quot;, &quot;stop&quot;: &quot;END&quot;})
+try:
+    g.compile().invoke({}, recursion_limit=10); raise AssertionError
+except GraphError as e:
+    assert &quot;recursion&quot; in str(e)
+g = build(); g.rules[0] = (&quot;classify&quot;, &quot;cond&quot;, (lambda s: &quot;other&quot;, {&quot;refund&quot;: &quot;lookup&quot;, &quot;status&quot;: &quot;draft&quot;}))
+try:
+    g.compile().invoke({&quot;ticket&quot;: &quot;x&quot;, &quot;notes&quot;: []}); raise AssertionError
+except GraphError as e:
+    assert &quot;router&quot; in str(e) and &quot;&#x27;other&#x27;&quot; in str(e)
+print(&quot;✅ g4 passed&quot;)
+</textarea>
+ <div class="btns"><button class="btn pri run">Run tests</button><button class="btn reset">Reset</button><button class="btn copy" data-l="Copy code">Copy code</button><span class="status" aria-live="polite"></span></div>
+ <pre class="out" aria-live="polite"></pre>
+ <details><summary>Show solution (try for 20 minutes first)</summary>
+  <div class="btns"><button class="btn copysol" data-l="Copy solution">Copy solution</button></div>
+  <pre class="sol"><code>import operator
+
+class GraphError(Exception):
+    pass
+
+class _App:
+    def __init__(self, g):
+        self.g = g
+    def invoke(self, state, recursion_limit=25):
+        g, state, cur, n = self.g, dict(state), self.g.entry, 0
+        while cur != &quot;END&quot;:
+            n += 1
+            if n &gt; recursion_limit:
+                raise GraphError(f&quot;recursion limit {recursion_limit} reached at {cur}&quot;)
+            upd = g.nodes[cur](state) or {}
+            for k, v in upd.items():
+                state[k] = g.reducers[k](state.get(k), v) if k in g.reducers else v
+            kind, rule = g.out[cur]
+            if kind == &quot;edge&quot;:
+                cur = rule
+            else:
+                router, pmap = rule
+                key = router(state)
+                if key not in pmap:
+                    raise GraphError(f&quot;router at {cur} returned {key!r}, not in {sorted(pmap)}&quot;)
+                cur = pmap[key]
+        return state
+
+class StateGraph:
+    def __init__(self, reducers=None):
+        self.reducers, self.nodes, self.entry, self.rules = reducers or {}, {}, None, []
+    def add_node(self, name, fn):
+        self.nodes[name] = fn
+    def add_edge(self, src, dst):
+        self.rules.append((src, &quot;edge&quot;, dst))
+    def add_conditional_edges(self, src, router, path_map):
+        self.rules.append((src, &quot;cond&quot;, (router, dict(path_map))))
+    def set_entry_point(self, name):
+        self.entry = name
+    def compile(self):
+        if self.entry not in self.nodes:
+            raise GraphError(f&quot;entry point {self.entry!r} is not a node&quot;)
+        self.out = {}
+        for src, kind, rule in self.rules:
+            if src not in self.nodes:
+                raise GraphError(f&quot;edge from unknown node {src}&quot;)
+            dsts = [rule] if kind == &quot;edge&quot; else list(rule[1].values())
+            for d in dsts:
+                if d != &quot;END&quot; and d not in self.nodes:
+                    raise GraphError(f&quot;edge from {src} to unknown node {d}&quot;)
+            if src in self.out:
+                raise GraphError(f&quot;node {src} has two outgoing rules&quot;)
+            self.out[src] = (kind, rule)
+        for n in self.nodes:
+            if n not in self.out:
+                raise GraphError(f&quot;node {n} has no outgoing edge&quot;)
+        def nexts(n):
+            kind, rule = self.out[n]
+            return [rule] if kind == &quot;edge&quot; else list(rule[1].values())
+        seen, stack, end = set(), [self.entry], False
+        while stack:
+            n = stack.pop()
+            if n == &quot;END&quot;:
+                end = True; continue
+            if n in seen:
+                continue
+            seen.add(n); stack.extend(nexts(n))
+        missing = [n for n in self.nodes if n not in seen]
+        if missing:
+            raise GraphError(f&quot;unreachable: {&#x27;, &#x27;.join(missing)}&quot;)
+        if not end:
+            raise GraphError(&quot;END is not reachable from the entry point&quot;)
+        return _App(self)</code></pre>
+ </details>
+</div>
+ 
+<div class="lab" data-id="g5">
+ <h4>Exercise g5 · LlamaIndex response modes: compact, refine, tree_summarize <span class="tag boss">BOSS</span> <span class="mins">about 55 min</span></h4>
+ <p>Implement the three synthesizers over retrieved chunks with a fake LLM, and count calls. <code>llm(prompt)</code> returns a string; a budget function <code>tokens(text) = len(text.split())</code>.</p>
+<ul>
+<li><code>pack(texts, budget)</code>: greedily group consecutive texts so each group's total tokens ≤ budget (a single text larger than budget gets its own group). Returns a list of lists.</li>
+<li><code>refine(question, chunks, llm)</code>: first call <code>llm(f"Q: {question}\nContext: {chunks[0]}\nAnswer:")</code>; then for each next chunk <code>llm(f"Q: {question}\nExisting answer: {ans}\nNew context: {chunk}\nRefine:")</code>. Return <code>(answer, calls)</code>.</li>
+<li><code>compact(question, chunks, llm, budget)</code>: <code>pack</code> the chunks, join each group with <code>"\n"</code> into one context, then run <code>refine</code> over those packed contexts.</li>
+<li><code>tree_summarize(question, chunks, llm, budget)</code>: pack; summarise each group with <code>llm(f"Q: {question}\nSummarise: {joined}")</code>; repeat on the list of summaries until one group remains, and return the summary of that final group. Return <code>(answer, calls, rounds)</code>, where rounds counts levels. If the input already fits in one group, that's 1 call, 1 round.</li>
+</ul>
+<p>Worked example from Section 7: 10 chunks of 500 tokens, budget 2,000 → refine 10 calls, compact 3, tree 4 calls in 2 rounds (when summaries are short).</p>
+ <textarea class="ed" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Code editor for exercise g5">def tokens(text):
+    return len(text.split())
+
+def pack(texts, budget):
+    raise NotImplementedError
+
+def refine(question, chunks, llm):
+    raise NotImplementedError
+
+def compact(question, chunks, llm, budget):
+    raise NotImplementedError
+
+def tree_summarize(question, chunks, llm, budget):
+    raise NotImplementedError
+
+# ---------- tests: leave these below, press Run ----------
+chunks = [f&quot;chunk{i} &quot; + &quot;w &quot; * 499 for i in range(10)]
+assert all(tokens(c) == 500 for c in chunks)
+assert [len(g) for g in pack(chunks, 2000)] == [4, 4, 2]
+assert [len(g) for g in pack([&quot;a &quot; * 3000] + chunks[:2], 2000)] == [1, 2]
+prompts = []
+def llm(p):
+    prompts.append(p); return f&quot;ans{len(prompts)}&quot;
+a, n = refine(&quot;Q?&quot;, chunks, llm)
+assert n == 10 and a == &quot;ans10&quot; and &quot;Existing answer: ans9&quot; in prompts[-1]
+prompts.clear()
+a, n = compact(&quot;Q?&quot;, chunks, llm, 2000)
+assert n == 3 and prompts[0].count(&quot;chunk&quot;) == 4 and &quot;New context:&quot; in prompts[1]
+prompts.clear()
+a, n, r = tree_summarize(&quot;Q?&quot;, chunks, llm, 2000)
+assert (n, r) == (4, 2) and a == &quot;ans4&quot;, (n, r)
+prompts.clear()
+a, n, r = tree_summarize(&quot;Q?&quot;, chunks[:3], llm, 2000)
+assert (n, r) == (1, 1)
+long_llm = lambda p: &quot;s &quot; * 900
+a, n, r = tree_summarize(&quot;Q?&quot;, [f&quot;c{i} &quot; + &quot;w &quot; * 499 for i in range(20)], long_llm, 2000)
+assert (n, r) == (5 + 3 + 2 + 1, 4), (n, r)
+print(&quot;refine 10 · compact 3 · tree 4 calls / 2 rounds&quot;)
+print(&quot;✅ g5 passed&quot;)
+</textarea>
+ <div class="btns"><button class="btn pri run">Run tests</button><button class="btn reset">Reset</button><button class="btn copy" data-l="Copy code">Copy code</button><span class="status" aria-live="polite"></span></div>
+ <pre class="out" aria-live="polite"></pre>
+ <details><summary>Show solution (try for 20 minutes first)</summary>
+  <div class="btns"><button class="btn copysol" data-l="Copy solution">Copy solution</button></div>
+  <pre class="sol"><code>def tokens(text):
+    return len(text.split())
+
+def pack(texts, budget):
+    groups, cur, size = [], [], 0
+    for t in texts:
+        n = tokens(t)
+        if cur and size + n &gt; budget:
+            groups.append(cur); cur, size = [], 0
+        cur.append(t); size += n
+    if cur:
+        groups.append(cur)
+    return groups
+
+def refine(question, chunks, llm):
+    ans = llm(f&quot;Q: {question}\nContext: {chunks[0]}\nAnswer:&quot;)
+    calls = 1
+    for c in chunks[1:]:
+        ans = llm(f&quot;Q: {question}\nExisting answer: {ans}\nNew context: {c}\nRefine:&quot;)
+        calls += 1
+    return ans, calls
+
+def compact(question, chunks, llm, budget):
+    ctxs = [&quot;\n&quot;.join(g) for g in pack(chunks, budget)]
+    return refine(question, ctxs, llm)
+
+def tree_summarize(question, chunks, llm, budget):
+    level, calls, rounds = list(chunks), 0, 0
+    while True:
+        groups = pack(level, budget)
+        level = [llm(f&quot;Q: {question}\nSummarise: &quot; + &quot;\n&quot;.join(g)) for g in groups]
+        calls += len(groups); rounds += 1
+        if len(groups) == 1:
+            return level[0], calls, rounds</code></pre>
+ </details>
+</div>
+ <h3>Homework (with your OpenAI key)</h3>
+ <ol>
+  <li>Follow the Studio notebook: <code>uv init</code>, <code>uv add langgraph langchain-openai "langgraph-cli[inmem]"</code>, write the 5-minute weather agent, run <code>uv run langgraph dev</code>, and use time travel to fork a run.</li>
+  <li>Port your Chapter 3 Text2SQL agent to LangGraph's <code>create_agent</code>, then to CrewAI. Count lines of your own code in each and note what you lost in control.</li>
+ </ol>
+ <div class="foot">git commit -m "agentic ch07: LCEL-style runnables, AutoGen-style chat, CrewAI-style crew, validated StateGraph compiler, LlamaIndex response modes"</div>
+ <div class="chnav"><a class="btn" href="/agentic-ai/ch06/">← Memory and state</a><a class="btn pri" href="/agentic-ai/ch08/">Next: Multi-agent systems →</a></div>
+</div></section>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const KEYPREFIX = "agentic-ch07-";
+/* ---------- hero: framework chooser ---------- */
+{
+  const Q = [
+    ["tools", "The model calls tools"], ["loop", "It loops until done (agent)"], ["memory", "Multi-turn memory across requests"],
+    ["hitl", "A human must approve some steps"], ["multi", "Several agents share work"], ["docs", "Lots of documents to search (RAG)"],
+    ["stream", "Streaming to a UI"], ["metric", "Labelled data and a metric to optimise prompts"], ["ms", "Company standard is Microsoft / .NET"]
+  ];
+  $("fwQs").innerHTML = Q.map(([k, t]) => `<label style="display:flex;gap:8px;align-items:center;font-weight:400"><input type="checkbox" id="fw_${k}"> ${esc(t)}</label>`).join("");
+  function draw(){
+    const on = k => $("fw_" + k).checked;
+    const count = ["tools", "memory", "hitl", "stream", "loop"].filter(on).length;
+    const picks = [], why = [];
+    if (on("ms")) { picks.push("Microsoft Agent Framework / Semantic Kernel (or AutoGen)"); why.push("fits a .NET shop; same concepts as below"); }
+    if (on("hitl") || on("multi") || (on("loop") && on("memory"))) { picks.push("LangGraph custom StateGraph"); why.push("loops, state-based routing, interrupts for approval, checkpointed threads"); }
+    else if (on("loop") && on("tools")) { picks.push("LangGraph create_agent (prebuilt ReAct)"); why.push("a tool-using loop where the default is enough"); }
+    else if (count >= 3) { picks.push("LangChain (+ LangGraph if loops appear)"); why.push(`${count} of retries/streaming/tools/memory/HITL: hand-rolling gets painful`); }
+    else if (on("tools") || on("stream")) { picks.push("LangChain primitives or the raw SDK"); why.push("a DAG-shaped flow; no graph needed"); }
+    if (on("multi") && !on("hitl")) { picks.push("…or CrewAI / AutoGen for role-based teams"); why.push("quick to express roles and conversations; bound turns"); }
+    if (on("docs")) { picks.push("LlamaIndex for ingestion and retrieval"); why.push("documents → nodes → index → query engine, response modes"); }
+    if (on("metric")) { picks.push("DSPy to compile the prompts inside your nodes"); why.push("prompts as parameters, optimised against your metric"); }
+    if (!picks.length) { picks.push("Raw SDK: one well-crafted call"); why.push("nothing here needs a framework; every abstraction is a line you could delete"); }
+    $("fwOut").innerHTML = "<b>Suggested stack:</b><ul style='margin:6px 0'>" + picks.map((p, i) => `<li><b>${esc(p)}</b>: ${esc(why[i])}</li>`).join("") + "</ul>" +
+      `<span class="mut">Always: tracing once there's more than one call, pinned versions, tools and prompts in plain Python modules.</span>`;
+  }
+  for (const [k] of Q) $("fw_" + k).addEventListener("change", draw);
+  draw();
+}
+
+/* ---------- exercises: editor + Pyodide runner ---------- */
+const store = {
+  get(k){ try { return localStorage.getItem(k); } catch { return null; } },
+  set(k, v){ try { localStorage.setItem(k, v); } catch {} },
+  del(k){ try { localStorage.removeItem(k); } catch {} }
+};
+let pyPromise = null;
+function loadPy(){
+  if (!pyPromise) pyPromise = new Promise((res, rej) => {
+    const base = "https://cdn.jsdelivr.net/pyodide/v0.26.4/full/";
+    const s = document.createElement("script");
+    s.src = base + "pyodide.js";
+    s.onload = () => loadPyodide({ indexURL: base }).then(res, rej);
+    s.onerror = () => rej(new Error("Could not download Python. Run the code on your machine instead (copy it into a .py file)."));
+    document.head.appendChild(s);
+  }).catch(e => { pyPromise = null; throw e; });
+  return pyPromise;
+}
+let busy = false;
+async function runLab(lab){
+  if (busy) return;
+  const ed = lab.querySelector(".ed"), out = lab.querySelector(".out"), st = lab.querySelector(".status");
+  busy = true; out.className = "out show"; out.textContent = "";
+  st.textContent = pyPromise ? "running…" : "loading Python (about 10 MB, first time only)…";
+  let text = "", images = [];
+  let figs = lab.querySelector(".figs");
+  if (!figs) { figs = document.createElement("div"); figs.className = "figs"; out.after(figs); }
+  figs.innerHTML = "";
+  try {
+    const py = await loadPy();
+    st.textContent = "running…";
+    await new Promise(r => setTimeout(r, 20));
+    py.setStdout({ batched: s => { text += s + "\n"; } });
+    py.setStderr({ batched: s => { text += s + "\n"; } });
+    let code = ed.value;
+    const usesAsync = /asyncio\.run\(/.test(code);
+    if (usesAsync) code = code.replace(/^asyncio\.run\(/gm, "await (");
+    if (/^\s*(from|import)\s+(numpy|pandas|pydantic|matplotlib|scipy)/m.test(code)) { st.textContent = "loading libraries (first time only)…"; await py.loadPackagesFromImports(code); st.textContent = "running…"; }
+    py.runPython("import warnings; warnings.filterwarnings('ignore', category=DeprecationWarning)");
+    const ns = py.globals.get("dict")();
+    py.runPython(`import os, sys
+os.environ.setdefault("MPLBACKEND", "Agg")
+if "matplotlib.pyplot" in sys.modules:
+    sys.modules["matplotlib.pyplot"].close("all")
+__images__ = []
+def show(fig):
+    import io, base64
+    buf = io.BytesIO()
+    fig.savefig(buf, format="png", dpi=100)
+    __images__.append(base64.b64encode(buf.getvalue()).decode())
+`, { globals: ns });
+    try {
+      if (usesAsync) await py.runPythonAsync(code, { globals: ns }); else py.runPython(code, { globals: ns });
+      out.classList.add(text.includes("✅") ? "ok" : "show");
+    } catch (e) {
+      const lines = String(e.message).split("\n").filter(l => !l.includes("/lib/python3") || l.includes("<exec>"));
+      const tb = lines.filter(l => !/_pyodide|pyodide\/|^\s+\^+$|\.run\(globals|coroutine = eval/.test(l)).slice(-14).join("\n");
+      text += "\n" + tb.replace(/File "<exec>"/g, "your code");
+      out.classList.add("err");
+    } finally {
+      const im = ns.get("__images__");
+      if (im) { images = im.toJs(); im.destroy(); }
+      ns.destroy();
+    }
+    st.textContent = out.classList.contains("err") ? "not yet: read the last line of the error" : (text.includes("✅") ? "passed" : "ran");
+  } catch (e) {
+    text = e.message; st.textContent = ""; out.classList.add("err");
+  }
+  out.textContent = text.trim() || "(no output)";
+  for (const b64 of images) { const img = new Image(); img.src = "data:image/png;base64," + b64; img.alt = "Figure drawn by your code"; figs.appendChild(img); }
+  busy = false;
+}
+async function copyText(btn, txt){
+  try { await navigator.clipboard.writeText(txt); btn.textContent = "Copied"; }
+  catch { btn.textContent = "Select and copy manually"; }
+  setTimeout(() => btn.textContent = btn.dataset.l, 1500);
+}
+for (const lab of document.querySelectorAll(".lab[data-id]")) {
+  const id = lab.dataset.id, ed = lab.querySelector(".ed"), key = KEYPREFIX + id;
+  const orig = ed.value;
+  const saved = store.get(key); if (saved) ed.value = saved;
+  const fit = () => { ed.style.height = "auto"; ed.style.height = Math.min(ed.scrollHeight + 4, 640) + "px"; };
+  fit();
+  ed.addEventListener("input", () => { store.set(key, ed.value); fit(); });
+  ed.addEventListener("keydown", e => {
+    if (e.key === "Tab" && !e.shiftKey) { e.preventDefault(); ed.setRangeText("    ", ed.selectionStart, ed.selectionEnd, "end"); store.set(key, ed.value); }
+    if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); runLab(lab); }
+  });
+  lab.querySelector(".run").addEventListener("click", () => runLab(lab));
+  lab.querySelector(".reset").addEventListener("click", () => { ed.value = orig; store.del(key); fit(); lab.querySelector(".out").className = "out"; lab.querySelector(".status").textContent = ""; });
+  const cb = lab.querySelector(".copy"); cb.addEventListener("click", () => copyText(cb, ed.value));
+  const sb = lab.querySelector(".copysol"); sb.addEventListener("click", () => copyText(sb, lab.querySelector(".sol code").textContent));
+}
+
+}
+</script>
+<script src="/assets/site.js" defer></script>
+</body></html>

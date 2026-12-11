@@ -1,0 +1,879 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GenAI Foundations · 1 · The AI engineering map</title>
+<meta name="claude:search" content="Chapter 1 of a beginner GenAI course: what an AI engineer does, the five layers of the LLM stack (providers, app tools, frameworks, infrastructure, model hubs), API parameters, a first agent loop and token cost maths. Interactive cost calculator and runnable Python exercises.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* VOICE patient teacher, workbook density; simple words, deep content
+   IDEA a lab notebook: every idea is a drawing you can poke, then code you can run
+   PICTURE one live mechanism per chapter (sampler, attention grid, chunker, judge)
+   COLOUR white ground, black ink, safety-yellow "you are here" accents, same as Python for AI
+   TYPE Hanken Grotesk + JetBrains Mono
+   LAYOUT nav strip, hero with the live picture, sticky section links, alternating bands */
+
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#1a1a19);--ink:light-dark(#141414,#ecebe6);--mut:light-dark(#5b5b57,#a9a8a1);--pl:light-dark(#d8d8d4,#2c2c2a);--pl2:light-dark(#efefec,#232321);--y:#ffe600;--yi:#141414;--ok:light-dark(#1e7a3c,#6ad08a);--bad:light-dark(#b3261e,#ff8a80);--line:light-dark(#c9c9c4,#3a3a37);--blue:light-dark(#1d4ed8,#8ab4ff)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Hanken Grotesk",system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(28px,4vw,56px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1100px;margin:0 auto}
+.alt{background:var(--pl2)}
+h1{font-size:clamp(34px,5vw,50px);line-height:1.05;letter-spacing:-.02em;margin:.1em 0 .2em;font-weight:700;text-wrap:balance}
+h2{font-size:clamp(24px,3vw,30px);line-height:1.15;letter-spacing:-.01em;margin:0 0 .5em;font-weight:700}
+h3{font-size:19px;margin:1.4em 0 .3em}
+p{margin:.5em 0;max-width:75ch}
+.meta{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;color:var(--mut);font-size:15px}
+code,pre,.mono{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:14px}
+pre{overflow-x:auto;background:var(--pl2);border:1px solid var(--line);border-radius:6px;padding:14px;line-height:1.5;margin:10px 0}
+.alt pre{background:var(--bg)}
+:not(pre)>code{background:var(--pl);padding:1px 5px;border-radius:3px;font-size:.9em;overflow-wrap:anywhere}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(320px,100%),1fr));gap:18px 36px}
+.jb{border-left:4px solid var(--y);background:var(--pl2);padding:10px 14px;margin:12px 0;border-radius:0 6px 6px 0}
+.alt .jb{background:var(--bg)}
+.trap{border-left:4px solid var(--bad);background:var(--pl2);padding:10px 14px;margin:12px 0;border-radius:0 6px 6px 0}
+.alt .trap{background:var(--bg)}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:700}
+td code{white-space:nowrap}
+a{color:inherit;text-decoration-thickness:1px;text-underline-offset:3px}
+ol,ul{padding-left:1.3em}li{margin:.3em 0}
+details{border:1px solid var(--line);border-radius:6px;padding:10px 14px;margin:8px 0;background:var(--bg)}
+summary{cursor:pointer;font-weight:500}
+.why{color:var(--mut);font-size:15px}
+.links{display:flex;flex-wrap:wrap;gap:10px;margin:14px 0}
+.links a{display:inline-block;padding:8px 14px;border:1px solid var(--ink);border-radius:6px;text-decoration:none;font-weight:500;min-height:44px;line-height:26px}
+.tocwrap{background:var(--bg);border-bottom:1px solid var(--line)}
+.toc{display:flex;gap:8px;overflow-x:auto;padding:8px max(5vw,16px)}.toc a{flex:none;padding:6px 12px;border:1px solid var(--line);border-radius:16px;text-decoration:none;font-size:14px}
+@media(min-width:900px){.tocwrap{position:sticky;top:0;z-index:5}}
+.tag{display:inline-block;font-size:12px;font-weight:700;padding:2px 8px;border-radius:10px;margin-left:6px;vertical-align:middle}
+.core{background:#141414;color:#ffe600}.stretch{background:#ffe600;color:#141414}.boss{background:#b3261e;color:#fff}
+:root[data-theme=dark] .core,.x{outline:1px solid #555}
+.lab{border:2px solid var(--ink);border-radius:8px;padding:14px 16px;margin:18px 0;background:var(--bg)}
+.lab h4{margin:0 0 6px;font-size:17px}
+.lab .mins{color:var(--mut);font-size:14px;font-weight:400}
+.ed{width:100%;min-height:220px;font:14px/1.5 "JetBrains Mono",monospace;padding:12px;border:1px solid var(--line);border-radius:6px;background:var(--pl2);color:var(--ink);tab-size:4;resize:vertical;white-space:pre;overflow:auto}
+.btns{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
+.btn{font:500 15px "Hanken Grotesk",sans-serif;padding:8px 14px;border:1px solid var(--ink);border-radius:6px;background:var(--bg);color:var(--ink);cursor:pointer;min-height:44px}
+.btn.pri{background:var(--ink);color:var(--bg)}
+.btn:focus-visible,.ed:focus-visible,a:focus-visible{outline:3px solid var(--y);outline-offset:2px}
+.out{margin:6px 0 0;min-height:0;white-space:pre-wrap;display:none}
+.out.show{display:block}.out.ok{border-color:var(--ok)}.out.err{border-color:var(--bad)}
+.fig{position:relative;border:1px solid var(--line);border-radius:8px;background:var(--bg);margin:14px 0;overflow:hidden}
+.alt .fig{background:var(--bg)}
+.fig svg{display:block;width:100%;height:auto}
+.fig svg text{font-family:"Hanken Grotesk",system-ui,sans-serif;fill:var(--ink)}
+.fig svg .mono{font-family:"JetBrains Mono",monospace}
+.cap{padding:8px 14px;border-top:1px solid var(--line);font-size:15px;color:var(--mut)}
+.stepper{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);gap:0}
+@media(max-width:700px){.stepper{grid-template-columns:1fr}}
+.codecol{padding:14px;border-right:1px solid var(--line);font:14px/1.9 "JetBrains Mono",monospace}
+.codecol div{padding:0 8px;border-radius:4px}
+.codecol div.now{background:var(--y);color:var(--yi)}
+.codecol div.done{color:var(--mut)}
+.ruler{display:flex;flex-wrap:wrap;gap:4px;margin:10px 0}
+.cell{width:44px;text-align:center;border:1px solid var(--line);border-radius:6px;padding:4px 0;font:14px "JetBrains Mono",monospace}
+.cell b{display:block;font-size:20px;line-height:1.4}
+.cell small{display:block;color:var(--mut);font-size:12px}
+.cell.on{background:var(--y);color:var(--yi);border-color:var(--yi)}
+.cell.on small{color:var(--yi)}
+.ctl{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin:10px 0}
+label{font-weight:500;display:block;margin-bottom:4px;font-size:15px}
+input[type=text]{width:100%;font:16px "JetBrains Mono",monospace;padding:10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink)}
+input[type=range]{width:100%;accent-color:var(--ink);height:28px}
+.res{font:18px "JetBrains Mono",monospace;padding:10px 14px;background:var(--ink);color:var(--bg);border-radius:6px;overflow-wrap:anywhere}
+.pace{display:grid;gap:6px;margin:14px 0}
+.pace div{display:grid;grid-template-columns:minmax(0,13em) minmax(0,1fr) 5.5em;gap:10px;align-items:center;font-size:15px}
+.pace i{display:block;height:14px;background:var(--ink);border-radius:3px}
+.pace i.s{background:var(--y);border:1px solid var(--yi)}
+.pace span:last-child{text-align:right;white-space:nowrap;color:var(--mut)}
+@media(max-width:600px){.pace div{grid-template-columns:minmax(0,1fr) 4.5em}.pace div i{grid-column:1/-1;grid-row:2}table{font-size:13px}th,td{padding:6px 4px}}
+.cmp{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.cmp pre{margin:0}
+.cmp h5{margin:0 0 4px;font-size:14px;color:var(--mut)}
+@media(max-width:600px){.cmp{grid-template-columns:1fr}}
+.c1{color:#c2410c}.c2{color:var(--blue)}.c3{color:#15803d}.c4{color:#9333ea}
+:root[data-theme=dark] .c1{color:#fb923c}:root[data-theme=dark] .c3{color:#4ade80}:root[data-theme=dark] .c4{color:#c084fc}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .c1{color:#fb923c}:root:not([data-theme=light]) .c3{color:#4ade80}:root:not([data-theme=light]) .c4{color:#c084fc}}
+.anat{font:clamp(15px,2.6vw,22px)/1.6 "JetBrains Mono",monospace;padding:16px;overflow-x:auto;white-space:nowrap}
+.pipe{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:10px 0}
+.stage{border:1px solid var(--line);border-radius:8px;padding:10px;min-height:96px;background:var(--pl2)}
+.stage b{display:block;font-size:14px}
+.stage .slot{font:13px "JetBrains Mono",monospace;margin-top:8px;min-height:22px;padding:2px 6px;border-radius:4px;transition:background .2s}
+.stage .slot.hot{background:var(--y);color:var(--yi)}
+.memrow{display:grid;grid-template-columns:8em minmax(0,1fr) 6em;gap:10px;align-items:center;font-size:15px;margin:4px 0}
+.memrow i{display:block;height:16px;border-radius:3px;background:var(--ink);transition:width .3s}
+.memrow span:last-child{text-align:right;white-space:nowrap}
+@media(max-width:600px){.pipe{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+.foot{font-family:"JetBrains Mono",monospace;font-size:15px;background:var(--ink);color:var(--bg);padding:12px 14px;border-radius:6px;overflow-wrap:anywhere}
+.status{font-size:14px;color:var(--mut);margin-left:4px;align-self:center}
+select.sel{width:100%;font:16px "Hanken Grotesk",sans-serif;padding:10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);min-height:44px}
+.gantt{display:grid;gap:6px;margin:12px 0}
+.grow{display:grid;grid-template-columns:4.5em minmax(0,1fr);gap:8px;align-items:center;font:13px "JetBrains Mono",monospace}
+.gtrack{position:relative;height:22px;background:var(--pl2);border-radius:4px}
+.gbar{position:absolute;top:2px;bottom:2px;background:var(--ink);border-radius:3px;transition:left .4s,width .4s}
+.gbar.q{background:transparent;border:1px dashed var(--mut)}
+.nums{display:grid;grid-template-columns:repeat(auto-fit,minmax(10em,1fr));gap:10px}
+.nums div{border:1px solid var(--line);border-radius:6px;padding:8px 12px}
+.nums b{display:block;font-size:clamp(22px,3vw,30px);line-height:1.1;white-space:nowrap}
+.nums span{color:var(--mut);font-size:14px}
+
+.bcrow{display:flex;flex-wrap:wrap;gap:18px;align-items:center;margin:14px 0}
+.bgrid{display:grid;gap:3px}
+.bgrid i{width:26px;height:26px;border-radius:4px;background:var(--ink);display:block}
+.bgrid i.v{background:transparent;border:2px dashed var(--mut)}
+.bgrid i.r{background:var(--y);border:1px solid var(--yi)}
+.bop{font:700 22px "JetBrains Mono",monospace}
+.blab{font:13px "JetBrains Mono",monospace;color:var(--mut);text-align:center;margin-top:4px}
+.axisdemo{padding:14px;display:flex;flex-wrap:wrap;gap:24px;align-items:center;font:15px "JetBrains Mono",monospace}
+.axisdemo table{width:auto;border-collapse:separate;border-spacing:4px}
+.axisdemo td{border:1px solid var(--line);border-radius:4px;text-align:center;min-width:36px;padding:6px}
+.axisdemo td.hl{background:var(--y);color:var(--yi)}
+.bars{display:grid;gap:5px;margin-top:12px}
+.bar{display:grid;grid-template-columns:7em minmax(0,1fr) 4.5em;gap:8px;align-items:center;font-size:15px}
+.bar i{display:block;height:18px;background:var(--ink);border-radius:3px;transition:width .2s}
+.bar.off i{background:var(--pl)}.bar.off{color:var(--mut)}
+.bar span:last-child{text-align:right;font-family:"JetBrains Mono",monospace;font-size:13px}
+.attgrid{display:grid;grid-template-columns:5.5em repeat(6,minmax(0,1fr));gap:3px;font-size:13px;max-width:560px}
+.attgrid div{aspect-ratio:1/1;border-radius:3px;display:flex;align-items:center;justify-content:center;font:11px "JetBrains Mono",monospace}
+.attgrid .lab2{aspect-ratio:auto;justify-content:flex-start;font:13px "Hanken Grotesk",sans-serif}
+.attgrid .top{aspect-ratio:auto;font:12px "Hanken Grotesk",sans-serif;overflow:hidden}
+
+.sac{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1.3fr) minmax(0,1fr);gap:12px;margin-top:12px}
+@media(max-width:700px){.sac{grid-template-columns:1fr}}
+.sac h5{margin:0 0 6px;font-size:14px;color:var(--mut)}
+.sac .col{border:1px solid var(--line);border-radius:8px;padding:8px;min-height:120px;background:var(--bg)}
+.rowc{display:grid;grid-template-columns:3em 1fr 4.5em;gap:6px;font:13px "JetBrains Mono",monospace;padding:3px 6px;border-radius:4px;margin:2px 0;transition:opacity .3s}
+.rowc span:last-child{text-align:right}
+.k-luna{background:color-mix(in srgb,var(--y) 70%,transparent)}.k-pro{background:color-mix(in srgb,var(--blue) 25%,transparent)}.k-mini{background:color-mix(in srgb,var(--ok) 25%,transparent)}
+.grp{border:1px dashed var(--line);border-radius:6px;padding:4px;margin:6px 0}
+.dim{opacity:.25}
+.jt table{font:13px "JetBrains Mono",monospace}.jt td,.jt th{padding:4px 8px}
+.jt tr.keep td{background:color-mix(in srgb,var(--y) 55%,transparent)}
+.jt td.na{color:var(--mut)}
+
+.fig svg .pb{fill:var(--ink);opacity:.75}
+.fig svg .mb{fill:var(--y);stroke:var(--yi);stroke-width:.5}
+.fig svg .pick{stroke:var(--bad);stroke-width:2}
+.fig svg .mu,.fig svg .truth{stroke:var(--bad);stroke-width:2}
+.fig svg .grid{stroke:var(--line);stroke-width:1}
+.fig svg .ciOk{stroke:var(--ink);stroke-width:2.2}.fig svg .ciBad{stroke:var(--bad);stroke-width:3}
+.fig svg .dotOk{fill:var(--ink)}.fig svg .dotBad{fill:var(--bad)}
+.rd{font-size:15px;padding:10px 14px;border-top:1px solid var(--line)}
+.bygrid{display:grid;grid-template-columns:repeat(40,1fr);gap:2px;padding:12px 14px}
+.bygrid i{display:block;aspect-ratio:1/1;border-radius:1px}
+.tp{background:var(--y);outline:1px solid var(--yi)}.fn{background:transparent;outline:2px solid var(--yi);outline-offset:-2px}
+.fp{background:var(--bad)}.tn{background:var(--pl)}
+:root[data-theme=dark] .fn{outline-color:var(--y)}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .fn{outline-color:var(--y)}}
+.kf{display:inline-block;width:12px;height:12px;vertical-align:-1px;border-radius:2px}
+.chips{display:flex;flex-wrap:wrap;gap:4px;padding:12px 14px 0}
+.chip{font:13px "JetBrains Mono",monospace;padding:3px 7px;border-radius:12px;border:1px solid var(--line)}
+.chip.A{background:var(--pl2)}.chip.B{background:var(--y);color:var(--yi);border-color:var(--yi)}
+.figs img{display:block;max-width:100%;height:auto;margin:8px 0;border:1px solid var(--line);border-radius:6px;background:#fff}
+.anat2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0}
+@media(max-width:700px){.anat2{grid-template-columns:1fr}}
+
+.fig svg .lvl{fill:none;stroke:var(--line);stroke-width:1.2}
+.fig svg .minpt{fill:var(--ok)}
+.fig svg .gdpath{fill:none;stroke:var(--bad);stroke-width:2}
+.fig svg .ball{fill:var(--y);stroke:var(--yi);stroke-width:2}
+.fig svg .startpt{fill:var(--ink)}
+.fig svg .grid0{stroke:var(--pl);stroke-width:1}
+.fig svg .tgrid{stroke:var(--blue);stroke-width:1;opacity:.45}
+.fig svg .usq{fill:color-mix(in srgb,var(--y) 60%,transparent);stroke:var(--yi);stroke-width:1}
+.fig svg .vu{stroke:#c2410c;stroke-width:3}.fig svg .vv{stroke:var(--blue);stroke-width:3}
+.fig svg .fu{fill:#c2410c}.fig svg .fv{fill:var(--blue)}
+.fig svg .hdl{fill:transparent;stroke:var(--mut);stroke-dasharray:3 3;cursor:grab;touch-action:none}
+.fig svg .proj{stroke:var(--ink);stroke-width:6;opacity:.5}.fig svg .projl{stroke:var(--mut);stroke-dasharray:4 4}
+.fig svg .curve{fill:none;stroke:var(--ink);stroke-width:2.5}
+.fig svg .tang{stroke:var(--ok);stroke-width:2.5}.fig svg .sec{stroke:var(--bad);stroke-width:2;stroke-dasharray:6 4}
+#gdSvg,#vecSvg{cursor:crosshair;touch-action:none}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0;align-items:start}
+@media(max-width:700px){.two{grid-template-columns:1fr}}
+.two .side{padding:14px;font-size:15px;border-left:1px solid var(--line)}
+@media(max-width:700px){.two .side{border-left:0;border-top:1px solid var(--line)}}
+.mut{color:var(--mut)}.cu{color:#c2410c;font-weight:700}.cv{color:var(--blue);font-weight:700}
+.pres{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.pres .btn{min-height:40px;padding:6px 10px}
+#cgSvg .nd rect{fill:var(--pl2);stroke:var(--ink);stroke-width:1.5}
+#cgSvg .nd.now rect{fill:var(--y);stroke:var(--yi)}
+#cgSvg .nd.now text{fill:var(--yi)}
+#cgSvg .gr{fill:var(--bad);font-weight:700}
+#cgSvg .hid{opacity:.12}
+#cgSvg .gr.hid{opacity:0}
+#cgSvg .edge{stroke:var(--mut);stroke-width:1.5;fill:none}
+.topnav{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between;padding:10px max(5vw,16px);border-bottom:1px solid var(--line);font-size:15px}
+.topnav a{text-decoration:none}.topnav a:hover{text-decoration:underline}
+.kid{border-left:4px solid var(--blue);background:var(--pl2);padding:10px 14px;margin:12px 0;border-radius:0 6px 6px 0}
+.net{border-left:4px solid #9333ea;background:var(--pl2);padding:10px 14px;margin:12px 0;border-radius:0 6px 6px 0}
+.prod{border-left:4px solid var(--ok);background:var(--pl2);padding:10px 14px;margin:12px 0;border-radius:0 6px 6px 0}
+.alt .kid,.alt .net,.alt .prod,.alt .recap,.alt .worked{background:var(--bg)}
+.kid>b:first-child,.net>b:first-child,.prod>b:first-child,.jb>b:first-child,.trap>b:first-child{display:block;font-size:14px;margin-bottom:2px}
+.worked{border:1px solid var(--line);border-radius:8px;padding:12px 16px;margin:14px 0;background:var(--pl2)}
+.worked h4{margin:0 0 6px;font-size:16px}
+.recap{border:2px solid var(--ink);border-radius:8px;padding:10px 16px;margin:20px 0 6px;background:var(--pl2)}
+.recap h4{margin:0 0 4px;font-size:15px}
+.recap ul{margin:4px 0}
+.src{font-size:14px;color:var(--mut);margin:6px 0 14px}
+.src b{color:var(--ink)}
+.vids li{margin:.5em 0}
+.quiz details summary{font-weight:500}
+.quiz details>div{padding-top:6px}
+.pillrow{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
+.pill{font:13px "JetBrains Mono",monospace;padding:4px 9px;border-radius:14px;border:1px solid var(--line);background:var(--bg)}
+.pill.on{background:var(--y);color:var(--yi);border-color:var(--yi)}
+.tok{display:inline-block;font:14px "JetBrains Mono",monospace;padding:2px 6px;margin:2px;border-radius:4px;border:1px solid var(--line);cursor:pointer;background:var(--bg)}
+.tok.sel{outline:3px solid var(--y)}
+.chunkview{font:14px/1.9 "JetBrains Mono",monospace;padding:12px 14px;white-space:pre-wrap;overflow-wrap:anywhere}
+.chunkview span{border-radius:3px;padding:1px 0}
+.k0{background:color-mix(in srgb,#2f6fde 25%,transparent)}.k1{background:color-mix(in srgb,#ffe600 55%,transparent)}.k2{background:color-mix(in srgb,#15803d 25%,transparent)}.k3{background:color-mix(in srgb,#c2410c 25%,transparent)}
+.ov{text-decoration:underline wavy var(--bad);text-underline-offset:4px}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(260px,100%),1fr));gap:12px;margin:14px 0}
+.cards>div{border:1px solid var(--line);border-radius:8px;padding:12px 14px;background:var(--bg)}
+.cards h5{margin:0 0 4px;font-size:15px}
+.cards p{font-size:15px;margin:.3em 0}
+textarea.box{width:100%;min-height:110px;font:15px/1.5 "JetBrains Mono",monospace;padding:10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink)}
+.meter{display:grid;grid-template-columns:minmax(0,11em) minmax(0,1fr) 4.5em;gap:8px;align-items:center;font-size:15px;margin:4px 0}
+.meter i{display:block;height:16px;background:var(--ink);border-radius:3px;transition:width .2s}
+.meter i.hot{background:var(--bad)}
+.meter span:last-child{text-align:right;font-family:"JetBrains Mono",monospace;font-size:13px}
+.chnav{display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between;margin-top:18px}
+
+</style>
+</head>
+<body>
+<nav class="topnav"><a href="/genai/">GenAI Foundations · all chapters</a><span>Chapter 1 of 9 · <a href="/genai/ch02/">Ch 2 →</a></span></nav>
+<section class="band">
+ <div class="wrap">
+  <div class="meta"><span>GenAI Foundations · Chapter 1 of 9</span><span>core path about 3 hours · everything about 6 hours</span><span>4 tested exercises, runnable in this page</span></div>
+  <h1>The AI engineering map: what you build, with what, and what it costs</h1>
+  <p>You already ship web apps: a React front end, an API, a database, a pipeline that deploys to Kubernetes. An AI engineer ships the same kind of app, with one new dependency in the middle: a <b>foundation model</b> you call like any other service. This chapter draws the whole map so every later chapter has a place to land: what the job is, the five layers of tools, what one API call really contains, how money is counted, and a first taste of RAG and agents.</p>
+  <p class="src">Built from <b>GenAI notebook 04 · Introduction to AI Engineering</b>, with more examples, worked numbers, pictures and exercises added.</p>
+  <div class="fig" aria-label="Token cost calculator">
+   <div style="padding:14px 14px 0">
+    <div class="ctl">
+     <div><label for="cReq">Requests per day: <span id="cReqV"></span></label><input type="range" id="cReq" min="100" max="200000" step="100" value="20000"></div>
+     <div><label for="cIn">Input tokens per request: <span id="cInV"></span></label><input type="range" id="cIn" min="50" max="20000" step="50" value="1500"></div>
+     <div><label for="cOut">Output tokens per request: <span id="cOutV"></span></label><input type="range" id="cOut" min="10" max="4000" step="10" value="300"></div>
+     <div><label for="cCache">Share of input served from cache: <span id="cCacheV"></span></label><input type="range" id="cCache" min="0" max="90" step="5" value="0"></div>
+    </div>
+   </div>
+   <div id="cBars" style="padding:4px 14px 10px"></div>
+   <div class="rd" id="cRead"></div>
+   <div class="cap">Every LLM bill is <b>tokens × price</b>. Move the sliders for a support chatbot and watch the monthly bill for three model sizes. Prices here are <b>example numbers per million tokens</b> (small $0.15 in / $0.60 out, medium $2.50 / $10, large $15 / $60), with cached input at a quarter of the input price; check your provider's pricing page for today's numbers. Try: raise input tokens from 1,500 to 12,000 (a RAG app stuffing in documents) and see input, not output, become the bill.</div>
+  </div>
+ </div>
+</section>
+<div class="tocwrap"><nav class="toc" aria-label="Sections"><a href="#p1">1 · The job</a><a href="#p2">2 · The five layers</a><a href="#p3">3 · One API call</a><a href="#p4">4 · Tokens and money</a><a href="#p5">5 · RAG and agents preview</a><a href="#p6">6 · Production lens</a><a href="#vids">Videos</a><a href="#quiz">Quick check</a><a href="#lab">Lab</a></nav></div>
+
+<section class="band alt" id="p1"><div class="wrap">
+ <h2>1 · What an AI engineer actually does</h2>
+ <div class="kid"><b>Like you're ten</b>Imagine a super-smart friend who has read most of the internet but lives in another city. You can send them a letter (a <i>prompt</i>) and they write back. They don't know about your homework unless you put it in the letter, they sometimes make things up, and each letter costs a few cents. An AI engineer is the person who writes the best letters, puts the right pages inside, checks the replies, and builds a post office so a million people can do this safely every day.</div>
+ <p>The notebook's definition: <b>AI engineering is building production applications powered by foundation models</b> (large language models, image models, speech models). The key word is <i>powered by</i>. You mostly <b>don't train</b> the model. Someone else spent millions training it. Your work is everything around it:</p>
+ <div class="cards">
+  <div><h5>Integration</h5><p>Call the model from your backend, pass the right data in, parse what comes out. Same skills as calling Stripe or Twilio, plus some new failure modes.</p></div>
+  <div><h5>Prompt design</h5><p>Write the instructions, examples and output format. A prompt is source code written in English, and it needs versioning and tests like code.</p></div>
+  <div><h5>Orchestration</h5><p>Chain steps: fetch documents (RAG), let the model call your functions (tools), loop until done (agents).</p></div>
+  <div><h5>Evaluation</h5><p>Prove it works. Outputs are fuzzy, so you build test sets and scoring, often with another model as the judge (Chapter 8).</p></div>
+  <div><h5>Fine-tuning (sometimes)</h5><p>Nudge an existing model with your examples when prompting alone isn't enough. Rarer than people think.</p></div>
+  <div><h5>Production</h5><p>Latency, cost, reliability, safety, privacy. This is where your full-stack background is a superpower.</p></div>
+ </div>
+ <h3>AI engineer vs ML engineer vs software engineer</h3>
+ <div class="scroll"><table class="stack">
+  <thead><tr><th>Question</th><th>ML engineer (classic)</th><th>AI engineer</th><th>Software engineer</th></tr></thead>
+  <tbody>
+   <tr><td>Where does the model come from?</td><td>Trains it from scratch on company data</td><td>Uses a pre-trained foundation model through an API or open weights</td><td>No model</td></tr>
+   <tr><td>Main work</td><td>Features, training, tuning</td><td>Prompts, retrieval, tools, evals, guardrails, serving</td><td>Business logic, APIs, UI</td></tr>
+   <tr><td>Data needed to start</td><td>Thousands of labelled rows</td><td>Zero to a few dozen examples</td><td>None</td></tr>
+   <tr><td>Time to first demo</td><td>Weeks</td><td>Hours</td><td>Days</td></tr>
+   <tr><td>What "testing" means</td><td>Accuracy on a held-out set</td><td>Eval sets scored by rules, metrics and judge models</td><td>Unit and integration tests with exact asserts</td></tr>
+   <tr><td>Biggest risk</td><td>Model doesn't learn</td><td>Model confidently says something wrong (hallucination), leaks data, or costs too much</td><td>Bugs</td></tr>
+  </tbody></table></div>
+ <div class="worked"><h4>Worked example: the same feature, three ways</h4>
+  <p>Feature: "sort incoming support emails into Billing, Bug, or Other".</p>
+  <ol>
+   <li><b>Software engineer:</b> keyword rules. If the email contains "invoice" or "refund" → Billing. Works for 70% of emails and breaks on "I was charged twice" (no keyword).</li>
+   <li><b>ML engineer:</b> label 5,000 old emails, train a classifier, deploy it. Maybe 92% accurate, but it took a month and needs retraining when a new category appears.</li>
+   <li><b>AI engineer:</b> a prompt "Classify this email as Billing, Bug or Other. Reply with one word." plus five examples. Works on day one at maybe 90%. Then you add an eval set of 200 labelled emails to measure it, and a rule that any answer not in the three words is retried. Adding a fourth category is a one-line prompt change.</li>
+  </ol>
+  <p>None of the three is always right. At 10 million emails a day, the trained classifier may be 100× cheaper per email. Knowing <b>when not to use an LLM</b> is part of the job.</p>
+ </div>
+ <div class="net"><b>.NET bridge</b>Think of the model as a NuGet package you can't read the source of, behind an <code>HttpClient</code>. You write an adapter (<code>ILlmClient</code>), inject it, mock it in xUnit, and wrap it with Polly-style retries. That's exactly how SumLab's projects take an injected <code>llm</code>.</div>
+ <div class="recap"><h4>Recap</h4><ul><li>AI engineering = building products around a model you didn't train.</li><li>The six jobs: integration, prompts, orchestration, evaluation, occasional fine-tuning, production.</li><li>LLMs win on time-to-value and flexibility; trained models or plain rules can win on cost at huge scale.</li></ul></div>
+</div></section>
+
+<section class="band" id="p2"><div class="wrap">
+ <h2>2 · The five layers of the stack</h2>
+ <p>The notebook sorts hundreds of tool names into five layers. Learn the layers, not the brand names: brands change every six months, the layers don't.</p>
+ <div class="fig"><svg viewBox="0 0 760 400" role="img" aria-label="Five layer stack: model hubs and data at the bottom, then infrastructure, providers, frameworks and the application ecosystem on top, with your app at the very top">
+  <g font-size="15">
+   <rect x="20" y="10" width="720" height="50" rx="8" fill="var(--y)" stroke="var(--yi)"/><text x="40" y="41" font-weight="700" style="fill:var(--yi)">Your app: chatbot, summarizer, agent, search</text>
+   <rect x="20" y="72" width="720" height="58" rx="8" fill="var(--pl2)" stroke="var(--line)"/><text x="40" y="96" font-weight="700">2 · App ecosystem</text><text x="40" y="119" font-size="13" class="mono">vector DBs · evals · security · tracking · quantization</text>
+   <rect x="20" y="140" width="720" height="58" rx="8" fill="var(--pl2)" stroke="var(--line)"/><text x="40" y="164" font-weight="700">3 · Frameworks</text><text x="40" y="187" font-size="13" class="mono">LangChain · LlamaIndex · LangGraph · CrewAI · DSPy · MCP</text>
+   <rect x="20" y="208" width="720" height="58" rx="8" fill="var(--pl2)" stroke="var(--line)"/><text x="40" y="232" font-weight="700">1 · Providers (the model behind an API)</text><text x="40" y="255" font-size="13" class="mono">OpenAI · Anthropic · Google · Together · OpenRouter · Azure OpenAI</text>
+   <rect x="20" y="276" width="720" height="58" rx="8" fill="var(--pl2)" stroke="var(--line)"/><text x="40" y="300" font-weight="700">4 · Infrastructure (run models yourself)</text><text x="40" y="323" font-size="13" class="mono">Ollama · LM Studio · vLLM · TGI · Ray Serve · Gradio</text>
+   <rect x="20" y="344" width="720" height="50" rx="8" fill="var(--pl2)" stroke="var(--line)"/><text x="40" y="374" font-weight="700">5 · Model hubs and data</text><text x="330" y="374" font-size="13" class="mono">Hugging Face Hub · MTEB · Distilabel</text>
+  </g></svg>
+  <div class="cap">Read it top-down like a request: your app uses ecosystem tools and a framework, which calls either a hosted provider (layer 1) or a model you serve yourself (layer 4), whose weights came from a hub (layer 5). Most beginners live in layers 1 to 3; production teams care a lot about 2 and 4.</div></div>
+ <div class="scroll"><table class="stack"><thead><tr><th>Layer</th><th>What it solves</th><th>Web-dev cousin</th><th>Names to know</th></tr></thead><tbody>
+  <tr><td>Providers</td><td>Rent a model per token, no GPUs to run</td><td>Stripe, Twilio, any SaaS API</td><td>OpenAI, Anthropic, Google, Azure OpenAI; OpenRouter and Together for open models</td></tr>
+  <tr><td>App ecosystem</td><td>Store embeddings, test quality, block attacks, log experiments</td><td>Postgres, Jest, a WAF, Datadog</td><td>Chroma, Pinecone, FAISS, Milvus · Ragas, DeepEval · garak, Langfuse · W&amp;B, MLflow, Comet</td></tr>
+  <tr><td>Frameworks</td><td>Glue: prompts, retrieval, tools, multi-step flows</td><td>Express, Spring, ASP.NET</td><td>LangChain, LlamaIndex, LangGraph, smolagents, CrewAI, AutoGen, DSPy, Outlines</td></tr>
+  <tr><td>Infrastructure</td><td>Serve open models fast on your own GPUs or laptop</td><td>Nginx + Kubernetes</td><td>Ollama, LM Studio (laptop) · vLLM, TGI, Ray Serve (servers) · Gradio, Streamlit (demos)</td></tr>
+  <tr><td>Hubs and data</td><td>Find models, compare them, make training data</td><td>npm registry</td><td>Hugging Face Hub, Ollama library, MTEB leaderboard (embeddings)</td></tr>
+ </tbody></table></div>
+ <h3>Pick a stack by goal (from the notebook, with the reason added)</h3>
+ <div class="scroll"><table class="stack"><thead><tr><th>Goal</th><th>Stack</th><th>Why</th></tr></thead><tbody>
+  <tr><td>RAG app over your documents</td><td>LangChain or LlamaIndex + vector DB + embedding model</td><td>You need storage for meaning (vectors) and glue to fetch then ask. Chapter 6.</td></tr>
+  <tr><td>Fine-tune a model</td><td>TRL or Unsloth + HF Transformers + W&amp;B</td><td>Training loops plus experiment tracking so you can compare runs.</td></tr>
+  <tr><td>Run locally, private</td><td>Ollama or LM Studio + a quantized GGUF model</td><td>Shrunk weights fit a laptop; nothing leaves the machine.</td></tr>
+  <tr><td>Production inference on your GPUs</td><td>vLLM or TGI on cloud or on-prem GPUs</td><td>They batch many users onto one GPU (Part 5).</td></tr>
+  <tr><td>Agents</td><td>LangGraph or smolagents + tool integrations</td><td>State machines around a model that calls your functions.</td></tr>
+ </tbody></table></div>
+ <div class="recap"><h4>Recap</h4><ul><li>Five layers: providers, app ecosystem, frameworks, infrastructure, hubs.</li><li>Every tool you meet slots into one layer; ask "which layer, and what's its web cousin?"</li><li>Start in layer 1 (a hosted API); move to layer 4 only for privacy, cost at scale, or control.</li></ul></div>
+</div></section>
+
+<section class="band alt" id="p3"><div class="wrap">
+ <h2>3 · One API call, every part explained</h2>
+ <p>This is the notebook's first call, annotated line by line.</p>
+<pre><code>from openai import OpenAI
+client = OpenAI()                       # reads OPENAI_API_KEY from the environment
+
+response = client.chat.completions.create(
+    model="gpt-4o-mini",                # which model; small = cheap and fast
+    messages=[                          # the whole conversation, every time
+        {"role": "system", "content": "You are a helpful assistant."},   # rules of the game
+        {"role": "user",   "content": "Explain machine learning in one sentence."},
+    ],
+    max_tokens=100,                     # hard cap on the reply length (and cost)
+    temperature=0.7,                    # 0 = same answer every time, higher = more varied
+)
+print(response.choices[0].message.content)
+print(response.usage)                   # prompt_tokens, completion_tokens: your bill</code></pre>
+ <div class="jb"><b>Jargon buster</b><b>Token</b>: a chunk of text the model reads, about ¾ of an English word ("unbelievable" might be "un" + "believ" + "able"). <b>Role</b>: who said a message: <code>system</code> (your rules), <code>user</code> (the person), <code>assistant</code> (the model's earlier replies). <b>Completion</b>: the model's reply.</div>
+ <h3>The surprise for web developers: the model has no memory</h3>
+ <p>Every call is <b>stateless</b>, like a REST call with no session. If you want the model to remember turn 1 in turn 5, you resend turns 1 to 4 inside <code>messages</code>. That means a chat gets <b>more expensive every turn</b>.</p>
+ <div class="worked"><h4>Worked example: why turn 10 costs more than turn 1</h4>
+  <p>Say the system prompt is 200 tokens, and each user question and each answer is 100 tokens.</p>
+  <ul>
+   <li>Turn 1 sends: 200 (system) + 100 (question) = <b>300</b> input tokens.</li>
+   <li>Turn 2 sends: 200 + 100 + 100 (old answer) + 100 (new question) = <b>500</b>.</li>
+   <li>Turn n sends: 200 + 100 + 200 × (n − 1). Turn 10 = 200 + 100 + 1,800 = <b>2,100</b>, seven times turn 1.</li>
+   <li>Total input over 10 turns = 300 + 500 + … + 2,100 = 10 turns × average 1,200 = <b>12,000</b> tokens.</li>
+  </ul>
+  <p>That's why production chatbots trim or summarize old turns (Exercise a2 builds the trimmer).</p></div>
+ <h3>Hosted API vs running an open model yourself</h3>
+ <p>The notebook runs the same question on TinyLlama 1.1B with Hugging Face <code>transformers</code>. Same <code>messages</code> list, different engine.</p>
+ <div class="scroll"><table class="stack"><thead><tr><th>Aspect</th><th>Hosted API (OpenAI, Azure)</th><th>Open model you run (HF, Ollama, vLLM)</th></tr></thead><tbody>
+  <tr><td>Setup</td><td>An API key</td><td>Download GBs of weights, need a GPU for speed</td></tr>
+  <tr><td>Cost model</td><td>Pay per token, zero when idle</td><td>Pay for the GPU per hour, busy or idle</td></tr>
+  <tr><td>Quality</td><td>Frontier models</td><td>Good and improving; small ones are much weaker</td></tr>
+  <tr><td>Privacy</td><td>Data goes to the provider (check their retention terms; Azure offers regional data)</td><td>Never leaves your network</td></tr>
+  <tr><td>Control</td><td>Provider can change or retire a model</td><td>You pin the exact weights forever</td></tr>
+ </tbody></table></div>
+ <div class="worked"><h4>Worked example: when does a GPU beat the API?</h4>
+  <p>Example numbers: a rented GPU at $2 per hour that can serve about 2,000 output tokens per second when well batched. In one hour that's 2,000 × 3,600 = 7.2 million tokens for $2, about <b>$0.28 per million</b>. A small hosted model at $0.60 per million output looks twice as expensive. But that GPU only hits 2,000 tokens/s when it's busy. At 10% busy, the effective price is $2.78 per million, and the API wins. Rule of thumb: <b>self-hosting pays only when traffic is high and steady</b>, or when data can't leave.</p></div>
+ <div class="prod"><b>Production lens</b>Never hard-code the model name across the codebase: put it in config, so swapping a retired model is a one-line deploy. Log <code>response.usage</code> on every call; it's your cost meter. Set <code>max_tokens</code> always: a runaway reply is both slow and expensive.</div>
+ <div class="recap"><h4>Recap</h4><ul><li>A call = model + messages (system, user, assistant) + limits like max_tokens and temperature.</li><li>Calls are stateless; chat history is resent and grows the bill every turn.</li><li>Hosted APIs win for spiky or small traffic; your own GPUs win at high steady load or strict privacy.</li></ul></div>
+</div></section>
+
+<section class="band" id="p4"><div class="wrap">
+ <h2>4 · Tokens and money, step by step</h2>
+ <p>Providers price per <b>million tokens</b>, with output tokens usually 3 to 5 times dearer than input (generating is slower than reading). The formula you'll use for the rest of your career:</p>
+ <div class="res">cost = input_tokens × input_price ÷ 1,000,000 + output_tokens × output_price ÷ 1,000,000</div>
+ <div class="worked"><h4>Worked example: a summarizer for 5,000 articles a day</h4>
+  <p>Each article is about 1,200 words. At roughly 1.33 tokens per word that's 1,600 tokens, plus a 150-token instruction = <b>1,750 input tokens</b>. Each summary is about 120 words = <b>160 output tokens</b>. Example prices for a small model: $0.15 in, $0.60 out per million.</p>
+  <ul>
+   <li>Input per article: 1,750 × 0.15 ÷ 1,000,000 = $0.0002625</li>
+   <li>Output per article: 160 × 0.60 ÷ 1,000,000 = $0.000096</li>
+   <li>Per article: $0.0003585. Per day: × 5,000 = <b>$1.79</b>. Per month (30 days): <b>$53.78</b>.</li>
+   <li>Same job on a large model at $15 / $60: per article 1,750 × 15 ÷ 1M + 160 × 60 ÷ 1M = $0.02625 + $0.0096 = $0.03585, so <b>$5,377 a month</b>. One hundred times more.</li>
+  </ul>
+  <p>The lesson: <b>start with the smallest model that passes your eval</b>, and only move up where the eval says you must.</p></div>
+ <div class="kid"><b>Like you're ten</b>Tokens are like taxi meters. Reading your letter costs a little per word; writing the reply costs more per word. A big model is a limousine: nicer, but the meter runs 100 times faster.</div>
+ <h3>Four levers that cut the bill</h3>
+ <ol>
+  <li><b>Smaller model</b> for easy steps (routing, classification), big model only for hard steps.</li>
+  <li><b>Shorter input</b>: send the 3 most relevant paragraphs, not the whole manual (that's RAG).</li>
+  <li><b>Prompt caching</b>: providers discount a repeated prefix (same system prompt and documents) heavily. Put the fixed part first, the changing part last.</li>
+  <li><b>Batch APIs</b>: many providers halve the price if you accept results within hours instead of seconds. Perfect for nightly jobs.</li>
+ </ol>
+ <div class="recap"><h4>Recap</h4><ul><li>cost = in × price_in + out × price_out, per million.</li><li>Model choice changes cost by 100×; prompt length is the next biggest lever.</li><li>Cache the stable prefix, batch non-urgent work, cap output.</li></ul></div>
+</div></section>
+
+<section class="band alt" id="p5"><div class="wrap">
+ <h2>5 · A first look at RAG, agents and serving</h2>
+ <p>The notebook previews three things later chapters cover in depth. Here is the one-picture version of each.</p>
+ <h3>RAG: a JOIN before the call</h3>
+ <div class="fig"><svg viewBox="0 0 760 170" role="img" aria-label="RAG pipeline: question goes to embedding, vector search returns top documents, prompt is built with documents and question, LLM answers">
+  <g font-size="14" text-anchor="middle">
+   <rect x="10" y="55" width="120" height="56" rx="8" fill="var(--pl2)" stroke="var(--line)"/><text x="70" y="80">Question</text><text x="70" y="98" font-size="12" class="mono">"refund time?"</text>
+   <rect x="160" y="55" width="130" height="56" rx="8" fill="var(--pl2)" stroke="var(--line)"/><text x="225" y="80">Embed</text><text x="225" y="98" font-size="12" class="mono">[0.12, −0.3, …]</text>
+   <rect x="320" y="55" width="130" height="56" rx="8" fill="var(--y)" stroke="var(--yi)"/><text x="385" y="80" style="fill:var(--yi)">Vector search</text><text x="385" y="98" font-size="12" style="fill:var(--yi)">top 3 chunks</text>
+   <rect x="480" y="55" width="130" height="56" rx="8" fill="var(--pl2)" stroke="var(--line)"/><text x="545" y="80">Build prompt</text><text x="545" y="98" font-size="12">docs + question</text>
+   <rect x="640" y="55" width="110" height="56" rx="8" fill="var(--ink)"/><text x="695" y="88" style="fill:var(--bg)">LLM answers</text>
+   <g stroke="var(--mut)" stroke-width="2"><line x1="130" y1="83" x2="158" y2="83"/><line x1="290" y1="83" x2="318" y2="83"/><line x1="450" y1="83" x2="478" y2="83"/><line x1="610" y1="83" x2="638" y2="83"/></g>
+   <text x="385" y="145" font-size="13" fill="var(--mut)">like SELECT … ORDER BY similarity LIMIT 3, then pass the rows to the model</text>
+  </g></svg></div>
+ <p>The notebook embeds five facts with <code>text-embedding-3-small</code> (1,536 numbers per text), stores them in FAISS, and retrieves the 2 nearest for each question. Why it matters: the model only knows its training data. RAG lets it answer about <i>your</i> refund policy, updated this morning, and cite where it read it.</p>
+ <h3>Agents: a while-loop around the model</h3>
+<pre><code>messages = [system, user_question]
+for step in range(MAX_STEPS):               # always cap the loop
+    reply = llm(messages, tools=TOOLS)      # model decides: answer, or call a tool
+    if reply.tool_call is None:
+        return reply.text                   # done
+    result = TOOLS[reply.tool_call.name](**reply.tool_call.args)   # YOUR code runs it
+    messages += [reply, {"role": "tool", "content": str(result)}]  # show the model the result
+raise RuntimeError("agent did not finish")</code></pre>
+ <p>Three parts from the notebook: the <b>LLM</b> (the reasoning engine), <b>tools</b> (functions it may ask for), and the <b>control loop</b> (your code). The model never runs anything itself: it returns a request, like an RPC stub, and your code decides whether to run it. The <b>ReAct</b> pattern is this loop with the model writing a short <i>Thought</i> before each <i>Action</i>. Exercise a4 builds it with a fake model.</p>
+ <div class="net"><b>.NET bridge</b>A tool call is like the model returning a serialized command object; your dispatcher is a <code>Dictionary&lt;string, Func&lt;JsonElement, Task&lt;string&gt;&gt;&gt;</code>. Unknown command names must be rejected, never reflected into a method call.</div>
+ <h3>Serving open models: why vLLM exists</h3>
+ <p>Generating one token needs the whole model's weights read from GPU memory. If you serve one user at a time, the GPU spends most of its time moving weights, not computing. <b>vLLM</b> fixes this with two ideas:</p>
+ <ul>
+  <li><b>Continuous batching</b>: as soon as one user's reply finishes, a waiting request joins the batch, so the GPU always works on many users at once.</li>
+  <li><b>PagedAttention</b>: the model's per-user memory (the "KV cache", Chapter 2) is stored in small pages like an operating system's virtual memory, so little GPU memory is wasted and more users fit.</li>
+ </ul>
+ <div class="worked"><h4>Worked example: batching</h4><p>Suppose one decoding step takes 20 ms whether it serves 1 user or 32 (the weights are read once either way). One user gets 1 token per 20 ms = 50 tokens/s. With 32 users batched, the GPU produces 32 tokens per 20 ms = 1,600 tokens/s, 32× the throughput on the same hardware, and each user still sees 50 tokens/s. That's the whole economic case for a serving engine.</p></div>
+ <div class="recap"><h4>Recap</h4><ul><li>RAG = search your data, paste the best bits into the prompt.</li><li>Agent = loop: model asks for a tool, your code runs it, result goes back, until it answers or hits the step cap.</li><li>vLLM = batching many users per GPU step plus paged memory.</li></ul></div>
+</div></section>
+
+<section class="band" id="p6"><div class="wrap">
+ <h2>6 · Production lens: the four things that break</h2>
+ <div class="cards">
+  <div><h5>Latency</h5><p>A reply of 300 tokens at 60 tokens/s takes 5 s. Stream tokens to the UI so the first words appear in under a second. Measure <b>time to first token</b> and <b>total time</b> separately.</p></div>
+  <div><h5>Cost</h5><p>Log tokens per request, per feature, per customer. Alert on spikes. Cap <code>max_tokens</code> and the agent's steps.</p></div>
+  <div><h5>Reliability</h5><p>APIs return 429 (rate limited) and 5xx. Retry those with exponential backoff and jitter; never retry 400 (your request is wrong). Have a fallback model. Exercise a3.</p></div>
+  <div><h5>Safety and privacy</h5><p>Mask PII before the call, check outputs before showing them, and treat any text the model reads as possibly hostile (Chapter 9).</p></div>
+ </div>
+ <div class="worked"><h4>Worked example: exponential backoff</h4><p>Base delay 0.5 s, doubling each attempt, capped at 8 s: attempt 1 waits 0.5 s, attempt 2 waits 1 s, then 2, 4, 8, 8. <b>Jitter</b> means each wait is a random value between 0 and that number, so 1,000 clients that failed together don't all retry at the same millisecond and knock the API over again.</p></div>
+ <div class="trap"><b>Trap</b>A bank-style rule: never log raw prompts that may contain customer data. Log a hash, the token counts, the model, the latency and a redacted copy.</div>
+ <div class="recap"><h4>Recap</h4><ul><li>Stream for perceived speed; measure first-token and total latency.</li><li>Retry only retryable errors, with backoff and jitter; keep a fallback.</li><li>Treat prompts and outputs as sensitive data.</li></ul></div>
+</div></section>
+
+<section class="band alt" id="vids"><div class="wrap">
+ <h2>Videos and reading</h2>
+ <ul class="vids">
+  <li><a href="https://www.youtube.com/watch?v=zjkBMFhNj_g">Andrej Karpathy · Intro to Large Language Models (1 h)</a>. The best single overview: what a model file is, how it's trained, where it's going. Watch first.</li>
+  <li><a href="https://www.youtube.com/watch?v=7xTGNNLPyMI">Andrej Karpathy · Deep Dive into LLMs like ChatGPT (3.5 h)</a>. The long version; watch in pieces alongside Chapters 2 and 3.</li>
+  <li><a href="https://huyenchip.com/2025/01/07/agents.html">Chip Huyen · Agents</a>, from the author of the book <i>AI Engineering</i>, which this chapter's framing follows.</li>
+  <li><a href="https://blog.vllm.ai/2023/06/20/vllm.html">vLLM blog · Easy, fast and cheap LLM serving with PagedAttention</a>. Read the pictures for Part 5.</li>
+  <li><a href="https://platform.openai.com/docs/quickstart">OpenAI quickstart</a> and <a href="https://platform.openai.com/tokenizer">tokenizer playground</a>: paste text and see the tokens.</li>
+ </ul>
+</div></section>
+
+<section class="band" id="quiz"><div class="wrap quiz">
+ <h2>Quick check (reasoning, not recall)</h2>
+ <details><summary>1. A chatbot's system prompt is 800 tokens. Users average 6 turns of 80-token questions and 150-token answers. How many input tokens does the 6th call send?</summary><div>800 + 5 earlier turns × (80 + 150) + the new 80 = 800 + 1,150 + 80 = <b>2,030</b>. The system prompt is resent every time, which is why caching it pays.</div></details>
+ <details><summary>2. Your nightly job summarizes 40,000 reports. Nobody reads them until 9 am. Which two cost levers apply first?</summary><div>A batch API (often about half price, results within hours) and the smallest model that passes your eval. Streaming and latency don't matter here.</div></details>
+ <details><summary>3. The API returns HTTP 400 "context length exceeded". Should your retry wrapper retry?</summary><div>No. 400 means the request itself is wrong; retrying sends the same too-long prompt again. Trim the input or switch to a model with a longer context. Retry only 429, 500, 502, 503, 504 and timeouts.</div></details>
+ <details><summary>4. A GPU costs $2/h and serves 1,000 tokens/s when full. Your traffic needs 50 tokens/s on average. Price per million tokens actually served?</summary><div>You pay $2 for 50 × 3,600 = 180,000 tokens, so $2 ÷ 0.18 M = <b>$11.11 per million</b>. A hosted small model is far cheaper at this load.</div></details>
+ <details><summary>5. Why must the agent loop have MAX_STEPS even if the model "usually" finishes in 3?</summary><div>A confused model can call the same tool forever. Without a cap you get an infinite bill and a hung request. Cap steps, and also cap total tokens and wall-clock time.</div></details>
+</div></section>
+
+<section class="band alt" id="lab"><div class="wrap">
+ <h2>Lab: four pieces of a real LLM backend</h2>
+ <p>Every exercise runs real Python in this page (first run downloads Python, about 10 MB). No API key needed: models are faked so you can test the logic. Do the CORE ones today; STRETCH and BOSS when you have time.</p>
+ 
+<div class="lab" data-id="a1">
+ <h4>Exercise a1 · Cost meter: price one call and a month of traffic <span class="tag core">CORE</span> <span class="mins">about 25 min</span></h4>
+ <p>Write <code>call_cost(usage, price)</code> where <code>usage</code> is a dict like the API's <code>{"prompt_tokens": 1750, "completion_tokens": 160, "cached_tokens": 0}</code> (<code>cached_tokens</code> may be missing; it is the part of prompt_tokens served from cache) and <code>price</code> is <code>{"in": 0.15, "out": 0.60, "cached_in": 0.0375}</code> in dollars per million tokens. Uncached input pays <code>in</code>, cached input pays <code>cached_in</code>, output pays <code>out</code>. Return dollars as a float.</p>
+<p>Then <code>monthly_cost(calls_per_day, usage, price, days=30)</code>, rounded to 2 decimals. Raise <code>ValueError</code> if any token count is negative or cached_tokens exceeds prompt_tokens (a real bug when someone logs the wrong field).</p>
+<p>Check with the worked example from Part 4: 1,750 in, 160 out, small prices, 5,000 calls a day → about $53.78 a month (exactly $53.775; floats may round it to 53.77, and that's fine).</p>
+ <textarea class="ed" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Code editor for exercise a1">def call_cost(usage, price):
+    raise NotImplementedError
+
+def monthly_cost(calls_per_day, usage, price, days=30):
+    raise NotImplementedError
+
+# ---------- tests: leave these below, press Run ----------
+small = {&quot;in&quot;: 0.15, &quot;out&quot;: 0.60, &quot;cached_in&quot;: 0.0375}
+u = {&quot;prompt_tokens&quot;: 1750, &quot;completion_tokens&quot;: 160}
+assert abs(call_cost(u, small) - 0.0003585) &lt; 1e-12, call_cost(u, small)
+assert abs(monthly_cost(5000, u, small) - 53.78) &lt;= 0.011, monthly_cost(5000, u, small)  # 53.775 rounds to 53.77 or 53.78 depending on float error
+large = {&quot;in&quot;: 15, &quot;out&quot;: 60}
+assert monthly_cost(5000, u, large) == 5377.5
+cached = {&quot;prompt_tokens&quot;: 1750, &quot;completion_tokens&quot;: 160, &quot;cached_tokens&quot;: 1000}
+assert abs(call_cost(cached, small) - (750 * 0.15 + 1000 * 0.0375 + 160 * 0.6) / 1e6) &lt; 1e-12
+for bad in [{&quot;prompt_tokens&quot;: -1, &quot;completion_tokens&quot;: 5}, {&quot;prompt_tokens&quot;: 10, &quot;completion_tokens&quot;: 5, &quot;cached_tokens&quot;: 11}]:
+    try:
+        call_cost(bad, small); raise AssertionError(&quot;should raise ValueError&quot;)
+    except ValueError:
+        pass
+print(&quot;small:&quot;, monthly_cost(5000, u, small), &quot; large:&quot;, monthly_cost(5000, u, large))
+print(&quot;✅ a1 passed&quot;)
+</textarea>
+ <div class="btns"><button class="btn pri run">Run tests</button><button class="btn reset">Reset</button><button class="btn copy" data-l="Copy code">Copy code</button><span class="status" aria-live="polite"></span></div>
+ <pre class="out" aria-live="polite"></pre>
+ <details><summary>Show solution (try for 20 minutes first)</summary>
+  <div class="btns"><button class="btn copysol" data-l="Copy solution">Copy solution</button></div>
+  <pre class="sol"><code>def call_cost(usage, price):
+    p = usage.get(&quot;prompt_tokens&quot;, 0)
+    c = usage.get(&quot;completion_tokens&quot;, 0)
+    k = usage.get(&quot;cached_tokens&quot;, 0)
+    if min(p, c, k) &lt; 0 or k &gt; p:
+        raise ValueError(f&quot;bad usage: {usage}&quot;)
+    return ((p - k) * price[&quot;in&quot;] + k * price.get(&quot;cached_in&quot;, price[&quot;in&quot;]) + c * price[&quot;out&quot;]) / 1_000_000
+
+def monthly_cost(calls_per_day, usage, price, days=30):
+    return round(call_cost(usage, price) * calls_per_day * days, 2)</code></pre>
+ </details>
+</div>
+ 
+<div class="lab" data-id="a2">
+ <h4>Exercise a2 · Trim chat history to fit a token budget <span class="tag core">CORE</span> <span class="mins">about 35 min</span></h4>
+ <p>Calls are stateless, so you resend history, and it grows every turn. Write <code>build_messages(system, history, user, budget, count=lambda s: len(s.split()))</code>:</p>
+<ul>
+<li><code>history</code> is a list of <code>{"role": "user"|"assistant", "content": str}</code>, oldest first.</li>
+<li>The result is <code>[system message] + kept history + [new user message]</code>.</li>
+<li>Keep the <b>most recent</b> history that fits: total of <code>count(content)</code> over all returned messages must be ≤ <code>budget</code>.</li>
+<li>Drop history in <b>whole turns</b> (a user message and the assistant reply after it), oldest first, so the model never sees an answer without its question.</li>
+<li>If system + new user alone exceed the budget, raise <code>ValueError</code>.</li>
+<li>Reject any history role other than user/assistant with <code>ValueError</code>.</li>
+</ul>
+<p>The default <code>count</code> uses words as a stand-in for tokens so the tests are readable; in real code you pass a tokenizer.</p>
+ <textarea class="ed" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Code editor for exercise a2">def build_messages(system, history, user, budget, count=lambda s: len(s.split())):
+    raise NotImplementedError
+
+# ---------- tests: leave these below, press Run ----------
+h = [
+    {&quot;role&quot;: &quot;user&quot;, &quot;content&quot;: &quot;hi there&quot;},
+    {&quot;role&quot;: &quot;assistant&quot;, &quot;content&quot;: &quot;hello how can I help&quot;},
+    {&quot;role&quot;: &quot;user&quot;, &quot;content&quot;: &quot;refund status please&quot;},
+    {&quot;role&quot;: &quot;assistant&quot;, &quot;content&quot;: &quot;it was sent yesterday&quot;},
+]
+out = build_messages(&quot;be brief&quot;, h, &quot;thanks a lot&quot;, budget=100)
+assert len(out) == 6 and out[0][&quot;role&quot;] == &quot;system&quot; and out[-1][&quot;content&quot;] == &quot;thanks a lot&quot;
+out = build_messages(&quot;be brief&quot;, h, &quot;thanks a lot&quot;, budget=2 + 3 + 3 + 4)
+assert [m[&quot;content&quot;] for m in out] == [&quot;be brief&quot;, &quot;refund status please&quot;, &quot;it was sent yesterday&quot;, &quot;thanks a lot&quot;], out
+out = build_messages(&quot;be brief&quot;, h, &quot;thanks a lot&quot;, budget=10)
+assert [m[&quot;role&quot;] for m in out] == [&quot;system&quot;, &quot;user&quot;], out
+for bad_budget in [3]:
+    try:
+        build_messages(&quot;be brief&quot;, h, &quot;thanks a lot&quot;, budget=bad_budget); raise AssertionError(&quot;should raise&quot;)
+    except ValueError:
+        pass
+try:
+    build_messages(&quot;x&quot;, [{&quot;role&quot;: &quot;tool&quot;, &quot;content&quot;: &quot;y&quot;}], &quot;z&quot;, 50); raise AssertionError(&quot;should raise&quot;)
+except ValueError:
+    pass
+print(&quot;✅ a2 passed&quot;)
+</textarea>
+ <div class="btns"><button class="btn pri run">Run tests</button><button class="btn reset">Reset</button><button class="btn copy" data-l="Copy code">Copy code</button><span class="status" aria-live="polite"></span></div>
+ <pre class="out" aria-live="polite"></pre>
+ <details><summary>Show solution (try for 20 minutes first)</summary>
+  <div class="btns"><button class="btn copysol" data-l="Copy solution">Copy solution</button></div>
+  <pre class="sol"><code>def build_messages(system, history, user, budget, count=lambda s: len(s.split())):
+    for m in history:
+        if m[&quot;role&quot;] not in (&quot;user&quot;, &quot;assistant&quot;):
+            raise ValueError(f&quot;bad role {m[&#x27;role&#x27;]!r}&quot;)
+    head = {&quot;role&quot;: &quot;system&quot;, &quot;content&quot;: system}
+    tail = {&quot;role&quot;: &quot;user&quot;, &quot;content&quot;: user}
+    used = count(system) + count(user)
+    if used &gt; budget:
+        raise ValueError(&quot;system + user message alone exceed the budget&quot;)
+    turns, cur = [], []
+    for m in history:
+        if m[&quot;role&quot;] == &quot;user&quot; and cur:
+            turns.append(cur); cur = []
+        cur.append(m)
+    if cur:
+        turns.append(cur)
+    kept = []
+    for turn in reversed(turns):
+        cost = sum(count(m[&quot;content&quot;]) for m in turn)
+        if used + cost &gt; budget:
+            break
+        kept = turn + kept
+        used += cost
+    return [head] + kept + [tail]</code></pre>
+ </details>
+</div>
+ 
+<div class="lab" data-id="a3">
+ <h4>Exercise a3 · Retry with exponential backoff and jitter <span class="tag stretch">STRETCH</span> <span class="mins">about 40 min</span></h4>
+ <p>Write <code>backoff_delays(n, base=0.5, cap=8.0, rng=None)</code> returning the list of n waits: attempt i (0-based) has ceiling <code>min(cap, base × 2**i)</code>; with <code>rng</code> (a <code>random.Random</code>) each wait is <code>rng.uniform(0, ceiling)</code> ("full jitter"), without it the wait is the ceiling.</p>
+<p>Then <code>call_with_retry(fn, max_attempts=5, sleep=time.sleep, rng=None)</code>: call <code>fn()</code>; if it raises <code>ApiError</code> with a <b>retryable</b> status (429, 500, 502, 503, 504) sleep the next delay and try again; any other status re-raises at once; after <code>max_attempts</code> failures re-raise the last error. Return <code>fn()</code>'s value on success. Inject <code>sleep</code> so tests don't actually wait (the same trick as injecting a clock in .NET).</p>
+ <textarea class="ed" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Code editor for exercise a3">import random, time
+
+class ApiError(Exception):
+    def __init__(self, status):
+        super().__init__(f&quot;HTTP {status}&quot;)
+        self.status = status
+
+RETRYABLE = {429, 500, 502, 503, 504}
+
+def backoff_delays(n, base=0.5, cap=8.0, rng=None):
+    raise NotImplementedError
+
+def call_with_retry(fn, max_attempts=5, sleep=time.sleep, rng=None):
+    raise NotImplementedError
+
+# ---------- tests: leave these below, press Run ----------
+assert backoff_delays(6) == [0.5, 1.0, 2.0, 4.0, 8.0, 8.0]
+r = backoff_delays(6, rng=random.Random(1))
+assert all(0 &lt;= d &lt;= c for d, c in zip(r, [0.5, 1, 2, 4, 8, 8])) and r != backoff_delays(6)
+slept = []
+def flaky_factory(statuses, value=&quot;ok&quot;):
+    it = iter(statuses)
+    def fn():
+        s = next(it, None)
+        if s is None:
+            return value
+        raise ApiError(s)
+    return fn
+assert call_with_retry(flaky_factory([429, 503]), sleep=slept.append) == &quot;ok&quot; and slept == [0.5, 1.0], slept
+slept.clear()
+try:
+    call_with_retry(flaky_factory([400]), sleep=slept.append); raise AssertionError(&quot;400 must not be retried&quot;)
+except ApiError as e:
+    assert e.status == 400 and slept == []
+slept.clear()
+try:
+    call_with_retry(flaky_factory([500] * 10), max_attempts=3, sleep=slept.append); raise AssertionError(&quot;should give up&quot;)
+except ApiError as e:
+    assert e.status == 500 and slept == [0.5, 1.0], slept
+print(&quot;✅ a3 passed&quot;)
+</textarea>
+ <div class="btns"><button class="btn pri run">Run tests</button><button class="btn reset">Reset</button><button class="btn copy" data-l="Copy code">Copy code</button><span class="status" aria-live="polite"></span></div>
+ <pre class="out" aria-live="polite"></pre>
+ <details><summary>Show solution (try for 20 minutes first)</summary>
+  <div class="btns"><button class="btn copysol" data-l="Copy solution">Copy solution</button></div>
+  <pre class="sol"><code>import random, time
+
+class ApiError(Exception):
+    def __init__(self, status):
+        super().__init__(f&quot;HTTP {status}&quot;)
+        self.status = status
+
+RETRYABLE = {429, 500, 502, 503, 504}
+
+def backoff_delays(n, base=0.5, cap=8.0, rng=None):
+    out = []
+    for i in range(n):
+        ceiling = min(cap, base * 2 ** i)
+        out.append(rng.uniform(0, ceiling) if rng else ceiling)
+    return out
+
+def call_with_retry(fn, max_attempts=5, sleep=time.sleep, rng=None):
+    delays = backoff_delays(max_attempts, rng=rng)
+    for attempt in range(max_attempts):
+        try:
+            return fn()
+        except ApiError as e:
+            if e.status not in RETRYABLE or attempt == max_attempts - 1:
+                raise
+            sleep(delays[attempt])</code></pre>
+ </details>
+</div>
+ 
+<div class="lab" data-id="a4">
+ <h4>Exercise a4 · A tiny agent loop with a fake model <span class="tag boss">BOSS</span> <span class="mins">about 50 min</span></h4>
+ <p>Build the while-loop from Part 5. A "model" is any function <code>llm(messages) -> dict</code> returning either <code>{"answer": str}</code> or <code>{"tool": name, "args": {...}}</code>. Write <code>run_agent(llm, tools, question, max_steps=5)</code>:</p>
+<ul>
+<li>Start <code>messages = [{"role": "user", "content": question}]</code>.</li>
+<li>Each step call <code>llm(messages)</code>. If it has <code>"answer"</code>, return <code>{"answer": ..., "steps": n_tool_calls, "trace": [tool names called in order]}</code>.</li>
+<li>If it asks for a tool, append <code>{"role": "assistant", "tool": name, "args": args}</code>, run it, and append <code>{"role": "tool", "name": name, "content": str(result)}</code>.</li>
+<li>Unknown tool: don't crash; append a tool message whose content starts with <code>"ERROR: unknown tool"</code> so the model can recover.</li>
+<li>A tool that raises: append <code>"ERROR: " + str(exc)</code> as its result.</li>
+<li>After <code>max_steps</code> tool calls without an answer, raise <code>RuntimeError</code>.</li>
+</ul>
+ <textarea class="ed" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Code editor for exercise a4">def run_agent(llm, tools, question, max_steps=5):
+    raise NotImplementedError
+
+# ---------- tests: leave these below, press Run ----------
+def fake_llm(messages):
+    tool_msgs = [m for m in messages if m[&quot;role&quot;] == &quot;tool&quot;]
+    if not tool_msgs:
+        return {&quot;tool&quot;: &quot;fx_rate&quot;, &quot;args&quot;: {&quot;pair&quot;: &quot;GBP/INR&quot;}}
+    if len(tool_msgs) == 1:
+        return {&quot;tool&quot;: &quot;multiply&quot;, &quot;args&quot;: {&quot;a&quot;: 250, &quot;b&quot;: float(tool_msgs[0][&quot;content&quot;])}}
+    return {&quot;answer&quot;: f&quot;250 GBP is about {float(tool_msgs[-1][&#x27;content&#x27;]):.0f} INR&quot;}
+tools = {&quot;fx_rate&quot;: lambda pair: 112.5, &quot;multiply&quot;: lambda a, b: a * b}
+r = run_agent(fake_llm, tools, &quot;How much is 250 GBP in INR?&quot;)
+assert r == {&quot;answer&quot;: &quot;250 GBP is about 28125 INR&quot;, &quot;steps&quot;: 2, &quot;trace&quot;: [&quot;fx_rate&quot;, &quot;multiply&quot;]}, r
+seen = []
+def wrong_tool_llm(messages):
+    seen.append(messages[-1].get(&quot;content&quot;, &quot;&quot;))
+    if len(messages) == 1:
+        return {&quot;tool&quot;: &quot;delete_db&quot;, &quot;args&quot;: {}}
+    return {&quot;answer&quot;: &quot;recovered&quot;}
+assert run_agent(wrong_tool_llm, tools, &quot;x&quot;)[&quot;answer&quot;] == &quot;recovered&quot; and seen[-1].startswith(&quot;ERROR: unknown tool&quot;)
+def boom(**k): raise ValueError(&quot;rate source down&quot;)
+r = run_agent(lambda m: {&quot;answer&quot;: m[-1][&quot;content&quot;]} if m[-1][&quot;role&quot;] == &quot;tool&quot; else {&quot;tool&quot;: &quot;fx&quot;, &quot;args&quot;: {}}, {&quot;fx&quot;: boom}, &quot;q&quot;)
+assert r[&quot;answer&quot;] == &quot;ERROR: rate source down&quot;, r
+try:
+    run_agent(lambda m: {&quot;tool&quot;: &quot;fx_rate&quot;, &quot;args&quot;: {&quot;pair&quot;: &quot;A/B&quot;}}, tools, &quot;loop forever&quot;, max_steps=3); raise AssertionError(&quot;should stop&quot;)
+except RuntimeError:
+    pass
+print(&quot;✅ a4 passed&quot;)
+</textarea>
+ <div class="btns"><button class="btn pri run">Run tests</button><button class="btn reset">Reset</button><button class="btn copy" data-l="Copy code">Copy code</button><span class="status" aria-live="polite"></span></div>
+ <pre class="out" aria-live="polite"></pre>
+ <details><summary>Show solution (try for 20 minutes first)</summary>
+  <div class="btns"><button class="btn copysol" data-l="Copy solution">Copy solution</button></div>
+  <pre class="sol"><code>def run_agent(llm, tools, question, max_steps=5):
+    messages = [{&quot;role&quot;: &quot;user&quot;, &quot;content&quot;: question}]
+    trace = []
+    for _ in range(max_steps + 1):
+        reply = llm(messages)
+        if &quot;answer&quot; in reply:
+            return {&quot;answer&quot;: reply[&quot;answer&quot;], &quot;steps&quot;: len(trace), &quot;trace&quot;: trace}
+        if len(trace) &gt;= max_steps:
+            break
+        name, args = reply[&quot;tool&quot;], reply.get(&quot;args&quot;, {})
+        trace.append(name)
+        messages.append({&quot;role&quot;: &quot;assistant&quot;, &quot;tool&quot;: name, &quot;args&quot;: args})
+        if name not in tools:
+            result = f&quot;ERROR: unknown tool {name!r}&quot;
+        else:
+            try:
+                result = str(tools[name](**args))
+            except Exception as e:
+                result = &quot;ERROR: &quot; + str(e)
+        messages.append({&quot;role&quot;: &quot;tool&quot;, &quot;name&quot;: name, &quot;content&quot;: result})
+    raise RuntimeError(f&quot;agent did not finish in {max_steps} steps&quot;)</code></pre>
+ </details>
+</div>
+ <h3>Homework</h3>
+ <ol>
+  <li>With your OpenAI key, make the notebook's call on your laptop, print <code>response.usage</code>, and compute the cost with your <code>call_cost</code> from a1 using today's price.</li>
+  <li>Install Ollama, run a small model (<code>ollama run llama3.2</code>), and send it the same messages. Compare answer quality and speed.</li>
+  <li>Write one paragraph: for your bank-style use case, hosted API or self-hosted? Use numbers.</li>
+ </ol>
+ <div class="foot">git commit -m "genai ch01: cost model, history trimmer, retry with backoff, tiny agent loop"</div>
+ <div class="chnav"><span></span><a class="btn pri" href="/genai/ch02/">Next: How an LLM thinks →</a></div>
+</div></section>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const KEYPREFIX = "genai-ch01-";
+/* ---------- hero: cost calculator ---------- */
+{
+  const models = [["Small model", 0.15, 0.60], ["Medium model", 2.5, 10], ["Large model", 15, 60]];
+  const fmt = v => v >= 1000 ? "$" + Math.round(v).toLocaleString("en-US") : "$" + v.toFixed(2);
+  function draw(){
+    const req = +$("cReq").value, tin = +$("cIn").value, tout = +$("cOut").value, cache = +$("cCache").value / 100;
+    $("cReqV").textContent = req.toLocaleString("en-US"); $("cInV").textContent = tin.toLocaleString("en-US");
+    $("cOutV").textContent = tout.toLocaleString("en-US"); $("cCacheV").textContent = Math.round(cache * 100) + "%";
+    const rows = models.map(([n, pi, po]) => {
+      const inCost = req * 30 * tin * ((1 - cache) * pi + cache * pi / 4) / 1e6;
+      const outCost = req * 30 * tout * po / 1e6;
+      return [n, inCost, outCost];
+    });
+    const max = Math.max(...rows.map(r => r[1] + r[2]));
+    $("cBars").innerHTML = rows.map(([n, a, b]) => `<div class="meter"><span>${n}</span><span style="display:flex;gap:2px"><i style="width:${a / max * 100}%"></i><i class="hot" style="width:${b / max * 100}%"></i></span><span>${fmt(a + b)}</span></div>`).join("");
+    const [, a, b] = rows[0];
+    $("cRead").innerHTML = `Monthly, small model: input <b>${fmt(a)}</b> (black) + output <b>${fmt(b)}</b> (red) = <b>${fmt(a + b)}</b>. ` +
+      `That's ${(req * 30).toLocaleString("en-US")} requests × (${tin.toLocaleString("en-US")} in + ${tout.toLocaleString("en-US")} out) tokens. ` +
+      (a > b ? "Input dominates: shorten prompts or cache the fixed prefix." : "Output dominates: cap max_tokens or ask for shorter answers.");
+  }
+  for (const id of ["cReq", "cIn", "cOut", "cCache"]) $(id).addEventListener("input", draw);
+  draw();
+}
+
+/* ---------- exercises: editor + Pyodide runner ---------- */
+const store = {
+  get(k){ try { return localStorage.getItem(k); } catch { return null; } },
+  set(k, v){ try { localStorage.setItem(k, v); } catch {} },
+  del(k){ try { localStorage.removeItem(k); } catch {} }
+};
+let pyPromise = null;
+function loadPy(){
+  if (!pyPromise) pyPromise = new Promise((res, rej) => {
+    const base = "https://cdn.jsdelivr.net/pyodide/v0.26.4/full/";
+    const s = document.createElement("script");
+    s.src = base + "pyodide.js";
+    s.onload = () => loadPyodide({ indexURL: base }).then(res, rej);
+    s.onerror = () => rej(new Error("Could not download Python. Run the code on your machine instead (copy it into a .py file)."));
+    document.head.appendChild(s);
+  }).catch(e => { pyPromise = null; throw e; });
+  return pyPromise;
+}
+let busy = false;
+async function runLab(lab){
+  if (busy) return;
+  const ed = lab.querySelector(".ed"), out = lab.querySelector(".out"), st = lab.querySelector(".status");
+  busy = true; out.className = "out show"; out.textContent = "";
+  st.textContent = pyPromise ? "running…" : "loading Python (about 10 MB, first time only)…";
+  let text = "", images = [];
+  let figs = lab.querySelector(".figs");
+  if (!figs) { figs = document.createElement("div"); figs.className = "figs"; out.after(figs); }
+  figs.innerHTML = "";
+  try {
+    const py = await loadPy();
+    st.textContent = "running…";
+    await new Promise(r => setTimeout(r, 20));
+    py.setStdout({ batched: s => { text += s + "\n"; } });
+    py.setStderr({ batched: s => { text += s + "\n"; } });
+    let code = ed.value;
+    const usesAsync = /asyncio\.run\(/.test(code);
+    if (usesAsync) code = code.replace(/^asyncio\.run\(/gm, "await (");
+    if (/^\s*(from|import)\s+(numpy|pandas|pydantic|matplotlib|scipy)/m.test(code)) { st.textContent = "loading libraries (first time only)…"; await py.loadPackagesFromImports(code); st.textContent = "running…"; }
+    py.runPython("import warnings; warnings.filterwarnings('ignore', category=DeprecationWarning)");
+    const ns = py.globals.get("dict")();
+    py.runPython(`import os, sys
+os.environ.setdefault("MPLBACKEND", "Agg")
+if "matplotlib.pyplot" in sys.modules:
+    sys.modules["matplotlib.pyplot"].close("all")
+__images__ = []
+def show(fig):
+    import io, base64
+    buf = io.BytesIO()
+    fig.savefig(buf, format="png", dpi=100)
+    __images__.append(base64.b64encode(buf.getvalue()).decode())
+`, { globals: ns });
+    try {
+      if (usesAsync) await py.runPythonAsync(code, { globals: ns }); else py.runPython(code, { globals: ns });
+      out.classList.add(text.includes("✅") ? "ok" : "show");
+    } catch (e) {
+      const lines = String(e.message).split("\n").filter(l => !l.includes("/lib/python3") || l.includes("<exec>"));
+      const tb = lines.filter(l => !/_pyodide|pyodide\/|^\s+\^+$|\.run\(globals|coroutine = eval/.test(l)).slice(-14).join("\n");
+      text += "\n" + tb.replace(/File "<exec>"/g, "your code");
+      out.classList.add("err");
+    } finally {
+      const im = ns.get("__images__");
+      if (im) { images = im.toJs(); im.destroy(); }
+      ns.destroy();
+    }
+    st.textContent = out.classList.contains("err") ? "not yet: read the last line of the error" : (text.includes("✅") ? "passed" : "ran");
+  } catch (e) {
+    text = e.message; st.textContent = ""; out.classList.add("err");
+  }
+  out.textContent = text.trim() || "(no output)";
+  for (const b64 of images) { const img = new Image(); img.src = "data:image/png;base64," + b64; img.alt = "Figure drawn by your code"; figs.appendChild(img); }
+  busy = false;
+}
+async function copyText(btn, txt){
+  try { await navigator.clipboard.writeText(txt); btn.textContent = "Copied"; }
+  catch { btn.textContent = "Select and copy manually"; }
+  setTimeout(() => btn.textContent = btn.dataset.l, 1500);
+}
+for (const lab of document.querySelectorAll(".lab[data-id]")) {
+  const id = lab.dataset.id, ed = lab.querySelector(".ed"), key = KEYPREFIX + id;
+  const orig = ed.value;
+  const saved = store.get(key); if (saved) ed.value = saved;
+  const fit = () => { ed.style.height = "auto"; ed.style.height = Math.min(ed.scrollHeight + 4, 640) + "px"; };
+  fit();
+  ed.addEventListener("input", () => { store.set(key, ed.value); fit(); });
+  ed.addEventListener("keydown", e => {
+    if (e.key === "Tab" && !e.shiftKey) { e.preventDefault(); ed.setRangeText("    ", ed.selectionStart, ed.selectionEnd, "end"); store.set(key, ed.value); }
+    if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); runLab(lab); }
+  });
+  lab.querySelector(".run").addEventListener("click", () => runLab(lab));
+  lab.querySelector(".reset").addEventListener("click", () => { ed.value = orig; store.del(key); fit(); lab.querySelector(".out").className = "out"; lab.querySelector(".status").textContent = ""; });
+  const cb = lab.querySelector(".copy"); cb.addEventListener("click", () => copyText(cb, ed.value));
+  const sb = lab.querySelector(".copysol"); sb.addEventListener("click", () => copyText(sb, lab.querySelector(".sol code").textContent));
+}
+
+}
+</script>
+<script src="/assets/site.js" defer></script>
+</body></html>

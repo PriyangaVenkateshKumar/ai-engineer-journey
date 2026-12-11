@@ -1,0 +1,966 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Agentic AI · 4 · Workflow patterns before agents</title>
+<meta name="claude:search" content="Chapter 4 of a beginner agentic AI course: prompt chaining, routing, parallelization with sectioning and voting, orchestrator-workers and evaluator-optimizer workflows, applied to Text2SQL and support tickets, with latency and cost calculations. Interactive workflow simulator and Python exercises.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* VOICE patient teacher, workbook density; simple words, deep content
+   IDEA a lab notebook: every idea is a drawing you can poke, then code you can run
+   PICTURE one live mechanism per chapter (agent loop stepper, router, memory scorer, supervisor)
+   COLOUR white ground, black ink, safety-yellow "you are here" accents, same as Python for AI
+   TYPE Hanken Grotesk + JetBrains Mono
+   LAYOUT nav strip, hero with the live picture, sticky section links, alternating bands */
+
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#1a1a19);--ink:light-dark(#141414,#ecebe6);--mut:light-dark(#5b5b57,#a9a8a1);--pl:light-dark(#d8d8d4,#2c2c2a);--pl2:light-dark(#efefec,#232321);--y:#ffe600;--yi:#141414;--ok:light-dark(#1e7a3c,#6ad08a);--bad:light-dark(#b3261e,#ff8a80);--line:light-dark(#c9c9c4,#3a3a37);--blue:light-dark(#1d4ed8,#8ab4ff)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Hanken Grotesk",system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(28px,4vw,56px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1100px;margin:0 auto}
+.alt{background:var(--pl2)}
+h1{font-size:clamp(34px,5vw,50px);line-height:1.05;letter-spacing:-.02em;margin:.1em 0 .2em;font-weight:700;text-wrap:balance}
+h2{font-size:clamp(24px,3vw,30px);line-height:1.15;letter-spacing:-.01em;margin:0 0 .5em;font-weight:700}
+h3{font-size:19px;margin:1.4em 0 .3em}
+p{margin:.5em 0;max-width:75ch}
+.meta{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;color:var(--mut);font-size:15px}
+code,pre,.mono{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:14px}
+pre{overflow-x:auto;background:var(--pl2);border:1px solid var(--line);border-radius:6px;padding:14px;line-height:1.5;margin:10px 0}
+.alt pre{background:var(--bg)}
+:not(pre)>code{background:var(--pl);padding:1px 5px;border-radius:3px;font-size:.9em;overflow-wrap:anywhere}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(320px,100%),1fr));gap:18px 36px}
+.jb{border-left:4px solid var(--y);background:var(--pl2);padding:10px 14px;margin:12px 0;border-radius:0 6px 6px 0}
+.alt .jb{background:var(--bg)}
+.trap{border-left:4px solid var(--bad);background:var(--pl2);padding:10px 14px;margin:12px 0;border-radius:0 6px 6px 0}
+.alt .trap{background:var(--bg)}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:700}
+td code{white-space:nowrap}
+a{color:inherit;text-decoration-thickness:1px;text-underline-offset:3px}
+ol,ul{padding-left:1.3em}li{margin:.3em 0}
+details{border:1px solid var(--line);border-radius:6px;padding:10px 14px;margin:8px 0;background:var(--bg)}
+summary{cursor:pointer;font-weight:500}
+.why{color:var(--mut);font-size:15px}
+.links{display:flex;flex-wrap:wrap;gap:10px;margin:14px 0}
+.links a{display:inline-block;padding:8px 14px;border:1px solid var(--ink);border-radius:6px;text-decoration:none;font-weight:500;min-height:44px;line-height:26px}
+.tocwrap{background:var(--bg);border-bottom:1px solid var(--line)}
+.toc{display:flex;gap:8px;overflow-x:auto;padding:8px max(5vw,16px)}.toc a{flex:none;padding:6px 12px;border:1px solid var(--line);border-radius:16px;text-decoration:none;font-size:14px}
+@media(min-width:900px){.tocwrap{position:sticky;top:0;z-index:5}}
+.tag{display:inline-block;font-size:12px;font-weight:700;padding:2px 8px;border-radius:10px;margin-left:6px;vertical-align:middle}
+.core{background:#141414;color:#ffe600}.stretch{background:#ffe600;color:#141414}.boss{background:#b3261e;color:#fff}
+:root[data-theme=dark] .core,.x{outline:1px solid #555}
+.lab{border:2px solid var(--ink);border-radius:8px;padding:14px 16px;margin:18px 0;background:var(--bg)}
+.lab h4{margin:0 0 6px;font-size:17px}
+.lab .mins{color:var(--mut);font-size:14px;font-weight:400}
+.ed{width:100%;min-height:220px;font:14px/1.5 "JetBrains Mono",monospace;padding:12px;border:1px solid var(--line);border-radius:6px;background:var(--pl2);color:var(--ink);tab-size:4;resize:vertical;white-space:pre;overflow:auto}
+.btns{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
+.btn{font:500 15px "Hanken Grotesk",sans-serif;padding:8px 14px;border:1px solid var(--ink);border-radius:6px;background:var(--bg);color:var(--ink);cursor:pointer;min-height:44px}
+.btn.pri{background:var(--ink);color:var(--bg)}
+.btn:focus-visible,.ed:focus-visible,a:focus-visible{outline:3px solid var(--y);outline-offset:2px}
+.out{margin:6px 0 0;min-height:0;white-space:pre-wrap;display:none}
+.out.show{display:block}.out.ok{border-color:var(--ok)}.out.err{border-color:var(--bad)}
+.fig{position:relative;border:1px solid var(--line);border-radius:8px;background:var(--bg);margin:14px 0;overflow:hidden}
+.alt .fig{background:var(--bg)}
+.fig svg{display:block;width:100%;height:auto}
+.fig svg text{font-family:"Hanken Grotesk",system-ui,sans-serif;fill:var(--ink)}
+.fig svg .mono{font-family:"JetBrains Mono",monospace}
+.cap{padding:8px 14px;border-top:1px solid var(--line);font-size:15px;color:var(--mut)}
+.stepper{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);gap:0}
+@media(max-width:700px){.stepper{grid-template-columns:1fr}}
+.codecol{padding:14px;border-right:1px solid var(--line);font:14px/1.9 "JetBrains Mono",monospace}
+.codecol div{padding:0 8px;border-radius:4px}
+.codecol div.now{background:var(--y);color:var(--yi)}
+.codecol div.done{color:var(--mut)}
+.ruler{display:flex;flex-wrap:wrap;gap:4px;margin:10px 0}
+.cell{width:44px;text-align:center;border:1px solid var(--line);border-radius:6px;padding:4px 0;font:14px "JetBrains Mono",monospace}
+.cell b{display:block;font-size:20px;line-height:1.4}
+.cell small{display:block;color:var(--mut);font-size:12px}
+.cell.on{background:var(--y);color:var(--yi);border-color:var(--yi)}
+.cell.on small{color:var(--yi)}
+.ctl{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin:10px 0}
+label{font-weight:500;display:block;margin-bottom:4px;font-size:15px}
+input[type=text]{width:100%;font:16px "JetBrains Mono",monospace;padding:10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink)}
+input[type=range]{width:100%;accent-color:var(--ink);height:28px}
+.res{font:18px "JetBrains Mono",monospace;padding:10px 14px;background:var(--ink);color:var(--bg);border-radius:6px;overflow-wrap:anywhere}
+.pace{display:grid;gap:6px;margin:14px 0}
+.pace div{display:grid;grid-template-columns:minmax(0,13em) minmax(0,1fr) 5.5em;gap:10px;align-items:center;font-size:15px}
+.pace i{display:block;height:14px;background:var(--ink);border-radius:3px}
+.pace i.s{background:var(--y);border:1px solid var(--yi)}
+.pace span:last-child{text-align:right;white-space:nowrap;color:var(--mut)}
+@media(max-width:600px){.pace div{grid-template-columns:minmax(0,1fr) 4.5em}.pace div i{grid-column:1/-1;grid-row:2}table{font-size:13px}th,td{padding:6px 4px}}
+.cmp{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.cmp pre{margin:0}
+.cmp h5{margin:0 0 4px;font-size:14px;color:var(--mut)}
+@media(max-width:600px){.cmp{grid-template-columns:1fr}}
+.c1{color:#c2410c}.c2{color:var(--blue)}.c3{color:#15803d}.c4{color:#9333ea}
+:root[data-theme=dark] .c1{color:#fb923c}:root[data-theme=dark] .c3{color:#4ade80}:root[data-theme=dark] .c4{color:#c084fc}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .c1{color:#fb923c}:root:not([data-theme=light]) .c3{color:#4ade80}:root:not([data-theme=light]) .c4{color:#c084fc}}
+.anat{font:clamp(15px,2.6vw,22px)/1.6 "JetBrains Mono",monospace;padding:16px;overflow-x:auto;white-space:nowrap}
+.pipe{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:10px 0}
+.stage{border:1px solid var(--line);border-radius:8px;padding:10px;min-height:96px;background:var(--pl2)}
+.stage b{display:block;font-size:14px}
+.stage .slot{font:13px "JetBrains Mono",monospace;margin-top:8px;min-height:22px;padding:2px 6px;border-radius:4px;transition:background .2s}
+.stage .slot.hot{background:var(--y);color:var(--yi)}
+.memrow{display:grid;grid-template-columns:8em minmax(0,1fr) 6em;gap:10px;align-items:center;font-size:15px;margin:4px 0}
+.memrow i{display:block;height:16px;border-radius:3px;background:var(--ink);transition:width .3s}
+.memrow span:last-child{text-align:right;white-space:nowrap}
+@media(max-width:600px){.pipe{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+.foot{font-family:"JetBrains Mono",monospace;font-size:15px;background:var(--ink);color:var(--bg);padding:12px 14px;border-radius:6px;overflow-wrap:anywhere}
+.status{font-size:14px;color:var(--mut);margin-left:4px;align-self:center}
+select.sel{width:100%;font:16px "Hanken Grotesk",sans-serif;padding:10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);min-height:44px}
+.gantt{display:grid;gap:6px;margin:12px 0}
+.grow{display:grid;grid-template-columns:4.5em minmax(0,1fr);gap:8px;align-items:center;font:13px "JetBrains Mono",monospace}
+.gtrack{position:relative;height:22px;background:var(--pl2);border-radius:4px}
+.gbar{position:absolute;top:2px;bottom:2px;background:var(--ink);border-radius:3px;transition:left .4s,width .4s}
+.gbar.q{background:transparent;border:1px dashed var(--mut)}
+.nums{display:grid;grid-template-columns:repeat(auto-fit,minmax(10em,1fr));gap:10px}
+.nums div{border:1px solid var(--line);border-radius:6px;padding:8px 12px}
+.nums b{display:block;font-size:clamp(22px,3vw,30px);line-height:1.1;white-space:nowrap}
+.nums span{color:var(--mut);font-size:14px}
+
+.bcrow{display:flex;flex-wrap:wrap;gap:18px;align-items:center;margin:14px 0}
+.bgrid{display:grid;gap:3px}
+.bgrid i{width:26px;height:26px;border-radius:4px;background:var(--ink);display:block}
+.bgrid i.v{background:transparent;border:2px dashed var(--mut)}
+.bgrid i.r{background:var(--y);border:1px solid var(--yi)}
+.bop{font:700 22px "JetBrains Mono",monospace}
+.blab{font:13px "JetBrains Mono",monospace;color:var(--mut);text-align:center;margin-top:4px}
+.axisdemo{padding:14px;display:flex;flex-wrap:wrap;gap:24px;align-items:center;font:15px "JetBrains Mono",monospace}
+.axisdemo table{width:auto;border-collapse:separate;border-spacing:4px}
+.axisdemo td{border:1px solid var(--line);border-radius:4px;text-align:center;min-width:36px;padding:6px}
+.axisdemo td.hl{background:var(--y);color:var(--yi)}
+.bars{display:grid;gap:5px;margin-top:12px}
+.bar{display:grid;grid-template-columns:7em minmax(0,1fr) 4.5em;gap:8px;align-items:center;font-size:15px}
+.bar i{display:block;height:18px;background:var(--ink);border-radius:3px;transition:width .2s}
+.bar.off i{background:var(--pl)}.bar.off{color:var(--mut)}
+.bar span:last-child{text-align:right;font-family:"JetBrains Mono",monospace;font-size:13px}
+.attgrid{display:grid;grid-template-columns:5.5em repeat(6,minmax(0,1fr));gap:3px;font-size:13px;max-width:560px}
+.attgrid div{aspect-ratio:1/1;border-radius:3px;display:flex;align-items:center;justify-content:center;font:11px "JetBrains Mono",monospace}
+.attgrid .lab2{aspect-ratio:auto;justify-content:flex-start;font:13px "Hanken Grotesk",sans-serif}
+.attgrid .top{aspect-ratio:auto;font:12px "Hanken Grotesk",sans-serif;overflow:hidden}
+
+.sac{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1.3fr) minmax(0,1fr);gap:12px;margin-top:12px}
+@media(max-width:700px){.sac{grid-template-columns:1fr}}
+.sac h5{margin:0 0 6px;font-size:14px;color:var(--mut)}
+.sac .col{border:1px solid var(--line);border-radius:8px;padding:8px;min-height:120px;background:var(--bg)}
+.rowc{display:grid;grid-template-columns:3em 1fr 4.5em;gap:6px;font:13px "JetBrains Mono",monospace;padding:3px 6px;border-radius:4px;margin:2px 0;transition:opacity .3s}
+.rowc span:last-child{text-align:right}
+.k-luna{background:color-mix(in srgb,var(--y) 70%,transparent)}.k-pro{background:color-mix(in srgb,var(--blue) 25%,transparent)}.k-mini{background:color-mix(in srgb,var(--ok) 25%,transparent)}
+.grp{border:1px dashed var(--line);border-radius:6px;padding:4px;margin:6px 0}
+.dim{opacity:.25}
+.jt table{font:13px "JetBrains Mono",monospace}.jt td,.jt th{padding:4px 8px}
+.jt tr.keep td{background:color-mix(in srgb,var(--y) 55%,transparent)}
+.jt td.na{color:var(--mut)}
+
+.fig svg .pb{fill:var(--ink);opacity:.75}
+.fig svg .mb{fill:var(--y);stroke:var(--yi);stroke-width:.5}
+.fig svg .pick{stroke:var(--bad);stroke-width:2}
+.fig svg .mu,.fig svg .truth{stroke:var(--bad);stroke-width:2}
+.fig svg .grid{stroke:var(--line);stroke-width:1}
+.fig svg .ciOk{stroke:var(--ink);stroke-width:2.2}.fig svg .ciBad{stroke:var(--bad);stroke-width:3}
+.fig svg .dotOk{fill:var(--ink)}.fig svg .dotBad{fill:var(--bad)}
+.rd{font-size:15px;padding:10px 14px;border-top:1px solid var(--line)}
+.bygrid{display:grid;grid-template-columns:repeat(40,1fr);gap:2px;padding:12px 14px}
+.bygrid i{display:block;aspect-ratio:1/1;border-radius:1px}
+.tp{background:var(--y);outline:1px solid var(--yi)}.fn{background:transparent;outline:2px solid var(--yi);outline-offset:-2px}
+.fp{background:var(--bad)}.tn{background:var(--pl)}
+:root[data-theme=dark] .fn{outline-color:var(--y)}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .fn{outline-color:var(--y)}}
+.kf{display:inline-block;width:12px;height:12px;vertical-align:-1px;border-radius:2px}
+.chips{display:flex;flex-wrap:wrap;gap:4px;padding:12px 14px 0}
+.chip{font:13px "JetBrains Mono",monospace;padding:3px 7px;border-radius:12px;border:1px solid var(--line)}
+.chip.A{background:var(--pl2)}.chip.B{background:var(--y);color:var(--yi);border-color:var(--yi)}
+.figs img{display:block;max-width:100%;height:auto;margin:8px 0;border:1px solid var(--line);border-radius:6px;background:#fff}
+.anat2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0}
+@media(max-width:700px){.anat2{grid-template-columns:1fr}}
+
+.fig svg .lvl{fill:none;stroke:var(--line);stroke-width:1.2}
+.fig svg .minpt{fill:var(--ok)}
+.fig svg .gdpath{fill:none;stroke:var(--bad);stroke-width:2}
+.fig svg .ball{fill:var(--y);stroke:var(--yi);stroke-width:2}
+.fig svg .startpt{fill:var(--ink)}
+.fig svg .grid0{stroke:var(--pl);stroke-width:1}
+.fig svg .tgrid{stroke:var(--blue);stroke-width:1;opacity:.45}
+.fig svg .usq{fill:color-mix(in srgb,var(--y) 60%,transparent);stroke:var(--yi);stroke-width:1}
+.fig svg .vu{stroke:#c2410c;stroke-width:3}.fig svg .vv{stroke:var(--blue);stroke-width:3}
+.fig svg .fu{fill:#c2410c}.fig svg .fv{fill:var(--blue)}
+.fig svg .hdl{fill:transparent;stroke:var(--mut);stroke-dasharray:3 3;cursor:grab;touch-action:none}
+.fig svg .proj{stroke:var(--ink);stroke-width:6;opacity:.5}.fig svg .projl{stroke:var(--mut);stroke-dasharray:4 4}
+.fig svg .curve{fill:none;stroke:var(--ink);stroke-width:2.5}
+.fig svg .tang{stroke:var(--ok);stroke-width:2.5}.fig svg .sec{stroke:var(--bad);stroke-width:2;stroke-dasharray:6 4}
+#gdSvg,#vecSvg{cursor:crosshair;touch-action:none}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0;align-items:start}
+@media(max-width:700px){.two{grid-template-columns:1fr}}
+.two .side{padding:14px;font-size:15px;border-left:1px solid var(--line)}
+@media(max-width:700px){.two .side{border-left:0;border-top:1px solid var(--line)}}
+.mut{color:var(--mut)}.cu{color:#c2410c;font-weight:700}.cv{color:var(--blue);font-weight:700}
+.pres{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.pres .btn{min-height:40px;padding:6px 10px}
+#cgSvg .nd rect{fill:var(--pl2);stroke:var(--ink);stroke-width:1.5}
+#cgSvg .nd.now rect{fill:var(--y);stroke:var(--yi)}
+#cgSvg .nd.now text{fill:var(--yi)}
+#cgSvg .gr{fill:var(--bad);font-weight:700}
+#cgSvg .hid{opacity:.12}
+#cgSvg .gr.hid{opacity:0}
+#cgSvg .edge{stroke:var(--mut);stroke-width:1.5;fill:none}
+.topnav{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between;padding:10px max(5vw,16px);border-bottom:1px solid var(--line);font-size:15px}
+.topnav a{text-decoration:none}.topnav a:hover{text-decoration:underline}
+.kid{border-left:4px solid var(--blue);background:var(--pl2);padding:10px 14px;margin:12px 0;border-radius:0 6px 6px 0}
+.net{border-left:4px solid #9333ea;background:var(--pl2);padding:10px 14px;margin:12px 0;border-radius:0 6px 6px 0}
+.prod{border-left:4px solid var(--ok);background:var(--pl2);padding:10px 14px;margin:12px 0;border-radius:0 6px 6px 0}
+.alt .kid,.alt .net,.alt .prod,.alt .recap,.alt .worked{background:var(--bg)}
+.kid>b:first-child,.net>b:first-child,.prod>b:first-child,.jb>b:first-child,.trap>b:first-child{display:block;font-size:14px;margin-bottom:2px}
+.worked{border:1px solid var(--line);border-radius:8px;padding:12px 16px;margin:14px 0;background:var(--pl2)}
+.worked h4{margin:0 0 6px;font-size:16px}
+.recap{border:2px solid var(--ink);border-radius:8px;padding:10px 16px;margin:20px 0 6px;background:var(--pl2)}
+.recap h4{margin:0 0 4px;font-size:15px}
+.recap ul{margin:4px 0}
+.src{font-size:14px;color:var(--mut);margin:6px 0 14px}
+.src b{color:var(--ink)}
+.vids li{margin:.5em 0}
+.quiz details summary{font-weight:500}
+.quiz details>div{padding-top:6px}
+.pillrow{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
+.pill{font:13px "JetBrains Mono",monospace;padding:4px 9px;border-radius:14px;border:1px solid var(--line);background:var(--bg)}
+.pill.on{background:var(--y);color:var(--yi);border-color:var(--yi)}
+.tok{display:inline-block;font:14px "JetBrains Mono",monospace;padding:2px 6px;margin:2px;border-radius:4px;border:1px solid var(--line);cursor:pointer;background:var(--bg)}
+.tok.sel{outline:3px solid var(--y)}
+.chunkview{font:14px/1.9 "JetBrains Mono",monospace;padding:12px 14px;white-space:pre-wrap;overflow-wrap:anywhere}
+.chunkview span{border-radius:3px;padding:1px 0}
+.k0{background:color-mix(in srgb,#2f6fde 25%,transparent)}.k1{background:color-mix(in srgb,#ffe600 55%,transparent)}.k2{background:color-mix(in srgb,#15803d 25%,transparent)}.k3{background:color-mix(in srgb,#c2410c 25%,transparent)}
+.ov{text-decoration:underline wavy var(--bad);text-underline-offset:4px}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(260px,100%),1fr));gap:12px;margin:14px 0}
+.cards>div{border:1px solid var(--line);border-radius:8px;padding:12px 14px;background:var(--bg)}
+.cards h5{margin:0 0 4px;font-size:15px}
+.cards p{font-size:15px;margin:.3em 0}
+textarea.box{width:100%;min-height:110px;font:15px/1.5 "JetBrains Mono",monospace;padding:10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink)}
+.meter{display:grid;grid-template-columns:minmax(0,11em) minmax(0,1fr) 4.5em;gap:8px;align-items:center;font-size:15px;margin:4px 0}
+.meter i{display:block;height:16px;background:var(--ink);border-radius:3px;transition:width .2s}
+.meter i.hot{background:var(--bad)}
+.meter span:last-child{text-align:right;font-family:"JetBrains Mono",monospace;font-size:13px}
+.chnav{display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between;margin-top:18px}
+.trace{font:14px/1.6 "JetBrains Mono",monospace;padding:12px 14px;max-height:360px;overflow:auto}
+.trace div{padding:3px 8px;border-radius:4px;margin:2px 0;border-left:4px solid var(--line);white-space:pre-wrap;overflow-wrap:anywhere}
+.trace .t-th{border-left-color:var(--blue)}.trace .t-act{border-left-color:#9333ea}.trace .t-obs{border-left-color:var(--ok)}.trace .t-ans{border-left-color:var(--ink);font-weight:700}.trace .t-err{border-left-color:var(--bad);color:var(--bad)}.trace .t-sys{border-left-color:var(--y)}
+.trace div.now{background:var(--y);color:var(--yi)}
+.kv{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;padding:10px 14px}
+.kv div{border:1px solid var(--line);border-radius:6px;padding:8px 10px;background:var(--pl2)}
+.kv b{display:block;font:700 20px "JetBrains Mono",monospace}
+.kv small{color:var(--mut);font-size:13px}
+.kv .bad b{color:var(--bad)}.kv .good b{color:var(--ok)}
+.flow{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:12px 14px}
+.flow span{font:13px "JetBrains Mono",monospace;padding:6px 10px;border:1px solid var(--line);border-radius:6px;background:var(--pl2)}
+.flow span.hot{background:var(--y);color:var(--yi);border-color:var(--yi)}
+.flow span.dead{opacity:.45;text-decoration:line-through}
+.flow i{font-style:normal;color:var(--mut)}
+.btnrow{display:flex;flex-wrap:wrap;gap:8px;padding:10px 14px}
+
+</style>
+</head>
+<body>
+<nav class="topnav"><a href="/agentic-ai/">Agentic AI and Advanced Agents · all chapters</a><span><a href="/agentic-ai/ch03/">← Ch 3</a> · Chapter 4 of 15 · <a href="/agentic-ai/ch05/">Ch 5 →</a></span></nav>
+<section class="band">
+ <div class="wrap">
+  <div class="meta"><span>Agentic AI and Advanced Agents · Chapter 4 of 15</span><span>core path about 4 hours · everything about 7 hours</span><span>5 tested exercises</span></div>
+  <h1>Workflow patterns: the five building blocks you should try before an agent</h1>
+  <p>Most "agents" in production are really workflows: several LLM calls arranged by your code in a smart shape. Anthropic's engineering team names five shapes that cover almost everything: <b>prompt chaining</b>, <b>routing</b>, <b>parallelization</b>, <b>orchestrator-workers</b> and <b>evaluator-optimizer</b>. Each buys reliability or speed with extra calls. This chapter teaches each one with the notebook's examples, the maths of what it costs and what it buys, and code you can test without an API key.</p>
+  <p class="src">Built from <b>Advanced Agents 02 · Advanced agent concepts</b> (agentic workflows, five components, prompt chaining for marketing copy, ticket extraction and a 4-stage Text2SQL chain, support-ticket routing, sectioning with a safety screen, voting moderation, parallel SQL critics, self-improvement) and <b>Agentic AI 02 · Async Python</b> (fan-out and fan-in), with a workflow simulator, binomial voting maths and exercises added.</p>
+  <div class="fig" aria-label="Workflow pattern simulator">
+   <div style="padding:14px 14px 0"><div class="ctl">
+    <div><label for="wfPat">Pattern</label><select id="wfPat" class="sel">
+     <option value="single">Single call (baseline)</option>
+     <option value="chain" selected>Prompt chain, 4 steps with gates</option>
+     <option value="route">Routing to 3 specialists</option>
+     <option value="section">Parallel: sectioning (answer + safety screen)</option>
+     <option value="vote">Parallel: voting</option>
+     <option value="orch">Orchestrator-workers</option>
+     <option value="evo">Evaluator-optimizer</option>
+    </select></div>
+    <div><label for="wfP">Chance one call is right: <span id="wfPV"></span></label><input type="range" id="wfP" min="50" max="99" value="70"></div>
+    <div><label for="wfN">Width (voters, workers, rounds): <span id="wfNV"></span></label><input type="range" id="wfN" min="1" max="7" value="3"></div>
+    <div><label for="wfL">Seconds per LLM call: <span id="wfLV"></span></label><input type="range" id="wfL" min="0.5" max="5" step="0.5" value="1.5"></div>
+   </div></div>
+   <div class="flow" id="wfFlow"></div>
+   <div class="kv" id="wfOut"></div>
+   <div class="rd" id="wfNote"></div>
+   <div class="cap">Numbers are simple models, not promises: they assume errors are independent and that checks catch a fixed share of errors. Use them to build intuition: voting needs p above 50% to help, gates help chains a lot, and parallel shapes cost more calls but not more seconds.</div>
+  </div>
+ </div>
+</section>
+<div class="tocwrap"><nav class="toc" aria-label="Sections"><a href="#p1">1 · Why workflows</a><a href="#p2">2 · Prompt chaining</a><a href="#p3">3 · Routing</a><a href="#p4">4 · Parallelization</a><a href="#p5">5 · Orchestrator-workers</a><a href="#p6">6 · Evaluator-optimizer</a><a href="#p7">7 · Choosing and combining</a><a href="#vids">Videos</a><a href="#quiz">Quick check</a><a href="#lab">Lab</a></nav></div>
+
+<section class="band alt" id="p1"><div class="wrap">
+ <h2>1 · Why workflows: buying reliability with calls</h2>
+ <p>The notebook puts the trade-off in one sentence: <i>"A single LLM call might produce a correct SQL query 70% of the time. An agentic workflow that generates, critiques, and retries pushes that toward 95%, at the cost of 2 to 4 times more LLM calls per query."</i> Every pattern in this chapter is a different way of spending extra calls.</p>
+ <p>It also lists five components that recur in every agentic system. Keep them in mind; each pattern uses a subset:</p>
+ <div class="cards">
+  <div><h5>Planning</h5><p>Break a goal into steps before acting.</p></div>
+  <div><h5>Tool usage</h5><p>Functions the LLM can invoke (Chapter 2).</p></div>
+  <div><h5>Memory</h5><p>What it knows across turns and sessions (Chapter 6).</p></div>
+  <div><h5>Reflection and feedback</h5><p>Signals from self-critique, tools (errors, results), humans, or other models.</p></div>
+  <div><h5>Control logic</h5><p>What happens after each step: retry, route, ask, stop. "Where engineering discipline matters most."</p></div>
+ </div>
+ <div class="kid"><b>Like you're ten</b>Building a Lego castle alone in one go is a single call. Following the instruction booklet page by page and checking each page is a chain. Asking "is this a castle or a spaceship kit?" before opening the right booklet is routing. Three friends each building one tower at the same time is parallelization. A grown-up handing out towers is orchestrator-workers. A friend checking your castle and saying "the gate is crooked, fix it" is evaluator-optimizer.</div>
+ <div class="net"><b>.NET bridge</b>These are enterprise integration patterns you already know: chaining = a pipeline of handlers (MediatR behaviours), routing = a content-based router, sectioning = scatter-gather with <code>Task.WhenAll</code>, voting = a quorum read, orchestrator-workers = Durable Functions fan-out/fan-in, evaluator-optimizer = a retry loop with a validator.</div>
+ <div class="recap"><h4>Recap</h4><ul><li>Workflows = LLM calls in a shape your code controls.</li><li>Five components: planning, tools, memory, reflection, control logic.</li><li>Every pattern trades extra calls for quality or speed; measure that the trade pays.</li></ul></div>
+</div></section>
+
+<section class="band" id="p2"><div class="wrap">
+ <h2>2 · Prompt chaining: one job per call, with gates between</h2>
+ <p>Chaining splits a task into a fixed sequence of calls, each with a single responsibility; each output feeds the next. Instead of one prompt that must understand, reason, generate and verify at once, each step handles one concern.</p>
+ <div class="fig"><svg viewBox="0 0 760 120" role="img" aria-label="Chain: step 1, gate, step 2, gate, step 3; a failed gate loops back or exits">
+  <g font-size="13" text-anchor="middle">
+   <rect x="10" y="40" width="130" height="40" rx="6" fill="var(--pl2)" stroke="var(--line)"/><text x="75" y="65">1 · write copy</text>
+   <rect x="170" y="45" width="70" height="30" rx="15" fill="var(--y)" stroke="var(--yi)"/><text x="205" y="65" style="fill:var(--yi)">gate</text>
+   <rect x="270" y="40" width="150" height="40" rx="6" fill="var(--pl2)" stroke="var(--line)"/><text x="345" y="65">2 · translate to German</text>
+   <rect x="450" y="45" width="70" height="30" rx="15" fill="var(--y)" stroke="var(--yi)"/><text x="485" y="65" style="fill:var(--yi)">gate</text>
+   <rect x="550" y="40" width="200" height="40" rx="6" fill="var(--pl2)" stroke="var(--line)"/><text x="650" y="65">3 · review tone and terms (JSON)</text>
+   <g stroke="var(--mut)" stroke-width="2" fill="none"><line x1="140" y1="60" x2="168" y2="60"/><line x1="240" y1="60" x2="268" y2="60"/><line x1="420" y1="60" x2="448" y2="60"/><line x1="520" y1="60" x2="548" y2="60"/><path d="M205 45 Q140 5 75 38" stroke-dasharray="4 3"/></g>
+   <text x="140" y="16" font-size="11">fail: retry step with the reason</text>
+  </g></svg><div class="cap">The notebook's AeroSense Pro example: write 60 to 80 words of B2B copy, translate to German keeping PM2.5, LoRaWAN and IP67 as-is, then a reviewer call returns JSON on tone, terms and meaning. The yellow gates are cheap code checks between calls.</div></div>
+ <div class="cards">
+  <div><h5>Why it's more controllable</h5><p>Intermediate outputs are inspectable. A failure in step 3 doesn't make you re-debug steps 1 and 2.</p></div>
+  <div><h5>Key risk: error propagation</h5><p>A flawed step N corrupts everything after it. Counter: validation gates (code checks, schema checks, regexes, or an LLM check).</p></div>
+  <div><h5>Selective context</h5><p>Give each step only the outputs it needs, not the whole history. Shorter prompts, fewer distractions, lower cost.</p></div>
+  <div><h5>It's still a workflow</h5><p>The sequence is fixed at design time. No dynamic tool choice, no model-driven planning.</p></div>
+ </div>
+ <h3>The 4-stage Text2SQL chain</h3>
+ <p>The notebook applies chaining to the most common single-prompt SQL failures:</p>
+ <div class="scroll"><table class="stack"><thead><tr><th>Stage</th><th>Job</th><th>Failure it removes</th></tr></thead><tbody>
+  <tr><td>1 · Intent extraction</td><td>Question → JSON: intent, entities, filters, grouping. No SQL yet.</td><td>Ambiguous constraints become explicit fields</td></tr>
+  <tr><td>2 · Schema grounding</td><td>Map entities to real tables and columns from the database (a tool, not memory)</td><td>Hallucinated table and column names</td></tr>
+  <tr><td>3 · SQL generation</td><td>Write SQL from confirmed names and join paths only</td><td>Wrong joins</td></tr>
+  <tr><td>4 · Verification</td><td>Check e.g. GROUP BY present when aggregating; dry-run</td><td>Missing GROUP BY, syntax errors</td></tr>
+ </tbody></table></div>
+ <div class="worked"><h4>Worked example: what a gate is worth</h4>
+ <p>A 4-step chain, each step right 90% of the time. No gates: 0.9<sup>4</sup> = 0.656.</p>
+ <p>Add a gate after each step that catches 80% of that step's errors, followed by one retry. A step now ends wrong only if it fails, and then either the gate misses it, or the gate catches it and the retry also fails: 0.1 × (0.2 + 0.8 × 0.1) = 0.1 × 0.28 = 0.028. So each step is right 97.2% of the time, and the chain: 0.972<sup>4</sup> = <b>0.893</b>. Extra calls: each step retries 0.1 × 0.8 = 8% of the time, so 4 × 1.08 = 4.32 calls on average instead of 4.</p>
+ <p>From 66% to 89% for 8% more calls. Gates are the best deal in this chapter, especially when they're plain code (free) rather than another LLM call.</p></div>
+ <div class="recap"><h4>Recap</h4><ul><li>One responsibility per call; outputs feed forward.</li><li>Gates between steps stop error propagation; code gates are free.</li><li>Pass only the context each step needs.</li></ul></div>
+</div></section>
+
+<section class="band alt" id="p3"><div class="wrap">
+ <h2>3 · Routing: classify first, then send to a specialist</h2>
+ <p>Routing is the control plane: it decides <i>where</i> work goes, not <i>how</i> it's done. A prompt tuned for billing complaints is worse at bug reports, and vice versa; routing lets each path be tuned without hurting the others.</p>
+ <div class="cards">
+  <div><h5>Task-based</h5><p>Refund vs technical support vs general question.</p></div>
+  <div><h5>Complexity-based</h5><p>Simple lookup vs multi-join aggregation.</p></div>
+  <div><h5>Tool-based</h5><p>Database vs API vs document search.</p></div>
+  <div><h5>Model-based</h5><p>Cheap fast model for easy tasks, expensive model for hard ones.</p></div>
+ </div>
+ <p>The notebook's support router classifies each ticket into <code>billing</code>, <code>technical</code> or <code>general</code> with JSON <code>{"category", "confidence", "reasoning"}</code>, then dispatches through a table <code>SUPPORT_ROUTES = {"billing": handle_billing, …}</code>. Each handler has its own tone and limits: billing is empathetic and cites policy (under 100 words), technical gives numbered steps and asks for logs (under 120), general points to docs (under 80).</p>
+ <div class="trap"><b>The classifier is a single point of failure</b>A misrouted ticket gets a confident answer from the wrong specialist, and nothing downstream notices. The notebook's fix: a confidence threshold (for example 0.7); below it, send to a human or a general path. Also log every route decision so you can measure classifier accuracy.</div>
+ <div class="worked"><h4>Worked example: model routing saves real money</h4>
+ <p>100,000 queries a day, 1,500 input and 300 output tokens each. A large model at $2.50 / $10 per million: per query 1,500 × 2.5 ÷ 1e6 + 300 × 10 ÷ 1e6 = $0.00375 + $0.003 = $0.00675; per day <b>$675</b>.</p>
+ <p>Route: a small classifier call (200 tokens in, 10 out, at $0.15 / $0.60) costs $0.000036 per query. 70% of queries are easy and go to the small model ($0.15 / $0.60): 1,500 × 0.15 ÷ 1e6 + 300 × 0.6 ÷ 1e6 = $0.000405. 30% go to the large model at $0.00675.</p>
+ <p>Per query: 0.000036 + 0.7 × 0.000405 + 0.3 × 0.00675 = 0.000036 + 0.000284 + 0.002025 = $0.002345. Per day <b>$234.50</b>, about 65% cheaper, if the small model really handles the easy 70% well. Measure that with evals before celebrating.</p></div>
+ <div class="prod"><b>Production lens: rules before LLMs</b>Classification can be rule-based (keywords, regex: free, instant, deterministic) or LLM-based (handles nuance, costs a call). Use both: rules catch the obvious ("invoice", "refund", "charged twice") and the LLM handles the rest. Exercise d2 builds this.</div>
+ <div class="recap"><h4>Recap</h4><ul><li>Two stages: classify, then dispatch through a table.</li><li>Confidence threshold plus a fallback path for unsure cases.</li><li>Model routing can cut cost by more than half; verify quality per route.</li></ul></div>
+</div></section>
+
+<section class="band" id="p4"><div class="wrap">
+ <h2>4 · Parallelization: sectioning and voting</h2>
+ <p>Scatter-gather: split the work, run the calls at the same time, combine. The prerequisite is <b>independence</b>: if B needs A's output, that's a chain, not a fan-out. Cost grows with the width (n calls), but wall time is about the slowest call, not the sum.</p>
+ <h3>Sectioning: different jobs at once</h3>
+ <p>The notebook's canonical example: one call answers a banking customer's question while a second call, at the same time, screens the question for policy violations (asking for account numbers or passwords, trying to make transfers, social engineering, insider information). If the screen says unsafe, the answer is thrown away. Wall time = max(answer, screen) instead of answer + screen.</p>
+ <h3>Voting: the same job several times</h3>
+ <p>Three reviewers with different perspectives (harmful content and PII; tone and professionalism; unverifiable claims and promises) each return <code>{"flagged", "reason"}</code>; content is flagged if at least 2 of 3 agree. For SQL, the notebook runs parallel critics that each vote on a generated query, then repairs it only if enough critics object.</p>
+ <div class="worked"><h4>Worked example: when does majority voting help?</h4>
+ <p>Each voter is right with probability p, independently. With 3 voters the majority is right if at least 2 are right:</p>
+ <ol>
+  <li>All 3 right: p<sup>3</sup>. Exactly 2 right: 3 × p<sup>2</sup> × (1 − p) (three ways to choose the wrong one).</li>
+  <li>p = 0.8: 0.512 + 3 × 0.64 × 0.2 = 0.512 + 0.384 = <b>0.896</b>. Better than one voter (0.8).</li>
+  <li>5 voters, at least 3 right: p<sup>5</sup> + 5p<sup>4</sup>(1−p) + 10p<sup>3</sup>(1−p)<sup>2</sup> = 0.32768 + 0.4096 + 0.2048 = <b>0.942</b>.</li>
+  <li>But p = 0.4: 3 voters give 0.064 + 3 × 0.16 × 0.6 = 0.352, <i>worse</i> than one voter. Voting amplifies whatever side of 50% you're on.</li>
+  <li>And the big caveat: LLM samples are <b>not</b> independent. Ask the same model the same question three times and its mistakes are correlated, so real gains are smaller. Different prompts, perspectives or models make votes more independent.</li>
+ </ol></div>
+ <div class="scroll"><table class="stack"><thead><tr><th>Aggregation</th><th>How</th><th>Good for</th></tr></thead><tbody>
+  <tr><td>Concatenation</td><td>Join outputs</td><td>Sectioned reports</td></tr>
+  <tr><td>Comparison and selection</td><td>Pick the best by a score</td><td>Best-of-n generation</td></tr>
+  <tr><td>Majority / threshold</td><td>Count votes, e.g. 2 of 3</td><td>Moderation, classification</td></tr>
+  <tr><td>Synthesizer LLM</td><td>One more call merges results</td><td>Research summaries</td></tr>
+ </tbody></table></div>
+ <div class="recap"><h4>Recap</h4><ul><li>Sectioning: different concerns in parallel (answer + guard).</li><li>Voting helps only if each voter is better than chance; correlated errors shrink the gain.</li><li>Cost ∝ width; latency ≈ the slowest branch.</li></ul></div>
+</div></section>
+
+<section class="band alt" id="p5"><div class="wrap">
+ <h2>5 · Orchestrator-workers: the plan is decided at run time</h2>
+ <p>In parallelization, <i>you</i> decide the branches at design time. In orchestrator-workers, a lead LLM reads the task and decides the subtasks at run time, workers do them (often in parallel), and a synthesizer merges the results. It's the bridge between workflows and agents: the shape is fixed (plan → work → merge) but the content of the plan isn't.</p>
+ <div class="fig"><svg viewBox="0 0 760 170" role="img" aria-label="Orchestrator splits task into three subtasks for workers, then synthesizer merges">
+  <g font-size="13" text-anchor="middle">
+   <rect x="10" y="65" width="130" height="40" rx="6" fill="var(--ink)"/><text x="75" y="90" style="fill:var(--bg)">orchestrator</text>
+   <rect x="230" y="10" width="190" height="36" rx="6" fill="var(--pl2)" stroke="var(--line)"/><text x="325" y="33">worker: EU pricing</text>
+   <rect x="230" y="67" width="190" height="36" rx="6" fill="var(--pl2)" stroke="var(--line)"/><text x="325" y="90">worker: US pricing</text>
+   <rect x="230" y="124" width="190" height="36" rx="6" fill="var(--pl2)" stroke="var(--line)"/><text x="325" y="147">worker: India pricing</text>
+   <rect x="520" y="65" width="130" height="40" rx="6" fill="var(--ink)"/><text x="585" y="90" style="fill:var(--bg)">synthesizer</text>
+   <rect x="680" y="65" width="70" height="40" rx="6" fill="var(--y)" stroke="var(--yi)"/><text x="715" y="90" style="fill:var(--yi)">report</text>
+   <g stroke="var(--mut)" stroke-width="2" fill="none"><path d="M140 85 L228 28"/><line x1="140" y1="85" x2="228" y2="85"/><path d="M140 85 L228 142"/><path d="M420 28 L518 85"/><line x1="420" y1="85" x2="518" y2="85"/><path d="M420 142 L518 85"/><line x1="650" y1="85" x2="678" y2="85"/></g>
+  </g></svg><div class="cap">"Compare our pricing with competitors in each region we sell in." The orchestrator decides the regions (it might find 3 or 7); workers research in parallel; the synthesizer writes one report. Anthropic's Research feature is this pattern at scale (Chapter 8).</div></div>
+ <div class="trap"><b>Trap: trusting the plan blindly</b>The orchestrator's plan is model output: validate it. Cap the number of subtasks (a confused planner can emit 40), drop duplicates, check each subtask has the fields a worker needs, and make the synthesizer cite which worker each claim came from.</div>
+ <div class="recap"><h4>Recap</h4><ul><li>Lead LLM decides subtasks at run time; workers execute; synthesizer merges.</li><li>Validate and cap the plan; run workers concurrently with a semaphore.</li><li>Use it when you can't know the subtasks in advance.</li></ul></div>
+</div></section>
+
+<section class="band" id="p6"><div class="wrap">
+ <h2>6 · Evaluator-optimizer: generate, judge, improve, repeat</h2>
+ <p>One call generates; another evaluates against clear criteria and gives specific feedback; the generator revises. Repeat until the evaluator is satisfied or a round limit hits. This is the notebook's "self-improvement layer" for Text2SQL: the agent evaluates its own SQL against <b>structural</b> (does it parse?), <b>semantic</b> (does it answer the question?) and <b>execution</b> (does it run, are results plausible?) signals, then rewrites, all at inference time, with no weight updates.</p>
+ <div class="cards">
+  <div><h5>Self-reflection</h5><p>The model writes a natural-language critique ("this counts cancelled orders too") before acting. Inspired by Reflexion: feedback as a "semantic gradient".</p></div>
+  <div><h5>Self-correction</h5><p>A specific detected defect (syntax error, wrong column) gets a targeted fix. Narrower, cheaper, more reliable.</p></div>
+ </div>
+ <div class="worked"><h4>Worked example: rounds, detection and diminishing returns</h4>
+ <p>The generator is right 70% of the time. The evaluator catches a wrong answer 80% of the time and, when it does, the regeneration is right 70% of the time. Each extra round fixes a wrong answer with probability 0.8 × 0.7 = 0.56.</p>
+ <ol><li>After round 1: wrong 30%.</li><li>After round 2: 0.30 × (1 − 0.56) = 0.132 wrong → 86.8% right.</li><li>After round 3: 0.132 × 0.44 = 0.058 → 94.2% right.</li><li>After round 4: 0.058 × 0.44 = 0.0256 → 97.4%.</li></ol>
+ <p>Each round removes 56% of the <i>remaining</i> errors, so gains shrink fast: +16.8, +7.4, +3.2 points. Calls: every round costs an evaluator call, plus a regeneration only when needed. Two or three rounds is usually the sweet spot. And the 20% of errors the evaluator never sees are never fixed: the evaluator's recall caps the whole loop.</p></div>
+ <div class="prod"><b>Production lens: keep the best, not the last</b>A revision can make things worse. Score every attempt and return the highest-scoring one, and stop early if the score stops improving (patience). Exercise d5 builds this.</div>
+ <div class="recap"><h4>Recap</h4><ul><li>Generator + evaluator with clear criteria + revise, bounded rounds.</li><li>Ground the evaluator in real signals (parse, run, tests) when you can.</li><li>Diminishing returns; evaluator recall caps quality; keep the best attempt.</li></ul></div>
+</div></section>
+
+<section class="band alt" id="p7"><div class="wrap">
+ <h2>7 · Choosing and combining patterns</h2>
+ <div class="scroll"><table class="stack"><thead><tr><th>Pattern</th><th>Calls</th><th>Wall time</th><th>Best when</th><th>Avoid when</th></tr></thead><tbody>
+  <tr><td>Single call</td><td>1</td><td>1 L</td><td>The task fits in one prompt and quality is enough</td><td>Quality isn't enough</td></tr>
+  <tr><td>Chain</td><td>k (+ retries)</td><td>k L</td><td>Clear sub-steps; you can check between them</td><td>Tight latency budget</td></tr>
+  <tr><td>Routing</td><td>1 + 1</td><td>2 L (0 extra with rules)</td><td>Distinct input types; cost tiers</td><td>Categories blur; misroutes are costly</td></tr>
+  <tr><td>Sectioning</td><td>n (+ merge)</td><td>≈ 1 to 2 L</td><td>Independent concerns (answer + guard)</td><td>Steps depend on each other</td></tr>
+  <tr><td>Voting</td><td>n</td><td>≈ 1 L</td><td>p &gt; 0.5 and diverse voters</td><td>Correlated errors; p &lt; 0.5</td></tr>
+  <tr><td>Orchestrator-workers</td><td>1 + n + 1</td><td>≈ 3 L</td><td>Subtasks unknown in advance</td><td>Subtasks are always the same (use sectioning)</td></tr>
+  <tr><td>Evaluator-optimizer</td><td>1 + about 2 per round</td><td>rounds × 2 L</td><td>Clear criteria; a real signal to check</td><td>No reliable evaluator</td></tr>
+ </tbody></table></div>
+ <p>Patterns compose. A realistic support system: rule-based <b>routing</b> → the billing path is a <b>chain</b> (extract fields → look up account → draft reply) → <b>sectioning</b> runs a PII screen alongside the draft → an <b>evaluator</b> checks the reply cites the right policy. Only the rare "weird" tickets go to an <b>agent</b>.</p>
+ <div class="prod"><b>Production lens</b>Workflows are far easier to test than agents: each step is a function with an input and an output you can assert on, and the path is known. That's why many teams ship workflows first and add agentic freedom only where evals show it's needed.</div>
+ <div class="recap"><h4>Recap</h4><ul><li>Pick by dependency structure, latency budget and whether you have a reliable check.</li><li>Compose patterns; send only the leftovers to an agent.</li><li>Workflows are testable step by step: a big production advantage.</li></ul></div>
+</div></section>
+
+<section class="band" id="vids"><div class="wrap">
+ <h2>Videos and reading</h2>
+ <ul class="vids">
+  <li><a href="https://www.anthropic.com/engineering/building-effective-agents">Anthropic · Building effective agents</a>, with diagrams of all five patterns (the source the notebook follows).</li>
+  <li><a href="https://github.com/anthropics/anthropic-cookbook/tree/main/patterns/agents">Anthropic cookbook · Agent patterns notebooks</a>: minimal code for chaining, routing, parallelization, orchestrator-workers and evaluator-optimizer.</li>
+  <li><a href="https://www.youtube.com/watch?v=sal78ACtGTc">Andrew Ng · Agentic design patterns</a> (reflection, tool use, planning, multi-agent).</li>
+  <li><a href="https://langchain-ai.github.io/langgraph/tutorials/workflows/">LangGraph · Workflows and agents</a> (the same patterns as graphs).</li>
+  <li><a href="https://arxiv.org/abs/2303.11366">Reflexion paper</a> (Shinn et al., 2023), cited in the notebook's self-improvement layer.</li>
+ </ul>
+</div></section>
+
+<section class="band alt" id="quiz"><div class="wrap quiz">
+ <h2>Quick check</h2>
+ <details><summary>1. A 3-step chain, each step 85% right, no gates. Success rate?</summary><div>0.85<sup>3</sup> = 0.614.</div></details>
+ <details><summary>2. Same chain, gates catch 90% of errors, one retry each. Per-step and chain success?</summary><div>Step wrong = 0.15 × (0.1 + 0.9 × 0.15) = 0.15 × 0.235 = 0.03525 → step right 0.96475. Chain: 0.96475<sup>3</sup> ≈ <b>0.898</b>.</div></details>
+ <details><summary>3. Three voters at p = 0.6. Majority accuracy?</summary><div>0.6<sup>3</sup> + 3 × 0.36 × 0.4 = 0.216 + 0.432 = <b>0.648</b>. A small gain over 0.6, and only if errors are independent.</div></details>
+ <details><summary>4. You need a German translation and a tone review of that translation. Parallel or chain?</summary><div>Chain: the review needs the translation as input. Parallel only works for independent subtasks.</div></details>
+ <details><summary>5. Your evaluator catches 50% of wrong answers. Generator 80% right, regeneration 80% right. How many rounds until 95%?</summary><div>Fix rate per round = 0.5 × 0.8 = 0.4. Wrong: 0.20 → 0.12 → 0.072 → 0.043. So round 4 (95.7%). A weak evaluator makes the loop slow and expensive.</div></details>
+ <details><summary>6. Why does the notebook send low-confidence routes to a fallback instead of the top category?</summary><div>The router has no recovery step. A confident wrong specialist is worse than a general path or a human; the threshold turns uncertainty into a safe route.</div></details>
+</div></section>
+
+<section class="band" id="lab"><div class="wrap">
+ <h2>Lab: implement all five patterns with testable fakes</h2>
+ 
+<div class="lab" data-id="d1">
+ <h4>Exercise d1 · A prompt chain with gates and one retry <span class="tag core">CORE</span> <span class="mins">about 35 min</span></h4>
+ <p>Write <code>run_chain(steps, data)</code>. Each step is a dict <code>{"name", "fn", "gate"}</code>: <code>fn(data, feedback)</code> returns the step's output (<code>feedback</code> is <code>None</code> on the first try), and <code>gate(output, data)</code> returns <code>(ok, reason)</code>. <code>gate</code> may be <code>None</code> (always ok).</p>
+<ul>
+<li>Steps run in order. <code>data</code> is a dict; after a step passes, store its output as <code>data[name]</code> so later steps can read it (selective context: each fn picks what it needs).</li>
+<li>If the gate fails, call <code>fn</code> again <b>once</b> with <code>feedback=reason</code>. If it fails again, raise <code>ChainError(step_name, reason)</code> and run nothing after it.</li>
+<li>Return <code>(data, trace)</code> where trace is a list of <code>(name, attempt, ok)</code> tuples, attempt counting from 1.</li>
+</ul>
+ <textarea class="ed" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Code editor for exercise d1">class ChainError(Exception):
+    def __init__(self, step, reason):
+        super().__init__(f&quot;{step}: {reason}&quot;); self.step, self.reason = step, reason
+
+def run_chain(steps, data):
+    raise NotImplementedError
+
+# ---------- tests: leave these below, press Run ----------
+calls = []
+def write(d, fb):
+    calls.append((&quot;write&quot;, fb))
+    return &quot;AeroSense Pro detects PM2.5 and PM10 in real time over LoRaWAN, IP67 rated.&quot; if fb else &quot;AeroSense Pro is AMAZING!!!&quot;
+def no_hype(out, d):
+    return (&quot;!&quot; not in out, &quot;no exclamation marks; professional tone&quot;)
+def translate(d, fb):
+    calls.append((&quot;translate&quot;, fb))
+    return &quot;AeroSense Pro erkennt PM2.5 und PM10 in Echtzeit über LoRaWAN, IP67-zertifiziert.&quot;
+def terms_kept(out, d):
+    missing = [t for t in (&quot;PM2.5&quot;, &quot;LoRaWAN&quot;, &quot;IP67&quot;) if t not in out]
+    return (not missing, f&quot;keep terms unchanged: {missing}&quot;)
+steps = [{&quot;name&quot;: &quot;copy&quot;, &quot;fn&quot;: write, &quot;gate&quot;: no_hype},
+         {&quot;name&quot;: &quot;german&quot;, &quot;fn&quot;: translate, &quot;gate&quot;: terms_kept},
+         {&quot;name&quot;: &quot;review&quot;, &quot;fn&quot;: lambda d, fb: {&quot;tone_ok&quot;: True, &quot;terms_ok&quot;: True}, &quot;gate&quot;: None}]
+data, trace = run_chain(steps, {&quot;brief&quot;: &quot;AeroSense Pro&quot;})
+assert trace == [(&quot;copy&quot;, 1, False), (&quot;copy&quot;, 2, True), (&quot;german&quot;, 1, True), (&quot;review&quot;, 1, True)], trace
+assert calls[1] == (&quot;write&quot;, &quot;no exclamation marks; professional tone&quot;)
+assert data[&quot;german&quot;].startswith(&quot;AeroSense Pro erkennt&quot;) and data[&quot;brief&quot;] == &quot;AeroSense Pro&quot;
+bad = [{&quot;name&quot;: &quot;copy&quot;, &quot;fn&quot;: lambda d, fb: &quot;WOW!&quot;, &quot;gate&quot;: no_hype}, {&quot;name&quot;: &quot;never&quot;, &quot;fn&quot;: lambda d, fb: 1/0, &quot;gate&quot;: None}]
+try:
+    run_chain(bad, {}); raise AssertionError(&quot;should raise ChainError&quot;)
+except ChainError as e:
+    assert e.step == &quot;copy&quot; and &quot;professional&quot; in e.reason
+print(trace)
+print(&quot;✅ d1 passed&quot;)
+</textarea>
+ <div class="btns"><button class="btn pri run">Run tests</button><button class="btn reset">Reset</button><button class="btn copy" data-l="Copy code">Copy code</button><span class="status" aria-live="polite"></span></div>
+ <pre class="out" aria-live="polite"></pre>
+ <details><summary>Show solution (try for 20 minutes first)</summary>
+  <div class="btns"><button class="btn copysol" data-l="Copy solution">Copy solution</button></div>
+  <pre class="sol"><code>class ChainError(Exception):
+    def __init__(self, step, reason):
+        super().__init__(f&quot;{step}: {reason}&quot;); self.step, self.reason = step, reason
+
+def run_chain(steps, data):
+    data, trace = dict(data), []
+    for st in steps:
+        name, fn, gate = st[&quot;name&quot;], st[&quot;fn&quot;], st.get(&quot;gate&quot;)
+        feedback = None
+        for attempt in (1, 2):
+            out = fn(data, feedback)
+            ok, reason = gate(out, data) if gate else (True, &quot;&quot;)
+            trace.append((name, attempt, ok))
+            if ok:
+                data[name] = out
+                break
+            feedback = reason
+        else:
+            raise ChainError(name, reason)
+    return data, trace</code></pre>
+ </details>
+</div>
+ 
+<div class="lab" data-id="d2">
+ <h4>Exercise d2 · Hybrid router: rules first, LLM second, threshold fallback <span class="tag core">CORE</span> <span class="mins">about 35 min</span></h4>
+ <p>Write <code>route(ticket, classify, handlers, rules, threshold=0.7, fallback="human")</code> → <code>{"route", "reply", "used_llm", "confidence"}</code>.</p>
+<ol>
+<li><code>rules</code> is a list of <code>(regex, category)</code>; the first regex that matches the ticket (case-insensitive) decides, with confidence 1.0 and no LLM call.</li>
+<li>Otherwise call <code>classify(ticket)</code>, which returns a JSON <b>string</b> like <code>'{"category": "billing", "confidence": 0.82}'</code>. If it's not valid JSON, the category isn't one of the handlers, or confidence isn't a number in [0, 1], route to the fallback with confidence 0.0.</li>
+<li>If confidence &lt; threshold, route to the fallback.</li>
+<li>The reply is <code>handlers[route](ticket)</code>; <code>handlers</code> always includes the fallback.</li>
+</ol>
+ <textarea class="ed" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Code editor for exercise d2">import json, re
+
+def route(ticket, classify, handlers, rules, threshold=0.7, fallback=&quot;human&quot;):
+    raise NotImplementedError
+
+# ---------- tests: leave these below, press Run ----------
+handlers = {&quot;billing&quot;: lambda t: &quot;B&quot;, &quot;technical&quot;: lambda t: &quot;T&quot;, &quot;general&quot;: lambda t: &quot;G&quot;, &quot;human&quot;: lambda t: &quot;H&quot;}
+rules = [(r&quot;\b(invoice|refund|charged twice)\b&quot;, &quot;billing&quot;), (r&quot;\b(504|timeout|stack trace)\b&quot;, &quot;technical&quot;)]
+n = {&quot;calls&quot;: 0}
+def clf(answer):
+    def f(t):
+        n[&quot;calls&quot;] += 1; return answer
+    return f
+r = route(&quot;I was CHARGED TWICE this month&quot;, clf(&#x27;{&quot;category&quot;: &quot;general&quot;, &quot;confidence&quot;: 0.99}&#x27;), handlers, rules)
+assert r == {&quot;route&quot;: &quot;billing&quot;, &quot;reply&quot;: &quot;B&quot;, &quot;used_llm&quot;: False, &quot;confidence&quot;: 1.0} and n[&quot;calls&quot;] == 0
+r = route(&quot;How do I export to CSV?&quot;, clf(&#x27;{&quot;category&quot;: &quot;general&quot;, &quot;confidence&quot;: 0.91}&#x27;), handlers, rules)
+assert r[&quot;route&quot;] == &quot;general&quot; and r[&quot;used_llm&quot;] and r[&quot;confidence&quot;] == 0.91
+r = route(&quot;Something is off with my plan&quot;, clf(&#x27;{&quot;category&quot;: &quot;billing&quot;, &quot;confidence&quot;: 0.55}&#x27;), handlers, rules)
+assert r[&quot;route&quot;] == &quot;human&quot; and r[&quot;reply&quot;] == &quot;H&quot; and r[&quot;confidence&quot;] == 0.55
+for bad in [&#x27;```json {&quot;category&quot;:&quot;billing&quot;,&quot;confidence&quot;:0.9}```&#x27;, &#x27;{&quot;category&quot;: &quot;legal&quot;, &quot;confidence&quot;: 0.9}&#x27;, &#x27;{&quot;category&quot;: &quot;billing&quot;, &quot;confidence&quot;: &quot;high&quot;}&#x27;, &#x27;{&quot;category&quot;: &quot;billing&quot;, &quot;confidence&quot;: 1.7}&#x27;, &#x27;[1]&#x27;]:
+    r = route(&quot;hmm&quot;, clf(bad), handlers, rules)
+    assert r[&quot;route&quot;] == &quot;human&quot; and r[&quot;confidence&quot;] == 0.0, (bad, r)
+print(&quot;✅ d2 passed&quot;)
+</textarea>
+ <div class="btns"><button class="btn pri run">Run tests</button><button class="btn reset">Reset</button><button class="btn copy" data-l="Copy code">Copy code</button><span class="status" aria-live="polite"></span></div>
+ <pre class="out" aria-live="polite"></pre>
+ <details><summary>Show solution (try for 20 minutes first)</summary>
+  <div class="btns"><button class="btn copysol" data-l="Copy solution">Copy solution</button></div>
+  <pre class="sol"><code>import json, re
+
+def route(ticket, classify, handlers, rules, threshold=0.7, fallback=&quot;human&quot;):
+    for pattern, cat in rules:
+        if re.search(pattern, ticket, flags=re.I):
+            return {&quot;route&quot;: cat, &quot;reply&quot;: handlers[cat](ticket), &quot;used_llm&quot;: False, &quot;confidence&quot;: 1.0}
+    cat, conf = fallback, 0.0
+    try:
+        r = json.loads(classify(ticket))
+        c, p = r.get(&quot;category&quot;), r.get(&quot;confidence&quot;)
+        if c in handlers and isinstance(p, (int, float)) and not isinstance(p, bool) and 0 &lt;= p &lt;= 1:
+            cat, conf = (c, float(p)) if p &gt;= threshold else (fallback, float(p))
+    except (ValueError, AttributeError, TypeError):
+        pass
+    return {&quot;route&quot;: cat, &quot;reply&quot;: handlers[cat](ticket), &quot;used_llm&quot;: True, &quot;confidence&quot;: conf}</code></pre>
+ </details>
+</div>
+ 
+<div class="lab" data-id="d3">
+ <h4>Exercise d3 · Voting: majority maths and a moderation panel <span class="tag core">CORE</span> <span class="mins">about 30 min</span></h4>
+ <p>Two parts.</p>
+<ol>
+<li><code>p_majority(n, p)</code>: probability that a strict majority of n independent voters, each right with probability p, is right. For even n, a tie counts as half right (coin flip). Use <code>math.comb</code>.</li>
+<li><code>moderate(content, reviewers, threshold=2)</code>: each reviewer is a function returning a JSON string <code>{"flagged": bool, "reason": str}</code>. Count flags; unparseable or malformed reviews count as <b>flagged</b> with reason <code>"invalid review"</code> (fail closed: when the safety check breaks, block). Return <code>{"flagged": count &gt;= threshold, "votes": count, "reasons": [reasons of flagged reviews]}</code>.</li>
+</ol>
+ <textarea class="ed" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Code editor for exercise d3">import json, math
+
+def p_majority(n, p):
+    raise NotImplementedError
+
+def moderate(content, reviewers, threshold=2):
+    raise NotImplementedError
+
+# ---------- tests: leave these below, press Run ----------
+assert abs(p_majority(3, 0.8) - 0.896) &lt; 1e-12
+assert abs(p_majority(5, 0.8) - 0.94208) &lt; 1e-12
+assert abs(p_majority(3, 0.4) - 0.352) &lt; 1e-12
+assert abs(p_majority(1, 0.7) - 0.7) &lt; 1e-12
+assert abs(p_majority(2, 0.7) - 0.7) &lt; 1e-12, &quot;two voters with coin-flip ties are no better than one&quot;
+assert p_majority(9, 0.6) &gt; p_majority(3, 0.6) &gt; 0.6
+safe = lambda c: &#x27;{&quot;flagged&quot;: false, &quot;reason&quot;: &quot;&quot;}&#x27;
+tone = lambda c: json.dumps({&quot;flagged&quot;: &quot;idiot&quot; in c, &quot;reason&quot;: &quot;hostile tone&quot;})
+claims = lambda c: json.dumps({&quot;flagged&quot;: &quot;guaranteed&quot; in c, &quot;reason&quot;: &quot;unverifiable promise&quot;})
+broken = lambda c: &quot;Sure! The content looks fine.&quot;
+r = moderate(&quot;Returns guaranteed 40%, idiot!&quot;, [safe, tone, claims])
+assert r == {&quot;flagged&quot;: True, &quot;votes&quot;: 2, &quot;reasons&quot;: [&quot;hostile tone&quot;, &quot;unverifiable promise&quot;]}, r
+assert moderate(&quot;Thanks for your order.&quot;, [safe, tone, claims])[&quot;flagged&quot;] is False
+r = moderate(&quot;Thanks&quot;, [broken, broken, safe])
+assert r[&quot;flagged&quot;] and r[&quot;reasons&quot;] == [&quot;invalid review&quot;, &quot;invalid review&quot;]
+print({n: round(p_majority(n, 0.8), 4) for n in (1, 3, 5, 7)})
+print(&quot;✅ d3 passed&quot;)
+</textarea>
+ <div class="btns"><button class="btn pri run">Run tests</button><button class="btn reset">Reset</button><button class="btn copy" data-l="Copy code">Copy code</button><span class="status" aria-live="polite"></span></div>
+ <pre class="out" aria-live="polite"></pre>
+ <details><summary>Show solution (try for 20 minutes first)</summary>
+  <div class="btns"><button class="btn copysol" data-l="Copy solution">Copy solution</button></div>
+  <pre class="sol"><code>import json, math
+
+def p_majority(n, p):
+    s = sum(math.comb(n, k) * p**k * (1 - p)**(n - k) for k in range(n // 2 + 1, n + 1))
+    if n % 2 == 0:
+        s += 0.5 * math.comb(n, n // 2) * p**(n // 2) * (1 - p)**(n // 2)
+    return s
+
+def moderate(content, reviewers, threshold=2):
+    votes, reasons = 0, []
+    for rev in reviewers:
+        try:
+            r = json.loads(rev(content))
+            flagged = r[&quot;flagged&quot;]
+            if not isinstance(flagged, bool):
+                raise ValueError
+            reason = str(r.get(&quot;reason&quot;, &quot;&quot;))
+        except (ValueError, KeyError, TypeError):
+            flagged, reason = True, &quot;invalid review&quot;
+        if flagged:
+            votes += 1; reasons.append(reason)
+    return {&quot;flagged&quot;: votes &gt;= threshold, &quot;votes&quot;: votes, &quot;reasons&quot;: reasons}</code></pre>
+ </details>
+</div>
+ 
+<div class="lab" data-id="d4">
+ <h4>Exercise d4 · Orchestrator-workers with a validated plan (async) <span class="tag stretch">STRETCH</span> <span class="mins">about 45 min</span></h4>
+ <p>Write <code>async def orchestrate(task, planner, worker, synthesizer, max_workers=5, concurrency=3)</code>.</p>
+<ul>
+<li><code>planner(task)</code> (sync) returns a JSON string: a list of subtasks, each <code>{"id": str, "goal": str}</code>. Validate it: must be a list; drop items that aren't dicts with non-empty string <code>id</code> and <code>goal</code>; drop duplicate goals (case-insensitive, after strip; keep the first); keep at most <code>max_workers</code>. If nothing valid is left, raise <code>ValueError</code>.</li>
+<li>Run <code>await worker(subtask)</code> for all of them concurrently, at most <code>concurrency</code> at once. A worker exception becomes the result string <code>"FAILED: &lt;msg&gt;"</code>.</li>
+<li>Return <code>synthesizer(task, results)</code> (sync), where results is a list of <code>(id, result)</code> in plan order.</li>
+</ul>
+ <textarea class="ed" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Code editor for exercise d4">import asyncio, json
+
+async def orchestrate(task, planner, worker, synthesizer, max_workers=5, concurrency=3):
+    raise NotImplementedError
+
+# ---------- tests: leave these below, press Run ----------
+import asyncio, json
+live = {&quot;now&quot;: 0, &quot;peak&quot;: 0}
+async def worker(s):
+    live[&quot;now&quot;] += 1; live[&quot;peak&quot;] = max(live[&quot;peak&quot;], live[&quot;now&quot;])
+    try:
+        await asyncio.sleep(0.02)
+        if &quot;Mars&quot; in s[&quot;goal&quot;]:
+            raise RuntimeError(&quot;no data for Mars&quot;)
+        return f&quot;prices for {s[&#x27;goal&#x27;]}&quot;
+    finally:
+        live[&quot;now&quot;] -= 1
+def planner(task):
+    return json.dumps([{&quot;id&quot;: &quot;eu&quot;, &quot;goal&quot;: &quot;EU pricing&quot;}, {&quot;id&quot;: &quot;us&quot;, &quot;goal&quot;: &quot;US pricing&quot;}, {&quot;id&quot;: &quot;dup&quot;, &quot;goal&quot;: &quot; eu PRICING &quot;},
+                       {&quot;id&quot;: &quot;&quot;, &quot;goal&quot;: &quot;nameless&quot;}, &quot;junk&quot;, {&quot;id&quot;: &quot;in&quot;, &quot;goal&quot;: &quot;India pricing&quot;}, {&quot;id&quot;: &quot;mars&quot;, &quot;goal&quot;: &quot;Mars pricing&quot;},
+                       {&quot;id&quot;: &quot;jp&quot;, &quot;goal&quot;: &quot;Japan pricing&quot;}, {&quot;id&quot;: &quot;br&quot;, &quot;goal&quot;: &quot;Brazil pricing&quot;}])
+def synth(task, results):
+    return {&quot;task&quot;: task, &quot;results&quot;: results}
+async def main():
+    out = await orchestrate(&quot;Compare our pricing&quot;, planner, worker, synth, max_workers=5, concurrency=2)
+    ids = [i for i, _ in out[&quot;results&quot;]]
+    assert ids == [&quot;eu&quot;, &quot;us&quot;, &quot;in&quot;, &quot;mars&quot;, &quot;jp&quot;], ids
+    assert out[&quot;results&quot;][3] == (&quot;mars&quot;, &quot;FAILED: no data for Mars&quot;)
+    assert out[&quot;results&quot;][0] == (&quot;eu&quot;, &quot;prices for EU pricing&quot;)
+    assert live[&quot;peak&quot;] == 2, live
+    for bad in [&#x27;{&quot;id&quot;: &quot;x&quot;}&#x27;, &#x27;[]&#x27;, &#x27;[{&quot;id&quot;: 1, &quot;goal&quot;: &quot;x&quot;}]&#x27;]:
+        try:
+            await orchestrate(&quot;t&quot;, lambda t: bad, worker, synth); raise AssertionError(bad)
+        except ValueError:
+            pass
+    print(out)
+asyncio.run(main())
+print(&quot;✅ d4 passed&quot;)
+</textarea>
+ <div class="btns"><button class="btn pri run">Run tests</button><button class="btn reset">Reset</button><button class="btn copy" data-l="Copy code">Copy code</button><span class="status" aria-live="polite"></span></div>
+ <pre class="out" aria-live="polite"></pre>
+ <details><summary>Show solution (try for 20 minutes first)</summary>
+  <div class="btns"><button class="btn copysol" data-l="Copy solution">Copy solution</button></div>
+  <pre class="sol"><code>import asyncio, json
+
+async def orchestrate(task, planner, worker, synthesizer, max_workers=5, concurrency=3):
+    plan = json.loads(planner(task))
+    if not isinstance(plan, list):
+        raise ValueError(&quot;plan must be a list&quot;)
+    seen, subs = set(), []
+    for s in plan:
+        if not (isinstance(s, dict) and isinstance(s.get(&quot;id&quot;), str) and s[&quot;id&quot;].strip()
+                and isinstance(s.get(&quot;goal&quot;), str) and s[&quot;goal&quot;].strip()):
+            continue
+        key = s[&quot;goal&quot;].strip().lower()
+        if key in seen:
+            continue
+        seen.add(key); subs.append(s)
+        if len(subs) == max_workers:
+            break
+    if not subs:
+        raise ValueError(&quot;planner produced no valid subtasks&quot;)
+    sem = asyncio.Semaphore(concurrency)
+    async def run(s):
+        async with sem:
+            try:
+                return s[&quot;id&quot;], await worker(s)
+            except Exception as e:
+                return s[&quot;id&quot;], f&quot;FAILED: {e}&quot;
+    results = await asyncio.gather(*(run(s) for s in subs))
+    return synthesizer(task, list(results))</code></pre>
+ </details>
+</div>
+ 
+<div class="lab" data-id="d5">
+ <h4>Exercise d5 · Evaluator-optimizer that keeps the best and knows when to stop <span class="tag boss">BOSS</span> <span class="mins">about 50 min</span></h4>
+ <p>Write <code>optimize(generate, evaluate, max_rounds=4, target=0.9, patience=2)</code>.</p>
+<ul>
+<li><code>generate(feedback, history)</code> returns a candidate (round 1 gets <code>feedback=None</code>). <code>evaluate(candidate)</code> returns <code>(score in [0,1], feedback str)</code>.</li>
+<li>Loop up to <code>max_rounds</code>. Stop early when a score ≥ <code>target</code> (reason <code>"target"</code>), or when <code>patience</code> rounds in a row fail to beat the best score so far (reason <code>"no_improvement"</code>). Otherwise reason <code>"max_rounds"</code>.</li>
+<li>Each round after the first passes the <b>latest</b> feedback, and <code>history</code> is a list of <code>(candidate, score, feedback)</code> from earlier rounds.</li>
+<li>Return <code>{"best", "best_score", "rounds", "stopped", "history"}</code> where best is the highest-scoring candidate (earliest one on ties), not the last.</li>
+</ul>
+<p>Then <code>expected_accuracy(p, catch, fix, rounds)</code> from Section 6: 1 − (1 − p)(1 − catch × fix)<sup>rounds − 1</sup>.</p>
+ <textarea class="ed" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Code editor for exercise d5">def optimize(generate, evaluate, max_rounds=4, target=0.9, patience=2):
+    raise NotImplementedError
+
+def expected_accuracy(p, catch, fix, rounds):
+    raise NotImplementedError
+
+# ---------- tests: leave these below, press Run ----------
+seen = []
+drafts = iter([&quot;SELECT SUM(q*p) FROM sales&quot;, &quot;SELECT SUM(q*p) FROM sales WHERE inv NOT LIKE &#x27;C%&#x27;&quot;, &quot;SELECT SUM(q*p) FROM sales WHERE q &gt; 0 AND inv NOT LIKE &#x27;C%&#x27;&quot;])
+scores = {&quot;SELECT SUM(q*p) FROM sales&quot;: (0.4, &quot;includes cancellations&quot;),
+          &quot;SELECT SUM(q*p) FROM sales WHERE inv NOT LIKE &#x27;C%&#x27;&quot;: (0.8, &quot;also exclude negative quantities&quot;),
+          &quot;SELECT SUM(q*p) FROM sales WHERE q &gt; 0 AND inv NOT LIKE &#x27;C%&#x27;&quot;: (0.95, &quot;ok&quot;)}
+def gen(fb, hist):
+    seen.append((fb, len(hist))); return next(drafts)
+r = optimize(gen, lambda c: scores[c], max_rounds=5, target=0.9)
+assert r[&quot;stopped&quot;] == &quot;target&quot; and r[&quot;rounds&quot;] == 3 and r[&quot;best_score&quot;] == 0.95
+assert seen == [(None, 0), (&quot;includes cancellations&quot;, 1), (&quot;also exclude negative quantities&quot;, 2)], seen
+vals = iter([0.6, 0.85, 0.5, 0.7, 0.99])
+r = optimize(lambda fb, h: f&quot;v{len(h)}&quot;, lambda c: (next(vals), &quot;meh&quot;), max_rounds=5, target=0.9, patience=2)
+assert r[&quot;stopped&quot;] == &quot;no_improvement&quot; and r[&quot;rounds&quot;] == 4 and r[&quot;best&quot;] == &quot;v1&quot; and r[&quot;best_score&quot;] == 0.85, r
+r = optimize(lambda fb, h: f&quot;v{len(h)}&quot;, lambda c: (0.5, &quot;same&quot;), max_rounds=3, patience=5)
+assert r[&quot;stopped&quot;] == &quot;max_rounds&quot; and r[&quot;best&quot;] == &quot;v0&quot;
+assert abs(expected_accuracy(0.7, 0.8, 0.7, 2) - 0.868) &lt; 1e-9
+assert abs(expected_accuracy(0.7, 0.8, 0.7, 3) - (1 - 0.3 * 0.44 ** 2)) &lt; 1e-9
+assert expected_accuracy(0.7, 0.0, 0.9, 10) == 0.7
+print([round(expected_accuracy(0.7, 0.8, 0.7, k), 3) for k in range(1, 6)])
+print(&quot;✅ d5 passed&quot;)
+</textarea>
+ <div class="btns"><button class="btn pri run">Run tests</button><button class="btn reset">Reset</button><button class="btn copy" data-l="Copy code">Copy code</button><span class="status" aria-live="polite"></span></div>
+ <pre class="out" aria-live="polite"></pre>
+ <details><summary>Show solution (try for 20 minutes first)</summary>
+  <div class="btns"><button class="btn copysol" data-l="Copy solution">Copy solution</button></div>
+  <pre class="sol"><code>def optimize(generate, evaluate, max_rounds=4, target=0.9, patience=2):
+    history, best, best_score, stale, feedback = [], None, -1.0, 0, None
+    stopped = &quot;max_rounds&quot;
+    for r in range(1, max_rounds + 1):
+        cand = generate(feedback, list(history))
+        score, feedback = evaluate(cand)
+        history.append((cand, score, feedback))
+        if score &gt; best_score:
+            best, best_score, stale = cand, score, 0
+        else:
+            stale += 1
+        if score &gt;= target:
+            stopped = &quot;target&quot;; break
+        if stale &gt;= patience:
+            stopped = &quot;no_improvement&quot;; break
+    return {&quot;best&quot;: best, &quot;best_score&quot;: best_score, &quot;rounds&quot;: len(history), &quot;stopped&quot;: stopped, &quot;history&quot;: history}
+
+def expected_accuracy(p, catch, fix, rounds):
+    return 1 - (1 - p) * (1 - catch * fix) ** (rounds - 1)</code></pre>
+ </details>
+</div>
+ <h3>Homework (with your OpenAI key)</h3>
+ <ol>
+  <li>Implement the notebook's AeroSense Pro chain (copy → German → JSON review) with your d1 runner. Add a code gate that checks PM2.5, LoRaWAN and IP67 appear unchanged in the German text.</li>
+  <li>Build the support router (d2) with gpt-4o-mini as the classifier. Write 30 test tickets (10 per category, some ambiguous) and measure accuracy and how many fall below the threshold.</li>
+  <li>Measure voting: ask gpt-4o-mini a tricky yes/no question 5 times at temperature 1. How correlated are the answers?</li>
+ </ol>
+ <div class="foot">git commit -m "agentic ch04: gated chain, hybrid router, voting maths, async orchestrator-workers, evaluator-optimizer with patience"</div>
+ <div class="chnav"><a class="btn" href="/agentic-ai/ch03/">← The agent loop</a><a class="btn pri" href="/agentic-ai/ch05/">Next: Planning and reflection →</a></div>
+</div></section>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const KEYPREFIX = "agentic-ch04-";
+/* ---------- hero: workflow pattern simulator ---------- */
+{
+  const binom = (n, k) => { let r = 1; for (let i = 1; i <= k; i++) r = r * (n - k + i) / i; return r; };
+  const majority = (n, p) => { let s = 0; for (let k = Math.floor(n / 2) + 1; k <= n; k++) s += binom(n, k) * Math.pow(p, k) * Math.pow(1 - p, n - k); if (n % 2 === 0) s += 0.5 * binom(n, n / 2) * Math.pow(p, n / 2) * Math.pow(1 - p, n / 2); return s; };
+  function model(pat, p, n, L){
+    const D = 0.8;  // share of errors a gate/evaluator catches
+    switch (pat) {
+      case "single": return {acc: p, calls: 1, time: L, flow: ["input", "LLM", "answer"], note: "One shot. Everything else is measured against this."};
+      case "chain": {
+        const step = 1 - (1 - p) * ((1 - D) + D * (1 - p));
+        return {acc: Math.pow(step, 4), calls: 4 * (1 + (1 - p) * D), time: 4 * (1 + (1 - p) * D) * L,
+          flow: ["intent", "gate", "schema", "gate", "SQL", "gate", "verify", "answer"],
+          note: `Each step ${(p * 100).toFixed(0)}% right; a gate catches ${D * 100}% of errors and retries once, so each step becomes ${(step * 100).toFixed(1)}%. Without gates: ${(Math.pow(p, 4) * 100).toFixed(1)}%.`};
+      }
+      case "route": {
+        const c = 0.92, spec = Math.min(0.99, p + 0.1);
+        return {acc: c * spec + (1 - c) * p * 0.6, calls: 2, time: 2 * L, flow: ["ticket", "classify", "billing | technical | general", "answer"],
+          note: `Classifier 92% right; specialists are ~10 points better than a generic prompt (${(spec * 100).toFixed(0)}%); misrouted tickets do badly. Rules for obvious cases make the first call free.`};
+      }
+      case "section": return {acc: p, calls: 2, time: L, flow: ["query", "answer ∥ safety screen", "merge", "reply or block"],
+        note: "Same answer quality, but a guard runs at the same time: wall time is max(answer, screen), not the sum. Quality gain is in safety, not accuracy."};
+      case "vote": {
+        const m = majority(n, p);
+        return {acc: m, calls: n, time: L, flow: ["input", `${n} voters in parallel`, "count votes", "decision"],
+          note: n === 1 ? "One voter is just a single call." : p <= 0.5 ? "p ≤ 50%: voting makes it WORSE. It amplifies whichever side of 50% you're on." : `Majority of ${n} independent voters. Real LLM votes are correlated, so expect less than this.`};
+      }
+      case "orch": {
+        const w = Math.pow(1 - (1 - p) * (1 - D * p), n);
+        return {acc: w * Math.min(1, p + 0.15), calls: n + 2, time: 3 * L, flow: ["task", "orchestrator plans", `${n} workers in parallel`, "synthesizer", "report"],
+          note: `The plan is decided at run time. All ${n} workers must be right (each with a self-check) and the synthesis too, so quality falls as the fan-out grows; latency stays ~3 calls.`};
+      }
+      case "evo": {
+        const fix = D * p; let wrong = 1 - p, calls = 1, rounds = Math.max(1, n);
+        for (let r = 1; r < rounds; r++) { calls += 1 + wrong * D; wrong *= (1 - fix); }
+        calls += 1;
+        return {acc: 1 - wrong, calls, time: calls * L, flow: ["generate", "evaluate", "revise", "evaluate", `… up to ${rounds} rounds`, "best attempt"],
+          note: `Each extra round fixes ${(fix * 100).toFixed(0)}% of the remaining errors (evaluator catches ${D * 100}%, revision right ${(p * 100).toFixed(0)}%). Gains shrink every round.`};
+      }
+    }
+  }
+  const base = () => +$("wfP").value / 100;
+  function draw(){
+    const pat = $("wfPat").value, p = base(), n = +$("wfN").value, L = +$("wfL").value;
+    $("wfPV").textContent = (p * 100).toFixed(0) + "%"; $("wfNV").textContent = n; $("wfLV").textContent = L.toFixed(1) + " s";
+    const m = model(pat, p, n, L);
+    const gain = (m.acc - p) * 100;
+    $("wfFlow").innerHTML = m.flow.map((s, i) => `<span class="${/gate|screen|evaluate|verify/.test(s) ? "hot" : ""}">${esc(s)}</span>`).join("<i>→</i>");
+    $("wfOut").innerHTML =
+      `<div class="${gain > 5 ? "good" : gain < -1 ? "bad" : ""}"><b>${(m.acc * 100).toFixed(1)}%</b><small>estimated right (${gain >= 0 ? "+" : ""}${gain.toFixed(1)} pts vs one call)</small></div>` +
+      `<div><b>${m.calls.toFixed(2)}</b><small>LLM calls on average</small></div>` +
+      `<div><b>${m.time.toFixed(1)} s</b><small>wall time (parallel calls overlap)</small></div>` +
+      `<div><b>${(m.calls).toFixed(1)}×</b><small>cost vs one call</small></div>`;
+    $("wfNote").textContent = m.note;
+  }
+  for (const id of ["wfPat", "wfP", "wfN", "wfL"]) $(id).addEventListener("input", draw);
+  draw();
+}
+
+/* ---------- exercises: editor + Pyodide runner ---------- */
+const store = {
+  get(k){ try { return localStorage.getItem(k); } catch { return null; } },
+  set(k, v){ try { localStorage.setItem(k, v); } catch {} },
+  del(k){ try { localStorage.removeItem(k); } catch {} }
+};
+let pyPromise = null;
+function loadPy(){
+  if (!pyPromise) pyPromise = new Promise((res, rej) => {
+    const base = "https://cdn.jsdelivr.net/pyodide/v0.26.4/full/";
+    const s = document.createElement("script");
+    s.src = base + "pyodide.js";
+    s.onload = () => loadPyodide({ indexURL: base }).then(res, rej);
+    s.onerror = () => rej(new Error("Could not download Python. Run the code on your machine instead (copy it into a .py file)."));
+    document.head.appendChild(s);
+  }).catch(e => { pyPromise = null; throw e; });
+  return pyPromise;
+}
+let busy = false;
+async function runLab(lab){
+  if (busy) return;
+  const ed = lab.querySelector(".ed"), out = lab.querySelector(".out"), st = lab.querySelector(".status");
+  busy = true; out.className = "out show"; out.textContent = "";
+  st.textContent = pyPromise ? "running…" : "loading Python (about 10 MB, first time only)…";
+  let text = "", images = [];
+  let figs = lab.querySelector(".figs");
+  if (!figs) { figs = document.createElement("div"); figs.className = "figs"; out.after(figs); }
+  figs.innerHTML = "";
+  try {
+    const py = await loadPy();
+    st.textContent = "running…";
+    await new Promise(r => setTimeout(r, 20));
+    py.setStdout({ batched: s => { text += s + "\n"; } });
+    py.setStderr({ batched: s => { text += s + "\n"; } });
+    let code = ed.value;
+    const usesAsync = /asyncio\.run\(/.test(code);
+    if (usesAsync) code = code.replace(/^asyncio\.run\(/gm, "await (");
+    if (/^\s*(from|import)\s+(numpy|pandas|pydantic|matplotlib|scipy)/m.test(code)) { st.textContent = "loading libraries (first time only)…"; await py.loadPackagesFromImports(code); st.textContent = "running…"; }
+    py.runPython("import warnings; warnings.filterwarnings('ignore', category=DeprecationWarning)");
+    const ns = py.globals.get("dict")();
+    py.runPython(`import os, sys
+os.environ.setdefault("MPLBACKEND", "Agg")
+if "matplotlib.pyplot" in sys.modules:
+    sys.modules["matplotlib.pyplot"].close("all")
+__images__ = []
+def show(fig):
+    import io, base64
+    buf = io.BytesIO()
+    fig.savefig(buf, format="png", dpi=100)
+    __images__.append(base64.b64encode(buf.getvalue()).decode())
+`, { globals: ns });
+    try {
+      if (usesAsync) await py.runPythonAsync(code, { globals: ns }); else py.runPython(code, { globals: ns });
+      out.classList.add(text.includes("✅") ? "ok" : "show");
+    } catch (e) {
+      const lines = String(e.message).split("\n").filter(l => !l.includes("/lib/python3") || l.includes("<exec>"));
+      const tb = lines.filter(l => !/_pyodide|pyodide\/|^\s+\^+$|\.run\(globals|coroutine = eval/.test(l)).slice(-14).join("\n");
+      text += "\n" + tb.replace(/File "<exec>"/g, "your code");
+      out.classList.add("err");
+    } finally {
+      const im = ns.get("__images__");
+      if (im) { images = im.toJs(); im.destroy(); }
+      ns.destroy();
+    }
+    st.textContent = out.classList.contains("err") ? "not yet: read the last line of the error" : (text.includes("✅") ? "passed" : "ran");
+  } catch (e) {
+    text = e.message; st.textContent = ""; out.classList.add("err");
+  }
+  out.textContent = text.trim() || "(no output)";
+  for (const b64 of images) { const img = new Image(); img.src = "data:image/png;base64," + b64; img.alt = "Figure drawn by your code"; figs.appendChild(img); }
+  busy = false;
+}
+async function copyText(btn, txt){
+  try { await navigator.clipboard.writeText(txt); btn.textContent = "Copied"; }
+  catch { btn.textContent = "Select and copy manually"; }
+  setTimeout(() => btn.textContent = btn.dataset.l, 1500);
+}
+for (const lab of document.querySelectorAll(".lab[data-id]")) {
+  const id = lab.dataset.id, ed = lab.querySelector(".ed"), key = KEYPREFIX + id;
+  const orig = ed.value;
+  const saved = store.get(key); if (saved) ed.value = saved;
+  const fit = () => { ed.style.height = "auto"; ed.style.height = Math.min(ed.scrollHeight + 4, 640) + "px"; };
+  fit();
+  ed.addEventListener("input", () => { store.set(key, ed.value); fit(); });
+  ed.addEventListener("keydown", e => {
+    if (e.key === "Tab" && !e.shiftKey) { e.preventDefault(); ed.setRangeText("    ", ed.selectionStart, ed.selectionEnd, "end"); store.set(key, ed.value); }
+    if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); runLab(lab); }
+  });
+  lab.querySelector(".run").addEventListener("click", () => runLab(lab));
+  lab.querySelector(".reset").addEventListener("click", () => { ed.value = orig; store.del(key); fit(); lab.querySelector(".out").className = "out"; lab.querySelector(".status").textContent = ""; });
+  const cb = lab.querySelector(".copy"); cb.addEventListener("click", () => copyText(cb, ed.value));
+  const sb = lab.querySelector(".copysol"); sb.addEventListener("click", () => copyText(sb, lab.querySelector(".sol code").textContent));
+}
+
+}
+</script>
+<script src="/assets/site.js" defer></script>
+</body></html>

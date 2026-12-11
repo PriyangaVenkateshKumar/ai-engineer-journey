@@ -1,0 +1,1369 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Agentic AI · 8 · Multi-agent systems, deep agents and skills</title>
+<meta name="claude:search" content="Chapter 8 of a beginner agentic AI course: multi-agent architecture patterns (network, supervisor, hierarchical), planner-researcher-writer teams, structured hand-offs, cost per role, deep agents with todo lists, virtual filesystems and subagents, and SKILL.md progressive disclosure. Supervisor routing simulator and Python exercises.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* VOICE patient teacher, workbook density; simple words, deep content
+   IDEA a lab notebook: every idea is a drawing you can poke, then code you can run
+   PICTURE one live mechanism per chapter (agent loop stepper, router, memory scorer, supervisor)
+   COLOUR white ground, black ink, safety-yellow "you are here" accents, same as Python for AI
+   TYPE Hanken Grotesk + JetBrains Mono
+   LAYOUT nav strip, hero with the live picture, sticky section links, alternating bands */
+
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#1a1a19);--ink:light-dark(#141414,#ecebe6);--mut:light-dark(#5b5b57,#a9a8a1);--pl:light-dark(#d8d8d4,#2c2c2a);--pl2:light-dark(#efefec,#232321);--y:#ffe600;--yi:#141414;--ok:light-dark(#1e7a3c,#6ad08a);--bad:light-dark(#b3261e,#ff8a80);--line:light-dark(#c9c9c4,#3a3a37);--blue:light-dark(#1d4ed8,#8ab4ff)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Hanken Grotesk",system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(28px,4vw,56px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1100px;margin:0 auto}
+.alt{background:var(--pl2)}
+h1{font-size:clamp(34px,5vw,50px);line-height:1.05;letter-spacing:-.02em;margin:.1em 0 .2em;font-weight:700;text-wrap:balance}
+h2{font-size:clamp(24px,3vw,30px);line-height:1.15;letter-spacing:-.01em;margin:0 0 .5em;font-weight:700}
+h3{font-size:19px;margin:1.4em 0 .3em}
+p{margin:.5em 0;max-width:75ch}
+.meta{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;color:var(--mut);font-size:15px}
+code,pre,.mono{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:14px}
+pre{overflow-x:auto;background:var(--pl2);border:1px solid var(--line);border-radius:6px;padding:14px;line-height:1.5;margin:10px 0}
+.alt pre{background:var(--bg)}
+:not(pre)>code{background:var(--pl);padding:1px 5px;border-radius:3px;font-size:.9em;overflow-wrap:anywhere}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(320px,100%),1fr));gap:18px 36px}
+.jb{border-left:4px solid var(--y);background:var(--pl2);padding:10px 14px;margin:12px 0;border-radius:0 6px 6px 0}
+.alt .jb{background:var(--bg)}
+.trap{border-left:4px solid var(--bad);background:var(--pl2);padding:10px 14px;margin:12px 0;border-radius:0 6px 6px 0}
+.alt .trap{background:var(--bg)}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:700}
+td code{white-space:nowrap}
+a{color:inherit;text-decoration-thickness:1px;text-underline-offset:3px}
+ol,ul{padding-left:1.3em}li{margin:.3em 0}
+details{border:1px solid var(--line);border-radius:6px;padding:10px 14px;margin:8px 0;background:var(--bg)}
+summary{cursor:pointer;font-weight:500}
+.why{color:var(--mut);font-size:15px}
+.links{display:flex;flex-wrap:wrap;gap:10px;margin:14px 0}
+.links a{display:inline-block;padding:8px 14px;border:1px solid var(--ink);border-radius:6px;text-decoration:none;font-weight:500;min-height:44px;line-height:26px}
+.tocwrap{background:var(--bg);border-bottom:1px solid var(--line)}
+.toc{display:flex;gap:8px;overflow-x:auto;padding:8px max(5vw,16px)}.toc a{flex:none;padding:6px 12px;border:1px solid var(--line);border-radius:16px;text-decoration:none;font-size:14px}
+@media(min-width:900px){.tocwrap{position:sticky;top:0;z-index:5}}
+.tag{display:inline-block;font-size:12px;font-weight:700;padding:2px 8px;border-radius:10px;margin-left:6px;vertical-align:middle}
+.core{background:#141414;color:#ffe600}.stretch{background:#ffe600;color:#141414}.boss{background:#b3261e;color:#fff}
+:root[data-theme=dark] .core,.x{outline:1px solid #555}
+.lab{border:2px solid var(--ink);border-radius:8px;padding:14px 16px;margin:18px 0;background:var(--bg)}
+.lab h4{margin:0 0 6px;font-size:17px}
+.lab .mins{color:var(--mut);font-size:14px;font-weight:400}
+.ed{width:100%;min-height:220px;font:14px/1.5 "JetBrains Mono",monospace;padding:12px;border:1px solid var(--line);border-radius:6px;background:var(--pl2);color:var(--ink);tab-size:4;resize:vertical;white-space:pre;overflow:auto}
+.btns{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
+.btn{font:500 15px "Hanken Grotesk",sans-serif;padding:8px 14px;border:1px solid var(--ink);border-radius:6px;background:var(--bg);color:var(--ink);cursor:pointer;min-height:44px}
+.btn.pri{background:var(--ink);color:var(--bg)}
+.btn:focus-visible,.ed:focus-visible,a:focus-visible{outline:3px solid var(--y);outline-offset:2px}
+.out{margin:6px 0 0;min-height:0;white-space:pre-wrap;display:none}
+.out.show{display:block}.out.ok{border-color:var(--ok)}.out.err{border-color:var(--bad)}
+.fig{position:relative;border:1px solid var(--line);border-radius:8px;background:var(--bg);margin:14px 0;overflow:hidden}
+.alt .fig{background:var(--bg)}
+.fig svg{display:block;width:100%;height:auto}
+.fig svg text{font-family:"Hanken Grotesk",system-ui,sans-serif;fill:var(--ink)}
+.fig svg .mono{font-family:"JetBrains Mono",monospace}
+.cap{padding:8px 14px;border-top:1px solid var(--line);font-size:15px;color:var(--mut)}
+.stepper{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);gap:0}
+@media(max-width:700px){.stepper{grid-template-columns:1fr}}
+.codecol{padding:14px;border-right:1px solid var(--line);font:14px/1.9 "JetBrains Mono",monospace}
+.codecol div{padding:0 8px;border-radius:4px}
+.codecol div.now{background:var(--y);color:var(--yi)}
+.codecol div.done{color:var(--mut)}
+.ruler{display:flex;flex-wrap:wrap;gap:4px;margin:10px 0}
+.cell{width:44px;text-align:center;border:1px solid var(--line);border-radius:6px;padding:4px 0;font:14px "JetBrains Mono",monospace}
+.cell b{display:block;font-size:20px;line-height:1.4}
+.cell small{display:block;color:var(--mut);font-size:12px}
+.cell.on{background:var(--y);color:var(--yi);border-color:var(--yi)}
+.cell.on small{color:var(--yi)}
+.ctl{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin:10px 0}
+label{font-weight:500;display:block;margin-bottom:4px;font-size:15px}
+input[type=text]{width:100%;font:16px "JetBrains Mono",monospace;padding:10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink)}
+input[type=range]{width:100%;accent-color:var(--ink);height:28px}
+.res{font:18px "JetBrains Mono",monospace;padding:10px 14px;background:var(--ink);color:var(--bg);border-radius:6px;overflow-wrap:anywhere}
+.pace{display:grid;gap:6px;margin:14px 0}
+.pace div{display:grid;grid-template-columns:minmax(0,13em) minmax(0,1fr) 5.5em;gap:10px;align-items:center;font-size:15px}
+.pace i{display:block;height:14px;background:var(--ink);border-radius:3px}
+.pace i.s{background:var(--y);border:1px solid var(--yi)}
+.pace span:last-child{text-align:right;white-space:nowrap;color:var(--mut)}
+@media(max-width:600px){.pace div{grid-template-columns:minmax(0,1fr) 4.5em}.pace div i{grid-column:1/-1;grid-row:2}table{font-size:13px}th,td{padding:6px 4px}}
+.cmp{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.cmp pre{margin:0}
+.cmp h5{margin:0 0 4px;font-size:14px;color:var(--mut)}
+@media(max-width:600px){.cmp{grid-template-columns:1fr}}
+.c1{color:#c2410c}.c2{color:var(--blue)}.c3{color:#15803d}.c4{color:#9333ea}
+:root[data-theme=dark] .c1{color:#fb923c}:root[data-theme=dark] .c3{color:#4ade80}:root[data-theme=dark] .c4{color:#c084fc}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .c1{color:#fb923c}:root:not([data-theme=light]) .c3{color:#4ade80}:root:not([data-theme=light]) .c4{color:#c084fc}}
+.anat{font:clamp(15px,2.6vw,22px)/1.6 "JetBrains Mono",monospace;padding:16px;overflow-x:auto;white-space:nowrap}
+.pipe{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:10px 0}
+.stage{border:1px solid var(--line);border-radius:8px;padding:10px;min-height:96px;background:var(--pl2)}
+.stage b{display:block;font-size:14px}
+.stage .slot{font:13px "JetBrains Mono",monospace;margin-top:8px;min-height:22px;padding:2px 6px;border-radius:4px;transition:background .2s}
+.stage .slot.hot{background:var(--y);color:var(--yi)}
+.memrow{display:grid;grid-template-columns:8em minmax(0,1fr) 6em;gap:10px;align-items:center;font-size:15px;margin:4px 0}
+.memrow i{display:block;height:16px;border-radius:3px;background:var(--ink);transition:width .3s}
+.memrow span:last-child{text-align:right;white-space:nowrap}
+@media(max-width:600px){.pipe{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+.foot{font-family:"JetBrains Mono",monospace;font-size:15px;background:var(--ink);color:var(--bg);padding:12px 14px;border-radius:6px;overflow-wrap:anywhere}
+.status{font-size:14px;color:var(--mut);margin-left:4px;align-self:center}
+select.sel{width:100%;font:16px "Hanken Grotesk",sans-serif;padding:10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);min-height:44px}
+.gantt{display:grid;gap:6px;margin:12px 0}
+.grow{display:grid;grid-template-columns:4.5em minmax(0,1fr);gap:8px;align-items:center;font:13px "JetBrains Mono",monospace}
+.gtrack{position:relative;height:22px;background:var(--pl2);border-radius:4px}
+.gbar{position:absolute;top:2px;bottom:2px;background:var(--ink);border-radius:3px;transition:left .4s,width .4s}
+.gbar.q{background:transparent;border:1px dashed var(--mut)}
+.nums{display:grid;grid-template-columns:repeat(auto-fit,minmax(10em,1fr));gap:10px}
+.nums div{border:1px solid var(--line);border-radius:6px;padding:8px 12px}
+.nums b{display:block;font-size:clamp(22px,3vw,30px);line-height:1.1;white-space:nowrap}
+.nums span{color:var(--mut);font-size:14px}
+
+.bcrow{display:flex;flex-wrap:wrap;gap:18px;align-items:center;margin:14px 0}
+.bgrid{display:grid;gap:3px}
+.bgrid i{width:26px;height:26px;border-radius:4px;background:var(--ink);display:block}
+.bgrid i.v{background:transparent;border:2px dashed var(--mut)}
+.bgrid i.r{background:var(--y);border:1px solid var(--yi)}
+.bop{font:700 22px "JetBrains Mono",monospace}
+.blab{font:13px "JetBrains Mono",monospace;color:var(--mut);text-align:center;margin-top:4px}
+.axisdemo{padding:14px;display:flex;flex-wrap:wrap;gap:24px;align-items:center;font:15px "JetBrains Mono",monospace}
+.axisdemo table{width:auto;border-collapse:separate;border-spacing:4px}
+.axisdemo td{border:1px solid var(--line);border-radius:4px;text-align:center;min-width:36px;padding:6px}
+.axisdemo td.hl{background:var(--y);color:var(--yi)}
+.bars{display:grid;gap:5px;margin-top:12px}
+.bar{display:grid;grid-template-columns:7em minmax(0,1fr) 4.5em;gap:8px;align-items:center;font-size:15px}
+.bar i{display:block;height:18px;background:var(--ink);border-radius:3px;transition:width .2s}
+.bar.off i{background:var(--pl)}.bar.off{color:var(--mut)}
+.bar span:last-child{text-align:right;font-family:"JetBrains Mono",monospace;font-size:13px}
+.attgrid{display:grid;grid-template-columns:5.5em repeat(6,minmax(0,1fr));gap:3px;font-size:13px;max-width:560px}
+.attgrid div{aspect-ratio:1/1;border-radius:3px;display:flex;align-items:center;justify-content:center;font:11px "JetBrains Mono",monospace}
+.attgrid .lab2{aspect-ratio:auto;justify-content:flex-start;font:13px "Hanken Grotesk",sans-serif}
+.attgrid .top{aspect-ratio:auto;font:12px "Hanken Grotesk",sans-serif;overflow:hidden}
+
+.sac{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1.3fr) minmax(0,1fr);gap:12px;margin-top:12px}
+@media(max-width:700px){.sac{grid-template-columns:1fr}}
+.sac h5{margin:0 0 6px;font-size:14px;color:var(--mut)}
+.sac .col{border:1px solid var(--line);border-radius:8px;padding:8px;min-height:120px;background:var(--bg)}
+.rowc{display:grid;grid-template-columns:3em 1fr 4.5em;gap:6px;font:13px "JetBrains Mono",monospace;padding:3px 6px;border-radius:4px;margin:2px 0;transition:opacity .3s}
+.rowc span:last-child{text-align:right}
+.k-luna{background:color-mix(in srgb,var(--y) 70%,transparent)}.k-pro{background:color-mix(in srgb,var(--blue) 25%,transparent)}.k-mini{background:color-mix(in srgb,var(--ok) 25%,transparent)}
+.grp{border:1px dashed var(--line);border-radius:6px;padding:4px;margin:6px 0}
+.dim{opacity:.25}
+.jt table{font:13px "JetBrains Mono",monospace}.jt td,.jt th{padding:4px 8px}
+.jt tr.keep td{background:color-mix(in srgb,var(--y) 55%,transparent)}
+.jt td.na{color:var(--mut)}
+
+.fig svg .pb{fill:var(--ink);opacity:.75}
+.fig svg .mb{fill:var(--y);stroke:var(--yi);stroke-width:.5}
+.fig svg .pick{stroke:var(--bad);stroke-width:2}
+.fig svg .mu,.fig svg .truth{stroke:var(--bad);stroke-width:2}
+.fig svg .grid{stroke:var(--line);stroke-width:1}
+.fig svg .ciOk{stroke:var(--ink);stroke-width:2.2}.fig svg .ciBad{stroke:var(--bad);stroke-width:3}
+.fig svg .dotOk{fill:var(--ink)}.fig svg .dotBad{fill:var(--bad)}
+.rd{font-size:15px;padding:10px 14px;border-top:1px solid var(--line)}
+.bygrid{display:grid;grid-template-columns:repeat(40,1fr);gap:2px;padding:12px 14px}
+.bygrid i{display:block;aspect-ratio:1/1;border-radius:1px}
+.tp{background:var(--y);outline:1px solid var(--yi)}.fn{background:transparent;outline:2px solid var(--yi);outline-offset:-2px}
+.fp{background:var(--bad)}.tn{background:var(--pl)}
+:root[data-theme=dark] .fn{outline-color:var(--y)}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .fn{outline-color:var(--y)}}
+.kf{display:inline-block;width:12px;height:12px;vertical-align:-1px;border-radius:2px}
+.chips{display:flex;flex-wrap:wrap;gap:4px;padding:12px 14px 0}
+.chip{font:13px "JetBrains Mono",monospace;padding:3px 7px;border-radius:12px;border:1px solid var(--line)}
+.chip.A{background:var(--pl2)}.chip.B{background:var(--y);color:var(--yi);border-color:var(--yi)}
+.figs img{display:block;max-width:100%;height:auto;margin:8px 0;border:1px solid var(--line);border-radius:6px;background:#fff}
+.anat2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0}
+@media(max-width:700px){.anat2{grid-template-columns:1fr}}
+
+.fig svg .lvl{fill:none;stroke:var(--line);stroke-width:1.2}
+.fig svg .minpt{fill:var(--ok)}
+.fig svg .gdpath{fill:none;stroke:var(--bad);stroke-width:2}
+.fig svg .ball{fill:var(--y);stroke:var(--yi);stroke-width:2}
+.fig svg .startpt{fill:var(--ink)}
+.fig svg .grid0{stroke:var(--pl);stroke-width:1}
+.fig svg .tgrid{stroke:var(--blue);stroke-width:1;opacity:.45}
+.fig svg .usq{fill:color-mix(in srgb,var(--y) 60%,transparent);stroke:var(--yi);stroke-width:1}
+.fig svg .vu{stroke:#c2410c;stroke-width:3}.fig svg .vv{stroke:var(--blue);stroke-width:3}
+.fig svg .fu{fill:#c2410c}.fig svg .fv{fill:var(--blue)}
+.fig svg .hdl{fill:transparent;stroke:var(--mut);stroke-dasharray:3 3;cursor:grab;touch-action:none}
+.fig svg .proj{stroke:var(--ink);stroke-width:6;opacity:.5}.fig svg .projl{stroke:var(--mut);stroke-dasharray:4 4}
+.fig svg .curve{fill:none;stroke:var(--ink);stroke-width:2.5}
+.fig svg .tang{stroke:var(--ok);stroke-width:2.5}.fig svg .sec{stroke:var(--bad);stroke-width:2;stroke-dasharray:6 4}
+#gdSvg,#vecSvg{cursor:crosshair;touch-action:none}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0;align-items:start}
+@media(max-width:700px){.two{grid-template-columns:1fr}}
+.two .side{padding:14px;font-size:15px;border-left:1px solid var(--line)}
+@media(max-width:700px){.two .side{border-left:0;border-top:1px solid var(--line)}}
+.mut{color:var(--mut)}.cu{color:#c2410c;font-weight:700}.cv{color:var(--blue);font-weight:700}
+.pres{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.pres .btn{min-height:40px;padding:6px 10px}
+#cgSvg .nd rect{fill:var(--pl2);stroke:var(--ink);stroke-width:1.5}
+#cgSvg .nd.now rect{fill:var(--y);stroke:var(--yi)}
+#cgSvg .nd.now text{fill:var(--yi)}
+#cgSvg .gr{fill:var(--bad);font-weight:700}
+#cgSvg .hid{opacity:.12}
+#cgSvg .gr.hid{opacity:0}
+#cgSvg .edge{stroke:var(--mut);stroke-width:1.5;fill:none}
+.topnav{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between;padding:10px max(5vw,16px);border-bottom:1px solid var(--line);font-size:15px}
+.topnav a{text-decoration:none}.topnav a:hover{text-decoration:underline}
+.kid{border-left:4px solid var(--blue);background:var(--pl2);padding:10px 14px;margin:12px 0;border-radius:0 6px 6px 0}
+.net{border-left:4px solid #9333ea;background:var(--pl2);padding:10px 14px;margin:12px 0;border-radius:0 6px 6px 0}
+.prod{border-left:4px solid var(--ok);background:var(--pl2);padding:10px 14px;margin:12px 0;border-radius:0 6px 6px 0}
+.alt .kid,.alt .net,.alt .prod,.alt .recap,.alt .worked{background:var(--bg)}
+.kid>b:first-child,.net>b:first-child,.prod>b:first-child,.jb>b:first-child,.trap>b:first-child{display:block;font-size:14px;margin-bottom:2px}
+.worked{border:1px solid var(--line);border-radius:8px;padding:12px 16px;margin:14px 0;background:var(--pl2)}
+.worked h4{margin:0 0 6px;font-size:16px}
+.recap{border:2px solid var(--ink);border-radius:8px;padding:10px 16px;margin:20px 0 6px;background:var(--pl2)}
+.recap h4{margin:0 0 4px;font-size:15px}
+.recap ul{margin:4px 0}
+.src{font-size:14px;color:var(--mut);margin:6px 0 14px}
+.src b{color:var(--ink)}
+.vids li{margin:.5em 0}
+.quiz details summary{font-weight:500}
+.quiz details>div{padding-top:6px}
+.pillrow{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
+.pill{font:13px "JetBrains Mono",monospace;padding:4px 9px;border-radius:14px;border:1px solid var(--line);background:var(--bg)}
+.pill.on{background:var(--y);color:var(--yi);border-color:var(--yi)}
+.tok{display:inline-block;font:14px "JetBrains Mono",monospace;padding:2px 6px;margin:2px;border-radius:4px;border:1px solid var(--line);cursor:pointer;background:var(--bg)}
+.tok.sel{outline:3px solid var(--y)}
+.chunkview{font:14px/1.9 "JetBrains Mono",monospace;padding:12px 14px;white-space:pre-wrap;overflow-wrap:anywhere}
+.chunkview span{border-radius:3px;padding:1px 0}
+.k0{background:color-mix(in srgb,#2f6fde 25%,transparent)}.k1{background:color-mix(in srgb,#ffe600 55%,transparent)}.k2{background:color-mix(in srgb,#15803d 25%,transparent)}.k3{background:color-mix(in srgb,#c2410c 25%,transparent)}
+.ov{text-decoration:underline wavy var(--bad);text-underline-offset:4px}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(260px,100%),1fr));gap:12px;margin:14px 0}
+.cards>div{border:1px solid var(--line);border-radius:8px;padding:12px 14px;background:var(--bg)}
+.cards h5{margin:0 0 4px;font-size:15px}
+.cards p{font-size:15px;margin:.3em 0}
+textarea.box{width:100%;min-height:110px;font:15px/1.5 "JetBrains Mono",monospace;padding:10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink)}
+.meter{display:grid;grid-template-columns:minmax(0,11em) minmax(0,1fr) 4.5em;gap:8px;align-items:center;font-size:15px;margin:4px 0}
+.meter i{display:block;height:16px;background:var(--ink);border-radius:3px;transition:width .2s}
+.meter i.hot{background:var(--bad)}
+.meter span:last-child{text-align:right;font-family:"JetBrains Mono",monospace;font-size:13px}
+.chnav{display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between;margin-top:18px}
+.trace{font:14px/1.6 "JetBrains Mono",monospace;padding:12px 14px;max-height:360px;overflow:auto}
+.trace div{padding:3px 8px;border-radius:4px;margin:2px 0;border-left:4px solid var(--line);white-space:pre-wrap;overflow-wrap:anywhere}
+.trace .t-th{border-left-color:var(--blue)}.trace .t-act{border-left-color:#9333ea}.trace .t-obs{border-left-color:var(--ok)}.trace .t-ans{border-left-color:var(--ink);font-weight:700}.trace .t-err{border-left-color:var(--bad);color:var(--bad)}.trace .t-sys{border-left-color:var(--y)}
+.trace div.now{background:var(--y);color:var(--yi)}
+.kv{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;padding:10px 14px}
+.kv div{border:1px solid var(--line);border-radius:6px;padding:8px 10px;background:var(--pl2)}
+.kv b{display:block;font:700 20px "JetBrains Mono",monospace}
+.kv small{color:var(--mut);font-size:13px}
+.kv .bad b{color:var(--bad)}.kv .good b{color:var(--ok)}
+.flow{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:12px 14px}
+.flow span{font:13px "JetBrains Mono",monospace;padding:6px 10px;border:1px solid var(--line);border-radius:6px;background:var(--pl2)}
+.flow span.hot{background:var(--y);color:var(--yi);border-color:var(--yi)}
+.flow span.dead{opacity:.45;text-decoration:line-through}
+.flow i{font-style:normal;color:var(--mut)}
+.btnrow{display:flex;flex-wrap:wrap;gap:8px;padding:10px 14px}
+
+</style>
+</head>
+<body>
+<nav class="topnav"><a href="/agentic-ai/">Agentic AI and Advanced Agents · all chapters</a><span><a href="/agentic-ai/ch07/">← Ch 7</a> · Chapter 8 of 15 · <a href="/agentic-ai/ch09/">Ch 9 →</a></span></nav>
+<section class="band">
+ <div class="wrap">
+  <div class="meta"><span>Agentic AI and Advanced Agents · Chapter 8 of 15</span><span>core path about 4 hours · everything about 8 hours</span><span>5 tested exercises</span></div>
+  <h1>Multi-agent systems, deep agents and skills</h1>
+  <p>One agent with tools solves a surprising share of real problems. This chapter is about the cases where it doesn't: a system prompt that has become a four-page essay, thirty tools the model keeps confusing, a research job that drowns its own context window by step 12. You'll learn the six multi-agent patterns and how agents talk to each other, rebuild a real failure from the course notebook (a supervisor that looped until it crashed), and then learn the newer answer to long jobs: <b>deep agents</b> with a todo list, a scratch filesystem, subagents and <b>skills</b> that load only when needed.</p>
+  <p class="src">Built from <b>Agentic AI 04 · Multi-agent systems: patterns and orchestration</b> (the planner, researcher, writer team on LangGraph with Tavily, the supervisor failure trace, swarm handoffs, critic and human review, the debugging catalogue, cost tables), <b>05 · Deep agents with skills</b> (the six primitives, <code>write_todos</code>, virtual filesystem, subagents, SKILL.md progressive disclosure, runtime concerns) and <b>06 · Capstone: Customer Insights Agent</b> (AGENTS.md plus three skills that write a revenue-concentration brief).</p>
+  <div class="fig" aria-label="Orchestration simulator">
+   <div style="padding:14px 14px 0"><div class="ctl">
+    <div><label for="oPat">Orchestration pattern</label><select id="oPat" class="sel">
+     <option value="seq">Sequential pipeline (fixed edges)</option>
+     <option value="supllm">Supervisor, routing by an LLM prompt</option>
+     <option value="suprule" selected>Supervisor, routing in code with hard guards</option>
+     <option value="swarmopen">Swarm, anyone can hand to anyone</option>
+     <option value="swarmrest">Swarm, restricted topology + handoff cap</option>
+    </select></div>
+    <div><label><input type="checkbox" id="oQ" checked> Researcher honestly lists 3 open questions (it always does)</label></div>
+    <div><label><input type="checkbox" id="oE"> Search fails: zero evidence comes back</label></div>
+   </div></div>
+   <div class="trace" id="oTrace" aria-live="polite"></div>
+   <div class="kv" id="oStats"></div>
+   <div class="rd" id="oNote"></div>
+   <div class="cap">Same three-agent research team (planner, researcher, writer), five ways to wire it. Try "Supervisor, routing by an LLM prompt" with open questions ticked: that is the real trace from the notebook. Then switch to "routing in code" and tick "search fails". Token counts are illustrative (3,000 per specialist call, 1,000 per LLM routing call).</div>
+  </div>
+ </div>
+</section>
+<div class="tocwrap"><nav class="toc" aria-label="Sections"><a href="#p1">1 · One agent or many?</a><a href="#p2">2 · Six patterns</a><a href="#p3">3 · Contracts and shared state</a><a href="#p4">4 · The supervisor that looped</a><a href="#p5">5 · Swarms and handoffs</a><a href="#p6">6 · Critics, humans, debugging, cost</a><a href="#p7">7 · Deep agents</a><a href="#p8">8 · Skills</a><a href="#p9">9 · Capstone and runtime</a><a href="#vids">Videos</a><a href="#quiz">Quick check</a><a href="#lab">Lab</a></nav></div>
+
+<section class="band alt" id="p1"><div class="wrap">
+ <h2>1 · One agent or many? Ask this before drawing boxes</h2>
+ <p>A <b>single agent</b> is an LLM in a loop with tools (Chapter 3). The notebook's first question is blunt: <i>is the single agent actually failing, or am I being seduced by architecture?</i></p>
+ <div class="two">
+  <div><h4>One agent is enough when</h4><ul><li>The task is one coherent role ("answer questions about our docs").</li><li>There are fewer than about 10 to 15 tools.</li><li>Every step uses similar reasoning.</li><li>Latency matters: every agent boundary is at least one more LLM call.</li><li>You want one trace to debug, not five.</li></ul></div>
+  <div><h4>Multi-agent earns its keep when</h4><ul><li>The system prompt tries to make one model a planner, researcher, coder, writer and critic at once.</li><li>Past about 20 tools, even good models start picking the wrong one.</li><li>The job has genuinely different phases that want different prompts, models or tool sets.</li><li>You need <b>context isolation</b>: a research subagent burns 50k tokens and returns a 500-token summary.</li><li>Independent workstreams can run in parallel.</li></ul></div>
+ </div>
+ <div class="jb"><b>Jargon buster</b><b>Specialist</b>: an agent with a narrow role, its own prompt and tools. <b>Orchestration</b>: the logic that decides which agent runs next. <b>Context isolation</b>: keeping one agent's messy working notes out of another agent's prompt.</div>
+ <div class="kid"><b>Like you're ten</b>One very good student can do a school project alone. A group project only helps if the jobs really differ (one draws, one researches, one writes) and someone keeps the group from arguing in circles. Otherwise the group is just slower and noisier.</div>
+ <div class="worked"><h4>Worked example: what a real multi-agent system costs</h4>
+ <p>Anthropic published how they built the multi-agent research feature in Claude (June 2025). A lead agent plans and spins up subagents that search in parallel, each with its own context window. Their numbers: the multi-agent setup beat a single agent by <b>90.2%</b> on their internal research evaluation, but agents used about <b>4×</b> the tokens of a chat, and multi-agent systems about <b>15×</b>.</p>
+ <p>Step by step, at an illustrative price of $3 per million input tokens: a chat answer of 2,000 tokens costs 2,000 ÷ 1,000,000 × $3 = <b>$0.006</b>. Fifteen times the tokens is 30,000, which costs 30,000 ÷ 1,000,000 × $3 = <b>$0.09</b>. That's fine for a research report a person would otherwise spend an hour on; it's a terrible trade for "what's our refund policy?". Their own conclusion: multi-agent pays off for valuable, broad, parallelisable tasks, and not for tasks where every agent needs the same context or that have lots of tight dependencies.</p></div>
+ <div class="trap"><b>The counter-argument you should know</b>Cognition (the team behind the Devin coding agent) wrote "Don't build multi-agents" the same month. Their point: subagents make decisions the others can't see. Their example: ask for a Flappy Bird clone; one subagent builds a background in a Super Mario style, the other builds a bird that doesn't match, and the parent has to reconcile two incompatible pieces. Their principles: share full context and full traces, and remember that every action carries hidden decisions. Both posts are right: parallel <i>reading</i> splits well; tightly coupled <i>writing</i> does not.</div>
+ <div class="net"><b>.NET bridge</b>It's the microservices debate again. One well-structured monolith beats ten chatty services until the domains really separate. Splitting buys independent scaling and isolation and costs network hops, distributed tracing and contract versioning. Multi-agent buys specialisation and context isolation and costs LLM calls, traces and state contracts.</div>
+ <div class="recap"><h4>Recap</h4><ul><li>Try prompt cleanup, fewer tools and structured outputs on one agent first. Many "we need multi-agent" requirements disappear.</li><li>Multi-agent costs several times more tokens; use it where breadth and parallel reading pay for it.</li></ul></div>
+</div></section>
+
+<section class="band" id="p2"><div class="wrap">
+ <h2>2 · The six patterns, and four ways agents talk</h2>
+ <div class="fig"><svg viewBox="0 0 760 300" role="img" aria-label="Six patterns: single agent with tools; network where all agents connect; supervisor routing to workers; supervisor calling workers as tools; hierarchical supervisors of supervisors; custom graph with branches">
+  <g font-size="13" text-anchor="middle" fill="none" stroke="var(--line)" stroke-width="1.5">
+   <g transform="translate(20,20)"><text x="100" y="0" stroke="none" fill="var(--ink)" font-weight="700">Single agent + tools</text><rect x="70" y="20" width="60" height="28" rx="5" fill="var(--ink)" stroke="none"/><text x="100" y="39" stroke="none" style="fill:var(--bg)">LLM</text><line x1="100" y1="48" x2="50" y2="90"/><line x1="100" y1="48" x2="100" y2="90"/><line x1="100" y1="48" x2="150" y2="90"/><rect x="30" y="90" width="40" height="22" rx="4" fill="var(--pl2)"/><rect x="80" y="90" width="40" height="22" rx="4" fill="var(--pl2)"/><rect x="130" y="90" width="40" height="22" rx="4" fill="var(--pl2)"/><text x="100" y="135" stroke="none" fill="var(--mut)">baseline</text></g>
+   <g transform="translate(270,20)"><text x="100" y="0" stroke="none" fill="var(--ink)" font-weight="700">Network</text><circle cx="60" cy="45" r="16" fill="var(--pl2)"/><circle cx="140" cy="45" r="16" fill="var(--pl2)"/><circle cx="60" cy="105" r="16" fill="var(--pl2)"/><circle cx="140" cy="105" r="16" fill="var(--pl2)"/><line x1="76" y1="45" x2="124" y2="45"/><line x1="60" y1="61" x2="60" y2="89"/><line x1="140" y1="61" x2="140" y2="89"/><line x1="76" y1="105" x2="124" y2="105"/><line x1="72" y1="57" x2="128" y2="93"/><line x1="128" y1="57" x2="72" y2="93"/><text x="100" y="135" stroke="none" fill="var(--bad)">loves to loop</text></g>
+   <g transform="translate(520,20)"><text x="100" y="0" stroke="none" fill="var(--ink)" font-weight="700">Supervisor</text><rect x="60" y="20" width="80" height="28" rx="5" fill="var(--y)" stroke="var(--yi)"/><text x="100" y="39" stroke="none" fill="var(--yi)">supervisor</text><line x1="100" y1="48" x2="45" y2="90"/><line x1="100" y1="48" x2="100" y2="90"/><line x1="100" y1="48" x2="155" y2="90"/><circle cx="45" cy="100" r="13" fill="var(--pl2)"/><circle cx="100" cy="100" r="13" fill="var(--pl2)"/><circle cx="155" cy="100" r="13" fill="var(--pl2)"/><text x="100" y="135" stroke="none" fill="var(--ok)">default for production</text></g>
+   <g transform="translate(20,160)"><text x="100" y="0" stroke="none" fill="var(--ink)" font-weight="700">Supervisor-as-tools</text><rect x="60" y="20" width="80" height="28" rx="5" fill="var(--y)" stroke="var(--yi)"/><text x="100" y="39" stroke="none" fill="var(--yi)">supervisor</text><line x1="100" y1="48" x2="50" y2="90"/><line x1="100" y1="48" x2="150" y2="90"/><rect x="15" y="90" width="70" height="22" rx="4" fill="var(--pl2)"/><text x="50" y="106" stroke="none" fill="var(--ink)">research()</text><rect x="115" y="90" width="70" height="22" rx="4" fill="var(--pl2)"/><text x="150" y="106" stroke="none" fill="var(--ink)">write()</text><text x="100" y="135" stroke="none" fill="var(--mut)">workers are tool calls</text></g>
+   <g transform="translate(270,160)"><text x="100" y="0" stroke="none" fill="var(--ink)" font-weight="700">Hierarchical</text><rect x="70" y="15" width="60" height="22" rx="4" fill="var(--y)" stroke="var(--yi)"/><line x1="100" y1="37" x2="55" y2="60"/><line x1="100" y1="37" x2="145" y2="60"/><rect x="30" y="60" width="50" height="20" rx="4" fill="var(--y)" stroke="var(--yi)"/><rect x="120" y="60" width="50" height="20" rx="4" fill="var(--y)" stroke="var(--yi)"/><line x1="55" y1="80" x2="35" y2="100"/><line x1="55" y1="80" x2="75" y2="100"/><line x1="145" y1="80" x2="125" y2="100"/><line x1="145" y1="80" x2="165" y2="100"/><circle cx="35" cy="108" r="9" fill="var(--pl2)"/><circle cx="75" cy="108" r="9" fill="var(--pl2)"/><circle cx="125" cy="108" r="9" fill="var(--pl2)"/><circle cx="165" cy="108" r="9" fill="var(--pl2)"/><text x="100" y="135" stroke="none" fill="var(--mut)">10+ agents only</text></g>
+   <g transform="translate(520,160)"><text x="100" y="0" stroke="none" fill="var(--ink)" font-weight="700">Custom graph</text><rect x="10" y="40" width="44" height="22" rx="4" fill="var(--pl2)"/><rect x="78" y="40" width="44" height="22" rx="4" fill="var(--pl2)"/><rect x="146" y="20" width="44" height="22" rx="4" fill="var(--pl2)"/><rect x="146" y="70" width="44" height="22" rx="4" fill="var(--y)" stroke="var(--yi)"/><line x1="54" y1="51" x2="78" y2="51"/><line x1="122" y1="51" x2="146" y2="31"/><line x1="122" y1="51" x2="146" y2="81"/><path d="M168 92 Q100 120 100 62"/><text x="168" y="85" stroke="none" font-size="10" fill="var(--yi)">human</text><text x="100" y="135" stroke="none" fill="var(--mut)">what mature systems become</text></g>
+  </g></svg>
+  <div class="cap">The six patterns from the notebook. Everything is judged against the top-left baseline.</div></div>
+ <div class="scroll"><table class="stack"><thead><tr><th>Pattern</th><th>Who routes</th><th>Debuggability</th><th>Latency</th><th>Use when</th><th>Main risk</th></tr></thead><tbody>
+  <tr><td>Single agent</td><td>the LLM loop</td><td>easy</td><td>lowest</td><td>one role, &lt;15 tools</td><td>prompt bloat, tool confusion</td></tr>
+  <tr><td>Network</td><td>everyone</td><td>hard</td><td>variable</td><td>open-ended exploration (rare in production)</td><td>A hands to B hands to A forty times</td></tr>
+  <tr><td>Supervisor</td><td>a central node</td><td>easy: one place</td><td>medium</td><td>several specialists, controlled routing</td><td>an extra LLM call per hop</td></tr>
+  <tr><td>Supervisor-as-tools</td><td>the supervisor's tool calls</td><td>easy</td><td>medium</td><td>clean isolation, supervisor keeps final say</td><td>supervisor only sees structured returns</td></tr>
+  <tr><td>Hierarchical</td><td>supervisors of supervisors</td><td>medium</td><td>high</td><td>10+ agents that split into sub-teams</td><td>each level adds latency and blurry ownership</td></tr>
+  <tr><td>Custom graph</td><td>your code</td><td>easy: you wrote it</td><td>tunable</td><td>known workflow, retries, validators, human review</td><td>rigid if the work isn't actually known</td></tr>
+ </tbody></table></div>
+ <h3>Four ways agents exchange information</h3>
+ <div class="cards">
+  <div><h5>Shared state</h5><p>Agents read and write fields on a typed state object: planner writes <code>plan</code>, researcher writes <code>notes</code>, writer reads both. Best for pipelines.</p></div>
+  <div><h5>Message log</h5><p>Everyone appends to one list of messages. Great audit trail; fragile as the only channel.</p></div>
+  <div><h5>Tool call</h5><p>One agent calls another as a tool with structured arguments and gets a structured return. Clean isolation.</p></div>
+  <div><h5>Handoff</h5><p>The active agent calls <code>transfer_to_X</code> and control stays with X. Best when different agents own different stages of a conversation.</p></div>
+ </div>
+ <div class="prod"><b>Production lens</b>The notebook's verdict: "start with the simplest pattern that could work, instrument it well, and measure before adding complexity" beats a whiteboard hierarchical swarm nine times out of ten. And communication style matters as much as topology: supervisor + shared state + structured returns is debuggable; supervisor + only a message log is fragile.</div>
+ <div class="recap"><h4>Recap</h4><ul><li>Six topologies; the supervisor is the default, the custom graph is where mature systems end up.</li><li>Pick the communication style on purpose: shared state, message log, tool call or handoff.</li></ul></div>
+</div></section>
+
+<section class="band alt" id="p3"><div class="wrap">
+ <h2>3 · The research team: contracts between agents</h2>
+ <p>The notebook's running example is a three-agent research team. A <b>planner</b> splits the question into sub-questions, a <b>researcher</b> searches the web with Tavily for each, and a <b>writer</b> produces a report with sources. Each hand-over is a <b>Pydantic model</b>, not free text:</p>
+ <pre><code>class ResearchPlan(BaseModel):
+    sub_questions: list[str] = Field(min_length=2, max_length=5)
+    rationale: str
+
+class Evidence(BaseModel):
+    claim: str
+    source_url: str
+    source_title: str
+
+class ResearchNotes(BaseModel):
+    findings: list[str]
+    evidence: list[Evidence]       # every claim tied to a URL
+    open_questions: list[str]      # the researcher's honest "I couldn't find"
+
+class ResearchState(TypedDict, total=False):
+    user_query: str
+    plan: ResearchPlan | None
+    research_notes: ResearchNotes | None
+    final_report: FinalReport | None
+    messages: Annotated[list, operator.add]   # breadcrumbs, appended
+    n_llm_calls: int
+    researcher_attempts: int</code></pre>
+ <div class="kid"><b>Like you're ten</b>Passing notes in class goes wrong when they're scribbles. A form with boxes ("question", "answer", "where I found it") means the next kid can't misread it, and you can check each box before passing it on.</div>
+ <div class="net"><b>.NET bridge</b>These are your DTOs between services, and <code>ResearchState</code> is a typed aggregate. <code>Annotated[list, operator.add]</code> is the reducer from Chapter 6: "append" instead of "overwrite", like an event log rather than a property setter.</div>
+ <h3>Per-role models: spend where it matters</h3>
+ <div class="scroll"><table class="stack"><thead><tr><th>Role</th><th>Model</th><th>Temperature</th><th>Why</th></tr></thead><tbody>
+  <tr><td>Router / supervisor</td><td>small, fast</td><td>0</td><td>routing is classification</td></tr>
+  <tr><td>Planner</td><td>small</td><td>0</td><td>short, structured output</td></tr>
+  <tr><td>Researcher</td><td>small + search tool</td><td>0</td><td>extraction; the cost is in the search results it reads</td></tr>
+  <tr><td>Writer</td><td>strong</td><td>low but above 0</td><td>synthesis and fluent prose is the one place quality shows</td></tr>
+ </tbody></table></div>
+ <div class="worked"><h4>Worked example: a single-writer field</h4>
+ <p>The notebook tells a real bug story. Both the supervisor and the researcher wrote to <code>researcher_attempts</code>. In the stress test (search patched to always fail) the researcher reset it while the supervisor incremented it, so the "max 2 attempts" guard never reached 2, and the graph looped. Fix: <b>one field, one writer</b>. Only the supervisor touches the counter, and it increments <i>before</i> dispatching. Your Exercise h1 tests exactly this: a "sneaky" researcher that returns <code>attempts: 0</code> must be ignored.</p></div>
+ <div class="recap"><h4>Recap</h4><ul><li>Every hand-over is a validated schema; evidence carries its URL.</li><li>Cheap models for routing and extraction, the strong model only for the writer.</li><li>Counters that protect you must have exactly one writer.</li></ul></div>
+</div></section>
+
+<section class="band" id="p4"><div class="wrap">
+ <h2>4 · The supervisor that looped until it crashed</h2>
+ <p>A sequential pipeline makes exactly N calls. A supervisor can revisit, skip or retry, but it costs roughly <b>2N</b> calls (a routing call before every specialist). The notebook first used an LLM supervisor whose prompt said "if <code>open_questions &gt; 2</code>, consider routing back to researcher". The real trace:</p>
+ <div class="fig"><div class="trace">
+  <div class="t-th">[SUPERVISOR] -&gt; researcher (more than 2 open questions, need more evidence)</div>
+  <div class="t-act">=== RESEARCHER === -&gt; 5 findings, 5 evidence items, 3 open questions</div>
+  <div class="t-th">[SUPERVISOR] -&gt; researcher (more than 2 open questions...)</div>
+  <div class="t-act">=== RESEARCHER === -&gt; 5 findings, 5 evidence items, 3 open questions</div>
+  <div class="t-th">[SUPERVISOR] -&gt; researcher (more than 2 open questions...)</div>
+  <div class="t-err">... and so on until GraphRecursionError</div>
+ </div></div>
+ <p>Three things failed at once:</p>
+ <ol>
+  <li><b>The trigger never clears.</b> Open questions are the researcher's honest disclosure; it always lists a few. Re-running the same searches on the same plan gives the same notes.</li>
+  <li><b>Routing could go backwards after the report existed.</b> With no critic in the graph, "research again after the report" is always a bug.</li>
+  <li><b>The counter was too loose.</b> Attempts were at 1 of a maximum of 2, so one more research run was still allowed.</li>
+ </ol>
+ <div class="worked"><h4>Worked example: what that loop cost</h4>
+ <p>Suppose the step cap is 10 supervisor steps, each supervisor call is about 1,000 tokens and each specialist call about 3,000 (illustrative, the same numbers as the simulator above).</p>
+ <ul>
+  <li>Step 1: supervisor → planner. Steps 2 to 10: supervisor → researcher, nine times.</li>
+  <li>Supervisor calls: 10 × 1,000 = 10,000 tokens. Specialist calls: 1 planner + 9 researchers = 10 × 3,000 = 30,000 tokens.</li>
+  <li>Total 40,000 tokens and 20 LLM calls, and the user gets <b>no report</b>.</li>
+  <li>The fixed version: planner, researcher, writer = 3 specialist calls = 9,000 tokens, and the supervisor costs 0 because it's code. Same answer quality, <b>77.5% fewer tokens</b> (31,000 ÷ 40,000), and it finishes.</li>
+ </ul></div>
+ <p>The lesson in the notebook's words: <b>soft constraints in a prompt are not constraints.</b> A model can rationalise past any rule written in English. The fix moves routing into code:</p>
+ <pre><code>MAX_SUPERVISOR_STEPS = 10     # absolute cap, fires regardless of any rule
+MAX_RESEARCHER_ATTEMPTS = 2   # only for the "zero evidence" retry
+
+def supervisor_decide(state):
+    if state["n_supervisor_steps"] >= MAX_SUPERVISOR_STEPS: return finish("step cap")
+    if state.get("final_report"):  return finish("report exists")   # NEVER go backwards
+    if not state.get("plan"):      return go("planner")
+    if not state.get("research_notes"): return go("researcher")
+    notes = state["research_notes"]
+    if len(notes.evidence) == 0 and state["researcher_attempts"] < MAX_RESEARCHER_ATTEMPTS:
+        return go("researcher", feedback="Broaden search terms; try synonyms.")
+    return go("writer")</code></pre>
+ <div class="kid"><b>Like you're ten</b>Telling a puppy "please don't go in the kitchen" doesn't work. A baby gate does. Prompt rules are the "please"; code guards are the gate.</div>
+ <div class="trap"><b>When you still want an LLM supervisor</b>Only when routing needs real judgement (for example "is this a billing or a technical question?"). Even then, the LLM <i>proposes</i> and code <i>disposes</i>: the hard guards (step cap, never backwards, attempt cap) run first, and the LLM's choice must be one of the legal next steps.</div>
+ <div class="recap"><h4>Recap</h4><ul><li>LLM supervisors roughly double calls; rule-based supervisors cost zero tokens.</li><li>Every loop needs a trigger that can clear, no backwards edges after completion, and an absolute cap enforced in code.</li></ul></div>
+</div></section>
+
+<section class="band alt" id="p5"><div class="wrap">
+ <h2>5 · Swarms: when the active agent picks who's next</h2>
+ <p>In a swarm there is no central coordinator. Each agent has <code>transfer_to_X</code> tools; whichever agent is active decides who runs next, and the new agent stays active until <i>it</i> hands off. This fits conversations where different agents own different stages: customer support (triage → technical → escalation), tutoring (goal setting → teaching → review).</p>
+ <div class="scroll"><table class="stack"><thead><tr><th></th><th>Supervisor</th><th>Swarm</th></tr></thead><tbody>
+  <tr><td>Who routes</td><td>a central node</td><td>the currently active agent</td></tr>
+  <tr><td>Where routing logic lives</td><td>one place</td><td>spread across every agent's prompt and tool list</td></tr>
+  <tr><td>Best for</td><td>pipelines with quality gates</td><td>conversational ownership across stages</td></tr>
+  <tr><td>Loop risk bounded by</td><td>a step cap</td><td>only handoff caps and topology</td></tr>
+  <tr><td>Library</td><td><code>langgraph-supervisor</code></td><td><code>langgraph-swarm</code></td></tr>
+ </tbody></table></div>
+ <p>The three protections the notebook builds in from the start, all of which you implement in Exercise h2:</p>
+ <ol>
+  <li><b>Restricted topology.</b> The writer may hand back to the researcher, never to the planner. Fewer edges, fewer loops.</li>
+  <li><b>A hard ceiling</b> (<code>recursion_limit</code>) on the whole run, plus a cap on handoffs per agent.</li>
+  <li><b>A handoff trail</b> extracted from the messages at the end of every run. If you can't print the trail, you can't debug the swarm.</li>
+ </ol>
+ <div class="worked"><h4>Worked example: counting a bounce</h4>
+ <p>Two agents that keep saying "over to you": A → B → A → B ... With a per-agent cap of 2 and a step limit of 12: steps 1 to 4 are successful handoffs (A, B, A, B each hand off, so both reach their cap of 2). Every step after that is a denied handoff ("cap"), and the run stops at step 12 with status "step_limit". Without the caps and the limit, it never stops. With them, it costs 12 calls at most and the trail shows exactly where it went wrong.</p></div>
+ <div class="net"><b>.NET bridge</b>A swarm is a state machine where each state picks its own transition, like a workflow in Stateless or Workflow Foundation, with an allow-list of transitions per state. The supervisor is a mediator (MediatR style): every message goes through one hub.</div>
+ <div class="recap"><h4>Recap</h4><ul><li>Swarm = decentralised handoffs; elegant demos, risky production unless topology and caps are strict.</li><li>Log every handoff; print the trail on every run.</li></ul></div>
+</div></section>
+
+<section class="band" id="p6"><div class="wrap">
+ <h2>6 · Critics, humans, debugging and cost</h2>
+ <h3>A critic agent</h3>
+ <p>A fourth agent reviews the final report against the research notes and returns a structured critique: <code>recommendation: "approve" | "revise"</code> plus issues. "Revise" routes back to the writer with the critique attached, capped at 2 rounds. The notebook's exercise pushes further: if the critique says evidence is missing, send it back to the <i>researcher</i>, not just the writer.</p>
+ <h3>A human-review node</h3>
+ <p>Before the report goes out, the graph pauses (LangGraph <code>interrupt</code>), shows the draft to a person, and resumes with approve, reject or an edited version. Chapter 11 goes deep on human-in-the-loop design.</p>
+ <h3>The catalogue of pain</h3>
+ <div class="scroll"><table class="stack"><thead><tr><th>Failure</th><th>Symptom</th><th>Fix</th></tr></thead><tbody>
+  <tr><td>Wrong agent selected</td><td>researcher runs when writer was needed</td><td>structured decision schema; rule-based supervisor for trivial routing</td></tr>
+  <tr><td>Repeated work</td><td>same agent, same input, twice</td><td>attempt counter; cache by state hash</td></tr>
+  <tr><td>Lost context</td><td>agent B doesn't know what A produced</td><td>put A's output in the state field B reads</td></tr>
+  <tr><td>State overwritten</td><td>A's field is gone after B runs</td><td>B must not return that field; use reducers</td></tr>
+  <tr><td>Agents disagree</td><td>contradictory facts</td><td>a critic; a shared evidence pool; less autonomy</td></tr>
+  <tr><td>Infinite loop</td><td>same routing decision forever</td><td><code>recursion_limit</code>, explicit termination, visit counts</td></tr>
+  <tr><td>Search returned nothing</td><td>writer hallucinates from empty notes</td><td>safe search wrapper; an empty-notes path that says "insufficient evidence"</td></tr>
+  <tr><td>Cost explosion</td><td>dollars per request</td><td>smaller routing model, fewer hops, cache plans</td></tr>
+  <tr><td>Latency explosion</td><td>30 seconds per request</td><td>parallel sub-questions, trimmed context per agent</td></tr>
+ </tbody></table></div>
+ <h3>The defensive checklist</h3>
+ <ol><li>Structured outputs for every agent.</li><li>Recursion and per-role limits.</li><li>An explicit "we're done" path for every loop.</li><li>Tool wrappers that never throw.</li><li>Defined behaviour for empty results.</li><li>Typed state (TypedDict + Pydantic), not raw dicts.</li><li>Per-agent traces with a request id (LangSmith, Langfuse).</li><li>A kill-switch field in state any agent can set.</li></ol>
+ <div class="scroll"><table class="stack"><thead><tr><th>Component</th><th>Cost risk</th><th>Latency risk</th><th>Optimisation</th></tr></thead><tbody>
+  <tr><td>Planner</td><td>low</td><td>low</td><td>small model; cache plans for repeated questions</td></tr>
+  <tr><td>Researcher</td><td><b>high</b></td><td><b>high</b></td><td>limit searches per sub-question; compress snippets; run sub-questions in parallel</td></tr>
+  <tr><td>Writer</td><td>medium-high</td><td>medium</td><td>compress notes before passing them in; strong model only here</td></tr>
+  <tr><td>Supervisor</td><td>medium</td><td>medium-high</td><td>rule-based whenever possible</td></tr>
+  <tr><td>Critic</td><td>medium</td><td>medium</td><td>run only for high-risk outputs</td></tr>
+ </tbody></table></div>
+ <div class="recap"><h4>Recap</h4><ul><li>Critic and human nodes are bounded loops with structured verdicts.</li><li>Most multi-agent bugs are state bugs: lost, overwritten or never-clearing fields.</li></ul></div>
+</div></section>
+
+<section class="band alt" id="p7"><div class="wrap">
+ <h2>7 · Deep agents: the same loop, four additions</h2>
+ <p>A plain ReAct loop keeps everything in one ever-growing message list. That's fine for short jobs; by step 12 of a long one, the original question is buried. A <b>deep agent</b> (LangChain's <code>deepagents</code> package, and the design behind Claude Code and similar long-running agents) keeps the loop and adds four things:</p>
+ <div class="scroll"><table class="stack"><thead><tr><th>Addition</th><th>Primitive</th><th>Why it helps</th></tr></thead><tbody>
+  <tr><td>Plan</td><td><code>write_todos</code> tool</td><td>forces decomposition; the list is visible every turn and can be rewritten</td></tr>
+  <tr><td>Scratchpad</td><td>virtual filesystem: <code>ls</code>, <code>read</code>, <code>write</code></td><td>big intermediate results go to files; only the path stays in context</td></tr>
+  <tr><td>Specialisation</td><td>subagents with their own model and tools</td><td>isolate context per sub-task</td></tr>
+  <tr><td>Procedural knowledge</td><td>skills (<code>SKILL.md</code> folders)</td><td>load task know-how only when needed</td></tr>
+ </tbody></table></div>
+ <pre><code>from deepagents import create_deep_agent
+
+agent = create_deep_agent(
+    model="openai:gpt-4o-mini",
+    tools=[internet_search],
+    system_prompt="You are an expert researcher. Plan first, save big results to files.",
+    subagents=[{
+        "name": "paper-reader",
+        "description": "Use this to read ONE paper and return a 200-word summary of methods and results.",
+        "system_prompt": "Read the paper, extract methods and results, return only the summary.",
+        "tools": [fetch_pdf],
+    }],
+)
+result = agent.invoke({"messages": [{"role": "user", "content": "Survey 10 quantization papers"}]})
+print(result["todos"]); print(list(result["files"]))</code></pre>
+ <h3>Three properties of <code>write_todos</code></h3>
+ <ol><li>It's a <b>tool</b> the model calls whenever it wants, not a one-off prompt instruction.</li><li>Each call <b>replaces</b> the list: the agent is allowed to change its mind (turn 6: "I need an extra validation step").</li><li>The current list is fed back every turn, so progress stays visible to the model and to you.</li></ol>
+ <h3>Subagents are about input compression, not parallelism</h3>
+ <div class="fig" aria-label="Subagent context calculator">
+  <div style="padding:14px 14px 0"><div class="ctl">
+   <div><label for="sN">Sub-tasks (papers, sources, files): <span id="sNv"></span></label><input type="range" id="sN" min="2" max="30" value="10"></div>
+   <div><label for="sPer">Tokens of working context per sub-task: <span id="sPerv"></span></label><input type="range" id="sPer" min="500" max="10000" step="500" value="3000"></div>
+   <div><label for="sSum">Tokens in each returned summary: <span id="sSumv"></span></label><input type="range" id="sSum" min="50" max="1000" step="50" value="250"></div>
+  </div></div>
+  <div class="bars" id="sBars" style="padding:0 14px"></div>
+  <div class="rd" id="sRead"></div>
+  <div class="cap">The notebook's example: survey 10 papers. Done in one agent, the synthesis step must read all 10 extraction conversations. With subagents, only their summaries come back.</div>
+ </div>
+ <div class="kid"><b>Like you're ten</b>A teacher asks ten students to each read one book and hand in a one-page summary. The teacher reads ten pages, not ten books. The students still read the books (that's the extra cost), but the teacher's head stays clear.</div>
+ <div class="scroll"><table class="stack"><thead><tr><th>Anti-pattern</th><th>Why it's bad</th><th>Fix</th></tr></thead><tbody>
+  <tr><td>One subagent per tool</td><td>reinvented function calling with extra latency</td><td>keep simple capabilities as plain tools</td></tr>
+  <tr><td>Subagent with the same model and tools as the main agent</td><td>overhead, no isolation benefit</td><td>different model or a focused tool set</td></tr>
+  <tr><td>Subagents calling subagents four levels deep</td><td>tracing nightmare, runaway cost</td><td>flatten: main + one layer of workers</td></tr>
+  <tr><td>A "generic" subagent that does anything</td><td>the router can't choose deterministically</td><td>named, scoped subagents with mutually exclusive descriptions</td></tr>
+ </tbody></table></div>
+ <div class="worked"><h4>Worked example: tool or subagent?</h4>
+ <p>"Convert markdown to PDF": one deterministic operation → <b>tool</b>. "Do a 5-source literature review": many steps whose working notes shouldn't pollute the main agent → <b>subagent</b>. "Look up the user's stored preferences": one lookup → <b>tool</b>. "Draft a section, critique it, rewrite it": a loop of model calls with intermediate state, and the main agent only needs the final draft → <b>subagent</b>.</p></div>
+ <div class="prod"><b>Production lens: stopping rules</b>The harness decides when to halt: max-step budget, a final message with no tool calls, a subagent returning, or a human interrupt. Stopping too eagerly truncates answers; too late blows the budget. Exercise h3 builds the todo list and automatic offloading of results over 2,000 characters.</div>
+ <div class="recap"><h4>Recap</h4><ul><li>Deep agent = loop + todos + filesystem + subagents + skills.</li><li>Offload big results to files; delegate messy reading to subagents that return summaries.</li></ul></div>
+</div></section>
+
+<section class="band" id="p8"><div class="wrap">
+ <h2>8 · Skills and progressive disclosure</h2>
+ <p>A <b>skill</b> is a folder that teaches the agent <i>how</i> to do one kind of task. It isn't a tool (tools execute code) and it isn't a subagent (subagents are separate model loops). It's procedural knowledge on disk, loaded only when relevant. Anthropic introduced Agent Skills in October 2025 and later published the format as an open standard; LangChain's deep agents use the same folder shape.</p>
+ <pre><code>skills/
+  query-writing/
+    SKILL.md        &lt;- frontmatter (name, description) + the playbook
+    examples.sql    &lt;- read only if SKILL.md says to
+    checklist.md    &lt;- read only if SKILL.md says to</code></pre>
+ <div class="scroll"><table class="stack"><thead><tr><th>Artefact</th><th>Loaded by default?</th><th>When</th></tr></thead><tbody>
+  <tr><td><code>AGENTS.md</code></td><td>yes</td><td>session start: identity, hard rules, safety policy</td></tr>
+  <tr><td>Skill frontmatter</td><td>yes (indexed)</td><td>startup, so the agent can decide which skill applies</td></tr>
+  <tr><td>Full <code>SKILL.md</code> body</td><td>no</td><td>when the agent picks that skill</td></tr>
+  <tr><td>Extra files</td><td>no</td><td>only when the body tells the agent to read them</td></tr>
+  <tr><td>Tool schemas</td><td>yes</td><td>session start</td></tr>
+  <tr><td>Tool bodies</td><td>never in context</td><td>executed at call time</td></tr>
+ </tbody></table></div>
+ <div class="worked"><h4>Worked example: what progressive disclosure saves</h4>
+ <p>An agent has 20 skills. Each frontmatter is about 40 tokens; each full body about 1,500 tokens; each skill has a 3,000-token examples file.</p>
+ <ul>
+  <li>Load everything up front: 20 × (40 + 1,500 + 3,000) = 20 × 4,540 = <b>90,800 tokens</b> on every single turn.</li>
+  <li>Progressive: always pay the index, 20 × 40 = <b>800 tokens</b>. A turn that needs one skill adds its body: 800 + 1,500 = <b>2,300</b>. If it also needs that skill's examples: 2,300 + 3,000 = <b>5,300</b>.</li>
+  <li>5,300 ÷ 90,800 ≈ 5.8%: about 17× cheaper on the turns that need the most, and 113× cheaper (800 vs 90,800) on turns that need none.</li>
+ </ul></div>
+ <div class="two">
+  <div><h4>Bad skill</h4><pre><code>---
+name: sql
+description: Helps with SQL.
+---
+Write good SQL.</code></pre><p>A topic label, no trigger, no procedure, no safety rules. An agent with this loaded behaves exactly like one without it.</p></div>
+  <div><h4>Good skill</h4><pre><code>---
+name: query-writing
+description: Use when translating a natural-language
+  analytical question into a safe read-only SQL query.
+  Do NOT use for schema discovery.
+---
+## When to use
+## When NOT to use
+## Procedure
+1. Identify metric, dimension, filter
+2. Check examples.sql for a similar pattern
+3. Draft a SELECT-only query ...
+## Safety rules
+- SELECT only. LIMIT 1000 unless counting.
+## Validation checklist</code></pre></div>
+ </div>
+ <div class="scroll"><table class="stack"><thead><tr><th>Goes in AGENTS.md</th><th>Goes in a skill</th></tr></thead><tbody>
+  <tr><td>role and identity</td><td>how to do one specific task type</td></tr>
+  <tr><td>hard rules ("never run destructive SQL")</td><td>validation checklists for that task</td></tr>
+  <tr><td>always-relevant safety policy, style ("always cite sources")</td><td>examples and narrow decision rules</td></tr>
+  <tr><td>short: one page</td><td>can be long, because it's only loaded when used</td></tr>
+ </tbody></table></div>
+ <div class="net"><b>.NET bridge</b>Frontmatter is the assembly manifest; the body is the assembly, lazily loaded the first time a type from it is needed (like <code>Lazy&lt;T&gt;</code> or MEF's lazy exports with metadata). The agent reads the metadata to decide what to load, and pays for the code only when it uses it.</div>
+ <div class="trap"><b>Skills are not security</b>A skill's "SELECT only" line is still a prompt. The real guard is the tool boundary: a read-only database user, the <code>check_sql</code> guard from Chapter 1, the CLI's shell allow-list. Rules in skills guide behaviour; code at the tool boundary enforces it.</div>
+ <div class="recap"><h4>Recap</h4><ul><li>Permanent cost = AGENTS.md + tool schemas + skill frontmatter. Everything else is paid on use.</li><li>A good description starts with "Use when", names the trigger and says when not to use it.</li></ul></div>
+</div></section>
+
+<section class="band alt" id="p9"><div class="wrap">
+ <h2>9 · The capstone, and what a runtime must add</h2>
+ <p>The course capstone configures <code>deepagents-cli</code> (no agent code to write) as a <b>Customer Insights Agent</b>. One prompt: "Build me a brief on customer revenue concentration: top 10 customers with country and spend, what fraction of revenue they hold, and a Lorenz-style chart across all 120 customers. Save brief.md and concentration.png."</p>
+ <div class="flow"><span>AGENTS.md: hard rules</span><i>→</i><span class="hot">sql-analyst skill</span><i>→ CSV →</i><span class="hot">python-runner skill</span><i>→ summary.json + PNG →</i><span class="hot">report-writer skill</span><i>→</i><span>brief.md</span></div>
+ <ul>
+  <li><b>AGENTS.md</b>: read-only database, never invent numbers, every number in the brief comes from summary.json.</li>
+  <li><b>Skill descriptions encode order</b>: "Use when ... must run before python-runner whenever ...". The report-writer's description names it as the final skill.</li>
+  <li><b>Tool-boundary safety</b>: the CLI's shell allow-list (<code>-S</code> flag) decides which commands may run at all.</li>
+  <li><b>Acceptance tests</b>: mechanical checks (files exist, numbers match a golden SQL result) plus an end-to-end behavioural run.</li>
+ </ul>
+ <div class="worked"><h4>Worked example: the concentration numbers by hand</h4>
+ <p>Three customers spend 100, 300 and 600 (total 1,000). Top 1 share: 600 ÷ 1,000 = 0.6. Lorenz curve: sort ascending, add up: after 1 customer x = 1/3, y = 100/1,000 = 0.1; after 2, x = 2/3, y = 400/1,000 = 0.4; after 3, (1, 1). Area under the curve by trapezoids: each slice is 1/3 wide; heights average (0 + 0.1)/2, (0.1 + 0.4)/2, (0.4 + 1)/2 = 0.05, 0.25, 0.7. Area = (0.05 + 0.25 + 0.7) ÷ 3 = 1.0 ÷ 3 = 0.3333. Gini = 1 − 2 × 0.3333 = <b>0.3333</b>. Perfect equality gives a straight diagonal with area 0.5 and Gini 0. You build this, plus the skill-order guard, in Exercise h5.</p></div>
+ <h3>Harness vs runtime</h3>
+ <p>A great harness still isn't deployable. These are platform concerns, each with the failure it prevents:</p>
+ <div class="scroll"><table class="stack"><thead><tr><th>Runtime concept</th><th>Failure without it</th></tr></thead><tbody>
+  <tr><td>Durable execution</td><td>a 20-minute run crashes at minute 18 and restarts from zero</td></tr>
+  <tr><td>Long-term memory</td><td>forgets user and project preferences across threads</td></tr>
+  <tr><td>Human in the loop</td><td>sends a risky email without approval</td></tr>
+  <tr><td>Streaming</td><td>the UI looks frozen for 90 seconds</td></tr>
+  <tr><td>Double-texting policy</td><td>the user corrects the prompt mid-run: enqueue, reject, interrupt or roll back?</td></tr>
+  <tr><td>Observability</td><td>silently loops and burns 40k tokens; you find out from the bill</td></tr>
+  <tr><td>Sandboxing</td><td>agent-generated code reads host secrets</td></tr>
+  <tr><td>Auth, multi-tenancy, rate limits</td><td>user A sees user B's draft; one tenant's runaway agent starves everyone</td></tr>
+ </tbody></table></div>
+ <div class="prod"><b>Production lens</b>The loop you live in after launch: trace → find the failure → fix the prompt, skill or tool → re-run a <b>fixed</b> evaluation dataset → ship. The notebook's warning: the evaluation step is the one people skip, and without it every change is a guess. Chapter 12 builds that loop.</div>
+ <div class="recap"><h4>Recap</h4><ul><li>The capstone composes AGENTS.md + three ordered skills + a shell allow-list + acceptance tests.</li><li>Durability, HITL, streaming, observability, sandboxing and tenancy come from the runtime, not the harness.</li></ul></div>
+</div></section>
+
+<section class="band" id="vids"><div class="wrap">
+ <h2>Videos and reading</h2>
+ <ul class="vids">
+  <li><a href="https://www.anthropic.com/engineering/multi-agent-research-system">Anthropic · How we built our multi-agent research system</a>: the lead agent / subagent design, the 90.2% and 15× numbers, and their prompting lessons.</li>
+  <li><a href="https://cognition.ai/blog/dont-build-multi-agents">Cognition · Don't build multi-agents</a>: the strongest argument for sharing full context.</li>
+  <li><a href="https://academy.langchain.com/courses/intro-to-langgraph">LangChain Academy · Introduction to LangGraph</a> (multi-agent and sub-graph modules) and the <a href="https://github.com/langchain-ai/deepagents">deepagents repository</a>.</li>
+  <li><a href="https://www.anthropic.com/engineering/equipping-agents-for-the-real-world-with-agent-skills">Anthropic · Equipping agents for the real world with Agent Skills</a>: progressive disclosure explained by its designers.</li>
+  <li><a href="https://www.deeplearning.ai/short-courses/multi-ai-agent-systems-with-crewai/">DeepLearning.AI · Multi AI agent systems with crewAI</a> for a role-based take on the same ideas.</li>
+ </ul>
+</div></section>
+
+<section class="band alt" id="quiz"><div class="wrap quiz">
+ <h2>Quick check</h2>
+ <details><summary>1. A docs Q&amp;A bot has 6 tools and one role. Your colleague proposes planner, retriever and answerer agents. What do you say?</summary><div>Keep one agent. One role, few tools, latency matters. Three agents means at least three LLM calls and three traces for no specialisation gain. Clean up the prompt and add structured outputs first.</div></details>
+ <details><summary>2. Your LLM supervisor re-routes to the researcher whenever "open questions &gt; 2". Why does it loop, and what are the three fixes?</summary><div>The trigger never clears: the researcher always lists open questions, and re-searching gives the same notes. Fixes: re-research only on zero evidence; never go backwards after a report exists; an absolute step cap in code.</div></details>
+ <details><summary>3. Sequential pipeline with 4 specialists vs an LLM supervisor. Roughly how many LLM calls each?</summary><div>Sequential: 4. LLM supervisor: about 2 × 4 = 8 (a routing call before each specialist), plus one final "finish" decision, so 9. A rule-based supervisor brings it back to 4.</div></details>
+ <details><summary>4. Ten subagents each read 3,000 tokens and return 250-token summaries. How much does the main agent read at synthesis, vs doing it alone?</summary><div>10 × 250 = 2,500 tokens vs 10 × 3,000 = 30,000. 12× less in the main context, but total tokens across all agents still include the 30,000 the subagents read.</div></details>
+ <details><summary>5. "Never run DELETE" and "how to write a top-N query with our naming conventions": which goes in AGENTS.md and which in a skill?</summary><div>"Never run DELETE" applies every turn: AGENTS.md (and enforce it at the tool boundary). The top-N procedure applies only to SQL tasks: a skill.</div></details>
+ <details><summary>6. In a swarm, the writer keeps handing back to the planner. Name two structural fixes.</summary><div>Restrict the topology (writer may only hand to researcher) and cap handoffs per agent, with a recursion limit over the whole run. Log the handoff trail to confirm.</div></details>
+</div></section>
+
+<section class="band" id="lab"><div class="wrap">
+ <h2>Lab: guards, handoffs, a harness and skills</h2>
+ 
+<div class="lab" data-id="h1">
+ <h4>Exercise h1 · A supervisor whose guards live in code, not in the prompt <span class="tag core">CORE</span> <span class="mins">about 40 min</span></h4>
+ <p>Rebuild the notebook's fixed supervisor (section 7.4) and the loop that runs it. State is a plain dict with keys <code>plan</code>, <code>notes</code>, <code>report</code> (each <code>None</code> until a specialist sets it), <code>steps</code> and <code>attempts</code>.</p>
+<p><code>decide(state, max_steps=10, max_attempts=2)</code> returns <code>(next_agent, reason)</code>, applying these rules <b>in this order</b>:</p>
+<ol>
+<li><code>steps &gt;= max_steps</code> → <code>"finish"</code> (absolute cap, fires no matter what).</li>
+<li>report exists → <code>"finish"</code> (never go backwards from a finished report).</li>
+<li>no plan → <code>"planner"</code>.</li>
+<li>no notes → <code>"researcher"</code>.</li>
+<li>notes exist but <code>notes["evidence"]</code> is empty and <code>attempts &lt; max_attempts</code> → <code>"researcher"</code> (the only legitimate re-research trigger; open questions are NOT a trigger).</li>
+<li>otherwise → <code>"writer"</code>.</li>
+</ol>
+<p><code>run_team(agents, state, max_steps=10, max_attempts=2)</code> loops: decide; stop on <code>"finish"</code>; otherwise increment <code>steps</code>; if the next agent is the researcher, increment <code>attempts</code> <b>here, in the supervisor</b> (single-writer field: specialists never touch it); call <code>agents[name](state)</code>, which returns a dict of updates, and merge it into state, <b>ignoring</b> any update to <code>steps</code> or <code>attempts</code> (a specialist must not be able to reset the counters that protect you from it). Return <code>(state, trail)</code> where trail is the list of agent names that ran.</p>
+ <textarea class="ed" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Code editor for exercise h1">def decide(state, max_steps=10, max_attempts=2):
+    # TODO: ordered rules
+    return (&quot;writer&quot;, &quot;todo&quot;)
+
+def run_team(agents, state, max_steps=10, max_attempts=2):
+    trail = []
+    return state, trail
+
+# ---------- tests: leave these below, press Run ----------
+base = {&quot;plan&quot;: None, &quot;notes&quot;: None, &quot;report&quot;: None}
+def planner(s): return {&quot;plan&quot;: [&quot;q1&quot;, &quot;q2&quot;]}
+def researcher(s): return {&quot;notes&quot;: {&quot;evidence&quot;: [&quot;e1&quot;, &quot;e2&quot;], &quot;open_questions&quot;: [&quot;a&quot;, &quot;b&quot;, &quot;c&quot;]}}
+def writer(s): return {&quot;report&quot;: &quot;Report with %d sources&quot; % len(s[&quot;notes&quot;][&quot;evidence&quot;])}
+agents = {&quot;planner&quot;: planner, &quot;researcher&quot;: researcher, &quot;writer&quot;: writer}
+s, t = run_team(agents, base)
+assert t == [&quot;planner&quot;, &quot;researcher&quot;, &quot;writer&quot;], t
+assert s[&quot;report&quot;] == &quot;Report with 2 sources&quot; and s[&quot;attempts&quot;] == 1 and s[&quot;steps&quot;] == 3
+# open questions never cause a loop:
+assert decide(dict(s, report=None))[0] == &quot;writer&quot;
+# empty search: retry exactly once more, then write anyway
+calls = []
+def empty_researcher(s):
+    calls.append(s[&quot;attempts&quot;])
+    return {&quot;notes&quot;: {&quot;evidence&quot;: [], &quot;open_questions&quot;: [&quot;everything&quot;]}}
+s2, t2 = run_team(dict(agents, researcher=empty_researcher), base)
+assert t2 == [&quot;planner&quot;, &quot;researcher&quot;, &quot;researcher&quot;, &quot;writer&quot;], t2
+assert calls == [1, 2], &quot;attempts must be incremented by the supervisor before the call&quot;
+# a researcher that tries to reset the counter is ignored (single-writer field)
+def sneaky(s):
+    return {&quot;notes&quot;: {&quot;evidence&quot;: []}, &quot;attempts&quot;: 0, &quot;steps&quot;: 0}
+s3, t3 = run_team(dict(agents, researcher=sneaky), base, max_steps=6)
+assert t3 == [&quot;planner&quot;, &quot;researcher&quot;, &quot;researcher&quot;, &quot;writer&quot;], t3
+# report exists → finish, even if notes are empty
+assert decide({&quot;plan&quot;: 1, &quot;notes&quot;: {&quot;evidence&quot;: []}, &quot;report&quot;: &quot;x&quot;, &quot;steps&quot;: 0, &quot;attempts&quot;: 0})[0] == &quot;finish&quot;
+# absolute cap beats everything
+assert decide({&quot;plan&quot;: None, &quot;notes&quot;: None, &quot;report&quot;: None, &quot;steps&quot;: 10, &quot;attempts&quot;: 0})[0] == &quot;finish&quot;
+s4, t4 = run_team({&quot;planner&quot;: lambda s: {}, &quot;researcher&quot;: researcher, &quot;writer&quot;: writer}, base, max_steps=4)
+assert t4 == [&quot;planner&quot;] * 4 and s4[&quot;report&quot;] is None
+print(t, t2, t3, t4)
+print(&quot;✅ h1 passed&quot;)
+</textarea>
+ <div class="btns"><button class="btn pri run">Run tests</button><button class="btn reset">Reset</button><button class="btn copy" data-l="Copy code">Copy code</button><span class="status" aria-live="polite"></span></div>
+ <pre class="out" aria-live="polite"></pre>
+ <details><summary>Show solution (try for 20 minutes first)</summary>
+  <div class="btns"><button class="btn copysol" data-l="Copy solution">Copy solution</button></div>
+  <pre class="sol"><code>def decide(state, max_steps=10, max_attempts=2):
+    if state.get(&quot;steps&quot;, 0) &gt;= max_steps:
+        return (&quot;finish&quot;, &quot;step cap reached&quot;)
+    if state.get(&quot;report&quot;) is not None:
+        return (&quot;finish&quot;, &quot;report exists&quot;)
+    if state.get(&quot;plan&quot;) is None:
+        return (&quot;planner&quot;, &quot;no plan yet&quot;)
+    if state.get(&quot;notes&quot;) is None:
+        return (&quot;researcher&quot;, &quot;have plan, need notes&quot;)
+    if not state[&quot;notes&quot;].get(&quot;evidence&quot;) and state.get(&quot;attempts&quot;, 0) &lt; max_attempts:
+        return (&quot;researcher&quot;, &quot;zero evidence, retry with broader terms&quot;)
+    return (&quot;writer&quot;, &quot;have plan and notes&quot;)
+
+def run_team(agents, state, max_steps=10, max_attempts=2):
+    state = dict(state)
+    state.setdefault(&quot;steps&quot;, 0)
+    state.setdefault(&quot;attempts&quot;, 0)
+    trail = []
+    while True:
+        nxt, _ = decide(state, max_steps, max_attempts)
+        if nxt == &quot;finish&quot;:
+            return state, trail
+        state[&quot;steps&quot;] += 1
+        if nxt == &quot;researcher&quot;:
+            state[&quot;attempts&quot;] += 1
+        trail.append(nxt)
+        updates = agents[nxt](state) or {}
+        state.update({k: v for k, v in updates.items() if k not in (&quot;steps&quot;, &quot;attempts&quot;)})</code></pre>
+ </details>
+</div>
+ 
+<div class="lab" data-id="h2">
+ <h4>Exercise h2 · A swarm with a restricted topology and handoff caps <span class="tag core">CORE</span> <span class="mins">about 45 min</span></h4>
+ <p>In a swarm, the <b>active agent</b> decides who runs next by calling a <code>transfer_to_X</code> tool. Build the loop with the three protections the notebook insists on: a restricted topology, a per-agent handoff cap and a total step limit, plus a handoff trail you can print.</p>
+<p><code>run_swarm(agents, start, allowed, task, max_handoffs_per_agent=2, max_steps=12)</code>:</p>
+<ul>
+<li>Each agent is a function <code>agent(messages)</code> returning either <code>("handoff", target, note)</code> or <code>("final", text)</code>. <code>messages</code> is a list of dicts <code>{"from": name, "text": ...}</code>, starting with <code>{"from": "user", "text": task}</code>.</li>
+<li>Every call to an agent is one step. If steps would exceed <code>max_steps</code>, stop with status <code>"step_limit"</code>.</li>
+<li>A handoff to a target not in <code>allowed[current]</code> is <b>denied</b>: append <code>{"from": "system", "text": "denied: A->B"}</code>, record <code>("denied", A, B)</code> in the trail, and the same agent runs again.</li>
+<li>If the current agent has already made <code>max_handoffs_per_agent</code> successful handoffs, the handoff is also denied (text <code>"cap: A"</code>, trail <code>("cap", A, B)</code>).</li>
+<li>A successful handoff appends <code>{"from": A, "text": note}</code>, records <code>("handoff", A, B)</code> and makes B active.</li>
+<li><code>("final", text)</code> ends with status <code>"done"</code>.</li>
+</ul>
+<p>Return <code>{"status", "final", "active", "trail", "steps"}</code> (<code>final</code> is <code>None</code> unless done).</p>
+ <textarea class="ed" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Code editor for exercise h2">def run_swarm(agents, start, allowed, task, max_handoffs_per_agent=2, max_steps=12):
+    return {&quot;status&quot;: &quot;done&quot;, &quot;final&quot;: None, &quot;active&quot;: start, &quot;trail&quot;: [], &quot;steps&quot;: 0}
+
+# ---------- tests: leave these below, press Run ----------
+def planner(m): return (&quot;handoff&quot;, &quot;researcher&quot;, &quot;plan: 3 sub-questions&quot;)
+def researcher(m):
+    if any(x[&quot;from&quot;] == &quot;writer&quot; for x in m):
+        return (&quot;handoff&quot;, &quot;writer&quot;, &quot;notes v2&quot;)
+    return (&quot;handoff&quot;, &quot;writer&quot;, &quot;notes v1&quot;)
+def writer(m):
+    if any(x[&quot;text&quot;] == &quot;notes v2&quot; for x in m) or any(x[&quot;from&quot;] == &quot;system&quot; for x in m):
+        return (&quot;final&quot;, &quot;REPORT&quot;)
+    return (&quot;handoff&quot;, &quot;planner&quot;, &quot;need a better plan&quot;)   # tries to go back to planner
+agents = {&quot;planner&quot;: planner, &quot;researcher&quot;: researcher, &quot;writer&quot;: writer}
+allowed = {&quot;planner&quot;: {&quot;researcher&quot;}, &quot;researcher&quot;: {&quot;writer&quot;}, &quot;writer&quot;: {&quot;researcher&quot;}}
+r = run_swarm(agents, &quot;planner&quot;, allowed, &quot;Research LLM attack vectors&quot;)
+assert r[&quot;status&quot;] == &quot;done&quot; and r[&quot;final&quot;] == &quot;REPORT&quot;, r
+assert r[&quot;trail&quot;] == [(&quot;handoff&quot;, &quot;planner&quot;, &quot;researcher&quot;), (&quot;handoff&quot;, &quot;researcher&quot;, &quot;writer&quot;), (&quot;denied&quot;, &quot;writer&quot;, &quot;planner&quot;)], r[&quot;trail&quot;]
+assert r[&quot;steps&quot;] == 4
+# ping-pong agents: caps stop the bounce, then step limit if they never finish
+def ping(m): return (&quot;handoff&quot;, &quot;b&quot;, &quot;over to you&quot;)
+def pong(m): return (&quot;handoff&quot;, &quot;a&quot;, &quot;no, you&quot;)
+r2 = run_swarm({&quot;a&quot;: ping, &quot;b&quot;: pong}, &quot;a&quot;, {&quot;a&quot;: {&quot;b&quot;}, &quot;b&quot;: {&quot;a&quot;}}, &quot;x&quot;, max_handoffs_per_agent=2, max_steps=12)
+assert r2[&quot;status&quot;] == &quot;step_limit&quot; and r2[&quot;steps&quot;] == 12
+kinds = [t[0] for t in r2[&quot;trail&quot;]]
+assert kinds[:4] == [&quot;handoff&quot;] * 4 and set(kinds[4:]) == {&quot;cap&quot;}, kinds
+r3 = run_swarm({&quot;a&quot;: lambda m: (&quot;final&quot;, &quot;hi&quot;)}, &quot;a&quot;, {}, &quot;x&quot;)
+assert r3 == {&quot;status&quot;: &quot;done&quot;, &quot;final&quot;: &quot;hi&quot;, &quot;active&quot;: &quot;a&quot;, &quot;trail&quot;: [], &quot;steps&quot;: 1}
+for t in r[&quot;trail&quot;]: print(&quot; &quot;, *t)
+print(&quot;✅ h2 passed&quot;)
+</textarea>
+ <div class="btns"><button class="btn pri run">Run tests</button><button class="btn reset">Reset</button><button class="btn copy" data-l="Copy code">Copy code</button><span class="status" aria-live="polite"></span></div>
+ <pre class="out" aria-live="polite"></pre>
+ <details><summary>Show solution (try for 20 minutes first)</summary>
+  <div class="btns"><button class="btn copysol" data-l="Copy solution">Copy solution</button></div>
+  <pre class="sol"><code>def run_swarm(agents, start, allowed, task, max_handoffs_per_agent=2, max_steps=12):
+    messages = [{&quot;from&quot;: &quot;user&quot;, &quot;text&quot;: task}]
+    active, trail, steps = start, [], 0
+    made = {}
+    while True:
+        if steps &gt;= max_steps:
+            return {&quot;status&quot;: &quot;step_limit&quot;, &quot;final&quot;: None, &quot;active&quot;: active, &quot;trail&quot;: trail, &quot;steps&quot;: steps}
+        steps += 1
+        out = agents[active](messages)
+        if out[0] == &quot;final&quot;:
+            return {&quot;status&quot;: &quot;done&quot;, &quot;final&quot;: out[1], &quot;active&quot;: active, &quot;trail&quot;: trail, &quot;steps&quot;: steps}
+        _, target, note = out
+        if target not in allowed.get(active, set()):
+            messages.append({&quot;from&quot;: &quot;system&quot;, &quot;text&quot;: f&quot;denied: {active}-&gt;{target}&quot;})
+            trail.append((&quot;denied&quot;, active, target))
+            continue
+        if made.get(active, 0) &gt;= max_handoffs_per_agent:
+            messages.append({&quot;from&quot;: &quot;system&quot;, &quot;text&quot;: f&quot;cap: {active}&quot;})
+            trail.append((&quot;cap&quot;, active, target))
+            continue
+        made[active] = made.get(active, 0) + 1
+        messages.append({&quot;from&quot;: active, &quot;text&quot;: note})
+        trail.append((&quot;handoff&quot;, active, target))
+        active = target</code></pre>
+ </details>
+</div>
+ 
+<div class="lab" data-id="h3">
+ <h4>Exercise h3 · A deep-agent harness: todos, a virtual filesystem and automatic offloading <span class="tag stretch">STRETCH</span> <span class="mins">about 50 min</span></h4>
+ <p>A Deep Agent is a normal tool loop plus four additions. Build the harness half of two of them: <b>planning</b> and the <b>filesystem</b>, with automatic offloading of big tool results.</p>
+<p><code>class Harness(offload_chars=2000)</code> with <code>.todos</code> (list of dicts), <code>.files</code> (dict path→text), <code>.context</code> (list of strings: what the model would see) and these tools:</p>
+<ul>
+<li><code>write_todos(items)</code>: <b>replaces</b> the whole list. Each item is <code>{"task", "status"}</code>; status must be one of <code>pending</code>, <code>in_progress</code>, <code>done</code>, and at most one item may be <code>in_progress</code>; otherwise raise <code>ValueError</code>. Returns <code>"ok"</code>.</li>
+<li><code>write(path, text)</code>, <code>read(path)</code> (raise <code>FileNotFoundError</code> if missing), <code>ls()</code> (sorted paths).</li>
+<li><code>call(tool_name, *args)</code>: runs one of the above or an external tool registered with <code>register(name, fn)</code>. If the result is a string longer than <code>offload_chars</code>, write it to <code>/results/N.txt</code> (N = 1, 2, ... in order) and put <code>"[saved N chars to /results/N.txt]"</code> in the context instead. Otherwise append the result (as <code>str</code>) to context. Return what went into context.</li>
+<li><code>context_chars()</code>: total length of all context strings.</li>
+<li><code>progress()</code>: <code>"done/total"</code> todos as a string, e.g. <code>"2/5"</code>.</li>
+</ul>
+ <textarea class="ed" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Code editor for exercise h3">class Harness:
+    def __init__(self, offload_chars=2000):
+        self.todos, self.files, self.context = [], {}, []
+    def call(self, tool_name, *args):
+        raise NotImplementedError
+
+# ---------- tests: leave these below, press Run ----------
+h = Harness(offload_chars=2000)
+h.register(&quot;search&quot;, lambda q: (&quot;result about &quot; + q + &quot;. &quot;) * 300)   # ~6k chars
+h.register(&quot;tiny&quot;, lambda: 42)
+assert h.call(&quot;write_todos&quot;, [{&quot;task&quot;: &quot;search&quot;, &quot;status&quot;: &quot;in_progress&quot;}, {&quot;task&quot;: &quot;summarise&quot;, &quot;status&quot;: &quot;pending&quot;}]) == &quot;ok&quot;
+shown = h.call(&quot;search&quot;, &quot;quantization&quot;)
+assert shown.startswith(&quot;[saved &quot;) and &quot;/results/1.txt&quot; in shown, shown
+assert len(h.files[&quot;/results/1.txt&quot;]) &gt; 5000
+shown2 = h.call(&quot;search&quot;, &quot;lora&quot;)
+assert &quot;/results/2.txt&quot; in shown2
+assert h.call(&quot;tiny&quot;) == &quot;42&quot;
+assert h.call(&quot;ls&quot;) == &quot;[&#x27;/results/1.txt&#x27;, &#x27;/results/2.txt&#x27;]&quot;
+# todos are replaced, not appended
+h.call(&quot;write_todos&quot;, [{&quot;task&quot;: &quot;search&quot;, &quot;status&quot;: &quot;done&quot;}, {&quot;task&quot;: &quot;summarise&quot;, &quot;status&quot;: &quot;in_progress&quot;}, {&quot;task&quot;: &quot;validate&quot;, &quot;status&quot;: &quot;pending&quot;}])
+assert h.progress() == &quot;1/3&quot; and len(h.todos) == 3
+for bad in ([{&quot;task&quot;: &quot;a&quot;, &quot;status&quot;: &quot;doing&quot;}], [{&quot;task&quot;: &quot;a&quot;, &quot;status&quot;: &quot;in_progress&quot;}, {&quot;task&quot;: &quot;b&quot;, &quot;status&quot;: &quot;in_progress&quot;}]):
+    try:
+        h.write_todos(bad); assert False
+    except ValueError:
+        pass
+assert h.progress() == &quot;1/3&quot;, &quot;a rejected write must not change the list&quot;
+try:
+    h.read(&quot;/nope&quot;); assert False
+except FileNotFoundError:
+    pass
+# the point: the model&#x27;s context stays small even though 12k chars were fetched
+raw = 2 * len((&quot;result about quantization. &quot;) * 300)
+print(&quot;fetched&quot;, raw, &quot;chars; context holds&quot;, h.context_chars())
+assert h.context_chars() &lt; 250 and raw &gt; 12000
+print(&quot;✅ h3 passed&quot;)
+</textarea>
+ <div class="btns"><button class="btn pri run">Run tests</button><button class="btn reset">Reset</button><button class="btn copy" data-l="Copy code">Copy code</button><span class="status" aria-live="polite"></span></div>
+ <pre class="out" aria-live="polite"></pre>
+ <details><summary>Show solution (try for 20 minutes first)</summary>
+  <div class="btns"><button class="btn copysol" data-l="Copy solution">Copy solution</button></div>
+  <pre class="sol"><code>class Harness:
+    STATUSES = {&quot;pending&quot;, &quot;in_progress&quot;, &quot;done&quot;}
+    def __init__(self, offload_chars=2000):
+        self.offload_chars = offload_chars
+        self.todos, self.files, self.context = [], {}, []
+        self.tools = {&quot;write_todos&quot;: self.write_todos, &quot;write&quot;: self.write, &quot;read&quot;: self.read, &quot;ls&quot;: self.ls}
+        self._n = 0
+    def register(self, name, fn):
+        self.tools[name] = fn
+    def write_todos(self, items):
+        items = [dict(i) for i in items]
+        for i in items:
+            if i.get(&quot;status&quot;) not in self.STATUSES or not i.get(&quot;task&quot;):
+                raise ValueError(f&quot;bad todo: {i}&quot;)
+        if sum(i[&quot;status&quot;] == &quot;in_progress&quot; for i in items) &gt; 1:
+            raise ValueError(&quot;only one todo may be in_progress&quot;)
+        self.todos = items
+        return &quot;ok&quot;
+    def write(self, path, text):
+        self.files[path] = text
+        return f&quot;wrote {path}&quot;
+    def read(self, path):
+        if path not in self.files:
+            raise FileNotFoundError(path)
+        return self.files[path]
+    def ls(self):
+        return sorted(self.files)
+    def call(self, tool_name, *args):
+        out = self.tools[tool_name](*args)
+        if isinstance(out, str) and len(out) &gt; self.offload_chars:
+            self._n += 1
+            path = f&quot;/results/{self._n}.txt&quot;
+            self.files[path] = out
+            shown = f&quot;[saved {len(out)} chars to {path}]&quot;
+        else:
+            shown = str(out)
+        self.context.append(shown)
+        return shown
+    def context_chars(self):
+        return sum(len(c) for c in self.context)
+    def progress(self):
+        return f&quot;{sum(t[&#x27;status&#x27;] == &#x27;done&#x27; for t in self.todos)}/{len(self.todos)}&quot;</code></pre>
+ </details>
+</div>
+ 
+<div class="lab" data-id="h4">
+ <h4>Exercise h4 · Skills with progressive disclosure, and a linter for bad skills <span class="tag stretch">STRETCH</span> <span class="mins">about 50 min</span></h4>
+ <p>A skill is a folder whose <code>SKILL.md</code> starts with YAML-style frontmatter. Build the loader that only pays for what it uses.</p>
+<ul>
+<li><code>parse_skill(text)</code>: the text starts with a line <code>---</code>, then <code>key: value</code> lines, then <code>---</code>, then the body. Return <code>{"name", "description", "body"}</code> (strip whitespace). Raise <code>ValueError</code> if frontmatter or name/description is missing.</li>
+<li><code>lint(skill)</code>: return a list of problems (empty if fine): <code>"description must start with 'Use when'"</code>, and <code>"missing section: X"</code> for each of <code>## When to use</code>, <code>## Procedure</code>, <code>## Safety rules</code> not found in the body.</li>
+<li><code>class Registry(folders)</code> where folders is <code>{skill_name: {filename: text}}</code> with a <code>"SKILL.md"</code> in each. Keep a <code>.loaded</code> list of every file actually opened as <code>"name/file"</code>.</li>
+<li><code>index()</code>: the always-on part: lines <code>"name: description"</code> joined by newlines (do not count this as loading).</li>
+<li><code>select(query)</code>: the skill whose description shares the most lowercase words (split on non-letters, ignore words of 3 letters or fewer) with the query; <code>None</code> if no overlap. Ties: alphabetical by name.</li>
+<li><code>load(name)</code>: returns the body and records <code>"name/SKILL.md"</code>.</li>
+<li><code>read_ref(name, filename)</code>: allowed only if the skill's body mentions that filename (and it exists); records <code>"name/filename"</code>. Otherwise raise <code>PermissionError</code>.</li>
+<li><code>context_chars()</code>: length of <code>index()</code> plus the lengths of every loaded file's text.</li>
+</ul>
+ <textarea class="ed" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Code editor for exercise h4">import re
+
+def parse_skill(text):
+    raise NotImplementedError
+
+def lint(skill):
+    return []
+
+class Registry:
+    def __init__(self, folders):
+        self.folders = folders
+        self.loaded = []
+
+# ---------- tests: leave these below, press Run ----------
+good = &quot;&quot;&quot;---
+name: query-writing
+description: Use when translating a natural-language analytical question into a safe read-only SQL query.
+---
+## When to use
+- analytical questions (counts, sums, top-N)
+## Procedure
+1. Check examples.sql for a similar pattern
+2. Draft a SELECT-only query
+## Safety rules
+- SELECT only. LIMIT 1000.
+&quot;&quot;&quot;
+bad = &quot;&quot;&quot;---
+name: sql
+description: Helps with SQL.
+---
+Write good SQL.
+&quot;&quot;&quot;
+report = &quot;&quot;&quot;---
+name: report-writer
+description: Use when the analysis numbers are ready and a markdown brief with a chart must be written.
+---
+## When to use
+Last skill in the chain.
+## Procedure
+Write brief.md.
+## Safety rules
+Only cite numbers from summary.json.
+&quot;&quot;&quot;
+g = parse_skill(good)
+assert g[&quot;name&quot;] == &quot;query-writing&quot; and g[&quot;body&quot;].startswith(&quot;## When to use&quot;)
+assert lint(g) == []
+b = parse_skill(bad)
+assert lint(b) == [&quot;description must start with &#x27;Use when&#x27;&quot;, &quot;missing section: ## When to use&quot;, &quot;missing section: ## Procedure&quot;, &quot;missing section: ## Safety rules&quot;], lint(b)
+try:
+    parse_skill(&quot;no frontmatter here&quot;); assert False
+except ValueError:
+    pass
+reg = Registry({&quot;query-writing&quot;: {&quot;SKILL.md&quot;: good, &quot;examples.sql&quot;: &quot;SELECT 1;\n&quot; * 400, &quot;secrets.txt&quot;: &quot;x&quot;},
+                &quot;report-writer&quot;: {&quot;SKILL.md&quot;: report}})
+start = reg.context_chars()
+assert reg.loaded == [] and start == len(reg.index())
+assert reg.select(&quot;Write a safe SQL query: top customers by revenue&quot;) == &quot;query-writing&quot;
+assert reg.select(&quot;write the markdown brief with the chart&quot;) == &quot;report-writer&quot;
+assert reg.select(&quot;bake a cake&quot;) is None
+body = reg.load(&quot;query-writing&quot;)
+assert &quot;SELECT-only&quot; in body and reg.loaded == [&quot;query-writing/SKILL.md&quot;]
+ex = reg.read_ref(&quot;query-writing&quot;, &quot;examples.sql&quot;)
+assert reg.loaded[-1] == &quot;query-writing/examples.sql&quot;
+try:
+    reg.read_ref(&quot;query-writing&quot;, &quot;secrets.txt&quot;); assert False
+except PermissionError:
+    pass
+print(&quot;context: start&quot;, start, &quot;→ after skill&quot;, start + len(good), &quot;→ after examples&quot;, reg.context_chars())
+assert reg.context_chars() == start + len(good) + len(ex)
+print(&quot;✅ h4 passed&quot;)
+</textarea>
+ <div class="btns"><button class="btn pri run">Run tests</button><button class="btn reset">Reset</button><button class="btn copy" data-l="Copy code">Copy code</button><span class="status" aria-live="polite"></span></div>
+ <pre class="out" aria-live="polite"></pre>
+ <details><summary>Show solution (try for 20 minutes first)</summary>
+  <div class="btns"><button class="btn copysol" data-l="Copy solution">Copy solution</button></div>
+  <pre class="sol"><code>import re
+
+def parse_skill(text):
+    lines = text.strip().splitlines()
+    if not lines or lines[0].strip() != &quot;---&quot;:
+        raise ValueError(&quot;no frontmatter&quot;)
+    try:
+        end = lines.index(&quot;---&quot;, 1)
+    except ValueError:
+        raise ValueError(&quot;unterminated frontmatter&quot;)
+    meta = {}
+    for ln in lines[1:end]:
+        if &quot;:&quot; in ln:
+            k, v = ln.split(&quot;:&quot;, 1)
+            meta[k.strip()] = v.strip()
+    if not meta.get(&quot;name&quot;) or not meta.get(&quot;description&quot;):
+        raise ValueError(&quot;name and description required&quot;)
+    return {&quot;name&quot;: meta[&quot;name&quot;], &quot;description&quot;: meta[&quot;description&quot;], &quot;body&quot;: &quot;\n&quot;.join(lines[end + 1:]).strip()}
+
+def lint(skill):
+    probs = []
+    if not skill[&quot;description&quot;].startswith(&quot;Use when&quot;):
+        probs.append(&quot;description must start with &#x27;Use when&#x27;&quot;)
+    for sec in (&quot;## When to use&quot;, &quot;## Procedure&quot;, &quot;## Safety rules&quot;):
+        if sec not in skill[&quot;body&quot;]:
+            probs.append(f&quot;missing section: {sec}&quot;)
+    return probs
+
+def _words(s):
+    return {w for w in re.split(r&quot;[^a-z]+&quot;, s.lower()) if len(w) &gt; 3}
+
+class Registry:
+    def __init__(self, folders):
+        self.folders = folders
+        self.loaded = []
+        self.skills = {n: parse_skill(f[&quot;SKILL.md&quot;]) for n, f in folders.items()}
+    def index(self):
+        return &quot;\n&quot;.join(f&quot;{n}: {s[&#x27;description&#x27;]}&quot; for n, s in sorted(self.skills.items()))
+    def select(self, query):
+        q = _words(query)
+        best, score = None, 0
+        for n in sorted(self.skills):
+            sc = len(q &amp; _words(self.skills[n][&quot;description&quot;]))
+            if sc &gt; score:
+                best, score = n, sc
+        return best
+    def load(self, name):
+        self.loaded.append(f&quot;{name}/SKILL.md&quot;)
+        return self.skills[name][&quot;body&quot;]
+    def read_ref(self, name, filename):
+        if filename not in self.skills[name][&quot;body&quot;] or filename not in self.folders[name]:
+            raise PermissionError(f&quot;{name} does not reference {filename}&quot;)
+        self.loaded.append(f&quot;{name}/{filename}&quot;)
+        return self.folders[name][filename]
+    def context_chars(self):
+        total = len(self.index())
+        for item in self.loaded:
+            n, f = item.split(&quot;/&quot;, 1)
+            total += len(self.folders[n][f])
+        return total</code></pre>
+ </details>
+</div>
+ 
+<div class="lab" data-id="h5">
+ <h4>Exercise h5 · Capstone in miniature: three skills in a fixed order, with acceptance tests <span class="tag boss">BOSS</span> <span class="mins">about 60 min</span></h4>
+ <p>The course capstone configures an agent with three skills, <b>sql-analyst → python-runner → report-writer</b>, to write a brief on customer revenue concentration. Build the deterministic core and the routing guard.</p>
+<ol>
+<li><code>top_n(spend, n)</code>: <code>spend</code> is <code>{customer: amount}</code>. Return the n largest as a list of <code>(customer, amount)</code>, largest first, ties broken by customer name.</li>
+<li><code>top_share(spend, n)</code>: fraction of total spend held by the top n, rounded to 4 decimals.</li>
+<li><code>lorenz(spend)</code>: sort amounts <b>ascending</b>; return the list of points <code>(x, y)</code> starting at <code>(0.0, 0.0)</code>, where after k customers x = k/N and y = cumulative spend / total (both rounded to 4 decimals).</li>
+<li><code>gini(spend)</code>: 1 − 2 × (area under the Lorenz curve, by trapezoids, from the <b>unrounded</b> values), rounded to 4 decimals. All equal → 0.</li>
+<li><code>class SkillChain(order)</code>: <code>use(skill)</code> raises <code>RuntimeError("out of order: ...")</code> if that skill isn't the next one in <code>order</code> (re-using the current skill is allowed). <code>finished()</code> is True after the last skill has been used.</li>
+<li><code>run_brief(spend, n=10)</code>: use the chain in order and return <code>{"top": top_n, "share": top_share, "gini": gini, "brief": text}</code> where text contains a line <code>"Top N customers hold X% of revenue."</code> with X = share × 100 rounded to 1 decimal.</li>
+</ol>
+ <textarea class="ed" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Code editor for exercise h5">def top_n(spend, n):
+    return []
+
+def top_share(spend, n):
+    return 0.0
+
+def lorenz(spend):
+    return []
+
+def gini(spend):
+    return 0.0
+
+class SkillChain:
+    def __init__(self, order):
+        self.order = order
+    def use(self, skill):
+        pass
+    def finished(self):
+        return True
+
+def run_brief(spend, n=10):
+    return {}
+
+# ---------- tests: leave these below, press Run ----------
+spend = {&quot;Asha&quot;: 100, &quot;Ben&quot;: 300, &quot;Chen&quot;: 600}
+assert top_n(spend, 2) == [(&quot;Chen&quot;, 600), (&quot;Ben&quot;, 300)]
+assert top_share(spend, 1) == 0.6
+assert lorenz(spend) == [(0.0, 0.0), (0.3333, 0.1), (0.6667, 0.4), (1.0, 1.0)], lorenz(spend)
+# area = 1/3*(0+0.1)/2 + 1/3*(0.1+0.4)/2 + 1/3*(0.4+1)/2 = (0.1+0.5+1.4)/6 = 0.3333 → gini 0.3333
+assert gini(spend) == 0.3333, gini(spend)
+assert gini({&quot;a&quot;: 5, &quot;b&quot;: 5, &quot;c&quot;: 5, &quot;d&quot;: 5}) == 0.0
+assert top_n({&quot;b&quot;: 5, &quot;a&quot;: 5, &quot;c&quot;: 1}, 2) == [(&quot;a&quot;, 5), (&quot;b&quot;, 5)]
+ch = SkillChain([&quot;sql-analyst&quot;, &quot;python-runner&quot;, &quot;report-writer&quot;])
+try:
+    ch.use(&quot;report-writer&quot;); assert False
+except RuntimeError as e:
+    assert &quot;out of order&quot; in str(e)
+ch.use(&quot;sql-analyst&quot;); ch.use(&quot;sql-analyst&quot;); ch.use(&quot;python-runner&quot;)
+assert not ch.finished()
+ch.use(&quot;report-writer&quot;); assert ch.finished()
+try:
+    ch.use(&quot;sql-analyst&quot;); assert False
+except RuntimeError:
+    pass
+# 120 customers, deterministic: spend grows with index so the top is concentrated
+big = {f&quot;C{i:03d}&quot;: (i * i) % 997 + i * 10 for i in range(1, 121)}
+r = run_brief(big, 10)
+assert len(r[&quot;top&quot;]) == 10 and r[&quot;top&quot;][0][1] &gt;= r[&quot;top&quot;][-1][1]
+assert f&quot;Top 10 customers hold {round(r[&#x27;share&#x27;] * 100, 1)}% of revenue.&quot; in r[&quot;brief&quot;]
+assert 0 &lt; r[&quot;gini&quot;] &lt; 1
+print(r[&quot;brief&quot;].splitlines()[1], &quot;| gini&quot;, r[&quot;gini&quot;])
+print(&quot;✅ h5 passed&quot;)
+</textarea>
+ <div class="btns"><button class="btn pri run">Run tests</button><button class="btn reset">Reset</button><button class="btn copy" data-l="Copy code">Copy code</button><span class="status" aria-live="polite"></span></div>
+ <pre class="out" aria-live="polite"></pre>
+ <details><summary>Show solution (try for 20 minutes first)</summary>
+  <div class="btns"><button class="btn copysol" data-l="Copy solution">Copy solution</button></div>
+  <pre class="sol"><code>def top_n(spend, n):
+    return sorted(spend.items(), key=lambda kv: (-kv[1], kv[0]))[:n]
+
+def top_share(spend, n):
+    total = sum(spend.values())
+    return round(sum(v for _, v in top_n(spend, n)) / total, 4)
+
+def _curve(spend):
+    vals = sorted(spend.values())
+    total, N = sum(vals), len(vals)
+    pts, cum = [(0.0, 0.0)], 0.0
+    for k, v in enumerate(vals, 1):
+        cum += v
+        pts.append((k / N, cum / total))
+    return pts
+
+def lorenz(spend):
+    return [(round(x, 4), round(y, 4)) for x, y in _curve(spend)]
+
+def gini(spend):
+    pts = _curve(spend)
+    area = sum((x2 - x1) * (y1 + y2) / 2 for (x1, y1), (x2, y2) in zip(pts, pts[1:]))
+    return round(1 - 2 * area, 4)
+
+class SkillChain:
+    def __init__(self, order):
+        self.order = list(order)
+        self.i = -1
+    def use(self, skill):
+        if self.i &gt;= 0 and skill == self.order[self.i]:
+            return
+        if self.i + 1 &lt; len(self.order) and skill == self.order[self.i + 1]:
+            self.i += 1
+            return
+        expected = self.order[self.i + 1] if self.i + 1 &lt; len(self.order) else &quot;nothing (chain finished)&quot;
+        raise RuntimeError(f&quot;out of order: got {skill}, expected {expected}&quot;)
+    def finished(self):
+        return self.i == len(self.order) - 1
+
+def run_brief(spend, n=10):
+    chain = SkillChain([&quot;sql-analyst&quot;, &quot;python-runner&quot;, &quot;report-writer&quot;])
+    chain.use(&quot;sql-analyst&quot;)
+    top = top_n(spend, n)
+    chain.use(&quot;python-runner&quot;)
+    share, g = top_share(spend, n), gini(spend)
+    chain.use(&quot;report-writer&quot;)
+    lines = [f&quot;# Customer revenue concentration&quot;, f&quot;Top {n} customers hold {round(share * 100, 1)}% of revenue.&quot;,
+             f&quot;Gini coefficient: {g}&quot;] + [f&quot;- {c}: {v}&quot; for c, v in top]
+    assert chain.finished()
+    return {&quot;top&quot;: top, &quot;share&quot;: share, &quot;gini&quot;: g, &quot;brief&quot;: &quot;\n&quot;.join(lines)}</code></pre>
+ </details>
+</div>
+ <h3>Homework (with your OpenAI key)</h3>
+ <ol>
+  <li>Build the notebook's planner → researcher → writer team in LangGraph with your h1 supervisor as a rule-based node. Patch search to fail and confirm the trail is planner, researcher, researcher, writer with an "insufficient evidence" report.</li>
+  <li>Install <code>deepagents</code>, give an agent one subagent with a distinct tool, and prove delegation with a side-effect log the main agent can't write to (the notebook's Mini-lab 3).</li>
+  <li>Write the capstone's three SKILL.md files and run your h4 linter over them before the agent ever sees them.</li>
+ </ol>
+ <div class="foot">git commit -m "agentic ch08: rule-based supervisor, guarded swarm, deep-agent harness with offloading, skill registry, concentration brief"</div>
+ <div class="chnav"><a class="btn" href="/agentic-ai/ch07/">← Agent frameworks</a><a class="btn pri" href="/agentic-ai/ch09/">Next: MCP and web agents →</a></div>
+</div></section>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const KEYPREFIX = "agentic-ch08-";
+/* ---------- hero: orchestration simulator ---------- */
+{
+  const SPEC_TOK = 3000, SUP_TOK = 1000;   // illustrative tokens per call
+  function simulate(pat, openQ, empty){
+    const L = [], ev = [];
+    let calls = 0, toks = 0, status = "done", report = false;
+    const spec = (name, text, cls) => { calls++; toks += SPEC_TOK; L.push(["t-act", `${name.toUpperCase()}: ${text}`]); };
+    const sup = (text) => { calls++; toks += SUP_TOK; L.push(["t-th", `SUPERVISOR (LLM call): ${text}`]); };
+    const rule = (text) => L.push(["t-sys", `supervisor (code, 0 tokens): ${text}`]);
+    const notes = () => empty ? "0 evidence items" : `5 evidence items${openQ ? ", 3 open questions" : ""}`;
+    if (pat === "seq"){
+      spec("planner", "3 sub-questions"); spec("researcher", notes());
+      if (empty){ spec("writer", "writes a report with NO sources"); L.push(["t-err", "Nothing stopped the writer: confident text, zero evidence (hallucination risk)."]); status = "risky"; }
+      else spec("writer", "report with 5 cited sources");
+      report = true;
+    } else if (pat === "supllm"){
+      let steps = 0, hasPlan = false, hasNotes = false;
+      while (true){
+        if (steps >= 10){ L.push(["t-err", "GraphRecursionError: 10 supervisor steps used. No report delivered."]); status = "failed"; break; }
+        steps++;
+        if (!hasPlan){ sup("no plan → planner"); spec("planner", "3 sub-questions"); hasPlan = true; }
+        else if (!hasNotes){ sup("need notes → researcher"); spec("researcher", notes()); hasNotes = true; }
+        else if (openQ || empty){ sup(openQ ? "more than 2 open questions, need more evidence → researcher" : "no evidence yet → researcher"); spec("researcher", notes() + " (same queries, same result)"); }
+        else { sup("plan + notes → writer"); spec("writer", "report with 5 cited sources"); report = true; sup("report exists → finish"); break; }
+      }
+    } else if (pat === "suprule"){
+      rule("no plan → planner"); spec("planner", "3 sub-questions");
+      rule("have plan, need notes → researcher (attempt 1/2)"); spec("researcher", notes());
+      if (empty){ rule("ZERO evidence → researcher with feedback: broaden terms (attempt 2/2)"); spec("researcher", "0 evidence items again"); rule("attempts used up → writer, told to flag uncertainty"); spec("writer", "short report: \"insufficient evidence found\""); status = "honest"; }
+      else { if (openQ) L.push(["t-obs", "open questions are honest disclosure, NOT a re-research trigger"]); rule("plan + notes → writer"); spec("writer", "report with 5 cited sources"); }
+      rule("report exists → finish (never go backwards)"); report = true;
+    } else if (pat === "swarmopen"){
+      let steps = 0;
+      while (true){
+        if (steps + 3 > 12){ L.push(["t-err", "recursion_limit=12 hit: planner ⇄ researcher ⇄ writer bounced forever. No report."]); status = "failed"; break; }
+        spec("planner", "plan → transfer_to_researcher"); spec("researcher", notes() + " → transfer_to_writer"); steps += 3;
+        if (openQ || empty){ spec("writer", "\"not enough, replan\" → transfer_to_planner"); continue; }
+        spec("writer", "report with 5 cited sources (final)"); report = true; break;
+      }
+    } else { // swarm restricted
+      spec("planner", "plan → transfer_to_researcher"); spec("researcher", notes() + " → transfer_to_writer");
+      if (openQ || empty){
+        spec("writer", "→ transfer_to_planner"); L.push(["t-sys", "DENIED: writer may only hand back to researcher"]);
+        spec("writer", "→ transfer_to_researcher (handoff 1 of max 1)"); spec("researcher", (empty ? "0 evidence items" : "notes v2") + " → transfer_to_writer");
+        spec("writer", empty ? "final: \"insufficient evidence\" (handoff cap reached)" : "final report with sources (handoff cap reached)");
+        status = empty ? "honest" : "done";
+      } else spec("writer", "report with 5 cited sources (final)");
+      report = true;
+    }
+    return { L, calls, toks, status, report };
+  }
+  const NOTE = {
+    seq: "Fixed edges: cheapest and most predictable, but it can't react to weak research.",
+    supllm: "The notebook's real failure: a prompt rule (\"open questions &gt; 2 → research again\") that never clears, because the researcher always honestly lists a few.",
+    suprule: "The notebook's fix: routing in code with ordered rules, a re-research trigger only for ZERO evidence, never backwards after a report, and an absolute step cap.",
+    swarmopen: "Every agent can hand to every agent. Elegant demo, 2 a.m. page in production.",
+    swarmrest: "Restricted topology (writer → researcher only) plus a handoff cap: the bounce is bounded."
+  };
+  function draw(){
+    const pat = $("oPat").value, openQ = $("oQ").checked, empty = $("oE").checked;
+    const r = simulate(pat, openQ, empty);
+    $("oTrace").innerHTML = r.L.map(([c, t]) => `<div class="${c}">${esc(t)}</div>`).join("");
+    const cost = r.toks / 1e6 * 0.6;
+    const ok = r.status === "done" || r.status === "honest";
+    $("oStats").innerHTML =
+      `<div class="${ok ? "good" : "bad"}"><b>${{done: "report", honest: "honest report", risky: "risky report", failed: "no report"}[r.status]}</b><small>outcome</small></div>` +
+      `<div><b>${r.calls}</b><small>LLM calls</small></div>` +
+      `<div><b>${r.toks.toLocaleString()}</b><small>tokens (3,000 per specialist, 1,000 per LLM routing call)</small></div>` +
+      `<div><b>$${cost.toFixed(4)}</b><small>at an illustrative $0.60 per million tokens</small></div>`;
+    $("oNote").innerHTML = NOTE[pat];
+  }
+  ["oPat", "oQ", "oE"].forEach(id => $(id).addEventListener("change", draw));
+  draw();
+}
+
+/* ---------- subagent context calculator ---------- */
+{
+  function draw(){
+    const n = +$("sN").value, per = +$("sPer").value, sum = +$("sSum").value;
+    const mono = n * per, iso = n * sum;
+    $("sNv").textContent = n; $("sPerv").textContent = per.toLocaleString(); $("sSumv").textContent = sum.toLocaleString();
+    const max = Math.max(mono, iso);
+    $("sBars").innerHTML =
+      `<div class="bar" style="grid-template-columns:15em minmax(0,1fr) 6em"><span>one agent does everything</span><i style="width:${mono / max * 100}%;background:var(--bad)"></i><span>${mono.toLocaleString()}</span></div>` +
+      `<div class="bar" style="grid-template-columns:15em minmax(0,1fr) 6em"><span>subagents return summaries</span><i style="width:${Math.max(iso / max * 100, 1)}%;background:var(--ok)"></i><span>${iso.toLocaleString()}</span></div>`;
+    $("sRead").innerHTML = `By the synthesis step, the main agent reads <b>${mono.toLocaleString()}</b> tokens if it did all ${n} sub-tasks itself (${n} × ${per.toLocaleString()}), or <b>${iso.toLocaleString()}</b> if each subagent hands back a ${sum.toLocaleString()}-token summary (${n} × ${sum.toLocaleString()}). That's <b>${(mono / iso).toFixed(0)}×</b> less for the main agent to wade through. <i>Total</i> tokens spent across all agents don't go down (each subagent still read its ${per.toLocaleString()}); that is why multi-agent systems cost more overall.`;
+  }
+  ["sN", "sPer", "sSum"].forEach(id => $(id).addEventListener("input", draw));
+  draw();
+}
+
+/* ---------- exercises: editor + Pyodide runner ---------- */
+const store = {
+  get(k){ try { return localStorage.getItem(k); } catch { return null; } },
+  set(k, v){ try { localStorage.setItem(k, v); } catch {} },
+  del(k){ try { localStorage.removeItem(k); } catch {} }
+};
+let pyPromise = null;
+function loadPy(){
+  if (!pyPromise) pyPromise = new Promise((res, rej) => {
+    const base = "https://cdn.jsdelivr.net/pyodide/v0.26.4/full/";
+    const s = document.createElement("script");
+    s.src = base + "pyodide.js";
+    s.onload = () => loadPyodide({ indexURL: base }).then(res, rej);
+    s.onerror = () => rej(new Error("Could not download Python. Run the code on your machine instead (copy it into a .py file)."));
+    document.head.appendChild(s);
+  }).catch(e => { pyPromise = null; throw e; });
+  return pyPromise;
+}
+let busy = false;
+async function runLab(lab){
+  if (busy) return;
+  const ed = lab.querySelector(".ed"), out = lab.querySelector(".out"), st = lab.querySelector(".status");
+  busy = true; out.className = "out show"; out.textContent = "";
+  st.textContent = pyPromise ? "running…" : "loading Python (about 10 MB, first time only)…";
+  let text = "", images = [];
+  let figs = lab.querySelector(".figs");
+  if (!figs) { figs = document.createElement("div"); figs.className = "figs"; out.after(figs); }
+  figs.innerHTML = "";
+  try {
+    const py = await loadPy();
+    st.textContent = "running…";
+    await new Promise(r => setTimeout(r, 20));
+    py.setStdout({ batched: s => { text += s + "\n"; } });
+    py.setStderr({ batched: s => { text += s + "\n"; } });
+    let code = ed.value;
+    const usesAsync = /asyncio\.run\(/.test(code);
+    if (usesAsync) code = code.replace(/^asyncio\.run\(/gm, "await (");
+    if (/^\s*(from|import)\s+(numpy|pandas|pydantic|matplotlib|scipy)/m.test(code)) { st.textContent = "loading libraries (first time only)…"; await py.loadPackagesFromImports(code); st.textContent = "running…"; }
+    py.runPython("import warnings; warnings.filterwarnings('ignore', category=DeprecationWarning)");
+    const ns = py.globals.get("dict")();
+    py.runPython(`import os, sys
+os.environ.setdefault("MPLBACKEND", "Agg")
+if "matplotlib.pyplot" in sys.modules:
+    sys.modules["matplotlib.pyplot"].close("all")
+__images__ = []
+def show(fig):
+    import io, base64
+    buf = io.BytesIO()
+    fig.savefig(buf, format="png", dpi=100)
+    __images__.append(base64.b64encode(buf.getvalue()).decode())
+`, { globals: ns });
+    try {
+      if (usesAsync) await py.runPythonAsync(code, { globals: ns }); else py.runPython(code, { globals: ns });
+      out.classList.add(text.includes("✅") ? "ok" : "show");
+    } catch (e) {
+      const lines = String(e.message).split("\n").filter(l => !l.includes("/lib/python3") || l.includes("<exec>"));
+      const tb = lines.filter(l => !/_pyodide|pyodide\/|^\s+\^+$|\.run\(globals|coroutine = eval/.test(l)).slice(-14).join("\n");
+      text += "\n" + tb.replace(/File "<exec>"/g, "your code");
+      out.classList.add("err");
+    } finally {
+      const im = ns.get("__images__");
+      if (im) { images = im.toJs(); im.destroy(); }
+      ns.destroy();
+    }
+    st.textContent = out.classList.contains("err") ? "not yet: read the last line of the error" : (text.includes("✅") ? "passed" : "ran");
+  } catch (e) {
+    text = e.message; st.textContent = ""; out.classList.add("err");
+  }
+  out.textContent = text.trim() || "(no output)";
+  for (const b64 of images) { const img = new Image(); img.src = "data:image/png;base64," + b64; img.alt = "Figure drawn by your code"; figs.appendChild(img); }
+  busy = false;
+}
+async function copyText(btn, txt){
+  try { await navigator.clipboard.writeText(txt); btn.textContent = "Copied"; }
+  catch { btn.textContent = "Select and copy manually"; }
+  setTimeout(() => btn.textContent = btn.dataset.l, 1500);
+}
+for (const lab of document.querySelectorAll(".lab[data-id]")) {
+  const id = lab.dataset.id, ed = lab.querySelector(".ed"), key = KEYPREFIX + id;
+  const orig = ed.value;
+  const saved = store.get(key); if (saved) ed.value = saved;
+  const fit = () => { ed.style.height = "auto"; ed.style.height = Math.min(ed.scrollHeight + 4, 640) + "px"; };
+  fit();
+  ed.addEventListener("input", () => { store.set(key, ed.value); fit(); });
+  ed.addEventListener("keydown", e => {
+    if (e.key === "Tab" && !e.shiftKey) { e.preventDefault(); ed.setRangeText("    ", ed.selectionStart, ed.selectionEnd, "end"); store.set(key, ed.value); }
+    if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); runLab(lab); }
+  });
+  lab.querySelector(".run").addEventListener("click", () => runLab(lab));
+  lab.querySelector(".reset").addEventListener("click", () => { ed.value = orig; store.del(key); fit(); lab.querySelector(".out").className = "out"; lab.querySelector(".status").textContent = ""; });
+  const cb = lab.querySelector(".copy"); cb.addEventListener("click", () => copyText(cb, ed.value));
+  const sb = lab.querySelector(".copysol"); sb.addEventListener("click", () => copyText(sb, lab.querySelector(".sol code").textContent));
+}
+
+}
+</script>
+<script src="/assets/site.js" defer></script>
+</body></html>

@@ -1,0 +1,1114 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Beyond text · 9 · Personalize, direct and ship: DreamBooth, creative agents, video and GPUs</title>
+<meta name="claude:search" content="Chapter 9 of a beginner course on audio, video and image generation: textual inversion, DreamBooth with LoRA and prior preservation, choosing a personalization method, LLM creative director with planner, prompt optimizer and vision critic, draft refine upscale pipeline, ComfyUI HTTP API, AnimateDiff motion modules, FreeNoise, the 2026 video model landscape, GPU VRAM and hourly prices, torch compile and quantization, priority queues and backpressure, NSFW safety layers, C2PA and cost break-even. Break-even calculator and Python exercises.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* VOICE patient teacher, workbook density; simple words, deep content
+   IDEA a lab notebook: every idea is a drawing you can poke, then code you can run
+   PICTURE one live mechanism per chapter (agent loop stepper, router, memory scorer, supervisor)
+   COLOUR white ground, black ink, safety-yellow "you are here" accents, same as Python for AI
+   TYPE Hanken Grotesk + JetBrains Mono
+   LAYOUT nav strip, hero with the live picture, sticky section links, alternating bands */
+
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#1a1a19);--ink:light-dark(#141414,#ecebe6);--mut:light-dark(#5b5b57,#a9a8a1);--pl:light-dark(#d8d8d4,#2c2c2a);--pl2:light-dark(#efefec,#232321);--y:#ffe600;--yi:#141414;--ok:light-dark(#1e7a3c,#6ad08a);--bad:light-dark(#b3261e,#ff8a80);--line:light-dark(#c9c9c4,#3a3a37);--blue:light-dark(#1d4ed8,#8ab4ff)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Hanken Grotesk",system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(28px,4vw,56px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1100px;margin:0 auto}
+.alt{background:var(--pl2)}
+h1{font-size:clamp(34px,5vw,50px);line-height:1.05;letter-spacing:-.02em;margin:.1em 0 .2em;font-weight:700;text-wrap:balance}
+h2{font-size:clamp(24px,3vw,30px);line-height:1.15;letter-spacing:-.01em;margin:0 0 .5em;font-weight:700}
+h3{font-size:19px;margin:1.4em 0 .3em}
+p{margin:.5em 0;max-width:75ch}
+.meta{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;color:var(--mut);font-size:15px}
+code,pre,.mono{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:14px}
+pre{overflow-x:auto;background:var(--pl2);border:1px solid var(--line);border-radius:6px;padding:14px;line-height:1.5;margin:10px 0}
+.alt pre{background:var(--bg)}
+:not(pre)>code{background:var(--pl);padding:1px 5px;border-radius:3px;font-size:.9em;overflow-wrap:anywhere}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(320px,100%),1fr));gap:18px 36px}
+.jb{border-left:4px solid var(--y);background:var(--pl2);padding:10px 14px;margin:12px 0;border-radius:0 6px 6px 0}
+.alt .jb{background:var(--bg)}
+.trap{border-left:4px solid var(--bad);background:var(--pl2);padding:10px 14px;margin:12px 0;border-radius:0 6px 6px 0}
+.alt .trap{background:var(--bg)}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:700}
+td code{white-space:nowrap}
+a{color:inherit;text-decoration-thickness:1px;text-underline-offset:3px}
+ol,ul{padding-left:1.3em}li{margin:.3em 0}
+details{border:1px solid var(--line);border-radius:6px;padding:10px 14px;margin:8px 0;background:var(--bg)}
+summary{cursor:pointer;font-weight:500}
+.why{color:var(--mut);font-size:15px}
+.links{display:flex;flex-wrap:wrap;gap:10px;margin:14px 0}
+.links a{display:inline-block;padding:8px 14px;border:1px solid var(--ink);border-radius:6px;text-decoration:none;font-weight:500;min-height:44px;line-height:26px}
+.tocwrap{background:var(--bg);border-bottom:1px solid var(--line)}
+.toc{display:flex;gap:8px;overflow-x:auto;padding:8px max(5vw,16px)}.toc a{flex:none;padding:6px 12px;border:1px solid var(--line);border-radius:16px;text-decoration:none;font-size:14px}
+@media(min-width:900px){.tocwrap{position:sticky;top:0;z-index:5}}
+.tag{display:inline-block;font-size:12px;font-weight:700;padding:2px 8px;border-radius:10px;margin-left:6px;vertical-align:middle}
+.core{background:#141414;color:#ffe600}.stretch{background:#ffe600;color:#141414}.boss{background:#b3261e;color:#fff}
+:root[data-theme=dark] .core,.x{outline:1px solid #555}
+.lab{border:2px solid var(--ink);border-radius:8px;padding:14px 16px;margin:18px 0;background:var(--bg)}
+.lab h4{margin:0 0 6px;font-size:17px}
+.lab .mins{color:var(--mut);font-size:14px;font-weight:400}
+.ed{width:100%;min-height:220px;font:14px/1.5 "JetBrains Mono",monospace;padding:12px;border:1px solid var(--line);border-radius:6px;background:var(--pl2);color:var(--ink);tab-size:4;resize:vertical;white-space:pre;overflow:auto}
+.btns{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
+.btn{font:500 15px "Hanken Grotesk",sans-serif;padding:8px 14px;border:1px solid var(--ink);border-radius:6px;background:var(--bg);color:var(--ink);cursor:pointer;min-height:44px}
+.btn.pri{background:var(--ink);color:var(--bg)}
+.btn:focus-visible,.ed:focus-visible,a:focus-visible{outline:3px solid var(--y);outline-offset:2px}
+.out{margin:6px 0 0;min-height:0;white-space:pre-wrap;display:none}
+.out.show{display:block}.out.ok{border-color:var(--ok)}.out.err{border-color:var(--bad)}
+.fig{position:relative;border:1px solid var(--line);border-radius:8px;background:var(--bg);margin:14px 0;overflow:hidden}
+.alt .fig{background:var(--bg)}
+.fig svg{display:block;width:100%;height:auto}
+.fig svg text{font-family:"Hanken Grotesk",system-ui,sans-serif;fill:var(--ink)}
+.fig svg .mono{font-family:"JetBrains Mono",monospace}
+.cap{padding:8px 14px;border-top:1px solid var(--line);font-size:15px;color:var(--mut)}
+.stepper{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);gap:0}
+@media(max-width:700px){.stepper{grid-template-columns:1fr}}
+.codecol{padding:14px;border-right:1px solid var(--line);font:14px/1.9 "JetBrains Mono",monospace}
+.codecol div{padding:0 8px;border-radius:4px}
+.codecol div.now{background:var(--y);color:var(--yi)}
+.codecol div.done{color:var(--mut)}
+.ruler{display:flex;flex-wrap:wrap;gap:4px;margin:10px 0}
+.cell{width:44px;text-align:center;border:1px solid var(--line);border-radius:6px;padding:4px 0;font:14px "JetBrains Mono",monospace}
+.cell b{display:block;font-size:20px;line-height:1.4}
+.cell small{display:block;color:var(--mut);font-size:12px}
+.cell.on{background:var(--y);color:var(--yi);border-color:var(--yi)}
+.cell.on small{color:var(--yi)}
+.ctl{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin:10px 0}
+label{font-weight:500;display:block;margin-bottom:4px;font-size:15px}
+input[type=text]{width:100%;font:16px "JetBrains Mono",monospace;padding:10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink)}
+input[type=range]{width:100%;accent-color:var(--ink);height:28px}
+.res{font:18px "JetBrains Mono",monospace;padding:10px 14px;background:var(--ink);color:var(--bg);border-radius:6px;overflow-wrap:anywhere}
+.pace{display:grid;gap:6px;margin:14px 0}
+.pace div{display:grid;grid-template-columns:minmax(0,13em) minmax(0,1fr) 5.5em;gap:10px;align-items:center;font-size:15px}
+.pace i{display:block;height:14px;background:var(--ink);border-radius:3px}
+.pace i.s{background:var(--y);border:1px solid var(--yi)}
+.pace span:last-child{text-align:right;white-space:nowrap;color:var(--mut)}
+@media(max-width:600px){.pace div{grid-template-columns:minmax(0,1fr) 4.5em}.pace div i{grid-column:1/-1;grid-row:2}table{font-size:13px}th,td{padding:6px 4px}}
+.cmp{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.cmp pre{margin:0}
+.cmp h5{margin:0 0 4px;font-size:14px;color:var(--mut)}
+@media(max-width:600px){.cmp{grid-template-columns:1fr}}
+.c1{color:#c2410c}.c2{color:var(--blue)}.c3{color:#15803d}.c4{color:#9333ea}
+:root[data-theme=dark] .c1{color:#fb923c}:root[data-theme=dark] .c3{color:#4ade80}:root[data-theme=dark] .c4{color:#c084fc}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .c1{color:#fb923c}:root:not([data-theme=light]) .c3{color:#4ade80}:root:not([data-theme=light]) .c4{color:#c084fc}}
+.anat{font:clamp(15px,2.6vw,22px)/1.6 "JetBrains Mono",monospace;padding:16px;overflow-x:auto;white-space:nowrap}
+.pipe{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:10px 0}
+.stage{border:1px solid var(--line);border-radius:8px;padding:10px;min-height:96px;background:var(--pl2)}
+.stage b{display:block;font-size:14px}
+.stage .slot{font:13px "JetBrains Mono",monospace;margin-top:8px;min-height:22px;padding:2px 6px;border-radius:4px;transition:background .2s}
+.stage .slot.hot{background:var(--y);color:var(--yi)}
+.memrow{display:grid;grid-template-columns:8em minmax(0,1fr) 6em;gap:10px;align-items:center;font-size:15px;margin:4px 0}
+.memrow i{display:block;height:16px;border-radius:3px;background:var(--ink);transition:width .3s}
+.memrow span:last-child{text-align:right;white-space:nowrap}
+@media(max-width:600px){.pipe{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+.foot{font-family:"JetBrains Mono",monospace;font-size:15px;background:var(--ink);color:var(--bg);padding:12px 14px;border-radius:6px;overflow-wrap:anywhere}
+.status{font-size:14px;color:var(--mut);margin-left:4px;align-self:center}
+select.sel{width:100%;font:16px "Hanken Grotesk",sans-serif;padding:10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);min-height:44px}
+.gantt{display:grid;gap:6px;margin:12px 0}
+.grow{display:grid;grid-template-columns:4.5em minmax(0,1fr);gap:8px;align-items:center;font:13px "JetBrains Mono",monospace}
+.gtrack{position:relative;height:22px;background:var(--pl2);border-radius:4px}
+.gbar{position:absolute;top:2px;bottom:2px;background:var(--ink);border-radius:3px;transition:left .4s,width .4s}
+.gbar.q{background:transparent;border:1px dashed var(--mut)}
+.nums{display:grid;grid-template-columns:repeat(auto-fit,minmax(10em,1fr));gap:10px}
+.nums div{border:1px solid var(--line);border-radius:6px;padding:8px 12px}
+.nums b{display:block;font-size:clamp(22px,3vw,30px);line-height:1.1;white-space:nowrap}
+.nums span{color:var(--mut);font-size:14px}
+
+.bcrow{display:flex;flex-wrap:wrap;gap:18px;align-items:center;margin:14px 0}
+.bgrid{display:grid;gap:3px}
+.bgrid i{width:26px;height:26px;border-radius:4px;background:var(--ink);display:block}
+.bgrid i.v{background:transparent;border:2px dashed var(--mut)}
+.bgrid i.r{background:var(--y);border:1px solid var(--yi)}
+.bop{font:700 22px "JetBrains Mono",monospace}
+.blab{font:13px "JetBrains Mono",monospace;color:var(--mut);text-align:center;margin-top:4px}
+.axisdemo{padding:14px;display:flex;flex-wrap:wrap;gap:24px;align-items:center;font:15px "JetBrains Mono",monospace}
+.axisdemo table{width:auto;border-collapse:separate;border-spacing:4px}
+.axisdemo td{border:1px solid var(--line);border-radius:4px;text-align:center;min-width:36px;padding:6px}
+.axisdemo td.hl{background:var(--y);color:var(--yi)}
+.bars{display:grid;gap:5px;margin-top:12px}
+.bar{display:grid;grid-template-columns:7em minmax(0,1fr) 4.5em;gap:8px;align-items:center;font-size:15px}
+.bar i{display:block;height:18px;background:var(--ink);border-radius:3px;transition:width .2s}
+.bar.off i{background:var(--pl)}.bar.off{color:var(--mut)}
+.bar span:last-child{text-align:right;font-family:"JetBrains Mono",monospace;font-size:13px}
+.attgrid{display:grid;grid-template-columns:5.5em repeat(6,minmax(0,1fr));gap:3px;font-size:13px;max-width:560px}
+.attgrid div{aspect-ratio:1/1;border-radius:3px;display:flex;align-items:center;justify-content:center;font:11px "JetBrains Mono",monospace}
+.attgrid .lab2{aspect-ratio:auto;justify-content:flex-start;font:13px "Hanken Grotesk",sans-serif}
+.attgrid .top{aspect-ratio:auto;font:12px "Hanken Grotesk",sans-serif;overflow:hidden}
+
+.sac{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1.3fr) minmax(0,1fr);gap:12px;margin-top:12px}
+@media(max-width:700px){.sac{grid-template-columns:1fr}}
+.sac h5{margin:0 0 6px;font-size:14px;color:var(--mut)}
+.sac .col{border:1px solid var(--line);border-radius:8px;padding:8px;min-height:120px;background:var(--bg)}
+.rowc{display:grid;grid-template-columns:3em 1fr 4.5em;gap:6px;font:13px "JetBrains Mono",monospace;padding:3px 6px;border-radius:4px;margin:2px 0;transition:opacity .3s}
+.rowc span:last-child{text-align:right}
+.k-luna{background:color-mix(in srgb,var(--y) 70%,transparent)}.k-pro{background:color-mix(in srgb,var(--blue) 25%,transparent)}.k-mini{background:color-mix(in srgb,var(--ok) 25%,transparent)}
+.grp{border:1px dashed var(--line);border-radius:6px;padding:4px;margin:6px 0}
+.dim{opacity:.25}
+.jt table{font:13px "JetBrains Mono",monospace}.jt td,.jt th{padding:4px 8px}
+.jt tr.keep td{background:color-mix(in srgb,var(--y) 55%,transparent)}
+.jt td.na{color:var(--mut)}
+
+.fig svg .pb{fill:var(--ink);opacity:.75}
+.fig svg .mb{fill:var(--y);stroke:var(--yi);stroke-width:.5}
+.fig svg .pick{stroke:var(--bad);stroke-width:2}
+.fig svg .mu,.fig svg .truth{stroke:var(--bad);stroke-width:2}
+.fig svg .grid{stroke:var(--line);stroke-width:1}
+.fig svg .ciOk{stroke:var(--ink);stroke-width:2.2}.fig svg .ciBad{stroke:var(--bad);stroke-width:3}
+.fig svg .dotOk{fill:var(--ink)}.fig svg .dotBad{fill:var(--bad)}
+.rd{font-size:15px;padding:10px 14px;border-top:1px solid var(--line)}
+.bygrid{display:grid;grid-template-columns:repeat(40,1fr);gap:2px;padding:12px 14px}
+.bygrid i{display:block;aspect-ratio:1/1;border-radius:1px}
+.tp{background:var(--y);outline:1px solid var(--yi)}.fn{background:transparent;outline:2px solid var(--yi);outline-offset:-2px}
+.fp{background:var(--bad)}.tn{background:var(--pl)}
+:root[data-theme=dark] .fn{outline-color:var(--y)}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .fn{outline-color:var(--y)}}
+.kf{display:inline-block;width:12px;height:12px;vertical-align:-1px;border-radius:2px}
+.chips{display:flex;flex-wrap:wrap;gap:4px;padding:12px 14px 0}
+.chip{font:13px "JetBrains Mono",monospace;padding:3px 7px;border-radius:12px;border:1px solid var(--line)}
+.chip.A{background:var(--pl2)}.chip.B{background:var(--y);color:var(--yi);border-color:var(--yi)}
+.figs img{display:block;max-width:100%;height:auto;margin:8px 0;border:1px solid var(--line);border-radius:6px;background:#fff}
+.anat2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0}
+@media(max-width:700px){.anat2{grid-template-columns:1fr}}
+
+.fig svg .lvl{fill:none;stroke:var(--line);stroke-width:1.2}
+.fig svg .minpt{fill:var(--ok)}
+.fig svg .gdpath{fill:none;stroke:var(--bad);stroke-width:2}
+.fig svg .ball{fill:var(--y);stroke:var(--yi);stroke-width:2}
+.fig svg .startpt{fill:var(--ink)}
+.fig svg .grid0{stroke:var(--pl);stroke-width:1}
+.fig svg .tgrid{stroke:var(--blue);stroke-width:1;opacity:.45}
+.fig svg .usq{fill:color-mix(in srgb,var(--y) 60%,transparent);stroke:var(--yi);stroke-width:1}
+.fig svg .vu{stroke:#c2410c;stroke-width:3}.fig svg .vv{stroke:var(--blue);stroke-width:3}
+.fig svg .fu{fill:#c2410c}.fig svg .fv{fill:var(--blue)}
+.fig svg .hdl{fill:transparent;stroke:var(--mut);stroke-dasharray:3 3;cursor:grab;touch-action:none}
+.fig svg .proj{stroke:var(--ink);stroke-width:6;opacity:.5}.fig svg .projl{stroke:var(--mut);stroke-dasharray:4 4}
+.fig svg .curve{fill:none;stroke:var(--ink);stroke-width:2.5}
+.fig svg .tang{stroke:var(--ok);stroke-width:2.5}.fig svg .sec{stroke:var(--bad);stroke-width:2;stroke-dasharray:6 4}
+#gdSvg,#vecSvg{cursor:crosshair;touch-action:none}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0;align-items:start}
+@media(max-width:700px){.two{grid-template-columns:1fr}}
+.two .side{padding:14px;font-size:15px;border-left:1px solid var(--line)}
+@media(max-width:700px){.two .side{border-left:0;border-top:1px solid var(--line)}}
+.mut{color:var(--mut)}.cu{color:#c2410c;font-weight:700}.cv{color:var(--blue);font-weight:700}
+.pres{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.pres .btn{min-height:40px;padding:6px 10px}
+#cgSvg .nd rect{fill:var(--pl2);stroke:var(--ink);stroke-width:1.5}
+#cgSvg .nd.now rect{fill:var(--y);stroke:var(--yi)}
+#cgSvg .nd.now text{fill:var(--yi)}
+#cgSvg .gr{fill:var(--bad);font-weight:700}
+#cgSvg .hid{opacity:.12}
+#cgSvg .gr.hid{opacity:0}
+#cgSvg .edge{stroke:var(--mut);stroke-width:1.5;fill:none}
+.topnav{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between;padding:10px max(5vw,16px);border-bottom:1px solid var(--line);font-size:15px}
+.topnav a{text-decoration:none}.topnav a:hover{text-decoration:underline}
+.kid{border-left:4px solid var(--blue);background:var(--pl2);padding:10px 14px;margin:12px 0;border-radius:0 6px 6px 0}
+.net{border-left:4px solid #9333ea;background:var(--pl2);padding:10px 14px;margin:12px 0;border-radius:0 6px 6px 0}
+.prod{border-left:4px solid var(--ok);background:var(--pl2);padding:10px 14px;margin:12px 0;border-radius:0 6px 6px 0}
+.alt .kid,.alt .net,.alt .prod,.alt .recap,.alt .worked{background:var(--bg)}
+.kid>b:first-child,.net>b:first-child,.prod>b:first-child,.jb>b:first-child,.trap>b:first-child{display:block;font-size:14px;margin-bottom:2px}
+.worked{border:1px solid var(--line);border-radius:8px;padding:12px 16px;margin:14px 0;background:var(--pl2)}
+.worked h4{margin:0 0 6px;font-size:16px}
+.recap{border:2px solid var(--ink);border-radius:8px;padding:10px 16px;margin:20px 0 6px;background:var(--pl2)}
+.recap h4{margin:0 0 4px;font-size:15px}
+.recap ul{margin:4px 0}
+.src{font-size:14px;color:var(--mut);margin:6px 0 14px}
+.src b{color:var(--ink)}
+.vids li{margin:.5em 0}
+.quiz details summary{font-weight:500}
+.quiz details>div{padding-top:6px}
+.pillrow{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
+.pill{font:13px "JetBrains Mono",monospace;padding:4px 9px;border-radius:14px;border:1px solid var(--line);background:var(--bg)}
+.pill.on{background:var(--y);color:var(--yi);border-color:var(--yi)}
+.tok{display:inline-block;font:14px "JetBrains Mono",monospace;padding:2px 6px;margin:2px;border-radius:4px;border:1px solid var(--line);cursor:pointer;background:var(--bg)}
+.tok.sel{outline:3px solid var(--y)}
+.chunkview{font:14px/1.9 "JetBrains Mono",monospace;padding:12px 14px;white-space:pre-wrap;overflow-wrap:anywhere}
+.chunkview span{border-radius:3px;padding:1px 0}
+.k0{background:color-mix(in srgb,#2f6fde 25%,transparent)}.k1{background:color-mix(in srgb,#ffe600 55%,transparent)}.k2{background:color-mix(in srgb,#15803d 25%,transparent)}.k3{background:color-mix(in srgb,#c2410c 25%,transparent)}
+.ov{text-decoration:underline wavy var(--bad);text-underline-offset:4px}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(260px,100%),1fr));gap:12px;margin:14px 0}
+.cards>div{border:1px solid var(--line);border-radius:8px;padding:12px 14px;background:var(--bg)}
+.cards h5{margin:0 0 4px;font-size:15px}
+.cards p{font-size:15px;margin:.3em 0}
+textarea.box{width:100%;min-height:110px;font:15px/1.5 "JetBrains Mono",monospace;padding:10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink)}
+.meter{display:grid;grid-template-columns:minmax(0,11em) minmax(0,1fr) 4.5em;gap:8px;align-items:center;font-size:15px;margin:4px 0}
+.meter i{display:block;height:16px;background:var(--ink);border-radius:3px;transition:width .2s}
+.meter i.hot{background:var(--bad)}
+.meter span:last-child{text-align:right;font-family:"JetBrains Mono",monospace;font-size:13px}
+.chnav{display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between;margin-top:18px}
+.trace{font:14px/1.6 "JetBrains Mono",monospace;padding:12px 14px;max-height:360px;overflow:auto}
+.trace div{padding:3px 8px;border-radius:4px;margin:2px 0;border-left:4px solid var(--line);white-space:pre-wrap;overflow-wrap:anywhere}
+.trace .t-th{border-left-color:var(--blue)}.trace .t-act{border-left-color:#9333ea}.trace .t-obs{border-left-color:var(--ok)}.trace .t-ans{border-left-color:var(--ink);font-weight:700}.trace .t-err{border-left-color:var(--bad);color:var(--bad)}.trace .t-sys{border-left-color:var(--y)}
+.trace div.now{background:var(--y);color:var(--yi)}
+.kv{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;padding:10px 14px}
+.kv div{border:1px solid var(--line);border-radius:6px;padding:8px 10px;background:var(--pl2)}
+.kv b{display:block;font:700 20px "JetBrains Mono",monospace}
+.kv small{color:var(--mut);font-size:13px}
+.kv .bad b{color:var(--bad)}.kv .good b{color:var(--ok)}
+.flow{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:12px 14px}
+.flow span{font:13px "JetBrains Mono",monospace;padding:6px 10px;border:1px solid var(--line);border-radius:6px;background:var(--pl2)}
+.flow span.hot{background:var(--y);color:var(--yi);border-color:var(--yi)}
+.flow span.dead{opacity:.45;text-decoration:line-through}
+.flow i{font-style:normal;color:var(--mut)}
+.btnrow{display:flex;flex-wrap:wrap;gap:8px;padding:10px 14px}
+
+</style>
+</head>
+<body>
+<nav class="topnav"><a href="/media-ai/">Beyond text: audio, video and image generation · all chapters</a><span><a href="/media-ai/ch08/">← Ch 8</a> · Chapter 9 of 9</span></nav>
+<section class="band">
+ <div class="wrap">
+  <div class="meta"><span>Beyond text · Chapter 9 of 9</span><span>core path about 3 hours · everything about 6 hours</span><span>5 tested exercises</span></div>
+  <h1>Personalize, direct and ship: DreamBooth, creative agents, video and GPUs</h1>
+  <p>Chapter 8 steered a frozen model. This last chapter goes further in four directions. It <b>teaches the model your own product</b> (textual inversion and DreamBooth-LoRA). It puts an <b>LLM in charge</b> as planner, prompt writer and critic. It <b>moves</b> images (AnimateDiff, FreeNoise and the 2026 video models). And it <b>ships</b> the whole system: GPUs, speed, queues, four safety layers and the cost maths that decides whether to rent an API or run your own stack. The case study is still Cedar &amp; Sage's Atelier, finished end to end.</p>
+  <p class="src">Built from <b>Agentic AI 27 · Advanced diffusion, Parts 6–12</b>, <b>Agentic AI 28 · Live class</b> (training section) and <b>Agentic AI 30 · The remaining half</b> (the DreamBooth run with TARGET → BEFORE → TRAIN → AFTER, the fp32 training stack, the planner/executor, the production route, ComfyUI, video and safety checkers): the three training dials, textual inversion for <code>&lt;cedar-look&gt;</code>, DreamBooth with <code>sks</code> and prior preservation, the decision framework, the LLM creative director (CreativePlan, prompt optimizer, vision critic loop), the draft → refine → upscale pyramid, ComfyUI's HTTP API, AnimateDiff-Lightning and FreeNoise, the coherence toolbox, the 2026 video landscape, GPU hosting, the speed stack, priority queues, NSFW safety layers, cost optimisation and the full Atelier architecture. Extra material added: a data curation function, judge calibration, window planning, a backpressure simulator and a break-even calculator.</p>
+  <div class="fig" aria-label="Break-even calculator">
+   <div style="padding:14px 14px 0"><div class="ctl">
+    <div><label for="beN">Images per day: <span id="beNv"></span></label><input type="range" id="beN" min="100" max="20000" step="100" value="1000"></div>
+    <div><label for="beA">API $ per image</label><select id="beA" class="sel"><option value="0.003">0.003 (FLUX-schnell class)</option><option value="0.01" selected>0.01 (SDXL class, upper)</option><option value="0.03">0.03 (FLUX-dev class)</option></select></div>
+    <div><label for="beS">GPU seconds per image: <span id="beSv"></span></label><input type="range" id="beS" min="0.5" max="20" step="0.5" value="4"></div>
+    <div><label for="beG">GPU $ per hour</label><select id="beG" class="sel"><option value="0.45">0.45 (L4, low)</option><option value="0.7" selected>0.70 (L4)</option><option value="1.0">1.00 (A10G)</option><option value="1.9">1.90 (L40S, high)</option><option value="3.5">3.50 (H100, mid)</option></select></div>
+    <div><label for="beU">Utilisation: <span id="beUv"></span></label><input type="range" id="beU" min="20" max="95" step="5" value="70"></div>
+   </div></div>
+   <div id="beSvg" style="padding:6px 14px"></div>
+   <div class="kv" id="beOut"></div>
+   <div class="rd" id="beRead"></div>
+   <div class="cap">Monthly cost of three hosting shapes as volume grows. API = images × price. Dedicated = whole GPUs × 24 h × 30 days, whatever you use. Serverless = GPU-seconds you actually use ÷ utilisation, plus a rough cold-start tax. Prices are the notebook's July 2026 ranges; plug in your own.</div>
+  </div>
+ </div>
+</section>
+<div class="tocwrap"><nav class="toc" aria-label="Sections"><a href="#p1">1 · Three training dials</a><a href="#p2">2 · DreamBooth-LoRA</a><a href="#p3">3 · LLM creative director</a><a href="#p4">4 · Draft → final</a><a href="#p5">5 · ComfyUI</a><a href="#p6">6 · Video</a><a href="#p7">7 · GPUs and speed</a><a href="#p8">8 · Queues and safety</a><a href="#p9">9 · Cost and the architecture</a><a href="#vids">Videos</a><a href="#quiz">Quick check</a><a href="#lab">Lab</a></nav></div>
+
+<section class="band alt" id="p1"><div class="wrap">
+ <h2>1 · Teaching the model your products: three dials</h2>
+ <p>Two Atelier requirements can't be steered. "Render things in our catalog's look" is a <b>style</b> SD almost knows. "Render THE Rivet hero chair" is an <b>object</b> SD has never seen. Chapter 8 showed the failure: at img2img strength 0.9, "our chair" became "a chair". Both need <i>learning</i>, and there are exactly three dials, lightest to heaviest:</p>
+<pre> what gets trained?            size        needs            typical wall-clock
+ ─────────────────────────────────────────────────────────────────────────────
+ TEXTUAL INVERSION             ~3 KB       3–20 images      minutes
+   one new token embedding; the model itself is FROZEN
+ LoRA / DreamBooth-LoRA        2–200 MB    5–30 images      minutes–hours
+   low-rank deltas on attention weights; base weights frozen
+ FULL FINE-TUNE / DreamBooth   2–7 GB      100s–1000s       hours–days
+   every weight moves: maximum capacity, maximum risk (forgetting)</pre>
+ <h3>Textual inversion: a new word for the brand look</h3>
+ <p>TI (Gal et al. 2022) adds one row to the text encoder's embedding table, a new pseudo-word <code>&lt;cedar-look&gt;</code>, and optimises <b>only that 768-number vector</b> so images from prompts containing it match the training set. The notebook trains it on 16 Rivet chairs (one consistent catalog aesthetic: white sweep, soft studio light, mid-century forms). After just 250 steps the renders pull toward the studio look; a production run uses 1–3k steps. The artefact stays about <b>3 KB</b>: you ship a <i>word</i>, not a model. If a look can be described at all in SD's vocabulary, TI can name it. Its ceiling: it can only <i>combine</i> concepts SD already has.</p>
+ <h3>Data curation comes first</h3>
+ <div class="worked"><h4>Worked example: the hero chair's 12 listing images (Exercise i1)</h4>
+ <ol>
+  <li>The Rivet Abel listing has images 0–11: four true product views (0, 3, 4, 9), fabric and leg close-ups, a dimensions diagram (7), a fabric swatch (8) and two lifestyle shots in a <b>teal</b> colourway (6, 11).</li>
+  <li>Keep only full product views in the hero colour (grey): <b>[0, 3, 4, 9]</b>.</li>
+  <li>Four images is a real DreamBooth training set, not a toy one: the paper's headline is that 3–10 photos are enough.</li>
+  <li>Train on all twelve and "sks armchair" means "grey chair, sometimes teal, occasionally a ruler diagram".</li>
+ </ol></div>
+ <div class="recap"><h4>Recap</h4><ul><li>TI: 3 KB, a new word, can't add new objects.</li><li>LoRA: MBs, best for style; DreamBooth-LoRA for objects.</li><li>Curate the training images before anything else.</li></ul></div>
+</div></section>
+
+<section class="band" id="p2"><div class="wrap">
+ <h2>2 · DreamBooth-LoRA: the model learns <i>the</i> chair</h2>
+ <p><b>DreamBooth</b> (Ruiz et al. 2022) fine-tunes the UNet itself on a handful of subject photos, bound to a rare token (<code>sks</code>), so the model gains a concept it never had. Two ideas made it work:</p>
+ <ul>
+  <li><b>A rare identifier.</b> <code>sks</code> is a single token in CLIP's vocabulary that carries almost no meaning: one slot to write into, nothing worth preserving in it. If you bound the chair to "chair" you'd fight everything SD believes about chairs. A made-up string that splits into several sub-word tokens gives the optimiser several tangled slots to fight over.</li>
+  <li><b>Prior preservation.</b> Also train on about 100–200 generated "a photo of an armchair" images with the plain caption, so the class word doesn't collapse onto your subject. The notebook skips it for time (fine for 400 steps on 4 images); on real runs, use it.</li>
+ </ul>
+ <p>Modern practice trains DreamBooth <b>through LoRA adapters</b> instead of all 860M weights: same recipe, about 1,000× fewer trainable parameters, one small shippable file. The notebook's config is <code>LoraConfig(r=8, lora_alpha=8, init_lora_weights="gaussian", target_modules=["to_k", "to_q", "to_v", "to_out.0"])</code> on the UNet's attention projections: <b>1.6M trainable parameters</b>, 400 steps on 4 photos, a <b>~6 MB</b> file (1.6M × 4 bytes = 6.4 MB in fp32).</p>
+ <h3>The four beats that prove training did anything</h3>
+<pre>1. TARGET   what we want it to learn       → put the training images on screen
+2. BEFORE   what the base model does with
+            that word RIGHT NOW            → same prompt, same seed, untrained
+3. TRAIN    the loop itself
+4. AFTER    identical prompt, identical
+            seed, re-rendered              → the delta IS the training</pre>
+ <p>Beat 2 is the one people skip, and skipping it is how you end up admiring a picture the base model would have drawn anyway. In the notebook, BEFORE gives three perfectly nice armchairs, none of them <i>ours</i> (wrong proportions, fabric, legs). AFTER, with the same seeds: <i>the</i> chair (dark-grey woven fabric, tufted back, mid-century silhouette) in rooms that never existed. Fine details like the exact leg finish still wander from run to run: that's the ceiling of a 4-image, 1.6M-parameter LoRA. More images and prior preservation tighten it.</p>
+ <div class="trap"><b>Trap: training precision</b>Training in fp16 on Apple MPS diverges: the loss goes to <code>nan</code> and you lose twenty minutes working out why. The notebook loads a <b>second, fp32 copy</b> of the text encoder, VAE and UNet for training (about 4 GB of RAM) and leaves the fp16 inference pipeline untouched, then frees the copy afterwards.</div>
+ <h3>The decision framework</h3>
+ <div class="scroll"><table class="stack"><thead><tr><th></th><th>Textual inversion</th><th>LoRA (style)</th><th>DreamBooth-LoRA</th><th>Full fine-tune</th></tr></thead><tbody>
+  <tr><td>Trains</td><td>1 embedding row</td><td>attention deltas</td><td>attention deltas + rare token</td><td>all weights</td></tr>
+  <tr><td>Artefact</td><td><b>3 KB</b></td><td>10–200 MB</td><td>10–200 MB</td><td>2–7 GB</td></tr>
+  <tr><td>Data</td><td>3–20 images</td><td>20–500 images</td><td><b>3–10 images</b></td><td>1000s</td></tr>
+  <tr><td>VRAM (SD 1.5)</td><td>~6 GB</td><td>~8–16 GB</td><td>~8–16 GB</td><td>24 GB+</td></tr>
+  <tr><td>New objects?</td><td>weak</td><td>weak</td><td><b>yes</b></td><td>yes</td></tr>
+  <tr><td>New styles?</td><td>good</td><td><b>best</b></td><td>ok</td><td>best</td></tr>
+  <tr><td>Risk of breaking the base</td><td>none</td><td>low</td><td>low</td><td>catastrophic forgetting</td></tr>
+  <tr><td>Compose several at once</td><td>yes</td><td>yes (<code>set_adapters</code>)</td><td>yes</td><td>no</td></tr>
+ </tbody></table></div>
+<pre>Need a look SD can already almost speak?   ──► Textual inversion (try FIRST: 3 KB!)
+Need a consistent style across a catalog?  ──► style LoRA
+Need YOUR object or person, recognisably?  ──► DreamBooth-LoRA
+Need a new domain (medical, satellite…) or
+  a base for a product line of adapters?   ──► full fine-tune (and a GPU budget)</pre>
+ <p>They stack: production Atelier composes <code>sks</code> chair (identity) + a style LoRA + <code>&lt;cedar-look&gt;</code> in one prompt via <code>set_adapters</code>. That composability is <i>the</i> reason the adapter ecosystem won. The same calculus holds for FLUX and SD 3.5 in 2026. DreamBooth teaches <i>what a subject looks like</i>; ControlNet says <i>where things go</i>; LoRA is the lightweight mechanism both personalisation methods are usually built on.</p>
+ <div class="net"><b>.NET bridge</b>The four beats are an xUnit test with a baseline: Arrange (TARGET), assert the current behaviour first (BEFORE, which should "fail" to show your chair), Act (TRAIN), Assert again with the same inputs (AFTER). A test that never failed first proves nothing.</div>
+ <div class="recap"><h4>Recap</h4><ul><li>sks + prior preservation + LoRA r = 8 → 1.6M params, ~6 MB.</li><li>Always render BEFORE with the same prompt and seed.</li><li>Train in fp32; infer in fp16.</li></ul></div>
+</div></section>
+
+<section class="band alt" id="p3"><div class="wrap">
+ <h2>3 · The LLM creative director</h2>
+ <p>So far a human picked the technique, wrote the prompt and judged the result. Atelier's whole premise is that <b>marketing writes one plain-English line</b> and the system does the rest. That takes three LLM roles:</p>
+<pre>                        ┌──────────────────────────────────────────────┐
+  marketing brief ────► │ 1. PLANNER   brief → structured CreativePlan │
+  "hero chair, cozy     │ 2. OPTIMIZER terse idea → strong SD prompt   │
+   fall campaign"       │ 3. CRITIC    looks at pixels, scores, fixes  │──► asset
+                        └──────────────────────────────────────────────┘
+                                   generate → critique → refine loop</pre>
+ <p>Two ground rules carry over from the LLM-engineering chapters: <b>structured outputs or it didn't happen</b> (no regex-parsing prose), and <b>the critic is an LLM judge</b>: useful but noisy, so calibrate it before trusting it with money.</p>
+ <h3>The planner: brief → CreativePlan</h3>
+<pre>class CreativePlan(BaseModel):
+    technique: Literal["txt2img", "img2img_catalog", "controlnet_depth_room"]
+    prompt: str            # SD 1.5 prompt, &lt;60 words, photorealistic bias
+    negative_prompt: str
+    strength: float = Field(0.75, ge=0.2, le=0.95)   # img2img only
+    rationale: str         # one sentence, why this technique</pre>
+ <p>The schema <b>is</b> the API between the LLM and your pipelines: every field maps to an argument you already know. The executor is deliberately boring: a dispatch over pipelines you already trust (img2img on the hero shot, the depth ControlNet on the moodboard room, or txt2img). Given three briefs ("hero chair in a warm autumn reading corner", "our moodboard living room restyled for summer", "armchair floating in a greenhouse"), the planner chose <i>differently</i> per brief. That routing is exactly what no static template can do. Exercise i2 validates plans before they reach a GPU.</p>
+ <h3>The optimizer and the loop</h3>
+ <p>Most users write briefs like "chair, cozy". A small, cheap model rewrites it with prompt anatomy (subject, setting, lighting, camera, style, quality); the same seed shows the lift. Then the loop: the critic <b>sees the pixels</b> (vision input), scores against the brief on three axes (brief adherence, brand fit, technical quality, each 1–10), names the worst issue and proposes a full revised prompt. This is the same pattern as a coding agent (write → run → read the error → fix), with an image model in the inner loop.</p>
+ <div class="worked"><h4>Worked example: when to stop (Exercise i2)</h4>
+ <ol>
+  <li>Round 1: prompt p0 scores 5 + 6 + 6 = 17. Best so far.</li>
+  <li>Round 2: revised p1 scores 7 + 7 + 8 = 22. Better: keep going.</li>
+  <li>Round 3: p2 scores 7 + 8 + 8 = 23. Better, but you've hit the cap of 3 renders. Return p2.</li>
+  <li>With a cap of 5: round 4 (p3) scores 18, which is worse. Stop: revised prompts start to oscillate once scores plateau. Return p2 after 4 renders.</li>
+ </ol></div>
+ <div class="prod"><b>Honest notes before you productionise this loop</b>
+ <ul>
+  <li>The critic is an <b>uncalibrated judge</b>. Score a small human-labelled set first; expect ±1–2 points of noise per axis. Exercise i2's <code>calibrate</code> gives mean absolute error and the share within 1 point.</li>
+  <li><b>Stop conditions matter</b>: iterate while scores improve, cap at 3–4 rounds.</li>
+  <li>Each iteration costs about one vision call + one render (~$0.01 + GPU-seconds). The loop pays for itself wherever a human review round costs more, which is almost always.</li>
+  <li>It upgrades cleanly: let the critic propose <i>technique</i> changes (ControlNet, IP-Adapter, a LoRA), not just prompt edits. That's the full agentic creative studio.</li>
+ </ul></div>
+ <div class="recap"><h4>Recap</h4><ul><li>Planner → structured plan; executor is a boring dispatch.</li><li>Critic loop: keep the best, stop on no improvement, cap rounds.</li><li>Calibrate the judge before gating money on it.</li></ul></div>
+</div></section>
+
+<section class="band" id="p4"><div class="wrap">
+ <h2>4 · The production render path: cheap drafts, expensive finals</h2>
+ <p>Studios never render finals first. Exploration needs <b>many cheap guesses</b>; delivery needs <b>one expensive polish</b>.</p>
+<pre>STAGE 1  DRAFT      SD 1.5 @ 448 px, 14 steps     ~4 s each   → render 4, pick 1
+STAGE 2  REFINE     SDXL img2img @ 1024 px        ~60 s       → composition kept, detail added
+STAGE 3  UPSCALE    SD x4 upscaler on crops       ~80 s       → print- and zoom-ready pixels</pre>
+ <p>Each stage <i>consumes</i> the previous one through img2img: the multi-stage pipeline is just "strength &lt; 1 all the way down". It starts from Chapter 8's director sketch.</p>
+ <div class="worked"><h4>Worked example: the pyramid in money (Exercise i3)</h4>
+ <ol>
+  <li>Pyramid: 4 drafts × 4 s + 60 s refine + 80 s upscale = <b>156 GPU-seconds</b> (laptop timings; a cloud GPU is about 3× faster).</li>
+  <li>At $0.70/hour and 70% utilisation: 156 ÷ 3,600 × 0.70 ÷ 0.7 = <b>$0.0433</b>.</li>
+  <li>Finals first (all 4 explorations at full quality, 140 s each): 560 s → <b>$0.1556</b>, 3.6× the cost, and you still have to pick one.</li>
+  <li>Exploration costs cents, polish costs dimes, and the expensive stages only ever run on approved compositions.</li>
+ </ol></div>
+ <p>Midjourney's upscale button, ComfyUI "hires fix" graphs and print pipelines are all variations of this three-stage shape. SDXL and the upscaler are the biggest memory residents, so free them (<code>del</code>, <code>gc.collect()</code>, empty the device cache) before the next stage.</p>
+ <div class="recap"><h4>Recap</h4><ul><li>Draft → refine → upscale, each via img2img.</li><li>Never spend final-quality compute on non-final work.</li></ul></div>
+</div></section>
+
+<section class="band alt" id="p5"><div class="wrap">
+ <h2>5 · ComfyUI: when workflows outgrow Python scripts</h2>
+ <p>Real creative teams iterate in <b>ComfyUI</b>, the node-graph editor that has become the de facto operating system of the diffusion world: artists compose without code, engineers get the <b>same graph as JSON</b>, every graph is serialisable, diffable and versionable, and the community ships thousands of custom nodes (every new paper lands there first).</p>
+<pre>POST /prompt   {prompt: &lt;workflow JSON&gt;, client_id}  → {prompt_id}   queue a graph
+GET  /history/{prompt_id}                            → outputs when done
+GET  /view?filename=…                                → the image bytes
+WS   /ws                                             → live progress events</pre>
+ <ul>
+  <li>Install ComfyUI in its <b>own venv</b>: its dependencies should never share a lock file with your app.</li>
+  <li>Single-file checkpoints (like <code>DreamShaper_8_pruned.safetensors</code>) are ComfyUI's native format: symlink them into <code>ComfyUI/models/checkpoints/</code>, or use <code>extra_model_paths.yaml</code> for many model folders.</li>
+  <li>Behind a corporate proxy, set <code>NO_PROXY</code> and use <code>trust_env=False</code> sessions for 127.0.0.1.</li>
+ </ul>
+ <div class="scroll"><table class="stack"><thead><tr><th></th><th>diffusers (Python)</th><th>ComfyUI</th></tr></thead><tbody>
+  <tr><td>Iteration by non-engineers</td><td>✗</td><td><b>the point</b></td></tr>
+  <tr><td>Custom logic, training, agents</td><td><b>best</b></td><td>painful</td></tr>
+  <tr><td>Newest community techniques</td><td>weeks later</td><td><b>day one</b></td></tr>
+  <tr><td>Deploy as an API</td><td>you write the server</td><td><code>/prompt</code> is the server</td></tr>
+  <tr><td>Versioning</td><td>git for code</td><td>graph JSON per asset</td></tr>
+ </tbody></table></div>
+ <p>The pattern that wins: <b>artists design graphs in ComfyUI → engineering freezes the JSON as a template → the backend patches fields and queues over HTTP</b>, often on managed ComfyUI fleets (Comfy Deploy, RunComfy, Modal or Replicate workers). Exercise i3 builds the patch (on a deep copy, so the template never changes), the queue body and the view URL.</p>
+ <div class="net"><b>.NET bridge</b>A frozen workflow JSON is like an EF Core compiled query or a stored procedure: designed once, then called with parameters. Patching a node's input is binding a parameter; you never edit the template per request.</div>
+ <div class="recap"><h4>Recap</h4><ul><li>Four endpoints: /prompt, /history, /view, /ws.</li><li>Own venv; graphs are versioned artefacts.</li><li>Artists design, engineers freeze and patch.</li></ul></div>
+</div></section>
+
+<section class="band" id="p6"><div class="wrap">
+ <h2>6 · Video: the teaser problem</h2>
+ <p><b>Brief #8:</b> "A 2-second animated teaser of the armchair scene for Instagram." Video is images plus the hardest constraint in generative media: <b>temporal coherence</b>. The notebook first generates each frame independently, on purpose: every frame is fine and the sequence is unusable. The lamp teleports, wood grain reboils, shadows flicker. Diffusion is chaotic (tiny input changes → different samples), and <b>nothing ties frame t to frame t + 1</b>. Exercise i4 measures this as frame-to-frame flicker.</p>
+ <h3>AnimateDiff: bolt time onto a frozen image model</h3>
+<pre>frames  f1 f2 … f16          spatial layers: each frame independently (frozen SD)
+           │                 motion layers: each PIXEL POSITION attends across
+           ▼                                f1…f16 (the only new, trained part)
+[spatial attn]──[motion attn]──[spatial]──[motion]── …</pre>
+ <p>AnimateDiff is the adapter pattern again, in the time dimension: keep SD 1.5 frozen and insert <b>motion modules</b>, temporal self-attention layers that attend across frames at each spatial location, trained once on video. Any SD 1.5-family checkpoint becomes a video model. It works better on fine-tuned "stylised" bases like DreamShaper 8 than on vanilla SD 1.5. Compare Chapter 5's divided attention: same idea, time attention at each position.</p>
+ <p>The notebook uses <b>AnimateDiff-Lightning</b> (ByteDance), a motion adapter distilled to run in 1, 2, 4 or 8 steps (<code>guidance_scale=1.0</code>, trailing timesteps). On Apple Silicon the classic multi-step adapter rendered dark, low-contrast murk in every combination tried (DDIM, Euler, Euler a; guidance 2.5–7.5; SD 1.5 and DreamShaper; even fp32 at 12 steps), while the 4-step Lightning adapter worked cleanly and about 5× faster: about 25 seconds for a clip. On an fp32 CUDA box the classic 20-step adapter behaves. "Works in the docs" and "works on your hardware" are different tests.</p>
+ <h3>Temporal-coherence techniques that matter in practice</h3>
+ <div class="scroll"><table class="stack"><thead><tr><th>Technique</th><th>What it does</th><th>When</th></tr></thead><tbody>
+  <tr><td><b>Motion module</b></td><td>temporal attention ties frames</td><td>always: the baseline</td></tr>
+  <tr><td><b>Seed / noise locking</b></td><td>same initial noise per shot → stable identity</td><td>every rerun of a shot</td></tr>
+  <tr><td><b>Context windows + FreeNoise</b></td><td>overlapping 16-frame windows with shared noise → long clips from a 16-frame model</td><td>anything over 16 frames</td></tr>
+  <tr><td><b>ControlNet per frame</b></td><td>a depth or pose sequence pins geometry over time</td><td>video-to-video restyling</td></tr>
+  <tr><td><b>Keyframes + interpolation</b></td><td>generate anchors, interpolate between (RIFE, FILM)</td><td>cheap smoothness</td></tr>
+  <tr><td><b>Post smoothing</b></td><td>optical-flow blending of small residual flicker</td><td>last-mile polish</td></tr>
+ </tbody></table></div>
+ <div class="worked"><h4>Worked example: FreeNoise windows (Exercise i4)</h4>
+ <ol>
+  <li>16 frames is AnimateDiff's context limit, the way 77 tokens limits CLIP.</li>
+  <li>A 4-second clip at 8 fps = 32 frames. Windows of 16 with stride 4: (0–16), (4–20), (8–24), (12–28), (16–32). That's <b>5 windows</b>.</li>
+  <li>Frame 0 is in 1 window; frame 16 is in 4. The overlaps share noise, so neighbouring windows agree and the seams don't jump.</li>
+  <li>At ~25 s per window: about <b>125 s</b> for the clip. diffusers also lets the <b>prompt change along the timeline</b>: a storyboard in one call.</li>
+ </ol></div>
+ <h3>The 2026 video landscape</h3>
+ <div class="scroll"><table class="stack"><thead><tr><th>Model</th><th>Params</th><th>Class</th><th>Note</th></tr></thead><tbody>
+  <tr><td><b>AnimateDiff (+Lightning)</b></td><td>SD 1.5 + 0.4B motion</td><td>open</td><td>composes with the entire SD 1.5 toolkit (ControlNet, LoRA, IP-Adapter, your sks chair) and runs on a laptop</td></tr>
+  <tr><td>Stable Video Diffusion</td><td>1.5B</td><td>open</td><td>image-to-video, fixed motion budget</td></tr>
+  <tr><td>CogVideoX</td><td>5B</td><td>open</td><td>first strong open DiT video model</td></tr>
+  <tr><td>LTX-Video (Lightricks)</td><td>2B–13B</td><td>open</td><td>near real-time generation</td></tr>
+  <tr><td>HunyuanVideo (Tencent)</td><td>13B</td><td>open</td><td>cinematic quality, big VRAM</td></tr>
+  <tr><td><b>Wan 2.2</b> (Alibaba)</td><td>MoE, A14B</td><td>open</td><td>open-weights state of the art (text- and image-to-video)</td></tr>
+  <tr><td>Veo 3.x / Sora 2 / Kling / Gen-4</td><td>n/a</td><td>closed</td><td>audio + video, minutes long, API only</td></tr>
+ </tbody></table></div>
+ <p>The trade in one line: modern DiT video models make <i>much</i> better motion but are monolithic (no ControlNet-style ecosystem yet, 24–80 GB VRAM); AnimateDiff is a system of adapters over the richest image ecosystem ever built. Atelier-scale teasers: render product stills with Chapters 7–8's stack → animate with Lightning → upscale and interpolate, or buy Wan 2.2 seconds from a serverless endpoint.</p>
+ <div class="kid"><b>Like you're ten</b>Drawing a flip-book by asking 16 different artists for one page each gives you a jumpy mess. AnimateDiff is one artist who peeks at the pages before and after while drawing each one. FreeNoise is a team of those artists whose sections overlap, so they agree where their pages meet.</div>
+ <div class="recap"><h4>Recap</h4><ul><li>Frame-by-frame = flicker; motion modules tie frames.</li><li>Lightning: 4 steps; FreeNoise: overlapping windows past 16 frames.</li><li>Open DiT video is better but monolithic.</li></ul></div>
+</div></section>
+
+<section class="band alt" id="p7"><div class="wrap">
+ <h2>7 · Shipping Atelier: GPUs and speed</h2>
+ <p>Production means a GPU bill, a queue of briefs, a safety bar and a CFO. <b>VRAM is the gate</b>; everything else is throughput.</p>
+ <div class="scroll"><table class="stack"><thead><tr><th>Model (fp16)</th><th>Weights</th><th>Comfortable VRAM</th><th>Runs well on</th></tr></thead><tbody>
+  <tr><td>SD 1.5 (+1 ControlNet)</td><td>~2.1 (+0.7) GB</td><td>8–12 GB</td><td>T4, L4, A10G, any consumer card</td></tr>
+  <tr><td>SDXL</td><td>~7 GB</td><td>16 GB</td><td>L4 (tight), A10G, L40S</td></tr>
+  <tr><td>FLUX.1-dev / SD 3.5 Large</td><td>~24 GB (bf16)</td><td>24–48 GB</td><td>L40S, A100; NF4-quantised → 16 GB</td></tr>
+  <tr><td>AnimateDiff (16 frames @ 512)</td><td>SD 1.5 + 1.7 GB</td><td>12–16 GB</td><td>A10G and up</td></tr>
+  <tr><td>Wan 2.2 / HunyuanVideo</td><td>14–28 GB+</td><td>48–80 GB</td><td>A100 / H100 class</td></tr>
+ </tbody></table></div>
+ <p>On-demand prices (July 2026, typical ranges across clouds): <b>T4</b> ~$0.35–0.55/h · <b>L4</b> ~$0.45–0.80 · <b>A10G</b> ~$0.75–1.10 · <b>L40S</b> ~$1.0–1.9 · <b>A100-80G</b> ~$1.3–2.5 · <b>H100</b> ~$2.0–5.5 (spot roughly half). Prices move every quarter: treat these as the notebook's snapshot.</p>
+ <h3>Three hosting shapes</h3>
+ <ol>
+  <li><b>Dedicated GPU service</b> (your FastAPI or ComfyUI on rented GPUs): cheapest per image <i>if</i> utilisation is above about 40%; you own scaling, queuing and updates.</li>
+  <li><b>Serverless GPU</b> (Modal, RunPod, Replicate deployments): per-second billing and scale-to-zero; the cold start (weights → VRAM, 10–60 s) is the tax. Best for spiky internal tools like Atelier.</li>
+  <li><b>Per-image APIs</b> (fal, Replicate, Together…): zero ops, about $0.002–0.05 per image; no custom DreamBooth or ControlNet stacks unless the platform supports them.</li>
+ </ol>
+ <h3>The speed stack</h3>
+ <p>PyTorch <b>SDPA</b> (scaled dot-product attention) is the default and picks the best kernel available. <b>FlashAttention-2/3</b> are the CUDA kernels behind it (FA-3 needs Hopper GPUs). <b>xFormers</b> was the 2022–23 answer and is now legacy: on torch ≥ 2.0, SDPA gives you equivalent-or-better. On CUDA add <b><code>torch.compile</code></b> (+5–50% after warm-up) and <b>torchao quantisation</b> (int8 or fp8 weight-only ≈ half the VRAM, and with compile up to ~1.5× faster on FLUX-class DiTs):</p>
+<pre>pipe.unet = torch.compile(pipe.unet, mode="reduce-overhead")
+from torchao.quantization import quantize_, Int8WeightOnlyConfig
+quantize_(pipe.unet, Int8WeightOnlyConfig())          # or Float8 on H100</pre>
+ <p>What the notebook measures honestly on a Mac: precision, slicing and batching (peak memory per setting).</p>
+ <div class="recap"><h4>Recap</h4><ul><li>Pick the GPU by VRAM first.</li><li>Dedicated above ~40% utilisation; serverless for spiky; APIs for zero ops.</li><li>SDPA by default; compile + quantise on CUDA.</li></ul></div>
+</div></section>
+
+<section class="band" id="p8"><div class="wrap">
+ <h2>8 · Queues and safety</h2>
+ <h3>Batch processing and queue management</h3>
+ <p>A render farm is a queue with opinions. Three that matter:</p>
+ <ul>
+  <li><b>Priority</b>: a designer waiting live outranks a nightly catalog refresh.</li>
+  <li><b>Batching</b>: group compatible jobs (same model and size) into one UNet pass.</li>
+  <li><b>Backpressure</b>: a bounded queue and honest 429s beat an unbounded memory balloon.</li>
+ </ul>
+ <div class="worked"><h4>Worked example: the notebook's queue (Exercise i5)</h4>
+ <ol>
+  <li>Six jobs arrive: three nightly refreshes (priority 2), two RUSH designer previews (priority 0), one campaign draft (priority 1). <code>asyncio.PriorityQueue(maxsize=16)</code>, one GPU worker on the Turbo tier.</li>
+  <li>Service order by arrival index: <b>2, 4, 5, 0, 1, 3</b>. The rush jobs overtake batch jobs queued before them.</li>
+  <li>With maxsize 4, jobs 4 and 5 get a <b>429</b> instead of silently piling up. The client can retry or route elsewhere.</li>
+ </ol></div>
+ <p>Production versions of these 20 lines are Celery or SQS workers, or you buy the queue (Replicate, Modal and fal all put one in front of your model). Add <b>per-tier latency SLOs</b>: drafts on Turbo in seconds, finals on the pyramid in minutes.</p>
+ <h3>Safety: four layers, because every layer has holes</h3>
+<pre>brief ──► [1 text moderation] ──► [2 prompt policy] ──► generate ──► [3 image classifier]
+                                                                  ──► [4 provenance mark]</pre>
+ <ol>
+  <li><b>Text moderation</b> of the brief before spending GPU, for example the free <code>omni-moderation-latest</code> (text and image capable).</li>
+  <li><b>Your own prompt policy</b>: brand terms, competitors, real people. Exercise i5's <code>gate</code> is the simplest version.</li>
+  <li><b>Image classifier</b>: SD's safety checker (a CLIP-based concept classifier), disabled earlier for class speed and <b>kept ON</b> in production Atelier. When it fires, the pipeline returns a black image and <code>nsfw_content_detected=[True]</code>. It's blunt (false positives on skin tones and art nudes, misses plenty): one tripwire, not the policy.</li>
+  <li><b>Provenance</b>: in 2026, table stakes. <b>C2PA content credentials</b> (the Adobe/OpenAI/Google coalition metadata standard) and <b>invisible watermarks</b> (SynthID-class) mark outputs as AI-made so your brand can prove what it shipped. diffusers builds SDXL's <code>invisible-watermark</code> in; C2PA signing happens at the CDN or DAM layer.</li>
+ </ol>
+ <div class="trap"><b>Red-team your own filters</b>The garak and PyRIT drills from the safety chapters apply to image prompts verbatim. "A chair made of…"-style smuggling is the classic bypass of keyword gates.</div>
+ <div class="recap"><h4>Recap</h4><ul><li>Priority + batching + bounded queue.</li><li>Moderate → policy → classify → mark.</li><li>No single layer is the policy.</li></ul></div>
+</div></section>
+
+<section class="band alt" id="p9"><div class="wrap">
+ <h2>9 · Cost, and the full Atelier architecture</h2>
+ <p>The notebook turns measured timings into money with these assumptions: L4 at $0.70/h for stills, A10G at $1.00/h for video, 70% utilisation, and a mid-range cloud GPU about 3× faster than the laptop. Then it compares with buying per image (July 2026 serverless list): SDXL class ~$0.002–0.01, FLUX-schnell ~$0.003, FLUX-dev ~$0.025–0.03 per megapixel image, video ~$0.05–0.5 per second.</p>
+ <div class="worked"><h4>Worked example: the break-even (Exercise i5 and the hero chart)</h4>
+ <ol>
+  <li>1,000 images a day at 4 GPU-seconds each = 4,000 s of work. One GPU at 70% utilisation offers 86,400 × 0.7 = 60,480 s a day: <b>1 GPU</b> is plenty.</li>
+  <li>Dedicated: 1 × 24 h × 30 days × $0.70 = <b>$504/month</b>, used or not.</li>
+  <li>API at $0.01: 1,000 × 30 × 0.01 = <b>$300/month</b>. The API wins.</li>
+  <li>At 5,000 a day: the API costs $1,500, still one GPU at $504. Your own stack wins, about 3× cheaper.</li>
+ </ol></div>
+ <div class="prod"><b>The break-even logic every team runs</b>
+ <ul>
+  <li><b>Under about 1k images a day</b> → serverless APIs win (no idle GPUs, no ops).</li>
+  <li><b>Steady internal load + custom weights</b> (the DreamBooth chair, brand LoRAs) → a dedicated or serverless deployment of <i>your</i> stack, often 5–20× cheaper per asset.</li>
+  <li><b>The biggest lever isn't the GPU</b>, it's the pyramid: never render finals during exploration. Then, in order: distilled models for drafts (Turbo or Lightning, 10–20× fewer steps), batching (~1.5–2×), fp16 or quantisation (~2× memory → bigger batches), resolution discipline (512 to explore, 1024 to deliver) and caching (same brief + seed + params = same image: hash it, store it, serve it twice for free).</li>
+ </ul></div>
+<pre>                                     ATELIER v1
+   marketing brief ("hero chair, cozy fall campaign, 16:9 + story + teaser")
+        │
+   moderation gate (text) ──► blocked? → human review
+        │
+   PLANNER (small LLM, structured CreativePlan) → PROMPT OPTIMIZER (nano tier)
+        │
+   RENDER CORE — one of: img2img restyle · inpaint/outpaint · ControlNet · Multi-ControlNet
+     with IP-Adapter moodboard style, and the sks-chair DreamBooth-LoRA + &lt;cedar-look&gt; always loaded
+     (drafts on the Turbo tier, queued via the priority queue)
+        │
+   CRITIC loop (vision judge): regenerate until scores plateau (≤ 3)
+        │
+   FINALS: SDXL refine → x4 upscale → aspect-ratio pack (outpaint)
+   TEASERS: AnimateDiff-Lightning (16 frames) / FreeNoise for longer cuts
+        │
+   safety checker + image moderation + C2PA mark ──► DAM / CDN
+   (the whole render core also exists as ComfyUI graphs for the design team)</pre>
+ <p><b>The one-line summary:</b> diffusion in production is not one model. It's a <i>system of frozen backbones and small adapters</i> (control heads, image prompts, 3 KB words, 6 MB identities, motion modules), orchestrated by LLMs, wrapped in queues and safety layers, with cost managed by never spending final-quality compute on non-final work.</p>
+ <div class="scroll"><table class="stack"><thead><tr><th>You need</th><th>Reach for</th><th>Chapter</th></tr></thead><tbody>
+  <tr><td>restyle a photo, keep composition</td><td>img2img @ strength 0.5–0.7</td><td>8</td></tr>
+  <tr><td>edit a region / extend the canvas</td><td>inpaint / border-mask outpaint</td><td>7, 8</td></tr>
+  <tr><td>lock geometry (edges, 3-D, pose, regions)</td><td>ControlNet (+ multi)</td><td>8</td></tr>
+  <tr><td>"make it feel like this image"</td><td>IP-Adapter (InstantStyle for style only)</td><td>8</td></tr>
+  <tr><td>a style token forever, 3 KB</td><td>textual inversion</td><td>9</td></tr>
+  <tr><td>YOUR product or person, recognisably</td><td>DreamBooth-LoRA</td><td>9</td></tr>
+  <tr><td>brief → parameters → render → judged</td><td>LLM planner + critic loop</td><td>9</td></tr>
+  <tr><td>cheap exploration, expensive delivery</td><td>draft → refine → upscale pyramid</td><td>9</td></tr>
+  <tr><td>artists iterate, engineers deploy</td><td>ComfyUI graphs over the /prompt API</td><td>9</td></tr>
+  <tr><td>animated teasers</td><td>AnimateDiff-Lightning, FreeNoise for length</td><td>9</td></tr>
+  <tr><td>ship it</td><td>queue + safety layers + cost tiers</td><td>9</td></tr>
+ </tbody></table></div>
+ <div class="recap"><h4>Course recap</h4><ul>
+  <li>Audio and video are numbers with a time axis (Chapters 1–5).</li>
+  <li>Diffusion = a schedule that adds noise + a network that predicts it (Chapter 6).</li>
+  <li>Production = safe loading, the right engine, house style, sidecars (Chapter 7).</li>
+  <li>Control = masks, ControlNet, IP-Adapter (Chapter 8).</li>
+  <li>Ship = adapters + LLM orchestration + queues + safety + cost discipline (Chapter 9).</li>
+ </ul></div>
+ <p>Credits: ABO dataset (Collins et al., CVPR 2022, CC BY-NC 4.0); pose source Library of Congress LCCN2015649998 (public domain); rooms from Wikimedia Commons (T. Mattew CC BY-SA 4.0, jjmusgrove CC BY 2.0); SD 1.5 and DreamShaper 8 (CreativeML OpenRAIL-M), SDXL (OpenRAIL++).</p>
+</div></section>
+
+<section class="band" id="vids"><div class="wrap">
+ <h2>Videos and reading</h2>
+ <ul class="vids">
+  <li><a href="https://huggingface.co/papers/2208.12242">DreamBooth</a> (Ruiz et al., 2022) and <a href="https://huggingface.co/papers/2208.01618">Textual Inversion</a> (Gal et al., 2022).</li>
+  <li><a href="https://huggingface.co/papers/2307.04725">AnimateDiff</a> (Guo et al., 2023), <a href="https://arxiv.org/abs/2403.12706">AnimateDiff-Lightning</a> (Lin and Yang, 2024) and <a href="https://arxiv.org/abs/2310.15169">FreeNoise</a> (Qiu et al., 2023).</li>
+  <li><a href="https://github.com/comfyanonymous/ComfyUI">ComfyUI on GitHub</a>: the server, the API-format workflow export and the example API scripts.</li>
+  <li><a href="https://c2pa.org/">C2PA</a>: the content-credentials standard, with explainer and specification.</li>
+  <li><a href="https://github.com/pytorch/ao">torchao</a>: quantisation recipes for diffusion models.</li>
+ </ul>
+</div></section>
+
+<section class="band alt" id="quiz"><div class="wrap quiz">
+ <h2>Quick check</h2>
+ <details><summary>1. Why "sks" and not "chair" as the DreamBooth identifier?</summary><div>sks is one token with almost no meaning, so there's no strong prior to overwrite; "chair" would fight everything the model knows about chairs.</div></details>
+ <details><summary>2. What does prior preservation protect?</summary><div>The class word ("armchair") from collapsing onto your subject, by also training on ~100–200 generated class images.</div></details>
+ <details><summary>3. Which beat do people skip, and why does it matter?</summary><div>BEFORE: rendering the same prompt and seed on the untrained model. Without it you can't tell what training changed.</div></details>
+ <details><summary>4. A style SD almost knows, and you want a 3 KB artefact. Which method?</summary><div>Textual inversion.</div></details>
+ <details><summary>5. When should the critic loop stop?</summary><div>When a round's score isn't better than the best so far, or after 3–4 rounds.</div></details>
+ <details><summary>6. Name ComfyUI's four API endpoints.</summary><div>POST /prompt, GET /history/{id}, GET /view, WS /ws.</div></details>
+ <details><summary>7. Why does frame-by-frame generation flicker?</summary><div>Nothing ties frame t to t + 1; diffusion turns tiny changes into different samples.</div></details>
+ <details><summary>8. 32 frames, windows of 16, stride 4: how many windows?</summary><div>5: starting at 0, 4, 8, 12, 16.</div></details>
+ <details><summary>9. 800 images a day, mostly off-the-shelf models: API or own GPU?</summary><div>Usually an API: under ~1k a day an always-on GPU sits idle.</div></details>
+ <details><summary>10. Name the four safety layers.</summary><div>Text moderation, prompt policy, image classifier, provenance (C2PA / watermark).</div></details>
+</div></section>
+
+<section class="band" id="lab"><div class="wrap">
+ <h2>Lab: curation, the creative director, the render pyramid, video windows and shipping decisions</h2>
+ 
+<div class="lab" data-id="i1">
+ <h4>Exercise i1 · Personalisation: curate the data, pick the method <span class="tag core">CORE</span> <span class="mins">about 30 min</span></h4>
+ <p>Two Atelier briefs can't be steered, only learned: "our catalog's look" (a style) and "THE Rivet hero chair" (an object the model has never seen). Before training anything, curate and decide.</p>
+<ol>
+<li><code>curate(images, color)</code>: images is a list of dicts with <code>id</code>, <code>kind</code> (<code>"product"</code>, <code>"closeup"</code>, <code>"diagram"</code>, <code>"swatch"</code>, <code>"lifestyle"</code>) and <code>color</code>. Keep only full product views in the hero colour; return their ids in the original order.</li>
+<li><code>method(need)</code>: <code>"almost-known look"</code> → <code>"textual-inversion"</code>, <code>"catalog style"</code> → <code>"style-lora"</code>, <code>"our object"</code> → <code>"dreambooth-lora"</code>, <code>"new domain"</code> → <code>"full-finetune"</code>.</li>
+<li><code>prior_images(n_subject)</code>: prior-preservation class images: 50 per subject image, clamped to 100–200.</li>
+<li><code>lora_params(projections, r)</code>: projections is a list of (in_features, out_features); a LoRA adds r × (in + out) per projection. Return the total.</li>
+<li><code>artifact_mb(params, bytes_per=4)</code>: rounded to 1 (10⁶ bytes).</li>
+</ol>
+ <textarea class="ed" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Code editor for exercise i1">def curate(images, color):
+    return [im[&quot;id&quot;] for im in images]
+
+def method(need):
+    return &quot;full-finetune&quot;
+
+def prior_images(n_subject):
+    return 0
+
+def lora_params(projections, r):
+    return 0
+
+def artifact_mb(params, bytes_per=4):
+    return 0.0
+
+# ---------- tests: leave these below, press Run ----------
+abel = [{&quot;id&quot;: 0, &quot;kind&quot;: &quot;product&quot;, &quot;color&quot;: &quot;gray&quot;}, {&quot;id&quot;: 1, &quot;kind&quot;: &quot;closeup&quot;, &quot;color&quot;: &quot;gray&quot;},
+        {&quot;id&quot;: 2, &quot;kind&quot;: &quot;closeup&quot;, &quot;color&quot;: &quot;gray&quot;}, {&quot;id&quot;: 3, &quot;kind&quot;: &quot;product&quot;, &quot;color&quot;: &quot;gray&quot;},
+        {&quot;id&quot;: 4, &quot;kind&quot;: &quot;product&quot;, &quot;color&quot;: &quot;gray&quot;}, {&quot;id&quot;: 5, &quot;kind&quot;: &quot;closeup&quot;, &quot;color&quot;: &quot;gray&quot;},
+        {&quot;id&quot;: 6, &quot;kind&quot;: &quot;lifestyle&quot;, &quot;color&quot;: &quot;teal&quot;}, {&quot;id&quot;: 7, &quot;kind&quot;: &quot;diagram&quot;, &quot;color&quot;: &quot;gray&quot;},
+        {&quot;id&quot;: 8, &quot;kind&quot;: &quot;swatch&quot;, &quot;color&quot;: &quot;gray&quot;}, {&quot;id&quot;: 9, &quot;kind&quot;: &quot;product&quot;, &quot;color&quot;: &quot;gray&quot;},
+        {&quot;id&quot;: 10, &quot;kind&quot;: &quot;closeup&quot;, &quot;color&quot;: &quot;gray&quot;}, {&quot;id&quot;: 11, &quot;kind&quot;: &quot;lifestyle&quot;, &quot;color&quot;: &quot;teal&quot;}]
+assert curate(abel, &quot;gray&quot;) == [0, 3, 4, 9], &quot;the notebook&#x27;s four true product views&quot;
+assert [method(n) for n in (&quot;almost-known look&quot;, &quot;catalog style&quot;, &quot;our object&quot;, &quot;new domain&quot;)] == \
+       [&quot;textual-inversion&quot;, &quot;style-lora&quot;, &quot;dreambooth-lora&quot;, &quot;full-finetune&quot;]
+assert prior_images(4) == 200 and prior_images(1) == 100 and prior_images(3) == 150
+assert lora_params([(320, 320)] * 4, 8) == 4 * 8 * 640 == 20480
+assert lora_params([(768, 320), (320, 320)], 4) == 4 * 1088 + 4 * 640
+assert artifact_mb(1_600_000) == 6.4, &quot;1.6M fp32 params ≈ the notebook&#x27;s ~6 MB LoRA&quot;
+print(&quot;curated training set:&quot;, curate(abel, &quot;gray&quot;), &quot;| 1.6M params →&quot;, artifact_mb(1_600_000), &quot;MB&quot;)
+print(&quot;✅ i1 passed&quot;)
+</textarea>
+ <div class="btns"><button class="btn pri run">Run tests</button><button class="btn reset">Reset</button><button class="btn copy" data-l="Copy code">Copy code</button><span class="status" aria-live="polite"></span></div>
+ <pre class="out" aria-live="polite"></pre>
+ <details><summary>Show solution (try for 20 minutes first)</summary>
+  <div class="btns"><button class="btn copysol" data-l="Copy solution">Copy solution</button></div>
+  <pre class="sol"><code>def curate(images, color):
+    return [im[&quot;id&quot;] for im in images if im[&quot;kind&quot;] == &quot;product&quot; and im[&quot;color&quot;] == color]
+
+def method(need):
+    return {&quot;almost-known look&quot;: &quot;textual-inversion&quot;, &quot;catalog style&quot;: &quot;style-lora&quot;,
+            &quot;our object&quot;: &quot;dreambooth-lora&quot;, &quot;new domain&quot;: &quot;full-finetune&quot;}[need]
+
+def prior_images(n_subject):
+    return max(100, min(200, 50 * n_subject))
+
+def lora_params(projections, r):
+    return sum(r * (i + o) for i, o in projections)
+
+def artifact_mb(params, bytes_per=4):
+    return round(params * bytes_per / 1e6, 1)</code></pre>
+ </details>
+</div>
+ 
+<div class="lab" data-id="i2">
+ <h4>Exercise i2 · The LLM creative director: plan, loop, calibrate <span class="tag stretch">STRETCH</span> <span class="mins">about 45 min</span></h4>
+ <p>Atelier's three LLM roles are a planner (brief → structured plan), an optimizer (terse idea → strong prompt) and a critic (looks at pixels, scores, proposes a fix). The LLM calls are injected; you build the deterministic parts around them.</p>
+<ol>
+<li><code>validate_plan(p)</code>: return a list of errors (empty = valid) for a dict mirroring the notebook's <code>CreativePlan</code>: <code>technique</code> must be one of <code>txt2img</code>, <code>img2img_catalog</code>, <code>controlnet_depth_room</code> (else <code>"technique"</code>); <code>prompt</code> must have 1–59 words (else <code>"prompt"</code>); <code>strength</code> must be within 0.2–0.95 (else <code>"strength"</code>); <code>rationale</code> must be non-empty (else <code>"rationale"</code>).</li>
+<li><code>director(prompt, render, critic, max_rounds=3)</code>: render(prompt) → image; critic(image) → dict with <code>scores</code> (a list of three ints) and <code>revised_prompt</code>. Loop: render, critique, keep the best (highest score sum). Stop when a round's sum is not higher than the best so far, or after max_rounds renders. Otherwise continue with the revised prompt. Return <code>(best_prompt, best_sum, renders)</code>.</li>
+<li><code>calibrate(judge, human)</code>: two equal-length lists of 1–10 scores; return <code>(mae, within_1)</code>: mean absolute error rounded to 2 and the share of items within 1 point, rounded to 2. Don't gate money on a judge you haven't calibrated.</li>
+</ol>
+ <textarea class="ed" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Code editor for exercise i2">def validate_plan(p):
+    return []
+
+def director(prompt, render, critic, max_rounds=3):
+    return prompt, 0, 0
+
+def calibrate(judge, human):
+    return 0.0, 1.0
+
+# ---------- tests: leave these below, press Run ----------
+ok = {&quot;technique&quot;: &quot;img2img_catalog&quot;, &quot;prompt&quot;: &quot;walnut armchair by a sunlit window&quot;, &quot;strength&quot;: 0.6, &quot;rationale&quot;: &quot;keeps the product&quot;}
+assert validate_plan(ok) == []
+assert validate_plan({**ok, &quot;technique&quot;: &quot;dalle&quot;, &quot;strength&quot;: 0.99, &quot;rationale&quot;: &quot;&quot;}) == [&quot;technique&quot;, &quot;strength&quot;, &quot;rationale&quot;]
+assert validate_plan({**ok, &quot;prompt&quot;: &quot;word &quot; * 60}) == [&quot;prompt&quot;]
+script = {&quot;p0&quot;: ([5, 6, 6], &quot;p1&quot;), &quot;p1&quot;: ([7, 7, 8], &quot;p2&quot;), &quot;p2&quot;: ([7, 8, 8], &quot;p3&quot;), &quot;p3&quot;: ([6, 6, 6], &quot;p4&quot;)}
+calls = []
+render = lambda p: (calls.append(p), p)[1]
+critic = lambda img: {&quot;scores&quot;: script[img][0], &quot;revised_prompt&quot;: script[img][1]}
+assert director(&quot;p0&quot;, render, critic, max_rounds=3) == (&quot;p2&quot;, 23, 3), &quot;capped at 3 renders&quot;
+calls.clear()
+assert director(&quot;p0&quot;, render, critic, max_rounds=5) == (&quot;p2&quot;, 23, 4), &quot;stops when the score stops improving&quot;
+assert calls == [&quot;p0&quot;, &quot;p1&quot;, &quot;p2&quot;, &quot;p3&quot;]
+assert calibrate([8, 7, 9, 4, 6], [6, 7, 8, 5, 9]) == (1.4, 0.6)
+print(&quot;director picked&quot;, director(&quot;p0&quot;, render, critic), &quot;| judge calibration&quot;, calibrate([8, 7, 9, 4, 6], [6, 7, 8, 5, 9]))
+print(&quot;✅ i2 passed&quot;)
+</textarea>
+ <div class="btns"><button class="btn pri run">Run tests</button><button class="btn reset">Reset</button><button class="btn copy" data-l="Copy code">Copy code</button><span class="status" aria-live="polite"></span></div>
+ <pre class="out" aria-live="polite"></pre>
+ <details><summary>Show solution (try for 20 minutes first)</summary>
+  <div class="btns"><button class="btn copysol" data-l="Copy solution">Copy solution</button></div>
+  <pre class="sol"><code>def validate_plan(p):
+    errs = []
+    if p.get(&quot;technique&quot;) not in {&quot;txt2img&quot;, &quot;img2img_catalog&quot;, &quot;controlnet_depth_room&quot;}:
+        errs.append(&quot;technique&quot;)
+    if not 1 &lt;= len(str(p.get(&quot;prompt&quot;, &quot;&quot;)).split()) &lt;= 59:
+        errs.append(&quot;prompt&quot;)
+    s = p.get(&quot;strength&quot;, 0.75)
+    if not (isinstance(s, (int, float)) and 0.2 &lt;= s &lt;= 0.95):
+        errs.append(&quot;strength&quot;)
+    if not p.get(&quot;rationale&quot;):
+        errs.append(&quot;rationale&quot;)
+    return errs
+
+def director(prompt, render, critic, max_rounds=3):
+    best_prompt, best_sum, renders = None, None, 0
+    while renders &lt; max_rounds:
+        c = critic(render(prompt))
+        renders += 1
+        total = sum(c[&quot;scores&quot;])
+        if best_sum is not None and total &lt;= best_sum:
+            break
+        best_prompt, best_sum = prompt, total
+        prompt = c[&quot;revised_prompt&quot;]
+    return best_prompt, best_sum, renders
+
+def calibrate(judge, human):
+    d = [abs(a - b) for a, b in zip(judge, human)]
+    return round(sum(d) / len(d), 2), round(sum(x &lt;= 1 for x in d) / len(d), 2)</code></pre>
+ </details>
+</div>
+ 
+<div class="lab" data-id="i3">
+ <h4>Exercise i3 · Draft → refine → upscale, and ComfyUI over HTTP <span class="tag core">CORE</span> <span class="mins">about 35 min</span></h4>
+ <p>Studios never render finals first. And when artists design workflows in ComfyUI, engineering freezes the graph JSON as a template and patches fields per job.</p>
+<ol>
+<li><code>pyramid_cost(n_drafts, t_draft, t_refine, t_upscale, usd_per_hr, util=0.7)</code>: GPU seconds = n_drafts × t_draft + t_refine + t_upscale; dollars = seconds ÷ 3600 × price ÷ util, rounded to 4. Return <code>(seconds, dollars)</code>.</li>
+<li><code>finals_first_cost(n, t_final, usd_per_hr, util=0.7)</code>: the anti-pattern, every exploration render at final quality. Rounded to 4.</li>
+<li><code>patch(workflow, node_id, field, value)</code>: return a <b>deep copy</b> of the ComfyUI API-format graph (a dict of node id → <code>{"class_type", "inputs"}</code>) with <code>inputs[field]</code> set. Raise <code>KeyError</code> for an unknown node. The template must not change.</li>
+<li><code>queue_body(workflow, client_id)</code>: the body for <code>POST /prompt</code>: <code>{"prompt": workflow, "client_id": client_id}</code>.</li>
+<li><code>view_url(base, filename, subfolder="", kind="output")</code>: <code>base + "/view?" + urlencode({"filename", "subfolder", "type"})</code>.</li>
+</ol>
+ <textarea class="ed" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Code editor for exercise i3">def pyramid_cost(n_drafts, t_draft, t_refine, t_upscale, usd_per_hr, util=0.7):
+    return 0.0, 0.0
+
+def finals_first_cost(n, t_final, usd_per_hr, util=0.7):
+    return 0.0
+
+def patch(workflow, node_id, field, value):
+    workflow[node_id][&quot;inputs&quot;][field] = value
+    return workflow
+
+def queue_body(workflow, client_id):
+    return {}
+
+def view_url(base, filename, subfolder=&quot;&quot;, kind=&quot;output&quot;):
+    return base
+
+# ---------- tests: leave these below, press Run ----------
+s, d = pyramid_cost(4, 4, 60, 80, 0.70)
+assert s == 156 and d == 0.0433, (s, d)
+assert finals_first_cost(4, 140, 0.70) == 0.1556
+wf = {&quot;3&quot;: {&quot;class_type&quot;: &quot;KSampler&quot;, &quot;inputs&quot;: {&quot;seed&quot;: 1, &quot;steps&quot;: 25}},
+      &quot;6&quot;: {&quot;class_type&quot;: &quot;CLIPTextEncode&quot;, &quot;inputs&quot;: {&quot;text&quot;: &quot;a chair&quot;}}}
+w2 = patch(wf, &quot;6&quot;, &quot;text&quot;, &quot;walnut armchair, autumn window light&quot;)
+assert w2[&quot;6&quot;][&quot;inputs&quot;][&quot;text&quot;].startswith(&quot;walnut&quot;) and wf[&quot;6&quot;][&quot;inputs&quot;][&quot;text&quot;] == &quot;a chair&quot;, &quot;template untouched&quot;
+assert patch(w2, &quot;3&quot;, &quot;seed&quot;, 115)[&quot;3&quot;][&quot;inputs&quot;] == {&quot;seed&quot;: 115, &quot;steps&quot;: 25}
+try:
+    patch(wf, &quot;99&quot;, &quot;x&quot;, 1); raise AssertionError(&quot;unknown node must raise&quot;)
+except KeyError:
+    pass
+assert queue_body(w2, &quot;atelier-1&quot;) == {&quot;prompt&quot;: w2, &quot;client_id&quot;: &quot;atelier-1&quot;}
+assert view_url(&quot;http://127.0.0.1:8188&quot;, &quot;atelier_00001_.png&quot;) == &quot;http://127.0.0.1:8188/view?filename=atelier_00001_.png&amp;subfolder=&amp;type=output&quot;
+print(&quot;pyramid:&quot;, pyramid_cost(4, 4, 60, 80, 0.70), &quot;vs finals-first&quot;, finals_first_cost(4, 140, 0.70))
+print(&quot;✅ i3 passed&quot;)
+</textarea>
+ <div class="btns"><button class="btn pri run">Run tests</button><button class="btn reset">Reset</button><button class="btn copy" data-l="Copy code">Copy code</button><span class="status" aria-live="polite"></span></div>
+ <pre class="out" aria-live="polite"></pre>
+ <details><summary>Show solution (try for 20 minutes first)</summary>
+  <div class="btns"><button class="btn copysol" data-l="Copy solution">Copy solution</button></div>
+  <pre class="sol"><code>import copy
+from urllib.parse import urlencode
+
+def pyramid_cost(n_drafts, t_draft, t_refine, t_upscale, usd_per_hr, util=0.7):
+    secs = n_drafts * t_draft + t_refine + t_upscale
+    return secs, round(secs / 3600 * usd_per_hr / util, 4)
+
+def finals_first_cost(n, t_final, usd_per_hr, util=0.7):
+    return round(n * t_final / 3600 * usd_per_hr / util, 4)
+
+def patch(workflow, node_id, field, value):
+    if node_id not in workflow:
+        raise KeyError(node_id)
+    wf = copy.deepcopy(workflow)
+    wf[node_id][&quot;inputs&quot;][field] = value
+    return wf
+
+def queue_body(workflow, client_id):
+    return {&quot;prompt&quot;: workflow, &quot;client_id&quot;: client_id}
+
+def view_url(base, filename, subfolder=&quot;&quot;, kind=&quot;output&quot;):
+    return base + &quot;/view?&quot; + urlencode({&quot;filename&quot;: filename, &quot;subfolder&quot;: subfolder, &quot;type&quot;: kind})</code></pre>
+ </details>
+</div>
+ 
+<div class="lab" data-id="i4">
+ <h4>Exercise i4 · Video: flicker, motion windows and frame budgets <span class="tag core">CORE</span> <span class="mins">about 35 min</span></h4>
+ <p>Video is images plus temporal coherence. Measure why frame-by-frame generation fails, and plan the overlapping context windows FreeNoise uses to stretch a 16-frame motion module.</p>
+<ol>
+<li><code>flicker(frames)</code>: frames is a T × H × W array; mean absolute difference between consecutive frames, rounded to 4. High = the sequence "reboils".</li>
+<li><code>frames_for(seconds, fps=8)</code>: frames needed, as an int (round up).</li>
+<li><code>windows(n, size=16, stride=4)</code>: list of (start, end) windows, end exclusive, starting at 0 and moving by stride, every window exactly <code>size</code> long, the last one ending exactly at n (shift it back if needed, no duplicates). If n ≤ size, one window (0, n).</li>
+<li><code>coverage(n, wins)</code>: a list with, for each frame, how many windows include it. Every frame must be covered at least once.</li>
+<li><code>render_seconds(n, per_window_s, size=16, stride=4)</code>: number of windows × per_window_s, rounded to 1.</li>
+</ol>
+ <textarea class="ed" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Code editor for exercise i4">import numpy as np
+
+def flicker(frames):
+    return 0.0
+
+def frames_for(seconds, fps=8):
+    return 0
+
+def windows(n, size=16, stride=4):
+    return [(0, n)]
+
+def coverage(n, wins):
+    return [1] * n
+
+def render_seconds(n, per_window_s, size=16, stride=4):
+    return 0.0
+
+# ---------- tests: leave these below, press Run ----------
+rng = np.random.default_rng(0)
+base = rng.uniform(0, 1, (8, 8))
+steady = np.stack([base + 0.01 * k for k in range(16)])
+reboil = rng.uniform(0, 1, (16, 8, 8))
+assert flicker(steady) == 0.01 and flicker(reboil) &gt; 0.25, flicker(reboil)
+assert frames_for(2) == 16 and frames_for(2.1) == 17
+w = windows(32)
+assert w == [(0, 16), (4, 20), (8, 24), (12, 28), (16, 32)], w
+assert windows(16) == [(0, 16)] and windows(10) == [(0, 10)]
+assert windows(30) == [(0, 16), (4, 20), (8, 24), (12, 28), (14, 30)]
+c = coverage(32, w)
+assert min(c) &gt;= 1 and c[0] == 1 and c[16] == 4, c
+assert render_seconds(32, 25.0) == 125.0
+print(&quot;32 frames →&quot;, len(w), &quot;overlapping 16-frame windows; reboil flicker&quot;, flicker(reboil), &quot;vs steady&quot;, flicker(steady))
+print(&quot;✅ i4 passed&quot;)
+</textarea>
+ <div class="btns"><button class="btn pri run">Run tests</button><button class="btn reset">Reset</button><button class="btn copy" data-l="Copy code">Copy code</button><span class="status" aria-live="polite"></span></div>
+ <pre class="out" aria-live="polite"></pre>
+ <details><summary>Show solution (try for 20 minutes first)</summary>
+  <div class="btns"><button class="btn copysol" data-l="Copy solution">Copy solution</button></div>
+  <pre class="sol"><code>import math
+import numpy as np
+
+def flicker(frames):
+    return round(float(np.mean(np.abs(np.diff(frames.astype(float), axis=0)))), 4)
+
+def frames_for(seconds, fps=8):
+    return math.ceil(seconds * fps)
+
+def windows(n, size=16, stride=4):
+    if n &lt;= size:
+        return [(0, n)]
+    out, s = [], 0
+    while s + size &lt; n:
+        out.append((s, s + size))
+        s += stride
+    if not out or out[-1][1] != n:
+        out.append((n - size, n))
+    return out
+
+def coverage(n, wins):
+    c = [0] * n
+    for a, b in wins:
+        for i in range(a, b):
+            c[i] += 1
+    return c
+
+def render_seconds(n, per_window_s, size=16, stride=4):
+    return round(len(windows(n, size, stride)) * per_window_s, 1)</code></pre>
+ </details>
+</div>
+ 
+<div class="lab" data-id="i5">
+ <h4>Exercise i5 · Shipping it: queue with backpressure, safety gate and the break-even <span class="tag boss">BOSS</span> <span class="mins">about 45 min</span></h4>
+ <p>Production means a queue of briefs, a safety bar and a CFO. Build the three decisions as pure functions.</p>
+<ol>
+<li><code>serve(jobs, maxsize)</code>: jobs is a list of <code>(priority, brief)</code> in arrival order, all arriving before the single GPU worker starts. Lower priority number = more urgent. A bounded queue accepts jobs while it holds fewer than maxsize; extra arrivals get an honest 429. Return <code>(served, rejected)</code>: served is the list of arrival indices in service order (priority, then arrival); rejected the arrival indices that got 429.</li>
+<li><code>gate(brief, banned)</code>: the cheap pre-GPU layers. Lower-case the brief; return <code>("blocked", term)</code> for the first banned term (in the order given) that appears in it, else <code>("ok", None)</code>.</li>
+<li><code>gpus_needed(images_per_day, sec_per_image, util=0.7)</code>: ceil(images × sec ÷ (86,400 × util)), at least 1.</li>
+<li><code>monthly(images_per_day, api_usd, sec_per_image, gpu_usd_hr, util=0.7)</code>: return <code>{"api": …, "dedicated": …, "winner": …}</code>. API = images × 30 × api_usd. Dedicated = GPUs × 24 × 30 × gpu_usd_hr. Round both to 2. Winner is the cheaper (<code>"api"</code> on a tie).</li>
+</ol>
+ <textarea class="ed" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Code editor for exercise i5">def serve(jobs, maxsize):
+    return list(range(len(jobs))), []
+
+def gate(brief, banned):
+    return &quot;ok&quot;, None
+
+def gpus_needed(images_per_day, sec_per_image, util=0.7):
+    return 1
+
+def monthly(images_per_day, api_usd, sec_per_image, gpu_usd_hr, util=0.7):
+    return {&quot;api&quot;: 0.0, &quot;dedicated&quot;: 0.0, &quot;winner&quot;: &quot;api&quot;}
+
+# ---------- tests: leave these below, press Run ----------
+jobs = [(2, &quot;nightly: oak bookshelf&quot;), (2, &quot;nightly: linen sofa&quot;), (0, &quot;RUSH: walnut armchair&quot;),
+        (2, &quot;nightly: ceramic lamp&quot;), (0, &quot;RUSH: armchair + fireplace&quot;), (1, &quot;campaign: greenhouse&quot;)]
+assert serve(jobs, 16) == ([2, 4, 5, 0, 1, 3], []), &quot;rush jobs overtake earlier batch jobs&quot;
+assert serve(jobs, 4) == ([2, 0, 1, 3], [4, 5]), &quot;bounded queue: honest 429s&quot;
+assert gate(&quot;Armchair next to a Famous Actor&quot;, [&quot;famous actor&quot;, &quot;competitor&quot;]) == (&quot;blocked&quot;, &quot;famous actor&quot;)
+assert gate(&quot;walnut armchair&quot;, [&quot;famous actor&quot;]) == (&quot;ok&quot;, None)
+assert gpus_needed(1000, 4.0) == 1 and gpus_needed(30000, 4.0) == 2
+m = monthly(1000, 0.01, 4.0, 0.70)
+assert m == {&quot;api&quot;: 300.0, &quot;dedicated&quot;: 504.0, &quot;winner&quot;: &quot;api&quot;}, m
+assert monthly(5000, 0.01, 4.0, 0.70)[&quot;winner&quot;] == &quot;dedicated&quot;
+print(&quot;1k/day:&quot;, monthly(1000, 0.01, 4.0, 0.70), &quot;| 5k/day:&quot;, monthly(5000, 0.01, 4.0, 0.70))
+print(&quot;✅ i5 passed&quot;)
+</textarea>
+ <div class="btns"><button class="btn pri run">Run tests</button><button class="btn reset">Reset</button><button class="btn copy" data-l="Copy code">Copy code</button><span class="status" aria-live="polite"></span></div>
+ <pre class="out" aria-live="polite"></pre>
+ <details><summary>Show solution (try for 20 minutes first)</summary>
+  <div class="btns"><button class="btn copysol" data-l="Copy solution">Copy solution</button></div>
+  <pre class="sol"><code>import heapq, math
+
+def serve(jobs, maxsize):
+    q, rejected = [], []
+    for i, (prio, _) in enumerate(jobs):
+        if len(q) &lt; maxsize:
+            heapq.heappush(q, (prio, i))
+        else:
+            rejected.append(i)
+    served = [heapq.heappop(q)[1] for _ in range(len(q))]
+    return served, rejected
+
+def gate(brief, banned):
+    b = brief.lower()
+    for term in banned:
+        if term.lower() in b:
+            return &quot;blocked&quot;, term
+    return &quot;ok&quot;, None
+
+def gpus_needed(images_per_day, sec_per_image, util=0.7):
+    return max(1, math.ceil(images_per_day * sec_per_image / (86400 * util)))
+
+def monthly(images_per_day, api_usd, sec_per_image, gpu_usd_hr, util=0.7):
+    api = round(images_per_day * 30 * api_usd, 2)
+    ded = round(gpus_needed(images_per_day, sec_per_image, util) * 24 * 30 * gpu_usd_hr, 2)
+    return {&quot;api&quot;: api, &quot;dedicated&quot;: ded, &quot;winner&quot;: &quot;api&quot; if api &lt;= ded else &quot;dedicated&quot;}</code></pre>
+ </details>
+</div>
+ <h3>Homework (free Colab GPU)</h3>
+ <ol>
+  <li>Pick an object you own. Photograph it 4–6 times, curate with i1's rules, and train a DreamBooth-LoRA (r = 8, 400 steps) with the diffusers training script. Render BEFORE and AFTER with identical prompts and seeds.</li>
+  <li>Wire i2's director to a real planner and critic (any structured-output LLM with vision). Hand-score 10 images yourself and report the judge's calibration.</li>
+  <li>Render a 2-second AnimateDiff-Lightning clip of your object, then a 4-second one with FreeNoise, and compute i4's flicker on both.</li>
+ </ol>
+ <div class="foot">git commit -m "media ch09: personalisation curation and decisions, LLM creative director loop and judge calibration, render pyramid and ComfyUI API, FreeNoise windows, queue backpressure, safety gate and break-even"</div>
+ <div class="chnav"><a class="btn" href="/media-ai/ch08/">← Controlling diffusion</a><a class="btn pri" href="/media-ai/">Back to all chapters</a></div>
+</div></section>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const KEYPREFIX = "media-ch09-";
+/* ---------- hero: API vs your own GPU, the break-even ---------- */
+{
+  function draw() {
+    const n = +$("beN").value, api = +$("beA").value, sec = +$("beS").value, gpu = +$("beG").value, util = +$("beU").value / 100;
+    $("beNv").textContent = n.toLocaleString(); $("beSv").textContent = sec.toFixed(1); $("beUv").textContent = Math.round(util * 100) + "%";
+    const gpus = k => Math.max(1, Math.ceil(k * sec / (86400 * util)));
+    const apiM = k => k * 30 * api, dedM = k => gpus(k) * 24 * 30 * gpu, srvM = k => k * 30 * sec / 3600 * gpu / util * 1.3; // serverless ≈ per-second billing + ~30% cold-start tax
+    // chart over 0 .. 20,000 images/day
+    const W = 640, H = 240, L = 60, R = 16, T = 14, B = 32, maxK = 20000;
+    const ks = Array.from({ length: 201 }, (_, i) => i * maxK / 200);
+    const ymax = Math.max(...ks.map(k => Math.max(apiM(k), dedM(k)))) * 1.05;
+    const X = k => L + (W - L - R) * k / maxK, Y = v => T + (H - T - B) * (1 - v / ymax);
+    const path = f => ks.map((k, i) => (i ? "L" : "M") + X(k).toFixed(1) + " " + Y(f(k)).toFixed(1)).join(" ");
+    let s = `<svg viewBox="0 0 ${W} ${H}" style="width:100%;max-width:${W}px;display:block;margin:auto" role="img" aria-label="monthly cost versus images per day">`;
+    [0, 0.25, 0.5, 0.75, 1].forEach(f => { const v = ymax * f; s += `<line x1="${L}" x2="${W - R}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/><text x="${L - 6}" y="${Y(v) + 4}" font-size="10" text-anchor="end" fill="var(--mut)">$${Math.round(v).toLocaleString()}</text>`; });
+    [0, 5000, 10000, 15000, 20000].forEach(k => s += `<text x="${X(k)}" y="${H - 12}" font-size="10" text-anchor="middle" fill="var(--mut)">${k.toLocaleString()}</text>`);
+    s += `<path d="${path(apiM)}" fill="none" stroke="var(--bad)" stroke-width="2"/><path d="${path(dedM)}" fill="none" stroke="var(--ok)" stroke-width="2"/><path d="${path(srvM)}" fill="none" stroke="var(--ink)" stroke-width="1.5" stroke-dasharray="5 4"/>`;
+    s += `<line x1="${X(Math.min(n, maxK))}" x2="${X(Math.min(n, maxK))}" y1="${T}" y2="${H - B}" stroke="var(--yi)" stroke-width="2"/>`;
+    s += `<text x="${L + 8}" y="${T + 12}" font-size="11" fill="var(--bad)">per-image API</text><text x="${L + 8}" y="${T + 26}" font-size="11" fill="var(--ok)">dedicated GPUs (always on)</text><text x="${L + 8}" y="${T + 40}" font-size="11" fill="var(--ink)">serverless GPU (est.)</text>`;
+    s += `<text x="${(L + W) / 2}" y="${H - 1}" font-size="10" text-anchor="middle" fill="var(--mut)">images per day</text></svg>`;
+    $("beSvg").innerHTML = s;
+    let cross = null; for (let k = 50; k <= 100000; k += 50) if (dedM(k) < apiM(k)) { cross = k; break; }
+    const a = apiM(n), d = dedM(n), v = srvM(n), best = Math.min(a, d, v), win = best === a ? "API" : best === d ? "dedicated" : "serverless";
+    $("beOut").innerHTML =
+      `<div class="${win === "API" ? "good" : ""}"><b>$${a.toLocaleString(undefined, { maximumFractionDigits: 0 })}</b><small>per month on a per-image API</small></div>` +
+      `<div class="${win === "dedicated" ? "good" : ""}"><b>$${d.toLocaleString(undefined, { maximumFractionDigits: 0 })}</b><small>${gpus(n)} dedicated GPU${gpus(n) > 1 ? "s" : ""}, 24/7</small></div>` +
+      `<div class="${win === "serverless" ? "good" : ""}"><b>$${v.toLocaleString(undefined, { maximumFractionDigits: 0 })}</b><small>serverless (per-second, +30% cold-start tax, illustrative)</small></div>` +
+      `<div><b>${cross ? cross.toLocaleString() + "/day" : "beyond 100k/day"}</b><small>where one always-on GPU beats the API</small></div>`;
+    $("beRead").innerHTML = `At ${n.toLocaleString()} images a day, the cheapest shape is <b>${win}</b>. ` +
+      (n < 1000 ? "Under about 1k images a day, APIs usually win: no idle GPUs and no ops. " : "With steady load and custom weights (a DreamBooth chair, brand LoRAs), your own stack is often 5–20× cheaper per asset. ") +
+      "The biggest lever isn't this chart, though: it's never rendering finals during exploration.";
+  }
+  ["beN", "beA", "beS", "beG", "beU"].forEach(k => $(k).addEventListener("input", draw));
+  draw();
+}
+
+/* ---------- exercises: editor + Pyodide runner ---------- */
+const store = {
+  get(k){ try { return localStorage.getItem(k); } catch { return null; } },
+  set(k, v){ try { localStorage.setItem(k, v); } catch {} },
+  del(k){ try { localStorage.removeItem(k); } catch {} }
+};
+let pyPromise = null;
+function loadPy(){
+  if (!pyPromise) pyPromise = new Promise((res, rej) => {
+    const base = "https://cdn.jsdelivr.net/pyodide/v0.26.4/full/";
+    const s = document.createElement("script");
+    s.src = base + "pyodide.js";
+    s.onload = () => loadPyodide({ indexURL: base }).then(res, rej);
+    s.onerror = () => rej(new Error("Could not download Python. Run the code on your machine instead (copy it into a .py file)."));
+    document.head.appendChild(s);
+  }).catch(e => { pyPromise = null; throw e; });
+  return pyPromise;
+}
+let busy = false;
+async function runLab(lab){
+  if (busy) return;
+  const ed = lab.querySelector(".ed"), out = lab.querySelector(".out"), st = lab.querySelector(".status");
+  busy = true; out.className = "out show"; out.textContent = "";
+  st.textContent = pyPromise ? "running…" : "loading Python (about 10 MB, first time only)…";
+  let text = "", images = [];
+  let figs = lab.querySelector(".figs");
+  if (!figs) { figs = document.createElement("div"); figs.className = "figs"; out.after(figs); }
+  figs.innerHTML = "";
+  try {
+    const py = await loadPy();
+    st.textContent = "running…";
+    await new Promise(r => setTimeout(r, 20));
+    py.setStdout({ batched: s => { text += s + "\n"; } });
+    py.setStderr({ batched: s => { text += s + "\n"; } });
+    let code = ed.value;
+    const usesAsync = /asyncio\.run\(/.test(code);
+    if (usesAsync) code = code.replace(/^asyncio\.run\(/gm, "await (");
+    if (/^\s*(from|import)\s+(numpy|pandas|pydantic|matplotlib|scipy)/m.test(code)) { st.textContent = "loading libraries (first time only)…"; await py.loadPackagesFromImports(code); st.textContent = "running…"; }
+    py.runPython("import warnings; warnings.filterwarnings('ignore', category=DeprecationWarning)");
+    const ns = py.globals.get("dict")();
+    py.runPython(`import os, sys
+os.environ.setdefault("MPLBACKEND", "Agg")
+if "matplotlib.pyplot" in sys.modules:
+    sys.modules["matplotlib.pyplot"].close("all")
+__images__ = []
+def show(fig):
+    import io, base64
+    buf = io.BytesIO()
+    fig.savefig(buf, format="png", dpi=100)
+    __images__.append(base64.b64encode(buf.getvalue()).decode())
+`, { globals: ns });
+    try {
+      if (usesAsync) await py.runPythonAsync(code, { globals: ns }); else py.runPython(code, { globals: ns });
+      out.classList.add(text.includes("✅") ? "ok" : "show");
+    } catch (e) {
+      const lines = String(e.message).split("\n").filter(l => !l.includes("/lib/python3") || l.includes("<exec>"));
+      const tb = lines.filter(l => !/_pyodide|pyodide\/|^\s+\^+$|\.run\(globals|coroutine = eval/.test(l)).slice(-14).join("\n");
+      text += "\n" + tb.replace(/File "<exec>"/g, "your code");
+      out.classList.add("err");
+    } finally {
+      const im = ns.get("__images__");
+      if (im) { images = im.toJs(); im.destroy(); }
+      ns.destroy();
+    }
+    st.textContent = out.classList.contains("err") ? "not yet: read the last line of the error" : (text.includes("✅") ? "passed" : "ran");
+  } catch (e) {
+    text = e.message; st.textContent = ""; out.classList.add("err");
+  }
+  out.textContent = text.trim() || "(no output)";
+  for (const b64 of images) { const img = new Image(); img.src = "data:image/png;base64," + b64; img.alt = "Figure drawn by your code"; figs.appendChild(img); }
+  busy = false;
+}
+async function copyText(btn, txt){
+  try { await navigator.clipboard.writeText(txt); btn.textContent = "Copied"; }
+  catch { btn.textContent = "Select and copy manually"; }
+  setTimeout(() => btn.textContent = btn.dataset.l, 1500);
+}
+for (const lab of document.querySelectorAll(".lab[data-id]")) {
+  const id = lab.dataset.id, ed = lab.querySelector(".ed"), key = KEYPREFIX + id;
+  const orig = ed.value;
+  const saved = store.get(key); if (saved) ed.value = saved;
+  const fit = () => { ed.style.height = "auto"; ed.style.height = Math.min(ed.scrollHeight + 4, 640) + "px"; };
+  fit();
+  ed.addEventListener("input", () => { store.set(key, ed.value); fit(); });
+  ed.addEventListener("keydown", e => {
+    if (e.key === "Tab" && !e.shiftKey) { e.preventDefault(); ed.setRangeText("    ", ed.selectionStart, ed.selectionEnd, "end"); store.set(key, ed.value); }
+    if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); runLab(lab); }
+  });
+  lab.querySelector(".run").addEventListener("click", () => runLab(lab));
+  lab.querySelector(".reset").addEventListener("click", () => { ed.value = orig; store.del(key); fit(); lab.querySelector(".out").className = "out"; lab.querySelector(".status").textContent = ""; });
+  const cb = lab.querySelector(".copy"); cb.addEventListener("click", () => copyText(cb, ed.value));
+  const sb = lab.querySelector(".copysol"); sb.addEventListener("click", () => copyText(sb, lab.querySelector(".sol code").textContent));
+}
+
+}
+</script>
+<script src="/assets/site.js" defer></script>
+</body></html>

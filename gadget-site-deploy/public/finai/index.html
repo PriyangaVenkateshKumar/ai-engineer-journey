@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FinAI Lab: from chatbot to shipped agents</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* VOICE a trading-desk workbook: calm, exact, a lot to do
+   IDEA every class is a station on the road from chatbot to a shipped agent
+   COLOUR stone ground, black ink, white panels, deep teal accents
+   TYPE Schibsted Grotesk 500/700, JetBrains Mono for code */
+:root{color-scheme:light dark;--bg:light-dark(#e7e4df,#171513);--pn:light-dark(#ffffff,#211f1c);--ink:light-dark(#141414,#ecebe6);--mut:light-dark(#57534e,#a8a29e);--line:light-dark(#cfcac2,#3a3632);--br:light-dark(#0b6e5f,#4cc7a8);--bri:light-dark(#ffffff,#08201b);--ok:light-dark(#1e7a3c,#6ad08a);--soft:light-dark(#f4f2ee,#1c1a18)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16.5px/1.6 "Schibsted Grotesk",system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(28px,4vw,56px) max(5vw,16px)}
+.alt{background:var(--soft)}
+.wrap{max-width:1180px;margin:0 auto}
+h1{font-size:clamp(34px,5vw,52px);line-height:1.05;letter-spacing:-.02em;margin:.1em 0 .25em;text-wrap:balance}
+h2{font-size:clamp(25px,3.2vw,34px);line-height:1.12;letter-spacing:-.01em;margin:.2em 0 .5em;text-wrap:balance}
+h3{font-size:20px;margin:1.5em 0 .35em}
+p,li{max-width:78ch}
+p{margin:.55em 0}
+a{color:inherit;text-decoration-thickness:1px;text-underline-offset:3px}
+a:hover{color:var(--br)}
+code,pre,.mono{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:14px}
+:not(pre)>code{background:var(--pn);border:1px solid var(--line);padding:0 5px;border-radius:4px;font-size:.88em;overflow-wrap:anywhere}
+pre{overflow-x:auto;background:var(--pn);border:1px solid var(--line);border-radius:8px;padding:14px;line-height:1.5;margin:10px 0;tab-size:4}
+pre.small{font-size:13px;white-space:pre-wrap}
+ol,ul{padding-left:1.35em}li{margin:.3em 0}
+.meta,.pmeta{display:flex;flex-wrap:wrap;gap:6px 18px;align-items:center;color:var(--mut);font-size:15px}
+.pid{background:var(--br);color:var(--bri);font-weight:700;padding:2px 10px;border-radius:4px}
+.done{display:inline-flex;gap:6px;align-items:center;font-weight:500;color:var(--ink);cursor:pointer;min-height:44px}
+.done input{width:20px;height:20px;accent-color:var(--br)}
+.jb{border-left:4px solid var(--br);background:var(--pn);padding:10px 14px;margin:14px 0;border-radius:0 8px 8px 0}
+.trap{border:1px solid var(--br);background:var(--pn);padding:10px 14px;margin:14px 0;border-radius:8px}
+.why{color:var(--mut);font-size:15px}
+.links{display:flex;gap:10px;flex-wrap:wrap;margin:14px 0}.links a.btn{text-decoration:none;display:inline-flex;align-items:center}
+details{border:1px solid var(--line);border-radius:8px;padding:10px 14px;margin:8px 0;background:var(--pn)}
+summary{cursor:pointer;font-weight:500;min-height:28px}
+details.sol{border:2px solid var(--ink)}
+details.sol>summary{font-weight:700}
+.fig{border:1px solid var(--line);border-radius:10px;background:var(--pn);margin:16px 0;overflow:hidden}
+.fig svg{display:block;width:100%;height:auto}
+.fig svg text{font-family:"Schibsted Grotesk",system-ui,sans-serif;fill:var(--ink);font-size:15px}
+.fig svg .sm{font-size:13px;fill:var(--mut)}
+.fig svg .b{font-weight:700}
+.fig svg .mono{font-family:"JetBrains Mono",monospace;font-size:13px}
+.fig svg .fb{fill:var(--soft);stroke:var(--line)}
+.fig svg .fy{fill:var(--br)}
+.fig svg .fbk{fill:var(--ink)}
+.fig svg .yi{fill:var(--bri)}
+.fig svg .lt,.fig svg .lt.sm{fill:var(--bg)}
+.fig svg rect.last,.tbody .fig svg rect.last{fill:var(--ink);stroke:none}
+.fig svg rect.first,.tbody .fig svg rect.first{fill:var(--soft);stroke:var(--ink)}
+.fig svg .ft.lt{fill:var(--pn)}
+.fig svg .fa{stroke:var(--mut);stroke-width:1.6;fill:none}
+.fig svg .ahd{fill:var(--mut)}
+.fig svg .cut{stroke:var(--br);stroke-width:2.5;stroke-dasharray:6 4}
+.fig svg .wv{fill:var(--mut)}
+.fig .pad{padding:14px}
+.cap{padding:9px 14px;border-top:1px solid var(--line);font-size:15px;color:var(--mut)}
+.cmp{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;margin:12px 0}
+.cmp h5{margin:0 0 4px;font-size:14px;color:var(--mut)}
+.cmp pre{margin:0}
+@media(max-width:700px){.cmp{grid-template-columns:1fr}}
+.ctl{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(190px,100%),1fr));gap:12px;margin:0 0 12px}
+label{font-weight:500;font-size:15px}
+.ctl label{display:block;margin-bottom:4px}
+.inl{display:inline-flex;gap:6px;align-items:center;min-height:44px}
+input[type=range]{width:100%;accent-color:var(--br);height:28px}
+select.sel{width:100%;font:16px "Schibsted Grotesk",sans-serif;padding:9px;border:1px solid var(--line);border-radius:6px;background:var(--pn);color:var(--ink);min-height:44px}
+.btns{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
+.btn{font:500 15px "Schibsted Grotesk",sans-serif;padding:8px 14px;border:1px solid var(--ink);border-radius:6px;background:var(--pn);color:var(--ink);cursor:pointer;min-height:44px}
+.btn.pri{background:var(--ink);color:var(--pn)}
+.btn.sm{min-height:34px;padding:4px 10px;font-size:14px}
+.btn:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible,summary:focus-visible{outline:3px solid var(--br);outline-offset:2px}
+.file{margin:12px 0}
+.fh{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;background:var(--ink);color:var(--pn);padding:5px 6px 5px 12px;border-radius:8px 8px 0 0}
+.fh .btn{background:var(--pn);color:var(--ink);border-color:var(--pn)}
+.file pre{margin:0;border-radius:0 0 8px 8px;max-height:560px}
+.file.s .fh{background:var(--br)}
+.tocwrap{background:var(--bg);border-bottom:1px solid var(--line)}
+.toc{display:flex;gap:8px;overflow-x:auto;padding:8px max(5vw,16px)}
+.toc a{flex:none;padding:7px 13px;border:1px solid var(--line);border-radius:18px;text-decoration:none;font-size:14px;background:var(--pn)}
+.toc a.ok{border-color:var(--ok);color:var(--ok)}
+@media(min-width:900px){.tocwrap{position:sticky;top:0;z-index:5}}
+.reads li{margin:.5em 0}
+table{border-collapse:collapse;width:100%;font-size:15px;background:var(--pn)}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:700}
+td.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.scroll{overflow-x:auto}
+.bars{display:grid;gap:6px}
+.bar{display:grid;grid-template-columns:8.5em minmax(0,1fr) 6.5em;gap:10px;align-items:center;font-size:15px}
+.bar i{display:block;height:18px;background:var(--ink);border-radius:3px;transition:width .25s;min-width:2px}
+.bar.hl i{background:var(--br)}
+.bar span:last-child{text-align:right;font:13px "JetBrains Mono",monospace;white-space:nowrap}
+.fcrow{display:grid;grid-template-columns:7.5em minmax(0,1fr);gap:10px;margin:5px 0;font-size:15px}
+.chview{font-size:14px;line-height:1.7;max-height:330px;overflow:auto;border:1px solid var(--line);border-radius:6px;padding:10px;background:var(--bg)}
+.chview span{border-radius:3px;padding:1px 0}
+.chview .c0{background:color-mix(in srgb,var(--ink) 9%,transparent)}
+.chview .c1{background:color-mix(in srgb,var(--ink) 20%,transparent)}
+.chview .ov{background:var(--br);color:var(--bri)}
+.chview .brk{display:inline-block;width:2px;height:1.1em;background:var(--ink);vertical-align:-2px;margin:0 3px}
+.mrstage{display:grid;gap:10px;min-height:170px}
+.mrrow{display:flex;flex-wrap:wrap;gap:6px;justify-content:center}
+.mrrow i{display:block;width:44px;height:26px;border-radius:4px;background:var(--soft);border:1px solid var(--line);transition:background .3s,transform .3s}
+.mrrow i.y{background:var(--br);border-color:var(--br)}
+.mrrow i.k{background:var(--ink);width:120px}
+.mrrow i.hide{opacity:.15}
+/* theory chapters */
+details.theory{border:2px solid var(--ink);border-radius:12px;padding:0;margin:26px 0;background:var(--pn)}
+details.theory>summary{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;padding:14px clamp(14px,2.5vw,26px);font-size:clamp(19px,2.2vw,23px);font-weight:700;list-style:none}
+details.theory>summary::-webkit-details-marker{display:none}
+details.theory>summary::after{content:"Hide chapter";margin-left:auto;font:500 14px "Schibsted Grotesk",sans-serif;border:1px solid var(--ink);border-radius:6px;padding:4px 10px}
+details.theory:not([open])>summary::after{content:"Open chapter"}
+.tpill{background:var(--ink);color:var(--pn);font-size:13px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;padding:3px 10px;border-radius:4px}
+.tbody{padding:0 clamp(14px,2.5vw,26px) 18px;border-top:1px solid var(--line)}
+.tnav{display:flex;flex-wrap:wrap;gap:6px;margin:14px 0 4px}
+.tnav a{font-size:14px;padding:5px 11px;border:1px solid var(--line);border-radius:16px;text-decoration:none;background:var(--soft)}
+.tbody h4{font-size:19px;margin:1.6em 0 .4em;padding-top:.9em;border-top:1px dashed var(--line)}
+.tbody h4 .tn{color:var(--br);margin-right:.4em}
+.tbody h5{font-size:16px;margin:1.1em 0 .3em}
+.tbody .fig{background:var(--bg)}
+.tbody .fig svg .fb{fill:var(--pn)}
+dl.jarg{display:grid;grid-template-columns:minmax(8em,max-content) minmax(0,1fr);gap:6px 14px;margin:12px 0;padding:12px 14px;background:var(--soft);border-radius:8px}
+dl.jarg dt{font-weight:700}dl.jarg dd{margin:0}
+@media(max-width:600px){dl.jarg{grid-template-columns:1fr}dl.jarg dd{margin-bottom:6px}}
+.kid{border-left:4px solid var(--ok);background:var(--soft);padding:10px 14px;margin:14px 0;border-radius:0 8px 8px 0}
+.cases{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(320px,100%),1fr));gap:12px;margin:12px 0}
+.case{border:1px solid var(--line);border-radius:10px;padding:12px 16px;background:var(--soft)}
+.case .tag{display:block;color:var(--br);font-size:12.5px;font-weight:700;letter-spacing:.05em;text-transform:uppercase}
+.case b.who{display:block;font-size:17px;margin:2px 0 4px}
+.case p{font-size:15.5px}
+.case .lesson{border-top:1px solid var(--line);margin-top:8px;padding-top:6px;font-size:15px}
+.math{font-family:"JetBrains Mono",monospace;font-size:14px;background:var(--soft);border:1px solid var(--line);border-radius:8px;padding:10px 14px;margin:10px 0;white-space:pre-wrap;line-height:1.65;overflow-x:auto}
+.tq li{margin:.55em 0}
+@media(max-width:700px){.tbody .fig{overflow-x:auto}.tbody .fig svg{min-width:720px}.tbody .fig .cap{position:sticky;left:0;max-width:calc(100vw - 80px)}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+.map{position:relative}
+.mapin{overflow-x:auto}.mapin svg{min-width:760px}
+.map svg .st{cursor:pointer}
+.map svg .st rect{fill:var(--pn);stroke:var(--ink);stroke-width:1.2;transition:fill .2s}
+.map svg .st:hover rect,.map svg .st:focus rect{fill:var(--soft);stroke:var(--br);stroke-width:2.5}
+.map svg .st.fut rect{stroke-dasharray:5 4;stroke:var(--mut)}
+.map svg .st.ok rect{stroke:var(--ok);stroke-width:2.5}
+.map svg .st text.num{font-weight:700;fill:var(--br)}
+.map svg .lane{fill:none;stroke:var(--line);stroke-width:10;stroke-linecap:round}
+.map svg .lanet{font-size:13px;fill:var(--mut);font-weight:700;letter-spacing:.02em}
+.nums{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(11em,100%),1fr));gap:10px;margin:14px 0}
+.nums div{border:1px solid var(--line);border-radius:8px;padding:10px 14px;background:var(--pn)}
+.nums b{display:block;font-size:clamp(24px,3vw,32px);line-height:1.1;white-space:nowrap}
+.nums span{color:var(--mut);font-size:14px}
+.steps{counter-reset:s;list-style:none;padding:0}
+.steps li{counter-increment:s;position:relative;padding-left:2.6em;margin:.7em 0}
+.steps li::before{content:counter(s);position:absolute;left:0;top:0;width:1.8em;height:1.8em;border-radius:50%;background:var(--ink);color:var(--pn);display:flex;align-items:center;justify-content:center;font-weight:700;font-size:14px}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mut)}.stack td:empty{display:none}.bar{grid-template-columns:6.5em minmax(0,1fr) 5.5em}}
+</style><script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script></head><body>
+<section class="band"><div class="wrap">
+<div class="meta"><span>FinAI Lab</span><span>11 classes · 75 labs · about 14 weeks at 2 hours a day</span></div>
+<h1>FinAI Lab: build AI apps from chatbot to shipped agents</h1>
+<p class="lead" style="font-size:19px">A project-first course. Each class teaches one big idea with a project from the domain that shows it best (airline support, invoices, Indian law, e-commerce, DevOps, research, health information, telecom tickets). Then you carry the same idea into one production finance app, <b>MarketMind</b>, an Indian-markets research copilot for stocks, bonds, mutual funds and portfolios.</p>
+<div class="nums"><div><b>11</b><span>classes, each with a deep theory chapter</span></div><div><b>75</b><span>labs: CORE, STRETCH and BOSS</span></div><div><b>$0</b><span>to run every test (fakes, offline)</span></div><div><b>1</b><span>production capstone: MarketMind</span></div></div>
+<div class="fig"><svg viewBox="0 0 1000 150" role="img" aria-label="The ladder: chatbot, structured outputs, RAG, tool calling, MCP, agents, evals and safety, ship, fine-tune, launch">
+<defs><marker id="hah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" class="ahd"/></marker></defs>
+<rect x="10" y="20" width="88" height="54" rx="8" class="fb first"/><text x="54" y="44" text-anchor="middle" class="sm b">M0-M1</text><text x="54" y="62" text-anchor="middle" class="sm">Chatbot</text>
+<line x1="100" y1="47" x2="112" y2="47" class="fa" marker-end="url(#hah)"/>
+<rect x="114" y="20" width="88" height="54" rx="8" class="fb"/><text x="158" y="44" text-anchor="middle" class="sm b">M2</text><text x="158" y="62" text-anchor="middle" class="sm">Structured</text>
+<line x1="204" y1="47" x2="216" y2="47" class="fa" marker-end="url(#hah)"/>
+<rect x="218" y="20" width="88" height="54" rx="8" class="fb"/><text x="262" y="44" text-anchor="middle" class="sm b">M3</text><text x="262" y="62" text-anchor="middle" class="sm">RAG</text>
+<line x1="308" y1="47" x2="320" y2="47" class="fa" marker-end="url(#hah)"/>
+<rect x="322" y="20" width="88" height="54" rx="8" class="fb"/><text x="366" y="44" text-anchor="middle" class="sm b">M4</text><text x="366" y="62" text-anchor="middle" class="sm">Tools</text>
+<line x1="412" y1="47" x2="424" y2="47" class="fa" marker-end="url(#hah)"/>
+<rect x="426" y="20" width="88" height="54" rx="8" class="fb"/><text x="470" y="44" text-anchor="middle" class="sm b">M5</text><text x="470" y="62" text-anchor="middle" class="sm">MCP</text>
+<line x1="516" y1="47" x2="528" y2="47" class="fa" marker-end="url(#hah)"/>
+<rect x="530" y="20" width="88" height="54" rx="8" class="fb"/><text x="574" y="44" text-anchor="middle" class="sm b">M6</text><text x="574" y="62" text-anchor="middle" class="sm">Agents</text>
+<line x1="620" y1="47" x2="632" y2="47" class="fa" marker-end="url(#hah)"/>
+<rect x="634" y="20" width="88" height="54" rx="8" class="fb"/><text x="678" y="44" text-anchor="middle" class="sm b">M7</text><text x="678" y="62" text-anchor="middle" class="sm">Evals, safety</text>
+<line x1="724" y1="47" x2="736" y2="47" class="fa" marker-end="url(#hah)"/>
+<rect x="738" y="20" width="80" height="54" rx="8" class="fb"/><text x="778" y="44" text-anchor="middle" class="sm b">M8</text><text x="778" y="62" text-anchor="middle" class="sm">Ship</text>
+<line x1="820" y1="47" x2="832" y2="47" class="fa" marker-end="url(#hah)"/>
+<rect x="834" y="20" width="72" height="54" rx="8" class="fb"/><text x="870" y="44" text-anchor="middle" class="sm b">M9</text><text x="870" y="62" text-anchor="middle" class="sm">Fine-tune</text>
+<line x1="908" y1="47" x2="918" y2="47" class="fa" marker-end="url(#hah)"/>
+<rect x="920" y="20" width="72" height="54" rx="8" class="fb last"/><text x="956" y="44" text-anchor="middle" class="sm b lt">M10</text><text x="956" y="62" text-anchor="middle" class="sm lt">Launch</text>
+<rect x="10" y="98" width="982" height="36" rx="8" class="fb"/><text x="501" y="121" text-anchor="middle" class="sm">MarketMind grows in every class through "→ MarketMind" transfer labs: chat, filings RAG, finance tools, MCP server, research and rebalancing agents, guards, deploy</text>
+</svg><div class="cap">Go left to right. Every class has its own concept project, then transfers the idea to MarketMind.</div></div>
+<h2>Classes</h2>
+<div class="scroll"><table class="stack"><thead><tr><th>#</th><th>Class</th><th>Concept project</th><th>Pace</th><th>Status</th></tr></thead><tbody><tr><td class="n">0</td><td><b><a href="../m0/">Setup: your AI app starter kit</a></b><br><span class="why">Build the shared foundation every later project stands on: typed settings, a multi-provider LLM gateway with fallback and a cost ledger, a market-data layer with an offline snapshot, and a seeded synthetic-data factory.</span></td><td>Shared starter kit + MarketMind data</td><td>Week 1</td><td>4 labs</td></tr><tr><td class="n">1</td><td><b><a href="../m1/">Chatbot: SkyHelp, an airline support bot</a></b><br><span class="why">Conversations, memory strategies, streaming, prompt caching and human handoff, built as an airline support bot and then reused for FinChat.</span></td><td>SkyHelp (airline support) → FinChat</td><td>Weeks 1-2</td><td>8 labs</td></tr><tr><td class="n">2</td><td><b><a href="../m2/">Structured outputs: DocuFlow, back-office documents</a></b><br><span class="why">Turn messy documents into validated, typed data: strict structured outputs, Pydantic contracts, vision for scans, the Batch API and accuracy reports.</span></td><td>DocuFlow (invoices, resumes, claims) → earnings calls</td><td>Week 3</td><td>7 labs</td></tr><tr><td class="n">3</td><td><b><a href="../m3/">RAG: LawLens, Q&amp;A over Indian laws</a></b><br><span class="why">Ingestion, pgvector, hybrid search, reranking, cited answers, versioned corpora and Ragas evals, on public Indian acts and then on company annual reports.</span></td><td>LawLens (Indian acts) → FilingsRAG</td><td>Weeks 4-5</td><td>9 labs</td></tr><tr><td class="n">4</td><td><b><a href="../m4/">Tool calling: ShopBuddy, an e-commerce assistant</a></b><br><span class="why">Tools that read and tools that change things: schemas, confirmations, idempotency, safe Text-to-SQL, hosted tools and permissions, then finance maths tools for MarketMind.</span></td><td>ShopBuddy (e-commerce) → MarketTools</td><td>Week 6</td><td>8 labs</td></tr><tr><td class="n">5</td><td><b><a href="../m5/">MCP: a DevOps MCP suite</a></b><br><span class="why">Build, secure and deploy MCP servers on the 2026-07-28 stateless spec: tools, resources, prompts, OAuth scopes, MCP Apps and tool-poisoning defence.</span></td><td>DevOps MCP (Kubernetes, GitHub) → MarketMind server</td><td>Week 7</td><td>7 labs</td></tr><tr><td class="n">6</td><td><b><a href="../m6/">Agents: ScholarPilot and OpsPilot</a></b><br><span class="why">Agents with the OpenAI Agents SDK and LangGraph: planning, reflection, approvals, durable execution, memory and multi-agent teams.</span></td><td>ScholarPilot (research), OpsPilot (incidents) → ResearchPilot, RebalancePilot</td><td>Weeks 8-9</td><td>9 labs</td></tr><tr><td class="n">7</td><td><b><a href="../m7/">Evals, guardrails and observability: CareInfo</a></b><br><span class="why">Eval suites, LLM judges, trajectory evals, tracing, PII, prompt-injection defence and bias audits, on the highest-stakes domain.</span></td><td>CareInfo (health information) → MarketMind guards</td><td>Week 10</td><td>7 labs</td></tr><tr><td class="n">8</td><td><b><a href="../m8/">Ship and scale: one platform for all projects</a></b><br><span class="why">Production API, model routing, caching, background workers, Azure Container Apps and AKS, load tests, SLOs and cost per user.</span></td><td>Shared platform → MarketMind in Azure</td><td>Week 11</td><td>5 labs</td></tr><tr><td class="n">9</td><td><b><a href="../m9/">Fine-tuning and serving: TicketSort</a></b><br><span class="why">Train a pretrained model on your own data: datasets, SFT, LoRA/QLoRA, DPO, distillation, evaluation, quantisation and serving with vLLM.</span></td><td>TicketSort (telecom tickets) → finance sentiment model</td><td>Weeks 12-13</td><td>9 labs</td></tr><tr><td class="n">10</td><td><b><a href="../m10/">Capstone launch: MarketMind</a></b><br><span class="why">Launch review against the production checklist, a demo, and a mock system-design interview. Plus five electives.</span></td><td>MarketMind</td><td>Week 14</td><td>2 labs</td></tr></tbody></table></div>
+<h2>Ground rules</h2>
+<ul>
+<li><b>Education, not advice.</b> MarketMind analyses and teaches. In India, paid investment advice is SEBI-regulated, so the app never says "buy X now" to a person.</li>
+<li><b>Paper trading only.</b> Agents propose trades into a simulated ledger.</li>
+<li><b>Numbers come from tools, never from the model's memory.</b></li>
+<li><b>Public or synthetic data only.</b> Fake PAN numbers and fake clients, frozen snapshots so tests always give the same answer.</li>
+<li><b>Cheap model by default,</b> with a cost estimate on every lab. Every test runs free with fakes.</li>
+</ul>
+</div></section>
+<script src="/assets/site.js" defer></script>
+</body></html>
