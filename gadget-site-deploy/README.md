@@ -63,3 +63,10 @@ firebase deploy --only hosting --project my-useful-gadget
 If Firebase says you're not logged in, run `firebase login` once and try again.
 
 Then open https://my-useful-gadget.web.app/ and click through. If something looks wrong, Firebase console → Hosting → Release history → "Roll back" restores the previous version in one click.
+
+## Mind map on the home page
+
+The "How everything connects" map at the top of the hub comes from `mindmap` in `site.json`
+(14 topics, each with links into every course). When you add a chapter, add a link to the
+matching topic there, then run `py tools\build_site.py`. Course names and colours are in
+`tools/mindmap.py` (`COURSES`).
