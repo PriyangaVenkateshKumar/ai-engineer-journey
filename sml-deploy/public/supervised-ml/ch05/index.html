@@ -1,0 +1,1036 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Supervised ML · 5 · Linear regression from scratch: least squares, the normal equation and gradient descent</title>
+<meta name="claude:search" content="Chapter 5 of a beginner course on supervised machine learning: simple linear regression, slope and intercept, residuals, sum of squared errors, ordinary least squares closed form, worked example by hand, multiple linear regression, matrix form and the normal equation, gradient descent and learning rate, why scaling speeds up convergence, interpreting coefficients and scikit-learn LinearRegression. Line fitting playground and NumPy exercises.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* VOICE patient teacher, workbook density; simple words, deep content
+   IDEA a lab notebook: every idea is a drawing you can poke, then code you can run
+   PICTURE one live mechanism per chapter (imputer, outlier fences, encoder, line fitter, metric meter, k-fold strips)
+   COLOUR white ground, black ink, safety-yellow "you are here" accents, same as Python for AI
+   TYPE Hanken Grotesk + JetBrains Mono
+   LAYOUT nav strip, hero with the live picture, sticky section links, alternating bands */
+
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#1a1a19);--ink:light-dark(#141414,#ecebe6);--mut:light-dark(#5b5b57,#a9a8a1);--pl:light-dark(#d8d8d4,#2c2c2a);--pl2:light-dark(#efefec,#232321);--y:#ffe600;--yi:#141414;--ok:light-dark(#1e7a3c,#6ad08a);--bad:light-dark(#b3261e,#ff8a80);--line:light-dark(#c9c9c4,#3a3a37);--blue:light-dark(#1d4ed8,#8ab4ff)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Hanken Grotesk",system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(28px,4vw,56px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1100px;margin:0 auto}
+.alt{background:var(--pl2)}
+h1{font-size:clamp(34px,5vw,50px);line-height:1.05;letter-spacing:-.02em;margin:.1em 0 .2em;font-weight:700;text-wrap:balance}
+h2{font-size:clamp(24px,3vw,30px);line-height:1.15;letter-spacing:-.01em;margin:0 0 .5em;font-weight:700}
+h3{font-size:19px;margin:1.4em 0 .3em}
+p{margin:.5em 0;max-width:75ch}
+.meta{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;color:var(--mut);font-size:15px}
+code,pre,.mono{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:14px}
+pre{overflow-x:auto;background:var(--pl2);border:1px solid var(--line);border-radius:6px;padding:14px;line-height:1.5;margin:10px 0}
+.alt pre{background:var(--bg)}
+:not(pre)>code{background:var(--pl);padding:1px 5px;border-radius:3px;font-size:.9em;overflow-wrap:anywhere}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(320px,100%),1fr));gap:18px 36px}
+.jb{border-left:4px solid var(--y);background:var(--pl2);padding:10px 14px;margin:12px 0;border-radius:0 6px 6px 0}
+.alt .jb{background:var(--bg)}
+.trap{border-left:4px solid var(--bad);background:var(--pl2);padding:10px 14px;margin:12px 0;border-radius:0 6px 6px 0}
+.alt .trap{background:var(--bg)}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:700}
+td code{white-space:nowrap}
+a{color:inherit;text-decoration-thickness:1px;text-underline-offset:3px}
+ol,ul{padding-left:1.3em}li{margin:.3em 0}
+details{border:1px solid var(--line);border-radius:6px;padding:10px 14px;margin:8px 0;background:var(--bg)}
+summary{cursor:pointer;font-weight:500}
+.why{color:var(--mut);font-size:15px}
+.links{display:flex;flex-wrap:wrap;gap:10px;margin:14px 0}
+.links a{display:inline-block;padding:8px 14px;border:1px solid var(--ink);border-radius:6px;text-decoration:none;font-weight:500;min-height:44px;line-height:26px}
+.tocwrap{background:var(--bg);border-bottom:1px solid var(--line)}
+.toc{display:flex;gap:8px;overflow-x:auto;padding:8px max(5vw,16px)}.toc a{flex:none;padding:6px 12px;border:1px solid var(--line);border-radius:16px;text-decoration:none;font-size:14px}
+@media(min-width:900px){.tocwrap{position:sticky;top:0;z-index:5}}
+.tag{display:inline-block;font-size:12px;font-weight:700;padding:2px 8px;border-radius:10px;margin-left:6px;vertical-align:middle}
+.core{background:#141414;color:#ffe600}.stretch{background:#ffe600;color:#141414}.boss{background:#b3261e;color:#fff}
+:root[data-theme=dark] .core,.x{outline:1px solid #555}
+.lab{border:2px solid var(--ink);border-radius:8px;padding:14px 16px;margin:18px 0;background:var(--bg)}
+.lab h4{margin:0 0 6px;font-size:17px}
+.lab .mins{color:var(--mut);font-size:14px;font-weight:400}
+.ed{width:100%;min-height:220px;font:14px/1.5 "JetBrains Mono",monospace;padding:12px;border:1px solid var(--line);border-radius:6px;background:var(--pl2);color:var(--ink);tab-size:4;resize:vertical;white-space:pre;overflow:auto}
+.btns{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
+.btn{font:500 15px "Hanken Grotesk",sans-serif;padding:8px 14px;border:1px solid var(--ink);border-radius:6px;background:var(--bg);color:var(--ink);cursor:pointer;min-height:44px}
+.btn.pri{background:var(--ink);color:var(--bg)}
+.btn:focus-visible,.ed:focus-visible,a:focus-visible{outline:3px solid var(--y);outline-offset:2px}
+.out{margin:6px 0 0;min-height:0;white-space:pre-wrap;display:none}
+.out.show{display:block}.out.ok{border-color:var(--ok)}.out.err{border-color:var(--bad)}
+.fig{position:relative;border:1px solid var(--line);border-radius:8px;background:var(--bg);margin:14px 0;overflow:hidden}
+.alt .fig{background:var(--bg)}
+.fig svg{display:block;width:100%;height:auto}
+.fig svg text{font-family:"Hanken Grotesk",system-ui,sans-serif;fill:var(--ink)}
+.fig svg .mono{font-family:"JetBrains Mono",monospace}
+.cap{padding:8px 14px;border-top:1px solid var(--line);font-size:15px;color:var(--mut)}
+.stepper{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);gap:0}
+@media(max-width:700px){.stepper{grid-template-columns:1fr}}
+.codecol{padding:14px;border-right:1px solid var(--line);font:14px/1.9 "JetBrains Mono",monospace}
+.codecol div{padding:0 8px;border-radius:4px}
+.codecol div.now{background:var(--y);color:var(--yi)}
+.codecol div.done{color:var(--mut)}
+.ruler{display:flex;flex-wrap:wrap;gap:4px;margin:10px 0}
+.cell{width:44px;text-align:center;border:1px solid var(--line);border-radius:6px;padding:4px 0;font:14px "JetBrains Mono",monospace}
+.cell b{display:block;font-size:20px;line-height:1.4}
+.cell small{display:block;color:var(--mut);font-size:12px}
+.cell.on{background:var(--y);color:var(--yi);border-color:var(--yi)}
+.cell.on small{color:var(--yi)}
+.ctl{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin:10px 0}
+label{font-weight:500;display:block;margin-bottom:4px;font-size:15px}
+input[type=text]{width:100%;font:16px "JetBrains Mono",monospace;padding:10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink)}
+input[type=range]{width:100%;accent-color:var(--ink);height:28px}
+.res{font:18px "JetBrains Mono",monospace;padding:10px 14px;background:var(--ink);color:var(--bg);border-radius:6px;overflow-wrap:anywhere}
+.pace{display:grid;gap:6px;margin:14px 0}
+.pace div{display:grid;grid-template-columns:minmax(0,13em) minmax(0,1fr) 5.5em;gap:10px;align-items:center;font-size:15px}
+.pace i{display:block;height:14px;background:var(--ink);border-radius:3px}
+.pace i.s{background:var(--y);border:1px solid var(--yi)}
+.pace span:last-child{text-align:right;white-space:nowrap;color:var(--mut)}
+@media(max-width:600px){.pace div{grid-template-columns:minmax(0,1fr) 4.5em}.pace div i{grid-column:1/-1;grid-row:2}table{font-size:13px}th,td{padding:6px 4px}}
+.cmp{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.cmp pre{margin:0}
+.cmp h5{margin:0 0 4px;font-size:14px;color:var(--mut)}
+@media(max-width:600px){.cmp{grid-template-columns:1fr}}
+.c1{color:#c2410c}.c2{color:var(--blue)}.c3{color:#15803d}.c4{color:#9333ea}
+:root[data-theme=dark] .c1{color:#fb923c}:root[data-theme=dark] .c3{color:#4ade80}:root[data-theme=dark] .c4{color:#c084fc}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .c1{color:#fb923c}:root:not([data-theme=light]) .c3{color:#4ade80}:root:not([data-theme=light]) .c4{color:#c084fc}}
+.anat{font:clamp(15px,2.6vw,22px)/1.6 "JetBrains Mono",monospace;padding:16px;overflow-x:auto;white-space:nowrap}
+.pipe{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:10px 0}
+.stage{border:1px solid var(--line);border-radius:8px;padding:10px;min-height:96px;background:var(--pl2)}
+.stage b{display:block;font-size:14px}
+.stage .slot{font:13px "JetBrains Mono",monospace;margin-top:8px;min-height:22px;padding:2px 6px;border-radius:4px;transition:background .2s}
+.stage .slot.hot{background:var(--y);color:var(--yi)}
+.memrow{display:grid;grid-template-columns:8em minmax(0,1fr) 6em;gap:10px;align-items:center;font-size:15px;margin:4px 0}
+.memrow i{display:block;height:16px;border-radius:3px;background:var(--ink);transition:width .3s}
+.memrow span:last-child{text-align:right;white-space:nowrap}
+@media(max-width:600px){.pipe{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+.foot{font-family:"JetBrains Mono",monospace;font-size:15px;background:var(--ink);color:var(--bg);padding:12px 14px;border-radius:6px;overflow-wrap:anywhere}
+.status{font-size:14px;color:var(--mut);margin-left:4px;align-self:center}
+select.sel{width:100%;font:16px "Hanken Grotesk",sans-serif;padding:10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);min-height:44px}
+.gantt{display:grid;gap:6px;margin:12px 0}
+.grow{display:grid;grid-template-columns:4.5em minmax(0,1fr);gap:8px;align-items:center;font:13px "JetBrains Mono",monospace}
+.gtrack{position:relative;height:22px;background:var(--pl2);border-radius:4px}
+.gbar{position:absolute;top:2px;bottom:2px;background:var(--ink);border-radius:3px;transition:left .4s,width .4s}
+.gbar.q{background:transparent;border:1px dashed var(--mut)}
+.nums{display:grid;grid-template-columns:repeat(auto-fit,minmax(10em,1fr));gap:10px}
+.nums div{border:1px solid var(--line);border-radius:6px;padding:8px 12px}
+.nums b{display:block;font-size:clamp(22px,3vw,30px);line-height:1.1;white-space:nowrap}
+.nums span{color:var(--mut);font-size:14px}
+
+.bcrow{display:flex;flex-wrap:wrap;gap:18px;align-items:center;margin:14px 0}
+.bgrid{display:grid;gap:3px}
+.bgrid i{width:26px;height:26px;border-radius:4px;background:var(--ink);display:block}
+.bgrid i.v{background:transparent;border:2px dashed var(--mut)}
+.bgrid i.r{background:var(--y);border:1px solid var(--yi)}
+.bop{font:700 22px "JetBrains Mono",monospace}
+.blab{font:13px "JetBrains Mono",monospace;color:var(--mut);text-align:center;margin-top:4px}
+.axisdemo{padding:14px;display:flex;flex-wrap:wrap;gap:24px;align-items:center;font:15px "JetBrains Mono",monospace}
+.axisdemo table{width:auto;border-collapse:separate;border-spacing:4px}
+.axisdemo td{border:1px solid var(--line);border-radius:4px;text-align:center;min-width:36px;padding:6px}
+.axisdemo td.hl{background:var(--y);color:var(--yi)}
+.bars{display:grid;gap:5px;margin-top:12px}
+.bar{display:grid;grid-template-columns:7em minmax(0,1fr) 4.5em;gap:8px;align-items:center;font-size:15px}
+.bar i{display:block;height:18px;background:var(--ink);border-radius:3px;transition:width .2s}
+.bar.off i{background:var(--pl)}.bar.off{color:var(--mut)}
+.bar span:last-child{text-align:right;font-family:"JetBrains Mono",monospace;font-size:13px}
+.attgrid{display:grid;grid-template-columns:5.5em repeat(6,minmax(0,1fr));gap:3px;font-size:13px;max-width:560px}
+.attgrid div{aspect-ratio:1/1;border-radius:3px;display:flex;align-items:center;justify-content:center;font:11px "JetBrains Mono",monospace}
+.attgrid .lab2{aspect-ratio:auto;justify-content:flex-start;font:13px "Hanken Grotesk",sans-serif}
+.attgrid .top{aspect-ratio:auto;font:12px "Hanken Grotesk",sans-serif;overflow:hidden}
+
+.sac{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1.3fr) minmax(0,1fr);gap:12px;margin-top:12px}
+@media(max-width:700px){.sac{grid-template-columns:1fr}}
+.sac h5{margin:0 0 6px;font-size:14px;color:var(--mut)}
+.sac .col{border:1px solid var(--line);border-radius:8px;padding:8px;min-height:120px;background:var(--bg)}
+.rowc{display:grid;grid-template-columns:3em 1fr 4.5em;gap:6px;font:13px "JetBrains Mono",monospace;padding:3px 6px;border-radius:4px;margin:2px 0;transition:opacity .3s}
+.rowc span:last-child{text-align:right}
+.k-luna{background:color-mix(in srgb,var(--y) 70%,transparent)}.k-pro{background:color-mix(in srgb,var(--blue) 25%,transparent)}.k-mini{background:color-mix(in srgb,var(--ok) 25%,transparent)}
+.grp{border:1px dashed var(--line);border-radius:6px;padding:4px;margin:6px 0}
+.dim{opacity:.25}
+.jt table{font:13px "JetBrains Mono",monospace}.jt td,.jt th{padding:4px 8px}
+.jt tr.keep td{background:color-mix(in srgb,var(--y) 55%,transparent)}
+.jt td.na{color:var(--mut)}
+
+.fig svg .pb{fill:var(--ink);opacity:.75}
+.fig svg .mb{fill:var(--y);stroke:var(--yi);stroke-width:.5}
+.fig svg .pick{stroke:var(--bad);stroke-width:2}
+.fig svg .mu,.fig svg .truth{stroke:var(--bad);stroke-width:2}
+.fig svg .grid{stroke:var(--line);stroke-width:1}
+.fig svg .ciOk{stroke:var(--ink);stroke-width:2.2}.fig svg .ciBad{stroke:var(--bad);stroke-width:3}
+.fig svg .dotOk{fill:var(--ink)}.fig svg .dotBad{fill:var(--bad)}
+.rd{font-size:15px;padding:10px 14px;border-top:1px solid var(--line)}
+.bygrid{display:grid;grid-template-columns:repeat(40,1fr);gap:2px;padding:12px 14px}
+.bygrid i{display:block;aspect-ratio:1/1;border-radius:1px}
+.tp{background:var(--y);outline:1px solid var(--yi)}.fn{background:transparent;outline:2px solid var(--yi);outline-offset:-2px}
+.fp{background:var(--bad)}.tn{background:var(--pl)}
+:root[data-theme=dark] .fn{outline-color:var(--y)}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .fn{outline-color:var(--y)}}
+.kf{display:inline-block;width:12px;height:12px;vertical-align:-1px;border-radius:2px}
+.chips{display:flex;flex-wrap:wrap;gap:4px;padding:12px 14px 0}
+.chip{font:13px "JetBrains Mono",monospace;padding:3px 7px;border-radius:12px;border:1px solid var(--line)}
+.chip.A{background:var(--pl2)}.chip.B{background:var(--y);color:var(--yi);border-color:var(--yi)}
+.figs img{display:block;max-width:100%;height:auto;margin:8px 0;border:1px solid var(--line);border-radius:6px;background:#fff}
+.anat2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0}
+@media(max-width:700px){.anat2{grid-template-columns:1fr}}
+
+.fig svg .lvl{fill:none;stroke:var(--line);stroke-width:1.2}
+.fig svg .minpt{fill:var(--ok)}
+.fig svg .gdpath{fill:none;stroke:var(--bad);stroke-width:2}
+.fig svg .ball{fill:var(--y);stroke:var(--yi);stroke-width:2}
+.fig svg .startpt{fill:var(--ink)}
+.fig svg .grid0{stroke:var(--pl);stroke-width:1}
+.fig svg .tgrid{stroke:var(--blue);stroke-width:1;opacity:.45}
+.fig svg .usq{fill:color-mix(in srgb,var(--y) 60%,transparent);stroke:var(--yi);stroke-width:1}
+.fig svg .vu{stroke:#c2410c;stroke-width:3}.fig svg .vv{stroke:var(--blue);stroke-width:3}
+.fig svg .fu{fill:#c2410c}.fig svg .fv{fill:var(--blue)}
+.fig svg .hdl{fill:transparent;stroke:var(--mut);stroke-dasharray:3 3;cursor:grab;touch-action:none}
+.fig svg .proj{stroke:var(--ink);stroke-width:6;opacity:.5}.fig svg .projl{stroke:var(--mut);stroke-dasharray:4 4}
+.fig svg .curve{fill:none;stroke:var(--ink);stroke-width:2.5}
+.fig svg .tang{stroke:var(--ok);stroke-width:2.5}.fig svg .sec{stroke:var(--bad);stroke-width:2;stroke-dasharray:6 4}
+#gdSvg,#vecSvg{cursor:crosshair;touch-action:none}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0;align-items:start}
+@media(max-width:700px){.two{grid-template-columns:1fr}}
+.two .side{padding:14px;font-size:15px;border-left:1px solid var(--line)}
+@media(max-width:700px){.two .side{border-left:0;border-top:1px solid var(--line)}}
+.mut{color:var(--mut)}.cu{color:#c2410c;font-weight:700}.cv{color:var(--blue);font-weight:700}
+.pres{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.pres .btn{min-height:40px;padding:6px 10px}
+#cgSvg .nd rect{fill:var(--pl2);stroke:var(--ink);stroke-width:1.5}
+#cgSvg .nd.now rect{fill:var(--y);stroke:var(--yi)}
+#cgSvg .nd.now text{fill:var(--yi)}
+#cgSvg .gr{fill:var(--bad);font-weight:700}
+#cgSvg .hid{opacity:.12}
+#cgSvg .gr.hid{opacity:0}
+#cgSvg .edge{stroke:var(--mut);stroke-width:1.5;fill:none}
+.topnav{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between;padding:10px max(5vw,16px);border-bottom:1px solid var(--line);font-size:15px}
+.topnav a{text-decoration:none}.topnav a:hover{text-decoration:underline}
+.kid{border-left:4px solid var(--blue);background:var(--pl2);padding:10px 14px;margin:12px 0;border-radius:0 6px 6px 0}
+.net{border-left:4px solid #9333ea;background:var(--pl2);padding:10px 14px;margin:12px 0;border-radius:0 6px 6px 0}
+.prod{border-left:4px solid var(--ok);background:var(--pl2);padding:10px 14px;margin:12px 0;border-radius:0 6px 6px 0}
+.alt .kid,.alt .net,.alt .prod,.alt .recap,.alt .worked{background:var(--bg)}
+.kid>b:first-child,.net>b:first-child,.prod>b:first-child,.jb>b:first-child,.trap>b:first-child{display:block;font-size:14px;margin-bottom:2px}
+.worked{border:1px solid var(--line);border-radius:8px;padding:12px 16px;margin:14px 0;background:var(--pl2)}
+.worked h4{margin:0 0 6px;font-size:16px}
+.recap{border:2px solid var(--ink);border-radius:8px;padding:10px 16px;margin:20px 0 6px;background:var(--pl2)}
+.recap h4{margin:0 0 4px;font-size:15px}
+.recap ul{margin:4px 0}
+.src{font-size:14px;color:var(--mut);margin:6px 0 14px}
+.src b{color:var(--ink)}
+.vids li{margin:.5em 0}
+.quiz details summary{font-weight:500}
+.quiz details>div{padding-top:6px}
+.pillrow{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
+.pill{font:13px "JetBrains Mono",monospace;padding:4px 9px;border-radius:14px;border:1px solid var(--line);background:var(--bg)}
+.pill.on{background:var(--y);color:var(--yi);border-color:var(--yi)}
+.tok{display:inline-block;font:14px "JetBrains Mono",monospace;padding:2px 6px;margin:2px;border-radius:4px;border:1px solid var(--line);cursor:pointer;background:var(--bg)}
+.tok.sel{outline:3px solid var(--y)}
+.chunkview{font:14px/1.9 "JetBrains Mono",monospace;padding:12px 14px;white-space:pre-wrap;overflow-wrap:anywhere}
+.chunkview span{border-radius:3px;padding:1px 0}
+.k0{background:color-mix(in srgb,#2f6fde 25%,transparent)}.k1{background:color-mix(in srgb,#ffe600 55%,transparent)}.k2{background:color-mix(in srgb,#15803d 25%,transparent)}.k3{background:color-mix(in srgb,#c2410c 25%,transparent)}
+.ov{text-decoration:underline wavy var(--bad);text-underline-offset:4px}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(260px,100%),1fr));gap:12px;margin:14px 0}
+.cards>div{border:1px solid var(--line);border-radius:8px;padding:12px 14px;background:var(--bg)}
+.cards h5{margin:0 0 4px;font-size:15px}
+.cards p{font-size:15px;margin:.3em 0}
+textarea.box{width:100%;min-height:110px;font:15px/1.5 "JetBrains Mono",monospace;padding:10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink)}
+.meter{display:grid;grid-template-columns:minmax(0,11em) minmax(0,1fr) 4.5em;gap:8px;align-items:center;font-size:15px;margin:4px 0}
+.meter i{display:block;height:16px;background:var(--ink);border-radius:3px;transition:width .2s}
+.meter i.hot{background:var(--bad)}
+.meter span:last-child{text-align:right;font-family:"JetBrains Mono",monospace;font-size:13px}
+.chnav{display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between;margin-top:18px}
+.trace{font:14px/1.6 "JetBrains Mono",monospace;padding:12px 14px;max-height:360px;overflow:auto}
+.trace div{padding:3px 8px;border-radius:4px;margin:2px 0;border-left:4px solid var(--line);white-space:pre-wrap;overflow-wrap:anywhere}
+.trace .t-th{border-left-color:var(--blue)}.trace .t-act{border-left-color:#9333ea}.trace .t-obs{border-left-color:var(--ok)}.trace .t-ans{border-left-color:var(--ink);font-weight:700}.trace .t-err{border-left-color:var(--bad);color:var(--bad)}.trace .t-sys{border-left-color:var(--y)}
+.trace div.now{background:var(--y);color:var(--yi)}
+.kv{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;padding:10px 14px}
+.kv div{border:1px solid var(--line);border-radius:6px;padding:8px 10px;background:var(--pl2)}
+.kv b{display:block;font:700 20px "JetBrains Mono",monospace}
+.kv small{color:var(--mut);font-size:13px}
+.kv .bad b{color:var(--bad)}.kv .good b{color:var(--ok)}
+.flow{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:12px 14px}
+.flow span{font:13px "JetBrains Mono",monospace;padding:6px 10px;border:1px solid var(--line);border-radius:6px;background:var(--pl2)}
+.flow span.hot{background:var(--y);color:var(--yi);border-color:var(--yi)}
+.flow span.dead{opacity:.45;text-decoration:line-through}
+.flow i{font-style:normal;color:var(--mut)}
+.btnrow{display:flex;flex-wrap:wrap;gap:8px;padding:10px 14px}
+
+</style>
+</head>
+<body>
+<nav class="topnav"><a href="/supervised-ml/">Supervised ML: from raw data to linear regression · all chapters</a><span><a href="/supervised-ml/ch04/">← Ch 4</a> · Chapter 5 of 10 · <a href="/supervised-ml/ch06/">Ch 6 →</a></span></nav>
+<section class="band">
+ <div class="wrap">
+  <div class="meta"><span>Supervised ML · Chapter 5 of 10</span><span>core path about 3.5 hours · everything about 7 hours</span><span>5 tested exercises</span></div>
+  <h1>Linear regression from scratch: least squares, the normal equation and gradient descent</h1>
+  <p>Linear regression is the "hello world" of machine learning, and also the model behind real credit scorecards, pricing engines and A/B-test analyses. It draws the straight line (or flat surface, with many features) that misses the data by the smallest total squared amount. In this chapter you compute that line <b>by hand</b> for the notebook's six mall customers, see where the formula comes from, extend it to many features with one matrix equation, then throw the formula away and find the same answer with <b>gradient descent</b>: the step-by-step method that also trains every neural network, including the ones inside ChatGPT. You'll finish by reading coefficients like a professional and shipping the model as a few lines of code.</p>
+  <p class="src">Built from <b>Applied Supervised Learning, Session 1, §8.1.4 Model deployment: linear regression (manual calculation demo)</b>: y = mx + c, the six mall customers, the x², xy table, the sums, the slope 1,400 and intercept 6,666.67, the 38-year-old's prediction, and the ad-spend → sales example with scikit-learn. Extra material added: residuals and why we square them, the centred formula, the calculus behind it, multiple regression and the normal equation with a 2 × 2 inverse by hand, gradient descent with real numbers, why scaling makes descent fast, coefficient interpretation, and deployment as a dot product.</p>
+  <div class="fig" aria-label="Line fitting playground">
+   <div style="padding:14px 14px 0"><div class="ctl">
+    <div><label for="lfM">Slope m (₹ thousand per year of age): <span id="lfMv"></span></label><input type="range" id="lfM" min="0" max="3" step="any" value="0.8"></div>
+    <div><label for="lfC">Intercept c (₹ thousand): <span id="lfCv"></span></label><input type="range" id="lfC" min="-40" max="60" step="any" value="25"></div>
+    <div><label for="lfX">Gradient descent works on…</label><select id="lfX" class="sel"><option value="raw">raw age (25 to 50)</option><option value="ctr">centred age (age − 37.5)</option><option value="std">standardised age (z-score)</option></select></div>
+    <div><label for="lfLR">Learning rate</label><select id="lfLR" class="sel"><option value="0.5">ideal (half the stability limit)</option><option value="0.9">bold (90% of the limit)</option><option value="0.2">cautious (20% of the limit)</option><option value="1.05">too big (105% of the limit)</option></select></div>
+   </div>
+   <div class="btnrow" style="padding:0 0 6px"><button class="btn pri" id="lfGD" type="button">Run gradient descent from here</button><button class="btn" id="lfSolve" type="button">Jump to the exact answer</button></div></div>
+   <div style="display:flex;flex-wrap:wrap;gap:10px;padding:0 14px">
+    <div style="flex:3 1 380px" id="lfSvg"></div>
+    <div style="flex:2 1 260px" id="lfLoss"></div>
+   </div>
+   <div class="kv" id="lfOut"></div>
+   <div class="rd" id="lfRead"></div>
+   <div class="cap">Left: the notebook's six mall customers (age vs annual spend in ₹ thousand) and your line. Each yellow square's area is one squared error; least squares makes the total yellow area as small as possible. Right: the total error for every (m, c) pair, darker = lower; the dot is you, the red path is gradient descent. The valley is long and thin when age is raw, which is why descent crawls.</div>
+  </div>
+ </div>
+</section>
+<div class="tocwrap"><nav class="toc" aria-label="Sections"><a href="#p1">1 · The line</a><a href="#p2">2 · Residuals</a><a href="#p3">3 · By hand</a><a href="#p4">4 · Why the formula</a><a href="#p5">5 · Many features</a><a href="#p6">6 · Gradient descent</a><a href="#p7">7 · Reading coefficients</a><a href="#p8">8 · scikit-learn and shipping</a><a href="#vids">Videos</a><a href="#quiz">Quick check</a><a href="#lab">Lab</a></nav></div>
+
+<section class="band alt" id="p1"><div class="wrap">
+ <h2>1 · The straight line y = mx + c</h2>
+ <p>From school: <b>m</b> is the <b>slope</b>, how much y changes when x goes up by 1. <b>c</b> is the <b>intercept</b>, the value of y when x = 0. In ML notation you'll see the same line written as <code>ŷ = w·x + b</code> (w for weight, b for bias) or <code>ŷ = β₀ + β₁x</code> in statistics. The hat on ŷ means "predicted", to keep it apart from the real y.</p>
+ <div class="worked"><h4>Worked example: reading the notebook's answer before computing it</h4>
+ <p>The notebook's final model for the mall is <b>y = 1,400x + 6,666.67</b>, with x = age and y = annual spend in ₹.</p>
+ <ol>
+  <li><b>Slope 1,400:</b> each extra year of age adds ₹1,400 of predicted annual spend. A 40-year-old is predicted to spend 10 × 1,400 = ₹14,000 more than a 30-year-old.</li>
+  <li><b>Intercept 6,666.67:</b> the prediction at age 0. Babies don't shop at malls. The intercept is a mathematical anchor that makes the line pass through the right place; it only has a real-world meaning if x = 0 is inside your data. Our customers are 25 to 50, so predicting outside that range (<b>extrapolation</b>) is a guess the data doesn't support.</li>
+  <li><b>A new 38-year-old:</b> 1,400 × 38 + 6,666.67 = 53,200 + 6,666.67 = <b>₹59,866.67</b>.</li>
+ </ol></div>
+ <div class="kid"><b>Like you're ten</b>A taxi charges ₹50 to get in, then ₹12 per km. Fare = 12 × km + 50. The 12 is the slope (cost per extra km); the 50 is the intercept (what you pay for zero km). Linear regression looks at a pile of old receipts (km, fare) and works out the 12 and the 50 for you, even when every receipt is slightly off because of traffic and tips.</div>
+ <div class="recap"><h4>Recap</h4><ul><li>Slope = change in y per unit of x; intercept = y at x = 0.</li><li>Only trust predictions inside the range of the training x.</li></ul></div>
+</div></section>
+
+<section class="band" id="p2"><div class="wrap">
+ <h2>2 · Residuals and the least-squares idea</h2>
+ <p>For each data point, the <b>residual</b> is the vertical miss: <b>e = y − ŷ</b> (real minus predicted). Positive means the line is below the point; negative means above. We need one number for "how bad is this line", and there are three natural choices:</p>
+ <ol>
+  <li><b>Sum of residuals</b>: useless, because +5 and −5 cancel. Any line through the average point (x̄, ȳ) has residuals that sum to exactly zero, including terrible ones.</li>
+  <li><b>Sum of absolute residuals</b>: honest, but the absolute value has a sharp corner at 0, so there's no tidy formula for the best line (it needs an iterative solver).</li>
+  <li><b>Sum of squared residuals (SSE)</b>: always positive, punishes big misses more, and is smooth, so calculus gives an exact formula. That's <b>ordinary least squares</b> (OLS), the default since Gauss and Legendre around 1805.</li>
+ </ol>
+ <p>In the hero figure, each residual is drawn as a yellow square whose side is the residual. SSE is literally the total yellow area. Drag m and c and watch the area: the exact answer is the line with the least yellow.</p>
+ <div class="jb"><b>Jargon buster</b><b>Residual</b>: actual − predicted for one point. <b>SSE</b> (sum of squared errors) or RSS (residual sum of squares): Σe². <b>MSE</b>: SSE ÷ n. <b>OLS</b>: ordinary least squares, the line minimising SSE. <b>Fitted values</b>: the ŷ for the training points.</div>
+ <div class="recap"><h4>Recap</h4><ul><li>Residual e = y − ŷ.</li><li>Least squares minimises Σe²: no cancelling, big misses punished, exact solution.</li></ul></div>
+</div></section>
+
+<section class="band alt" id="p3"><div class="wrap">
+ <h2>3 · The notebook's mall example, completely by hand</h2>
+ <p>Six customers: ages 25, 30, 35, 40, 45, 50 and annual spends ₹40,000, 50,000, 55,000, 65,000, 70,000, 75,000.</p>
+ <div class="worked"><h4>Method A (the notebook's): the sums formula</h4>
+ <div class="scroll"><table class="stack"><thead><tr><th>x (age)</th><th>y (spend)</th><th>x²</th><th>x·y</th></tr></thead><tbody>
+  <tr><td>25</td><td>40,000</td><td>625</td><td>1,000,000</td></tr>
+  <tr><td>30</td><td>50,000</td><td>900</td><td>1,500,000</td></tr>
+  <tr><td>35</td><td>55,000</td><td>1,225</td><td>1,925,000</td></tr>
+  <tr><td>40</td><td>65,000</td><td>1,600</td><td>2,600,000</td></tr>
+  <tr><td>45</td><td>70,000</td><td>2,025</td><td>3,150,000</td></tr>
+  <tr><td>50</td><td>75,000</td><td>2,500</td><td>3,750,000</td></tr>
+  <tr><td><b>Σ = 225</b></td><td><b>Σ = 355,000</b></td><td><b>Σ = 8,875</b></td><td><b>Σ = 13,925,000</b></td></tr>
+ </tbody></table></div>
+ <ol>
+  <li><b>Slope:</b> m = (n·Σxy − Σx·Σy) ÷ (n·Σx² − (Σx)²) with n = 6.</li>
+  <li>Top: 6 × 13,925,000 = 83,550,000. Σx·Σy = 225 × 355,000 = 79,875,000. Difference = <b>3,675,000</b>.</li>
+  <li>Bottom: 6 × 8,875 = 53,250. (Σx)² = 225² = 50,625. Difference = <b>2,625</b>.</li>
+  <li>m = 3,675,000 ÷ 2,625 = <b>1,400</b>.</li>
+  <li><b>Intercept:</b> c = (Σy − m·Σx) ÷ n = (355,000 − 1,400 × 225) ÷ 6 = (355,000 − 315,000) ÷ 6 = 40,000 ÷ 6 = <b>6,666.67</b>.</li>
+ </ol></div>
+ <div class="worked"><h4>Method B (the one to remember): centre first</h4>
+ <ol>
+  <li>Averages: x̄ = 225 ÷ 6 = <b>37.5</b>, ȳ = 355,000 ÷ 6 = <b>59,166.67</b>.</li>
+  <li>Centred ages x − x̄: −12.5, −7.5, −2.5, +2.5, +7.5, +12.5. Centred spends y − ȳ: −19,166.67, −9,166.67, −4,166.67, +5,833.33, +10,833.33, +15,833.33.</li>
+  <li>Σ(x − x̄)(y − ȳ) = 239,583 + 68,750 + 10,417 + 14,583 + 81,250 + 197,917 = <b>612,500</b>.</li>
+  <li>Σ(x − x̄)² = 156.25 + 56.25 + 6.25 + 6.25 + 56.25 + 156.25 = <b>437.5</b>.</li>
+  <li>m = 612,500 ÷ 437.5 = <b>1,400</b>. Same answer, smaller numbers, and a meaning: slope = "how x and y move together" ÷ "how much x moves on its own" (covariance ÷ variance).</li>
+  <li>c = ȳ − m·x̄ = 59,166.67 − 1,400 × 37.5 = 59,166.67 − 52,500 = <b>6,666.67</b>. So the best line always passes through the average point (37.5, 59,166.67).</li>
+ </ol></div>
+ <div class="worked"><h4>Check the fit</h4>
+ <div class="scroll"><table class="stack"><thead><tr><th>Age</th><th>Actual</th><th>Predicted 1,400x + 6,666.67</th><th>Residual</th><th>Residual²</th></tr></thead><tbody>
+  <tr><td>25</td><td>40,000</td><td>41,666.67</td><td>−1,666.67</td><td>2,777,778</td></tr>
+  <tr><td>30</td><td>50,000</td><td>48,666.67</td><td>+1,333.33</td><td>1,777,778</td></tr>
+  <tr><td>35</td><td>55,000</td><td>55,666.67</td><td>−666.67</td><td>444,444</td></tr>
+  <tr><td>40</td><td>65,000</td><td>62,666.67</td><td>+2,333.33</td><td>5,444,444</td></tr>
+  <tr><td>45</td><td>70,000</td><td>69,666.67</td><td>+333.33</td><td>111,111</td></tr>
+  <tr><td>50</td><td>75,000</td><td>76,666.67</td><td>−1,666.67</td><td>2,777,778</td></tr>
+ </tbody></table></div>
+ <p>Residuals sum to 0 (as promised). SSE = <b>13,333,333</b>. Compare with the spread of y around its own mean: Σ(y − ȳ)² = 870,833,333. The line explains 1 − 13.33 ÷ 870.83 = <b>98.5%</b> of the variation: that's R², the subject of Chapter 6.</p></div>
+ <div class="recap"><h4>Recap</h4><ul><li>m = Σ(x − x̄)(y − ȳ) ÷ Σ(x − x̄)², c = ȳ − m·x̄.</li><li>Mall: m = 1,400, c = 6,666.67, SSE = 13.3 million, R² = 0.985.</li><li>The line passes through (x̄, ȳ) and residuals sum to zero.</li></ul></div>
+</div></section>
+
+<section class="band" id="p4"><div class="wrap">
+ <h2>4 · Where the formula comes from (calculus, gently)</h2>
+ <p>SSE as a function of c and m is a bowl. Plot it over every (m, c) pair (the right panel of the hero) and it's a valley with one lowest point. At the very bottom of a smooth bowl the ground is flat in every direction, which in calculus means <b>both partial derivatives are zero</b>.</p>
+ <div class="worked"><h4>Worked derivation in four steps</h4>
+ <ol>
+  <li>SSE(m, c) = Σ (yᵢ − m·xᵢ − c)².</li>
+  <li><b>Flat in the c direction.</b> Derivative with respect to c: Σ 2(yᵢ − m·xᵢ − c)(−1) = 0. Divide by −2: Σ(yᵢ − m·xᵢ − c) = 0, i.e. Σyᵢ − m·Σxᵢ − n·c = 0, so <b>c = ȳ − m·x̄</b>. (That's why residuals sum to zero and the line passes through the average point.)</li>
+  <li><b>Flat in the m direction.</b> Derivative with respect to m: Σ 2(yᵢ − m·xᵢ − c)(−xᵢ) = 0, so Σ xᵢ(yᵢ − m·xᵢ − c) = 0: residuals are uncorrelated with x.</li>
+  <li>Substitute c from step 2 into step 3 and tidy up: <b>m = Σ(x − x̄)(y − ȳ) ÷ Σ(x − x̄)²</b>. Two equations, two unknowns, solved. These are called the <b>normal equations</b>.</li>
+ </ol></div>
+ <div class="kid"><b>Like you're ten</b>You're blindfolded in a round valley and want the lowest spot. Feel the ground with your feet: if it slopes down to the left, the bottom is to the left. When it feels flat in every direction, you're there. Calculus is "feeling the ground with maths"; the derivative is the slope under your feet.</div>
+ <div class="recap"><h4>Recap</h4><ul><li>Set the derivatives of SSE to zero.</li><li>∂/∂c gives c = ȳ − m·x̄; ∂/∂m gives the slope formula.</li></ul></div>
+</div></section>
+
+<section class="band alt" id="p5"><div class="wrap">
+ <h2>5 · Many features: multiple regression and the normal equation</h2>
+ <p>Real models use many features: price = w₁·size + w₂·age + w₃·floor + b. Write every feature value in a matrix X (n rows × p columns) with an extra column of 1s for the intercept, and every weight in a vector w. Predictions for all rows at once are one matrix product: <b>ŷ = X·w</b>.</p>
+ <p>The calculus of Section 4 in matrix form gives one famous equation, the <b>normal equation</b>:</p>
+<pre>   w = (XᵀX)⁻¹ Xᵀy          Xᵀ = X transposed (rows become columns), ⁻¹ = matrix inverse</pre>
+ <div class="worked"><h4>Worked example: the normal equation with a 2 × 2 inverse by hand</h4>
+ <p>Three points: x = 1, 2, 3 and y = 2, 4, 5. We want ŷ = b + w·x.</p>
+ <ol>
+  <li><b>Build X with a ones column:</b> rows [1, 1], [1, 2], [1, 3]. y = [2, 4, 5].</li>
+  <li><b>XᵀX</b> (2 × 2): top-left = 1 + 1 + 1 = 3 (count), off-diagonal = 1 + 2 + 3 = 6 (Σx), bottom-right = 1 + 4 + 9 = 14 (Σx²). So XᵀX = [[3, 6], [6, 14]].</li>
+  <li><b>Xᵀy</b>: top = 2 + 4 + 5 = 11 (Σy), bottom = 1×2 + 2×4 + 3×5 = 25 (Σxy). So Xᵀy = [11, 25].</li>
+  <li><b>Inverse of [[a, b], [c, d]]</b> = 1 ÷ (ad − bc) × [[d, −b], [−c, a]]. Determinant = 3 × 14 − 6 × 6 = 42 − 36 = <b>6</b>. Inverse = (1/6) × [[14, −6], [−6, 3]].</li>
+  <li><b>Multiply</b> by [11, 25]: top = (14 × 11 − 6 × 25) ÷ 6 = (154 − 150) ÷ 6 = <b>0.667</b> = b. Bottom = (−6 × 11 + 3 × 25) ÷ 6 = (−66 + 75) ÷ 6 = <b>1.5</b> = w.</li>
+  <li>Line: ŷ = 0.667 + 1.5x. Check with Section 3's formula: x̄ = 2, ȳ = 3.667, Σ(x − x̄)(y − ȳ) = 3, Σ(x − x̄)² = 2, so m = 1.5 and c = 3.667 − 3 = 0.667. ✓</li>
+ </ol></div>
+ <div class="trap"><b>When the normal equation breaks</b>
+ <ul>
+  <li><b>Perfectly duplicated information</b> (all one-hot columns plus an intercept, Chapter 4; or "price in ₹" and "price in $" as two features): XᵀX has determinant 0 and no inverse. Nearly duplicated features give a tiny determinant and wild, unstable weights (Chapter 7, multicollinearity).</li>
+  <li><b>More features than rows</b> (4,096 pixels and 200 photos, Chapter 10): XᵀX is always singular. Infinitely many perfect fits exist.</li>
+  <li><b>Cost:</b> inverting a p × p matrix takes about p³ operations. 100 features: a million, instant. 100,000 features: 10¹⁵, hopeless. That's when gradient descent wins.</li>
+ </ul>
+ In code, never call <code>np.linalg.inv</code>. Use <code>np.linalg.lstsq(X, y, rcond=None)</code> or <code>np.linalg.solve(X.T @ X, X.T @ y)</code>: more accurate, and lstsq copes with singular cases. scikit-learn's LinearRegression uses a least-squares solver internally.</div>
+ <div class="net"><b>.NET bridge</b>MathNet.Numerics does the same: <code>var w = X.TransposeThisAndMultiply(X).Solve(X.TransposeThisAndMultiply(y));</code> or <code>MultipleRegression.QR(X, y)</code>. NumPy's <code>@</code> operator is matrix multiplication, like <code>Matrix&lt;double&gt;.Multiply</code>.</div>
+ <div class="recap"><h4>Recap</h4><ul><li>ŷ = Xw with a ones column; w = (XᵀX)⁻¹Xᵀy.</li><li>Tiny example → b = 0.667, w = 1.5.</li><li>Breaks with duplicated features or p &gt; n; use lstsq, not inv.</li></ul></div>
+</div></section>
+
+<section class="band" id="p6"><div class="wrap">
+ <h2>6 · Gradient descent: walking downhill instead of solving</h2>
+ <p>Gradient descent finds the bottom of the bowl by taking small steps downhill:</p>
+<pre>start with w = 0, b = 0
+repeat:
+    ŷ  = w·x + b                       predict
+    e  = ŷ − y                         errors (note: predicted minus actual)
+    gw = 2 · mean(e · x)               slope of MSE in the w direction
+    gb = 2 · mean(e)                   slope of MSE in the b direction
+    w  = w − lr · gw                   step against the slope
+    b  = b − lr · gb
+until the steps get tiny</pre>
+ <p><b>lr</b> (learning rate) is the step size. The gradient (gw, gb) points uphill; subtracting it moves downhill.</p>
+ <div class="worked"><h4>Worked example: three steps on x = 1, 2, 3, y = 2, 4, 5 with lr = 0.1</h4>
+ <ol>
+  <li><b>Step 0</b> (w = 0, b = 0): predictions 0, 0, 0; errors −2, −4, −5; MSE = (4 + 16 + 25) ÷ 3 = <b>15.0</b>. gw = 2 × mean(−2×1, −4×2, −5×3) = 2 × (−25 ÷ 3) = −16.667. gb = 2 × (−11 ÷ 3) = −7.333. New w = 0 − 0.1 × (−16.667) = <b>1.667</b>; new b = 0 + 0.733 = <b>0.733</b>.</li>
+  <li><b>Step 1</b>: predictions 2.400, 4.067, 5.733; errors +0.400, +0.067, +0.733; MSE = <b>0.234</b>. We overshot slightly (errors are now positive). gw = 1.822, gb = 0.800. New w = 1.667 − 0.182 = <b>1.484</b>; b = 0.733 − 0.080 = <b>0.653</b>.</li>
+  <li><b>Step 2</b>: errors +0.138, −0.378, +0.107; MSE = <b>0.058</b>. New w = <b>1.504</b>, b = <b>0.662</b>.</li>
+  <li>The exact answer is w = 1.5, b = 0.667 (Section 5). After three steps we're within 0.005. MSE fell 15.0 → 0.234 → 0.058, and keeps falling toward the minimum 0.056.</li>
+ </ol></div>
+ <h3>The learning rate and why scaling matters</h3>
+ <ul>
+  <li><b>Too small:</b> correct but slow. <b>Too big:</b> each step overshoots the valley floor by more than it started, and the loss explodes. In the hero, choose "too big" and press run.</li>
+  <li><b>Unscaled features make a long, thin valley.</b> With raw ages around 37, the slope direction is about 1,500 times steeper than the intercept direction. The safe learning rate is set by the steep direction, so progress along the shallow one crawls. Try "raw age" in the hero: hundreds of steps barely move c. Then "standardised age": a handful of steps. Same data, same answer, a different ruler. This is the real reason Chapter 4 told you to scale before gradient descent.</li>
+ </ul>
+ <div class="kid"><b>Like you're ten</b>You're on a dark hillside with a torch that shows only the ground at your feet. Each step, you look which way is downhill and take a stride. Tiny strides: you'll get there tomorrow. Giant strides: you leap over the valley and land higher up the other side, again and again. And if the valley is a long narrow ditch, you keep bouncing between its walls instead of walking along it.</div>
+ <div class="scroll"><table class="stack"><thead><tr><th></th><th>Normal equation</th><th>Gradient descent</th></tr></thead><tbody>
+  <tr><td>Answer</td><td>exact in one shot</td><td>approximate, improves with steps</td></tr>
+  <tr><td>Cost</td><td>~p³ (bad for huge p)</td><td>~n·p per step (fine for huge p and n, can use mini-batches)</td></tr>
+  <tr><td>Needs scaling?</td><td>no</td><td>yes, or it crawls</td></tr>
+  <tr><td>Hyper-parameters</td><td>none</td><td>learning rate, number of steps</td></tr>
+  <tr><td>Works for other models?</td><td>only linear least squares</td><td>almost everything: logistic regression, neural networks, LLMs</td></tr>
+ </tbody></table></div>
+ <div class="recap"><h4>Recap</h4><ul><li>Step: w ← w − lr·gradient; gw = 2·mean(e·x), gb = 2·mean(e).</li><li>Too big a learning rate diverges; unscaled features crawl.</li><li>Same loop trains neural networks.</li></ul></div>
+</div></section>
+
+<section class="band alt" id="p7"><div class="wrap">
+ <h2>7 · Reading coefficients like a professional</h2>
+ <div class="worked"><h4>Worked example: the notebook's ad-spend model</h4>
+ <p>The notebook simulates 20 campaigns with <code>sales = 2.5 × ad_spend + noise</code> (both in ₹ thousand, seed 42) and fits scikit-learn. Running it gives <b>slope 2.433, intercept 3.63, R² 0.986</b>.</p>
+ <ol>
+  <li>"Every extra ₹1,000 of ads is associated with about ₹2,433 more sales." The true value was 2.5; with 20 noisy campaigns the estimate wobbles a bit. More data, less wobble.</li>
+  <li>The intercept 3.63 says "zero ads → ₹3,630 of sales". The true value was 0. It's within noise, and x = 0 is outside the data (spend ranged 10 to 99), so don't take it literally.</li>
+  <li>This is an <b>association</b> in this data. If the marketing team only spent more in festive months, part of the 2.433 is Diwali, not ads. Proving cause needs an experiment (an A/B test) or careful causal methods.</li>
+ </ol></div>
+ <h3>Rules for many features</h3>
+ <ul>
+  <li><b>"Holding the others fixed".</b> In price = 0.07·size − 0.6·age + …, the −0.6 means: two flats of the <i>same size, city and condition</i>, one year older → ₹0.6 lakh cheaper.</li>
+  <li><b>Units matter.</b> A coefficient of 0.07 per sq ft and 6 per condition step aren't comparable. Standardise features first, then each coefficient is "effect of one standard deviation", and sizes can be compared.</li>
+  <li><b>One-hot coefficients are relative to the dropped category</b> (Chapter 4).</li>
+  <li><b>Correlated features share credit unpredictably</b>: size and number of rooms move together, so their individual coefficients can swing or even flip sign between samples. Chapter 7 diagnoses and fixes this.</li>
+ </ul>
+ <div class="recap"><h4>Recap</h4><ul><li>Coefficient = change in ŷ per unit of x, others held fixed.</li><li>Standardise to compare sizes; association is not causation.</li></ul></div>
+</div></section>
+
+<section class="band" id="p8"><div class="wrap">
+ <h2>8 · scikit-learn, and what "deploying" a linear model means</h2>
+<pre>from sklearn.linear_model import LinearRegression, SGDRegressor
+import numpy as np
+
+X = np.array([[25], [30], [35], [40], [45], [50]])           # 2-D!
+y = np.array([40000, 50000, 55000, 65000, 70000, 75000])
+model = LinearRegression().fit(X, y)
+print(model.coef_, model.intercept_)       # [1400.]  6666.666...
+print(model.predict([[38]]))               # [59866.67]
+
+# gradient-descent version (needs scaled X): SGDRegressor in a Pipeline with StandardScaler</pre>
+ <p>The notebook calls its section "model deployment" because the whole trained model is two numbers. Deploying it means computing a dot product:</p>
+<pre># FastAPI (Python)                                // ASP.NET Core minimal API (C#)
+@app.get("/predict")                               app.MapGet("/predict", (double age) =>
+def predict(age: float):                               new { spend = 1400.0 * age + 6666.67 });
+    return {"spend": 1400.0 * age + 6666.67}</pre>
+ <div class="prod"><b>Production lens</b>
+ <ul>
+  <li><b>Latency and cost:</b> microseconds on a CPU; no GPU, no batching tricks. You can even export coefficients into SQL or C#.</li>
+  <li><b>Explainability:</b> each prediction is a sum of contributions (weight × value) you can print for a customer or regulator. Banks use exactly this for credit scorecards.</li>
+  <li><b>Guard the input range:</b> clip or reject inputs far outside the training range (Chapter 3); a line extrapolates forever.</li>
+  <li><b>Ship the whole Pipeline</b> (scaler + encoders + model), not just the coefficients, unless you re-implement the preprocessing exactly.</li>
+ </ul></div>
+</div></section>
+
+<section class="band alt" id="vids"><div class="wrap">
+ <h2>Videos and reading</h2>
+ <ul class="vids">
+  <li><a href="https://www.youtube.com/watch?v=PaFPbb66DxQ">StatQuest · Linear Regression, clearly explained</a>: least squares, R² and p-values with pictures.</li>
+  <li><a href="https://www.youtube.com/watch?v=sDv4f4s2SB8">StatQuest · Gradient Descent, step-by-step</a>: the exact loop from Section 6, with numbers.</li>
+  <li><a href="https://www.coursera.org/specializations/machine-learning-introduction">Andrew Ng · Machine Learning Specialization, Course 1, Weeks 1–2</a>: cost function, gradient descent, feature scaling and learning-rate plots.</li>
+  <li><a href="https://www.youtube.com/watch?v=IHZwWFHWa-w">3Blue1Brown · Gradient descent, how neural networks learn</a>: the same downhill idea for networks.</li>
+  <li><a href="https://distill.pub/2017/momentum/">Distill · Why momentum really works</a>: interactive pictures of the narrow-valley problem.</li>
+  <li><a href="https://scikit-learn.org/stable/modules/linear_model.html#ordinary-least-squares">scikit-learn · Ordinary least squares</a>: LinearRegression's maths and complexity.</li>
+ </ul>
+</div></section>
+
+<section class="band" id="quiz"><div class="wrap quiz">
+ <h2>Quick check</h2>
+ <details><summary>1. Points (1, 3), (2, 5), (3, 7). Slope and intercept?</summary><div>x̄ = 2, ȳ = 5. Σ(x − x̄)(y − ȳ) = (−1)(−2) + 0 + (1)(2) = 4. Σ(x − x̄)² = 2. m = 2, c = 5 − 2 × 2 = 1. Line y = 2x + 1 (a perfect fit).</div></details>
+ <details><summary>2. Why does every least-squares line (with an intercept) pass through (x̄, ȳ)?</summary><div>Setting ∂SSE/∂c = 0 gives c = ȳ − m·x̄, i.e. ȳ = m·x̄ + c.</div></details>
+ <details><summary>3. XᵀX = [[4, 2], [2, 2]]. What is its inverse?</summary><div>Determinant 8 − 4 = 4. Inverse = (1/4)[[2, −2], [−2, 4]] = [[0.5, −0.5], [−0.5, 1]].</div></details>
+ <details><summary>4. One GD step: w = 0, b = 0, data x = [2], y = [4], lr = 0.1. New w and b?</summary><div>e = 0 − 4 = −4. gw = 2 × (−4 × 2) = −16; gb = 2 × (−4) = −8. w = 1.6, b = 0.8.</div></details>
+ <details><summary>5. Your GD loss goes 10, 40, 160, 640… What's wrong?</summary><div>The learning rate is too big: each step overshoots and the loss grows. Lower it (and scale the features).</div></details>
+ <details><summary>6. You have 300 features and 200 rows. Can the normal equation give a unique answer?</summary><div>No: XᵀX (300 × 300) has rank at most 200, so it's singular. Infinitely many perfect fits; use regularisation (Ridge) or fewer features (Chapters 7 and 10).</div></details>
+ <details><summary>7. Coefficient for "age of flat" is −0.6 (₹ lakh per year). Interpret it precisely.</summary><div>Holding size, city and condition fixed, each extra year of age is associated with a ₹0.6 lakh lower predicted price in this data.</div></details>
+ <details><summary>8. Name two reasons gradient descent is used even though OLS has an exact formula.</summary><div>It scales to huge numbers of features and rows (and mini-batches); and the same method trains models with no closed form, like logistic regression and neural networks.</div></details>
+</div></section>
+
+<section class="band alt" id="lab"><div class="wrap">
+ <h2>Lab: least squares by hand, the normal equation, gradient descent, scaling races and a vectorised trainer</h2>
+ 
+<div class="lab" data-id="e1">
+ <h4>Exercise e1 · Least squares by hand, two ways <span class="tag core">CORE</span> <span class="mins">about 30 min</span></h4>
+ <p>Implement both formulas from Section 3 with plain Python (no NumPy), so every step is visible.</p>
+<ol>
+<li><code>fit_sums(x, y)</code>: m = (nΣxy − ΣxΣy) ÷ (nΣx² − (Σx)²), c = (Σy − mΣx) ÷ n. Return <code>(m, c)</code>.</li>
+<li><code>fit_centred(x, y)</code>: m = Σ(x−x̄)(y−ȳ) ÷ Σ(x−x̄)², c = ȳ − m·x̄.</li>
+<li><code>residuals(x, y, m, c)</code>: list of y − (m·x + c).</li>
+<li><code>r_squared(x, y, m, c)</code>: 1 − SSE ÷ Σ(y − ȳ)².</li>
+</ol>
+ <textarea class="ed" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Code editor for exercise e1">def fit_sums(x, y):
+    return 0.0, 0.0
+
+def fit_centred(x, y):
+    return 0.0, 0.0
+
+def residuals(x, y, m, c):
+    return []
+
+def r_squared(x, y, m, c):
+    return 0.0
+
+# ---------- tests: leave these below, press Run ----------
+age = [25, 30, 35, 40, 45, 50]
+spend = [40000, 50000, 55000, 65000, 70000, 75000]
+m, c = fit_sums(age, spend)
+assert abs(m - 1400) &lt; 1e-9 and abs(c - 6666.6667) &lt; 1e-3, (m, c)
+m2, c2 = fit_centred(age, spend)
+assert abs(m2 - m) &lt; 1e-9 and abs(c2 - c) &lt; 1e-6
+assert abs(m * 38 + c - 59866.67) &lt; 0.01
+r = residuals(age, spend, m, c)
+assert [round(v, 2) for v in r] == [-1666.67, 1333.33, -666.67, 2333.33, 333.33, -1666.67]
+assert abs(sum(r)) &lt; 1e-6, &quot;residuals of an OLS line sum to zero&quot;
+assert abs(sum(e * e for e in r) - 13333333.33) &lt; 1
+assert round(r_squared(age, spend, m, c), 3) == 0.985
+assert fit_centred([1, 2, 3], [3, 5, 7]) == (2.0, 1.0)
+print(&quot;✅ e1 passed&quot;)
+</textarea>
+ <div class="btns"><button class="btn pri run">Run tests</button><button class="btn reset">Reset</button><button class="btn copy" data-l="Copy code">Copy code</button><span class="status" aria-live="polite"></span></div>
+ <pre class="out" aria-live="polite"></pre>
+ <details><summary>Show solution (try for 20 minutes first)</summary>
+  <div class="btns"><button class="btn copysol" data-l="Copy solution">Copy solution</button></div>
+  <pre class="sol"><code>def fit_sums(x, y):
+    n = len(x)
+    sx, sy = sum(x), sum(y)
+    sxy = sum(a * b for a, b in zip(x, y))
+    sxx = sum(a * a for a in x)
+    m = (n * sxy - sx * sy) / (n * sxx - sx ** 2)
+    return m, (sy - m * sx) / n
+
+def fit_centred(x, y):
+    n = len(x)
+    mx, my = sum(x) / n, sum(y) / n
+    m = sum((a - mx) * (b - my) for a, b in zip(x, y)) / sum((a - mx) ** 2 for a in x)
+    return m, my - m * mx
+
+def residuals(x, y, m, c):
+    return [b - (m * a + c) for a, b in zip(x, y)]
+
+def r_squared(x, y, m, c):
+    my = sum(y) / len(y)
+    sse = sum(e * e for e in residuals(x, y, m, c))
+    sst = sum((b - my) ** 2 for b in y)
+    return 1 - sse / sst</code></pre>
+ </details>
+</div>
+ 
+<div class="lab" data-id="e2">
+ <h4>Exercise e2 · The normal equation, with a 2 × 2 inverse by hand <span class="tag core">CORE</span> <span class="mins">about 30 min</span></h4>
+ <ol>
+<li><code>inv2(A)</code>: inverse of a 2 × 2 nested list [[a, b], [c, d]] as a nested list, using 1/(ad − bc)·[[d, −b], [−c, a]]. Raise <code>ValueError</code> if the determinant is 0.</li>
+<li><code>add_ones(X)</code>: a NumPy array with a column of 1s in front of X (X is 2-D).</li>
+<li><code>normal_equation(X, y)</code>: solve (XᵀX)w = Xᵀy with <code>np.linalg.solve</code> after adding the ones column. Return w as a NumPy array [b, w₁, w₂, …].</li>
+<li><code>lstsq_fit(X, y)</code>: the same with <code>np.linalg.lstsq(..., rcond=None)</code>, which also works when XᵀX is singular.</li>
+</ol>
+ <textarea class="ed" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Code editor for exercise e2">import numpy as np
+
+def inv2(A):
+    return A
+
+def add_ones(X):
+    return np.asarray(X, float)
+
+def normal_equation(X, y):
+    return np.zeros(1)
+
+def lstsq_fit(X, y):
+    return np.zeros(1)
+
+# ---------- tests: leave these below, press Run ----------
+import numpy as np
+assert inv2([[3, 6], [6, 14]]) == [[14 / 6, -1.0], [-1.0, 0.5]]
+assert inv2([[4, 2], [2, 2]]) == [[0.5, -0.5], [-0.5, 1.0]]
+try:
+    inv2([[1, 2], [2, 4]]); raise AssertionError(&quot;singular must raise&quot;)
+except ValueError:
+    pass
+A = add_ones([[1], [2], [3]])
+assert A.tolist() == [[1, 1], [1, 2], [1, 3]]
+assert (A.T @ A).tolist() == [[3, 6], [6, 14]]
+w = normal_equation([[1], [2], [3]], [2, 4, 5])
+assert np.allclose(w, [2 / 3, 1.5])
+rng = np.random.default_rng(0)
+X = rng.normal(size=(200, 3))
+y = 4 + X @ np.array([1.5, -2.0, 0.5]) + rng.normal(0, 0.1, 200)
+w = normal_equation(X, y)
+assert np.allclose(w, [4, 1.5, -2.0, 0.5], atol=0.05)
+from sklearn.linear_model import LinearRegression
+sk = LinearRegression().fit(X, y)
+assert np.allclose(w[1:], sk.coef_) and np.isclose(w[0], sk.intercept_)
+dup = np.column_stack([X[:, 0], 2 * X[:, 0]])
+try:
+    normal_equation(dup, y); print(&quot;solve happened to return (numerically unstable)&quot;)
+except np.linalg.LinAlgError:
+    print(&quot;solve refused the duplicated column (singular)&quot;)
+w2 = lstsq_fit(dup, y)
+assert np.all(np.isfinite(w2)) and np.allclose(add_ones(dup) @ w2, LinearRegression().fit(dup, y).predict(dup), atol=1e-6)
+print(&quot;✅ e2 passed&quot;)
+</textarea>
+ <div class="btns"><button class="btn pri run">Run tests</button><button class="btn reset">Reset</button><button class="btn copy" data-l="Copy code">Copy code</button><span class="status" aria-live="polite"></span></div>
+ <pre class="out" aria-live="polite"></pre>
+ <details><summary>Show solution (try for 20 minutes first)</summary>
+  <div class="btns"><button class="btn copysol" data-l="Copy solution">Copy solution</button></div>
+  <pre class="sol"><code>import numpy as np
+
+def inv2(A):
+    (a, b), (c, d) = A
+    det = a * d - b * c
+    if det == 0:
+        raise ValueError(&quot;singular matrix: determinant is 0&quot;)
+    return [[d / det, -b / det], [-c / det, a / det]]
+
+def add_ones(X):
+    X = np.asarray(X, float)
+    return np.column_stack([np.ones(len(X)), X])
+
+def normal_equation(X, y):
+    A = add_ones(X)
+    return np.linalg.solve(A.T @ A, A.T @ np.asarray(y, float))
+
+def lstsq_fit(X, y):
+    return np.linalg.lstsq(add_ones(X), np.asarray(y, float), rcond=None)[0]</code></pre>
+ </details>
+</div>
+ 
+<div class="lab" data-id="e3">
+ <h4>Exercise e3 · Gradient descent, step by step <span class="tag core">CORE</span> <span class="mins">about 35 min</span></h4>
+ <p>Implement the loop from Section 6 for one feature.</p>
+<p><code>gd(x, y, lr, steps, w=0.0, b=0.0)</code>: run <code>steps</code> updates with MSE gradients gw = 2·mean(e·x), gb = 2·mean(e), where e = ŷ − y. Return <code>(w, b, history)</code> where history is the list of MSE values <b>before</b> each step (so it has <code>steps</code> entries). Use NumPy. If the MSE becomes non-finite or larger than 1e12, stop early and raise <code>OverflowError("diverged")</code>.</p>
+ <textarea class="ed" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Code editor for exercise e3">import numpy as np
+
+def gd(x, y, lr, steps, w=0.0, b=0.0):
+    return w, b, []
+
+# ---------- tests: leave these below, press Run ----------
+import numpy as np
+w, b, h = gd([1, 2, 3], [2, 4, 5], 0.1, 3)
+assert [round(v, 4) for v in h] == [15.0, 0.2341, 0.0577], h
+assert round(w, 4) == 1.5043 and round(b, 4) == 0.6622
+w, b, h = gd([1, 2, 3], [2, 4, 5], 0.1, 2000)
+assert abs(w - 1.5) &lt; 1e-6 and abs(b - 2 / 3) &lt; 1e-6
+assert all(a &gt;= c - 1e-12 for a, c in zip(h, h[1:])), &quot;loss must never go up with a safe learning rate&quot;
+try:
+    gd([1, 2, 3], [2, 4, 5], 0.5, 200); raise AssertionError(&quot;lr = 0.5 should diverge here&quot;)
+except OverflowError:
+    pass
+print(&quot;✅ e3 passed&quot;)
+</textarea>
+ <div class="btns"><button class="btn pri run">Run tests</button><button class="btn reset">Reset</button><button class="btn copy" data-l="Copy code">Copy code</button><span class="status" aria-live="polite"></span></div>
+ <pre class="out" aria-live="polite"></pre>
+ <details><summary>Show solution (try for 20 minutes first)</summary>
+  <div class="btns"><button class="btn copysol" data-l="Copy solution">Copy solution</button></div>
+  <pre class="sol"><code>import numpy as np
+
+def gd(x, y, lr, steps, w=0.0, b=0.0):
+    x, y = np.asarray(x, float), np.asarray(y, float)
+    hist = []
+    for _ in range(steps):
+        e = w * x + b - y
+        mse = float((e ** 2).mean())
+        if not np.isfinite(mse) or mse &gt; 1e12:
+            raise OverflowError(&quot;diverged&quot;)
+        hist.append(mse)
+        gw, gb = 2 * (e * x).mean(), 2 * e.mean()
+        w, b = w - lr * gw, b - lr * gb
+    return float(w), float(b), hist</code></pre>
+ </details>
+</div>
+ 
+<div class="lab" data-id="e4">
+ <h4>Exercise e4 · The scaling race: raw age vs standardised age <span class="tag stretch">STRETCH</span> <span class="mins">about 40 min</span></h4>
+ <p>Measure the claim in Section 6: unscaled features make gradient descent crawl.</p>
+<ol>
+<li><code>safe_lr(x)</code>: the stability limit for MSE gradient descent on (w, b) is 2 ÷ λ_max, where λ_max is the largest eigenvalue of the Hessian H = 2 × [[mean(x²), mean(x)], [mean(x), 1]]. Return half that limit, 1 ÷ λ_max: the step that lands exactly on the bottom along the steepest direction. (Use <code>np.linalg.eigvalsh</code>.)</li>
+<li><code>steps_to_fit(x, y, tol=0.01, max_steps=200000)</code>: run gradient descent from w = b = 0 with <code>safe_lr(x)</code> until MSE ≤ (1 + tol) × the best possible MSE (get it from <code>np.polyfit(x, y, 1)</code>). Return the number of steps taken.</li>
+<li><code>race(x, y)</code>: return <code>(steps_raw, steps_standardised)</code>, where the second run uses (x − mean) ÷ std.</li>
+</ol>
+ <textarea class="ed" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Code editor for exercise e4">import numpy as np
+
+def safe_lr(x):
+    return 0.01
+
+def steps_to_fit(x, y, tol=0.01, max_steps=200000):
+    return 0
+
+def race(x, y):
+    return 0, 0
+
+# ---------- tests: leave these below, press Run ----------
+import numpy as np
+age = np.array([25, 30, 35, 40, 45, 50.])
+spend = np.array([40, 50, 55, 65, 70, 75.])
+assert 0.0003 &lt; safe_lr(age) &lt; 0.0004, safe_lr(age)
+assert abs(safe_lr((age - age.mean()) / age.std()) - 0.5) &lt; 1e-9, &quot;standardised x: H = 2·I, so 1/λ = 0.5&quot;
+raw, std = race(age, spend)
+print(f&quot;steps to within 1% of the best fit: raw age {raw:,}, standardised age {std}&quot;)
+assert std &lt;= 2 and raw &gt; 10000 * std
+print(&quot;✅ e4 passed&quot;)
+</textarea>
+ <div class="btns"><button class="btn pri run">Run tests</button><button class="btn reset">Reset</button><button class="btn copy" data-l="Copy code">Copy code</button><span class="status" aria-live="polite"></span></div>
+ <pre class="out" aria-live="polite"></pre>
+ <details><summary>Show solution (try for 20 minutes first)</summary>
+  <div class="btns"><button class="btn copysol" data-l="Copy solution">Copy solution</button></div>
+  <pre class="sol"><code>import numpy as np
+
+def safe_lr(x):
+    x = np.asarray(x, float)
+    H = 2 * np.array([[np.mean(x * x), np.mean(x)], [np.mean(x), 1.0]])
+    return 1 / np.linalg.eigvalsh(H).max()
+
+def steps_to_fit(x, y, tol=0.01, max_steps=200000):
+    x, y = np.asarray(x, float), np.asarray(y, float)
+    m, c = np.polyfit(x, y, 1)
+    best = ((m * x + c - y) ** 2).mean()
+    lr, w, b = safe_lr(x), 0.0, 0.0
+    for k in range(1, max_steps + 1):
+        e = w * x + b - y
+        w, b = w - lr * 2 * (e * x).mean(), b - lr * 2 * e.mean()
+        if (((w * x + b - y) ** 2).mean()) &lt;= (1 + tol) * best:
+            return k
+    return max_steps
+
+def race(x, y):
+    x = np.asarray(x, float)
+    return steps_to_fit(x, y), steps_to_fit((x - x.mean()) / x.std(), y)</code></pre>
+ </details>
+</div>
+ 
+<div class="lab" data-id="e5">
+ <h4>Exercise e5 · A vectorised multi-feature trainer that reports in original units <span class="tag boss">BOSS</span> <span class="mins">about 50 min</span></h4>
+ <p>Write <code>LinearGD</code>, a scikit-learn-style regressor trained by batch gradient descent on many features.</p>
+<ul>
+<li><code>LinearGD(lr=0.5, max_iter=5000, tol=1e-10)</code>.</li>
+<li><code>fit(X, y)</code>: standardise X internally (store <code>mu_</code>, <code>sigma_</code>), then run vectorised gradient descent on weights w and bias b: e = Xs·w + b − y, grad_w = 2·Xsᵀe ÷ n, grad_b = 2·mean(e). Stop when the MSE improves by less than <code>tol</code>. Store <code>n_iter_</code> and the MSE history in <code>loss_</code>. Finally convert back to <b>original units</b>: <code>coef_</code> = w ÷ sigma, <code>intercept_</code> = b − Σ(w·mu ÷ sigma). Return self.</li>
+<li><code>predict(X)</code> = X·coef_ + intercept_ (original units, no scaling needed).</li>
+</ul>
+<p>The tests compare with scikit-learn's exact answer on features with very different scales (sq ft, years, floors).</p>
+ <textarea class="ed" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Code editor for exercise e5">import numpy as np
+
+class LinearGD:
+    def __init__(self, lr=0.5, max_iter=5000, tol=1e-10):
+        self.lr, self.max_iter, self.tol = lr, max_iter, tol
+
+    def fit(self, X, y):
+        return self
+
+    def predict(self, X):
+        return np.zeros(len(X))
+
+# ---------- tests: leave these below, press Run ----------
+import numpy as np
+from sklearn.linear_model import LinearRegression
+rng = np.random.default_rng(7)
+n = 500
+X = np.column_stack([rng.uniform(400, 1800, n), rng.uniform(0, 30, n), rng.integers(0, 20, n)])
+y = 0.07 * X[:, 0] - 0.6 * X[:, 1] + 0.8 * X[:, 2] + 12 + rng.normal(0, 3, n)
+m = LinearGD().fit(X, y)
+sk = LinearRegression().fit(X, y)
+print(&quot;GD   coef&quot;, np.round(m.coef_, 4), round(m.intercept_, 3), &quot;iterations&quot;, m.n_iter_)
+print(&quot;OLS  coef&quot;, np.round(sk.coef_, 4), round(sk.intercept_, 3))
+assert np.allclose(m.coef_, sk.coef_, rtol=1e-3, atol=1e-4)
+assert abs(m.intercept_ - sk.intercept_) &lt; 0.01
+assert np.allclose(m.predict(X[:5]), sk.predict(X[:5]), atol=0.01)
+assert m.n_iter_ &lt; 200, &quot;standardised GD should converge in well under 200 iterations&quot;
+assert all(a &gt;= b - 1e-12 for a, b in zip(m.loss_, m.loss_[1:]))
+print(&quot;✅ e5 passed&quot;)
+</textarea>
+ <div class="btns"><button class="btn pri run">Run tests</button><button class="btn reset">Reset</button><button class="btn copy" data-l="Copy code">Copy code</button><span class="status" aria-live="polite"></span></div>
+ <pre class="out" aria-live="polite"></pre>
+ <details><summary>Show solution (try for 20 minutes first)</summary>
+  <div class="btns"><button class="btn copysol" data-l="Copy solution">Copy solution</button></div>
+  <pre class="sol"><code>import numpy as np
+
+class LinearGD:
+    def __init__(self, lr=0.5, max_iter=5000, tol=1e-10):
+        self.lr, self.max_iter, self.tol = lr, max_iter, tol
+
+    def fit(self, X, y):
+        X, y = np.asarray(X, float), np.asarray(y, float)
+        self.mu_, self.sigma_ = X.mean(0), X.std(0)
+        Xs = (X - self.mu_) / self.sigma_
+        n, p = Xs.shape
+        w, b = np.zeros(p), 0.0
+        self.loss_ = []
+        for k in range(self.max_iter):
+            e = Xs @ w + b - y
+            mse = float((e ** 2).mean())
+            if self.loss_ and self.loss_[-1] - mse &lt; self.tol:
+                self.loss_.append(mse)
+                break
+            self.loss_.append(mse)
+            w = w - self.lr * 2 * Xs.T @ e / n
+            b = b - self.lr * 2 * e.mean()
+        self.n_iter_ = len(self.loss_)
+        self.coef_ = w / self.sigma_
+        self.intercept_ = float(b - np.sum(w * self.mu_ / self.sigma_))
+        return self
+
+    def predict(self, X):
+        return np.asarray(X, float) @ self.coef_ + self.intercept_</code></pre>
+ </details>
+</div>
+ <h3>Homework</h3>
+ <ol>
+  <li>Re-create the notebook's ad-spend cell (seed 42) and confirm slope 2.433 and R² 0.986. Then increase the campaigns to 2,000 and watch the slope approach 2.5.</li>
+  <li>Plot the MSE after each gradient-descent step for learning rates 0.01, 0.1, 0.3 and 0.6 on standardised data. Which diverges?</li>
+  <li>Fit <code>SGDRegressor</code> inside a Pipeline with and without <code>StandardScaler</code> on Kaggle "House Prices" and compare test MAE.</li>
+ </ol>
+ <div class="foot">git commit -m "sml ch05: OLS by hand (sums and centred), the normal equation with lstsq, gradient descent with a learning-rate check, scaling race, vectorised multi-feature trainer"</div>
+ <div class="chnav"><a class="btn" href="/supervised-ml/ch04/">← Scaling and encoding</a><a class="btn pri" href="/supervised-ml/ch06/">Next: Measuring regression error →</a></div>
+</div></section>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const KEYPREFIX = "sml-ch05-";
+/* Line fitting playground with gradient descent */
+(() => {
+  const AX = [25, 30, 35, 40, 45, 50], AY = [40, 50, 55, 65, 70, 75], n = 6;
+  const xm = 37.5, xsd = Math.sqrt(AX.reduce((a, x) => a + (x - xm) ** 2, 0) / n);
+  const sse = (m, c) => AX.reduce((a, x, i) => a + (AY[i] - m * x - c) ** 2, 0);
+  const M0 = 1.4, C0 = 20 / 3, BEST = sse(M0, C0);
+  let path = [], timer = null;
+  const MR = [0, 3], CR = [-40, 60];
+  let heat = null;
+  function heatmap() {
+    const G = 46; let s = "";
+    const vals = [];
+    for (let i = 0; i < G; i++) for (let j = 0; j < G; j++) { const m = MR[0] + (MR[1] - MR[0]) * (i + .5) / G, c = CR[0] + (CR[1] - CR[0]) * (j + .5) / G; vals.push([i, j, Math.log(sse(m, c) + 1)]); }
+    const lo = Math.log(BEST + 1), hi = Math.max(...vals.map(v => v[2]));
+    for (const [i, j, v] of vals) { const t = (v - lo) / (hi - lo); s += `<rect x="${(i / G * 100).toFixed(2)}%" y="${((1 - (j + 1) / G) * 100).toFixed(2)}%" width="${(100 / G + .05).toFixed(2)}%" height="${(100 / G + .05).toFixed(2)}%" fill="var(--ink)" opacity="${(0.85 * (1 - t) ** 1.6 + 0.04).toFixed(3)}"/>`; }
+    return s;
+  }
+  function draw() {
+    const m = +$("lfM").value, c = +$("lfC").value;
+    $("lfMv").textContent = m.toFixed(2); $("lfCv").textContent = c.toFixed(1);
+    const W = 420, H = 300, L = 40, R = 10, T = 10, B = 34, X = x => L + (W - L - R) * (x - 20) / 35, Y = y => T + (H - T - B) * (1 - (y - 20) / 70);
+    let s = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Six customers, the line and the squared residuals">`;
+    for (let v = 20; v <= 90; v += 10) s += `<line class="grid" x1="${L}" x2="${W - R}" y1="${Y(v)}" y2="${Y(v)}"/><text x="${L - 5}" y="${Y(v) + 4}" font-size="10" text-anchor="end">${v}</text>`;
+    for (let a = 20; a <= 55; a += 5) s += `<text x="${X(a)}" y="${H - 18}" font-size="10" text-anchor="middle">${a}</text>`;
+    s += `<text x="${(L + W) / 2}" y="${H - 3}" font-size="11" text-anchor="middle">age</text>`;
+    const pxPerY = (H - T - B) / 70, pxPerX = (W - L - R) / 35;
+    AX.forEach((x, i) => {
+      const yh = m * x + c, e = AY[i] - yh, side = Math.abs(e) * pxPerY;
+      const top = Math.min(Y(AY[i]), Y(yh));
+      s += `<rect class="usq" x="${X(x)}" y="${top}" width="${Math.min(side, W - R - X(x))}" height="${side}"/>`;
+      s += `<line x1="${X(x)}" x2="${X(x)}" y1="${Y(AY[i])}" y2="${Y(yh)}" stroke="var(--yi)" stroke-width="1.5"/>`;
+    });
+    s += `<line x1="${X(20)}" y1="${Y(m * 20 + c)}" x2="${X(55)}" y2="${Y(m * 55 + c)}" stroke="var(--blue)" stroke-width="2.5"/>`;
+    AX.forEach((x, i) => s += `<circle cx="${X(x)}" cy="${Y(AY[i])}" r="5" fill="var(--ink)"/>`);
+    $("lfSvg").innerHTML = s + "</svg>";
+    if (!heat) heat = heatmap();
+    const PW = 280, PH = 260, PL = 34, PB = 26, PX = v => PL + (PW - PL - 6) * (v - MR[0]) / (MR[1] - MR[0]), PY = v => 6 + (PH - 6 - PB) * (1 - (v - CR[0]) / (CR[1] - CR[0]));
+    let p = `<svg viewBox="0 0 ${PW} ${PH}" role="img" aria-label="Error landscape over slope and intercept"><svg x="${PL}" y="6" width="${PW - PL - 6}" height="${PH - 6 - PB}" preserveAspectRatio="none">${heat}</svg>`;
+    [0, 1, 2, 3].forEach(v => p += `<text x="${PX(v)}" y="${PH - 10}" font-size="10" text-anchor="middle">${v}</text>`);
+    [-40, -20, 0, 20, 40, 60].forEach(v => p += `<text x="${PL - 4}" y="${PY(v) + 3}" font-size="10" text-anchor="end">${v}</text>`);
+    p += `<text x="${(PL + PW) / 2}" y="${PH}" font-size="10" text-anchor="middle">slope m</text>`;
+    if (path.length > 1) p += `<polyline points="${path.map(q => `${PX(Math.max(-1, Math.min(4, q[0]))).toFixed(1)},${PY(Math.max(-80, Math.min(100, q[1]))).toFixed(1)}`).join(" ")}" fill="none" stroke="var(--bad)" stroke-width="1.6"/>`;
+    p += `<circle cx="${PX(M0)}" cy="${PY(C0)}" r="5" fill="var(--ok)" stroke="#fff"/><circle cx="${PX(m)}" cy="${PY(c)}" r="6" class="ball"/>`;
+    $("lfLoss").innerHTML = p + "</svg>";
+    const cur = sse(m, c);
+    $("lfOut").innerHTML =
+      `<div class="${cur < BEST * 1.01 ? "good" : ""}"><b>${cur.toFixed(1)}</b><small>your SSE (₹ thousand², total yellow area)</small></div>` +
+      `<div class="good"><b>${BEST.toFixed(1)}</b><small>smallest possible (m = 1.40, c = 6.67)</small></div>` +
+      `<div><b>₹${(m * 38 + c).toFixed(2)}k</b><small>your prediction for a 38-year-old (exact: ₹59.87k)</small></div>` +
+      `<div><b>${path.length ? path.length - 1 : 0}</b><small>gradient-descent steps taken</small></div>`;
+  }
+  function limitAndStep(mode) {
+    // returns function step(m,c,lr) in original units and the stability limit
+    const xs = AX.map(x => mode === "raw" ? x : mode === "ctr" ? x - xm : (x - xm) / xsd);
+    const sxx = xs.reduce((a, v) => a + v * v, 0) / n, sx = xs.reduce((a, v) => a + v, 0) / n;
+    const tr = sxx + 1, det = sxx - sx * sx, lmax = 2 * (tr + Math.sqrt(tr * tr - 4 * det)) / 2;
+    const toT = (m, c) => mode === "raw" ? [m, c] : mode === "ctr" ? [m, c + m * xm] : [m * xsd, c + m * xm];
+    const fromT = (w, b) => mode === "raw" ? [w, b] : mode === "ctr" ? [w, b - w * xm] : [w / xsd, b - (w / xsd) * xm];
+    const step = (m, c, lr) => { let [w, b] = toT(m, c); let gw = 0, gb = 0; xs.forEach((x, i) => { const e = w * x + b - AY[i]; gw += 2 * e * x / n; gb += 2 * e / n; }); return fromT(w - lr * gw, b - lr * gb); };
+    return { step, limit: 2 / lmax };
+  }
+  function run() {
+    if (timer) { clearInterval(timer); timer = null; }
+    const mode = $("lfX").value, f = +$("lfLR").value, { step, limit } = limitAndStep(mode), lr = f * limit;
+    let m = +$("lfM").value, c = +$("lfC").value; path = [[m, c]];
+    let k = 0, reached = -1; const maxK = 400; let steps = 0;
+    const tick = () => {
+      for (let r = 0; r < (reduceMotion ? maxK : 4) && k < maxK; r++) {
+        [m, c] = step(m, c, lr); k++; steps++; path.push([m, c]);
+        if (reached < 0 && sse(m, c) < BEST * 1.01) reached = k;
+        if (!isFinite(m) || Math.abs(m) > 1e6) { k = maxK; break; }
+        if (sse(m, c) < BEST * 1.0001) { reached = reached < 0 ? k : reached; k = maxK; break; }
+      }
+      $("lfM").value = Math.max(0, Math.min(3, m)); $("lfC").value = Math.max(-40, Math.min(60, c));
+      draw();
+      $("lfOut").lastElementChild.innerHTML = `<b>${steps}</b><small>gradient-descent steps taken</small>`;
+      if (k >= maxK) {
+        clearInterval(timer); timer = null;
+        const diverged = !isFinite(sse(m, c)) || sse(m, c) > 1e6;
+        $("lfRead").innerHTML = diverged ? `<b>Diverged.</b> With a learning rate ${f}× the stability limit (${lr.toExponential(2)}), every step overshoots the valley by more than the last. The loss exploded; the path left the map.`
+          : reached > 0 ? `Reached within 1% of the best SSE after <b>${reached}</b> steps on ${mode === "raw" ? "raw" : mode === "ctr" ? "centred" : "standardised"} age (learning rate ${lr.toPrecision(3)}). ${mode === "std" ? "Standardising turned the thin valley into a round bowl, so every step heads straight for the bottom." : mode === "ctr" ? "Centring removed the diagonal tilt; the slope settles fast and the intercept follows." : ""}`
+          : `After ${steps} steps on <b>raw</b> age the line still isn't there (SSE ${sse(m, c).toFixed(1)} vs ${BEST.toFixed(1)}). The valley is so long and thin that the largest safe learning rate (${lr.toExponential(2)}) is tiny, and progress along the valley floor crawls. Switch to standardised age and run again.`;
+      }
+    };
+    timer = setInterval(tick, reduceMotion ? 0 : 30); tick();
+  }
+  $("lfM").addEventListener("input", () => { path = []; draw(); $("lfRead").innerHTML = readHint(); });
+  $("lfC").addEventListener("input", () => { path = []; draw(); $("lfRead").innerHTML = readHint(); });
+  $("lfGD").addEventListener("click", run);
+  $("lfSolve").addEventListener("click", () => { if (timer) clearInterval(timer); timer = null; path = []; $("lfM").value = M0; $("lfC").value = C0; draw(); $("lfRead").innerHTML = `The exact least-squares line: m = 1,400 ₹ per year (1.40 thousand), c = ₹6,666.67 (6.67 thousand), straight from the formula in Section 3. No other line has less yellow area.`; });
+  const readHint = () => { const m = +$("lfM").value, c = +$("lfC").value, r = sse(m, c) / BEST; return r < 1.01 ? "You found the minimum by hand." : `Your line's squared error is ${r.toFixed(1)}× the minimum. Drag to shrink the yellow squares, or press "Run gradient descent" and watch the computer walk downhill.`; };
+  draw(); $("lfRead").innerHTML = readHint();
+})();
+
+/* ---------- exercises: editor + Pyodide runner ---------- */
+const store = {
+  get(k){ try { return localStorage.getItem(k); } catch { return null; } },
+  set(k, v){ try { localStorage.setItem(k, v); } catch {} },
+  del(k){ try { localStorage.removeItem(k); } catch {} }
+};
+let pyPromise = null;
+function loadPy(){
+  if (!pyPromise) pyPromise = new Promise((res, rej) => {
+    const base = "https://cdn.jsdelivr.net/pyodide/v0.26.4/full/";
+    const s = document.createElement("script");
+    s.src = base + "pyodide.js";
+    s.onload = () => loadPyodide({ indexURL: base }).then(res, rej);
+    s.onerror = () => rej(new Error("Could not download Python. Run the code on your machine instead (copy it into a .py file)."));
+    document.head.appendChild(s);
+  }).catch(e => { pyPromise = null; throw e; });
+  return pyPromise;
+}
+let busy = false;
+async function runLab(lab){
+  if (busy) return;
+  const ed = lab.querySelector(".ed"), out = lab.querySelector(".out"), st = lab.querySelector(".status");
+  busy = true; out.className = "out show"; out.textContent = "";
+  st.textContent = pyPromise ? "running…" : "loading Python (about 10 MB, first time only)…";
+  let text = "", images = [];
+  let figs = lab.querySelector(".figs");
+  if (!figs) { figs = document.createElement("div"); figs.className = "figs"; out.after(figs); }
+  figs.innerHTML = "";
+  try {
+    const py = await loadPy();
+    st.textContent = "running…";
+    await new Promise(r => setTimeout(r, 20));
+    py.setStdout({ batched: s => { text += s + "\n"; } });
+    py.setStderr({ batched: s => { text += s + "\n"; } });
+    let code = ed.value;
+    const usesAsync = /asyncio\.run\(/.test(code);
+    if (usesAsync) code = code.replace(/^asyncio\.run\(/gm, "await (");
+    if (/^\s*(from|import)\s+(numpy|pandas|pydantic|matplotlib|scipy|sklearn)/m.test(code)) { st.textContent = "loading libraries (first time only)…"; await py.loadPackagesFromImports(code); st.textContent = "running…"; }
+    py.runPython("import warnings; warnings.filterwarnings('ignore', category=DeprecationWarning)");
+    const ns = py.globals.get("dict")();
+    py.runPython(`import os, sys
+os.environ.setdefault("MPLBACKEND", "Agg")
+if "matplotlib.pyplot" in sys.modules:
+    sys.modules["matplotlib.pyplot"].close("all")
+__images__ = []
+def show(fig):
+    import io, base64
+    buf = io.BytesIO()
+    fig.savefig(buf, format="png", dpi=100)
+    __images__.append(base64.b64encode(buf.getvalue()).decode())
+`, { globals: ns });
+    try {
+      if (usesAsync) await py.runPythonAsync(code, { globals: ns }); else py.runPython(code, { globals: ns });
+      out.classList.add(text.includes("✅") ? "ok" : "show");
+    } catch (e) {
+      const lines = String(e.message).split("\n").filter(l => !l.includes("/lib/python3") || l.includes("<exec>"));
+      const tb = lines.filter(l => !/_pyodide|pyodide\/|^\s+\^+$|\.run\(globals|coroutine = eval/.test(l)).slice(-14).join("\n");
+      text += "\n" + tb.replace(/File "<exec>"/g, "your code");
+      out.classList.add("err");
+    } finally {
+      const im = ns.get("__images__");
+      if (im) { images = im.toJs(); im.destroy(); }
+      ns.destroy();
+    }
+    st.textContent = out.classList.contains("err") ? "not yet: read the last line of the error" : (text.includes("✅") ? "passed" : "ran");
+  } catch (e) {
+    text = e.message; st.textContent = ""; out.classList.add("err");
+  }
+  out.textContent = text.trim() || "(no output)";
+  for (const b64 of images) { const img = new Image(); img.src = "data:image/png;base64," + b64; img.alt = "Figure drawn by your code"; figs.appendChild(img); }
+  busy = false;
+}
+async function copyText(btn, txt){
+  try { await navigator.clipboard.writeText(txt); btn.textContent = "Copied"; }
+  catch { btn.textContent = "Select and copy manually"; }
+  setTimeout(() => btn.textContent = btn.dataset.l, 1500);
+}
+for (const lab of document.querySelectorAll(".lab[data-id]")) {
+  const id = lab.dataset.id, ed = lab.querySelector(".ed"), key = KEYPREFIX + id;
+  const orig = ed.value;
+  const saved = store.get(key); if (saved) ed.value = saved;
+  const fit = () => { ed.style.height = "auto"; ed.style.height = Math.min(ed.scrollHeight + 4, 640) + "px"; };
+  fit();
+  ed.addEventListener("input", () => { store.set(key, ed.value); fit(); });
+  ed.addEventListener("keydown", e => {
+    if (e.key === "Tab" && !e.shiftKey) { e.preventDefault(); ed.setRangeText("    ", ed.selectionStart, ed.selectionEnd, "end"); store.set(key, ed.value); }
+    if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); runLab(lab); }
+  });
+  lab.querySelector(".run").addEventListener("click", () => runLab(lab));
+  lab.querySelector(".reset").addEventListener("click", () => { ed.value = orig; store.del(key); fit(); lab.querySelector(".out").className = "out"; lab.querySelector(".status").textContent = ""; });
+  const cb = lab.querySelector(".copy"); cb.addEventListener("click", () => copyText(cb, ed.value));
+  const sb = lab.querySelector(".copysol"); sb.addEventListener("click", () => copyText(sb, lab.querySelector(".sol code").textContent));
+}
+
+}
+</script>
+</body></html>

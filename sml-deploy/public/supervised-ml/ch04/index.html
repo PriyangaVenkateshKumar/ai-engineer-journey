@@ -1,0 +1,1008 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Supervised ML · 4 · Scaling and encoding: making every column a fair number</title>
+<meta name="claude:search" content="Chapter 4 of a beginner course on supervised machine learning: feature scaling, z score standardization, min max normalization, robust scaling, LabelEncoder versus OrdinalEncoder, one hot encoding with OneHotEncoder and pandas get_dummies, the dummy variable trap, frequency encoding, target encoding with smoothing and out-of-fold leakage, handle_unknown, ColumnTransformer and Pipeline. Encoding explorer and scikit-learn exercises.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* VOICE patient teacher, workbook density; simple words, deep content
+   IDEA a lab notebook: every idea is a drawing you can poke, then code you can run
+   PICTURE one live mechanism per chapter (imputer, outlier fences, encoder, line fitter, metric meter, k-fold strips)
+   COLOUR white ground, black ink, safety-yellow "you are here" accents, same as Python for AI
+   TYPE Hanken Grotesk + JetBrains Mono
+   LAYOUT nav strip, hero with the live picture, sticky section links, alternating bands */
+
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#1a1a19);--ink:light-dark(#141414,#ecebe6);--mut:light-dark(#5b5b57,#a9a8a1);--pl:light-dark(#d8d8d4,#2c2c2a);--pl2:light-dark(#efefec,#232321);--y:#ffe600;--yi:#141414;--ok:light-dark(#1e7a3c,#6ad08a);--bad:light-dark(#b3261e,#ff8a80);--line:light-dark(#c9c9c4,#3a3a37);--blue:light-dark(#1d4ed8,#8ab4ff)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Hanken Grotesk",system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(28px,4vw,56px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1100px;margin:0 auto}
+.alt{background:var(--pl2)}
+h1{font-size:clamp(34px,5vw,50px);line-height:1.05;letter-spacing:-.02em;margin:.1em 0 .2em;font-weight:700;text-wrap:balance}
+h2{font-size:clamp(24px,3vw,30px);line-height:1.15;letter-spacing:-.01em;margin:0 0 .5em;font-weight:700}
+h3{font-size:19px;margin:1.4em 0 .3em}
+p{margin:.5em 0;max-width:75ch}
+.meta{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;color:var(--mut);font-size:15px}
+code,pre,.mono{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:14px}
+pre{overflow-x:auto;background:var(--pl2);border:1px solid var(--line);border-radius:6px;padding:14px;line-height:1.5;margin:10px 0}
+.alt pre{background:var(--bg)}
+:not(pre)>code{background:var(--pl);padding:1px 5px;border-radius:3px;font-size:.9em;overflow-wrap:anywhere}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(320px,100%),1fr));gap:18px 36px}
+.jb{border-left:4px solid var(--y);background:var(--pl2);padding:10px 14px;margin:12px 0;border-radius:0 6px 6px 0}
+.alt .jb{background:var(--bg)}
+.trap{border-left:4px solid var(--bad);background:var(--pl2);padding:10px 14px;margin:12px 0;border-radius:0 6px 6px 0}
+.alt .trap{background:var(--bg)}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:700}
+td code{white-space:nowrap}
+a{color:inherit;text-decoration-thickness:1px;text-underline-offset:3px}
+ol,ul{padding-left:1.3em}li{margin:.3em 0}
+details{border:1px solid var(--line);border-radius:6px;padding:10px 14px;margin:8px 0;background:var(--bg)}
+summary{cursor:pointer;font-weight:500}
+.why{color:var(--mut);font-size:15px}
+.links{display:flex;flex-wrap:wrap;gap:10px;margin:14px 0}
+.links a{display:inline-block;padding:8px 14px;border:1px solid var(--ink);border-radius:6px;text-decoration:none;font-weight:500;min-height:44px;line-height:26px}
+.tocwrap{background:var(--bg);border-bottom:1px solid var(--line)}
+.toc{display:flex;gap:8px;overflow-x:auto;padding:8px max(5vw,16px)}.toc a{flex:none;padding:6px 12px;border:1px solid var(--line);border-radius:16px;text-decoration:none;font-size:14px}
+@media(min-width:900px){.tocwrap{position:sticky;top:0;z-index:5}}
+.tag{display:inline-block;font-size:12px;font-weight:700;padding:2px 8px;border-radius:10px;margin-left:6px;vertical-align:middle}
+.core{background:#141414;color:#ffe600}.stretch{background:#ffe600;color:#141414}.boss{background:#b3261e;color:#fff}
+:root[data-theme=dark] .core,.x{outline:1px solid #555}
+.lab{border:2px solid var(--ink);border-radius:8px;padding:14px 16px;margin:18px 0;background:var(--bg)}
+.lab h4{margin:0 0 6px;font-size:17px}
+.lab .mins{color:var(--mut);font-size:14px;font-weight:400}
+.ed{width:100%;min-height:220px;font:14px/1.5 "JetBrains Mono",monospace;padding:12px;border:1px solid var(--line);border-radius:6px;background:var(--pl2);color:var(--ink);tab-size:4;resize:vertical;white-space:pre;overflow:auto}
+.btns{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
+.btn{font:500 15px "Hanken Grotesk",sans-serif;padding:8px 14px;border:1px solid var(--ink);border-radius:6px;background:var(--bg);color:var(--ink);cursor:pointer;min-height:44px}
+.btn.pri{background:var(--ink);color:var(--bg)}
+.btn:focus-visible,.ed:focus-visible,a:focus-visible{outline:3px solid var(--y);outline-offset:2px}
+.out{margin:6px 0 0;min-height:0;white-space:pre-wrap;display:none}
+.out.show{display:block}.out.ok{border-color:var(--ok)}.out.err{border-color:var(--bad)}
+.fig{position:relative;border:1px solid var(--line);border-radius:8px;background:var(--bg);margin:14px 0;overflow:hidden}
+.alt .fig{background:var(--bg)}
+.fig svg{display:block;width:100%;height:auto}
+.fig svg text{font-family:"Hanken Grotesk",system-ui,sans-serif;fill:var(--ink)}
+.fig svg .mono{font-family:"JetBrains Mono",monospace}
+.cap{padding:8px 14px;border-top:1px solid var(--line);font-size:15px;color:var(--mut)}
+.stepper{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);gap:0}
+@media(max-width:700px){.stepper{grid-template-columns:1fr}}
+.codecol{padding:14px;border-right:1px solid var(--line);font:14px/1.9 "JetBrains Mono",monospace}
+.codecol div{padding:0 8px;border-radius:4px}
+.codecol div.now{background:var(--y);color:var(--yi)}
+.codecol div.done{color:var(--mut)}
+.ruler{display:flex;flex-wrap:wrap;gap:4px;margin:10px 0}
+.cell{width:44px;text-align:center;border:1px solid var(--line);border-radius:6px;padding:4px 0;font:14px "JetBrains Mono",monospace}
+.cell b{display:block;font-size:20px;line-height:1.4}
+.cell small{display:block;color:var(--mut);font-size:12px}
+.cell.on{background:var(--y);color:var(--yi);border-color:var(--yi)}
+.cell.on small{color:var(--yi)}
+.ctl{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin:10px 0}
+label{font-weight:500;display:block;margin-bottom:4px;font-size:15px}
+input[type=text]{width:100%;font:16px "JetBrains Mono",monospace;padding:10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink)}
+input[type=range]{width:100%;accent-color:var(--ink);height:28px}
+.res{font:18px "JetBrains Mono",monospace;padding:10px 14px;background:var(--ink);color:var(--bg);border-radius:6px;overflow-wrap:anywhere}
+.pace{display:grid;gap:6px;margin:14px 0}
+.pace div{display:grid;grid-template-columns:minmax(0,13em) minmax(0,1fr) 5.5em;gap:10px;align-items:center;font-size:15px}
+.pace i{display:block;height:14px;background:var(--ink);border-radius:3px}
+.pace i.s{background:var(--y);border:1px solid var(--yi)}
+.pace span:last-child{text-align:right;white-space:nowrap;color:var(--mut)}
+@media(max-width:600px){.pace div{grid-template-columns:minmax(0,1fr) 4.5em}.pace div i{grid-column:1/-1;grid-row:2}table{font-size:13px}th,td{padding:6px 4px}}
+.cmp{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.cmp pre{margin:0}
+.cmp h5{margin:0 0 4px;font-size:14px;color:var(--mut)}
+@media(max-width:600px){.cmp{grid-template-columns:1fr}}
+.c1{color:#c2410c}.c2{color:var(--blue)}.c3{color:#15803d}.c4{color:#9333ea}
+:root[data-theme=dark] .c1{color:#fb923c}:root[data-theme=dark] .c3{color:#4ade80}:root[data-theme=dark] .c4{color:#c084fc}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .c1{color:#fb923c}:root:not([data-theme=light]) .c3{color:#4ade80}:root:not([data-theme=light]) .c4{color:#c084fc}}
+.anat{font:clamp(15px,2.6vw,22px)/1.6 "JetBrains Mono",monospace;padding:16px;overflow-x:auto;white-space:nowrap}
+.pipe{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:10px 0}
+.stage{border:1px solid var(--line);border-radius:8px;padding:10px;min-height:96px;background:var(--pl2)}
+.stage b{display:block;font-size:14px}
+.stage .slot{font:13px "JetBrains Mono",monospace;margin-top:8px;min-height:22px;padding:2px 6px;border-radius:4px;transition:background .2s}
+.stage .slot.hot{background:var(--y);color:var(--yi)}
+.memrow{display:grid;grid-template-columns:8em minmax(0,1fr) 6em;gap:10px;align-items:center;font-size:15px;margin:4px 0}
+.memrow i{display:block;height:16px;border-radius:3px;background:var(--ink);transition:width .3s}
+.memrow span:last-child{text-align:right;white-space:nowrap}
+@media(max-width:600px){.pipe{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+.foot{font-family:"JetBrains Mono",monospace;font-size:15px;background:var(--ink);color:var(--bg);padding:12px 14px;border-radius:6px;overflow-wrap:anywhere}
+.status{font-size:14px;color:var(--mut);margin-left:4px;align-self:center}
+select.sel{width:100%;font:16px "Hanken Grotesk",sans-serif;padding:10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);min-height:44px}
+.gantt{display:grid;gap:6px;margin:12px 0}
+.grow{display:grid;grid-template-columns:4.5em minmax(0,1fr);gap:8px;align-items:center;font:13px "JetBrains Mono",monospace}
+.gtrack{position:relative;height:22px;background:var(--pl2);border-radius:4px}
+.gbar{position:absolute;top:2px;bottom:2px;background:var(--ink);border-radius:3px;transition:left .4s,width .4s}
+.gbar.q{background:transparent;border:1px dashed var(--mut)}
+.nums{display:grid;grid-template-columns:repeat(auto-fit,minmax(10em,1fr));gap:10px}
+.nums div{border:1px solid var(--line);border-radius:6px;padding:8px 12px}
+.nums b{display:block;font-size:clamp(22px,3vw,30px);line-height:1.1;white-space:nowrap}
+.nums span{color:var(--mut);font-size:14px}
+
+.bcrow{display:flex;flex-wrap:wrap;gap:18px;align-items:center;margin:14px 0}
+.bgrid{display:grid;gap:3px}
+.bgrid i{width:26px;height:26px;border-radius:4px;background:var(--ink);display:block}
+.bgrid i.v{background:transparent;border:2px dashed var(--mut)}
+.bgrid i.r{background:var(--y);border:1px solid var(--yi)}
+.bop{font:700 22px "JetBrains Mono",monospace}
+.blab{font:13px "JetBrains Mono",monospace;color:var(--mut);text-align:center;margin-top:4px}
+.axisdemo{padding:14px;display:flex;flex-wrap:wrap;gap:24px;align-items:center;font:15px "JetBrains Mono",monospace}
+.axisdemo table{width:auto;border-collapse:separate;border-spacing:4px}
+.axisdemo td{border:1px solid var(--line);border-radius:4px;text-align:center;min-width:36px;padding:6px}
+.axisdemo td.hl{background:var(--y);color:var(--yi)}
+.bars{display:grid;gap:5px;margin-top:12px}
+.bar{display:grid;grid-template-columns:7em minmax(0,1fr) 4.5em;gap:8px;align-items:center;font-size:15px}
+.bar i{display:block;height:18px;background:var(--ink);border-radius:3px;transition:width .2s}
+.bar.off i{background:var(--pl)}.bar.off{color:var(--mut)}
+.bar span:last-child{text-align:right;font-family:"JetBrains Mono",monospace;font-size:13px}
+.attgrid{display:grid;grid-template-columns:5.5em repeat(6,minmax(0,1fr));gap:3px;font-size:13px;max-width:560px}
+.attgrid div{aspect-ratio:1/1;border-radius:3px;display:flex;align-items:center;justify-content:center;font:11px "JetBrains Mono",monospace}
+.attgrid .lab2{aspect-ratio:auto;justify-content:flex-start;font:13px "Hanken Grotesk",sans-serif}
+.attgrid .top{aspect-ratio:auto;font:12px "Hanken Grotesk",sans-serif;overflow:hidden}
+
+.sac{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1.3fr) minmax(0,1fr);gap:12px;margin-top:12px}
+@media(max-width:700px){.sac{grid-template-columns:1fr}}
+.sac h5{margin:0 0 6px;font-size:14px;color:var(--mut)}
+.sac .col{border:1px solid var(--line);border-radius:8px;padding:8px;min-height:120px;background:var(--bg)}
+.rowc{display:grid;grid-template-columns:3em 1fr 4.5em;gap:6px;font:13px "JetBrains Mono",monospace;padding:3px 6px;border-radius:4px;margin:2px 0;transition:opacity .3s}
+.rowc span:last-child{text-align:right}
+.k-luna{background:color-mix(in srgb,var(--y) 70%,transparent)}.k-pro{background:color-mix(in srgb,var(--blue) 25%,transparent)}.k-mini{background:color-mix(in srgb,var(--ok) 25%,transparent)}
+.grp{border:1px dashed var(--line);border-radius:6px;padding:4px;margin:6px 0}
+.dim{opacity:.25}
+.jt table{font:13px "JetBrains Mono",monospace}.jt td,.jt th{padding:4px 8px}
+.jt tr.keep td{background:color-mix(in srgb,var(--y) 55%,transparent)}
+.jt td.na{color:var(--mut)}
+
+.fig svg .pb{fill:var(--ink);opacity:.75}
+.fig svg .mb{fill:var(--y);stroke:var(--yi);stroke-width:.5}
+.fig svg .pick{stroke:var(--bad);stroke-width:2}
+.fig svg .mu,.fig svg .truth{stroke:var(--bad);stroke-width:2}
+.fig svg .grid{stroke:var(--line);stroke-width:1}
+.fig svg .ciOk{stroke:var(--ink);stroke-width:2.2}.fig svg .ciBad{stroke:var(--bad);stroke-width:3}
+.fig svg .dotOk{fill:var(--ink)}.fig svg .dotBad{fill:var(--bad)}
+.rd{font-size:15px;padding:10px 14px;border-top:1px solid var(--line)}
+.bygrid{display:grid;grid-template-columns:repeat(40,1fr);gap:2px;padding:12px 14px}
+.bygrid i{display:block;aspect-ratio:1/1;border-radius:1px}
+.tp{background:var(--y);outline:1px solid var(--yi)}.fn{background:transparent;outline:2px solid var(--yi);outline-offset:-2px}
+.fp{background:var(--bad)}.tn{background:var(--pl)}
+:root[data-theme=dark] .fn{outline-color:var(--y)}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .fn{outline-color:var(--y)}}
+.kf{display:inline-block;width:12px;height:12px;vertical-align:-1px;border-radius:2px}
+.chips{display:flex;flex-wrap:wrap;gap:4px;padding:12px 14px 0}
+.chip{font:13px "JetBrains Mono",monospace;padding:3px 7px;border-radius:12px;border:1px solid var(--line)}
+.chip.A{background:var(--pl2)}.chip.B{background:var(--y);color:var(--yi);border-color:var(--yi)}
+.figs img{display:block;max-width:100%;height:auto;margin:8px 0;border:1px solid var(--line);border-radius:6px;background:#fff}
+.anat2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0}
+@media(max-width:700px){.anat2{grid-template-columns:1fr}}
+
+.fig svg .lvl{fill:none;stroke:var(--line);stroke-width:1.2}
+.fig svg .minpt{fill:var(--ok)}
+.fig svg .gdpath{fill:none;stroke:var(--bad);stroke-width:2}
+.fig svg .ball{fill:var(--y);stroke:var(--yi);stroke-width:2}
+.fig svg .startpt{fill:var(--ink)}
+.fig svg .grid0{stroke:var(--pl);stroke-width:1}
+.fig svg .tgrid{stroke:var(--blue);stroke-width:1;opacity:.45}
+.fig svg .usq{fill:color-mix(in srgb,var(--y) 60%,transparent);stroke:var(--yi);stroke-width:1}
+.fig svg .vu{stroke:#c2410c;stroke-width:3}.fig svg .vv{stroke:var(--blue);stroke-width:3}
+.fig svg .fu{fill:#c2410c}.fig svg .fv{fill:var(--blue)}
+.fig svg .hdl{fill:transparent;stroke:var(--mut);stroke-dasharray:3 3;cursor:grab;touch-action:none}
+.fig svg .proj{stroke:var(--ink);stroke-width:6;opacity:.5}.fig svg .projl{stroke:var(--mut);stroke-dasharray:4 4}
+.fig svg .curve{fill:none;stroke:var(--ink);stroke-width:2.5}
+.fig svg .tang{stroke:var(--ok);stroke-width:2.5}.fig svg .sec{stroke:var(--bad);stroke-width:2;stroke-dasharray:6 4}
+#gdSvg,#vecSvg{cursor:crosshair;touch-action:none}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0;align-items:start}
+@media(max-width:700px){.two{grid-template-columns:1fr}}
+.two .side{padding:14px;font-size:15px;border-left:1px solid var(--line)}
+@media(max-width:700px){.two .side{border-left:0;border-top:1px solid var(--line)}}
+.mut{color:var(--mut)}.cu{color:#c2410c;font-weight:700}.cv{color:var(--blue);font-weight:700}
+.pres{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.pres .btn{min-height:40px;padding:6px 10px}
+#cgSvg .nd rect{fill:var(--pl2);stroke:var(--ink);stroke-width:1.5}
+#cgSvg .nd.now rect{fill:var(--y);stroke:var(--yi)}
+#cgSvg .nd.now text{fill:var(--yi)}
+#cgSvg .gr{fill:var(--bad);font-weight:700}
+#cgSvg .hid{opacity:.12}
+#cgSvg .gr.hid{opacity:0}
+#cgSvg .edge{stroke:var(--mut);stroke-width:1.5;fill:none}
+.topnav{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between;padding:10px max(5vw,16px);border-bottom:1px solid var(--line);font-size:15px}
+.topnav a{text-decoration:none}.topnav a:hover{text-decoration:underline}
+.kid{border-left:4px solid var(--blue);background:var(--pl2);padding:10px 14px;margin:12px 0;border-radius:0 6px 6px 0}
+.net{border-left:4px solid #9333ea;background:var(--pl2);padding:10px 14px;margin:12px 0;border-radius:0 6px 6px 0}
+.prod{border-left:4px solid var(--ok);background:var(--pl2);padding:10px 14px;margin:12px 0;border-radius:0 6px 6px 0}
+.alt .kid,.alt .net,.alt .prod,.alt .recap,.alt .worked{background:var(--bg)}
+.kid>b:first-child,.net>b:first-child,.prod>b:first-child,.jb>b:first-child,.trap>b:first-child{display:block;font-size:14px;margin-bottom:2px}
+.worked{border:1px solid var(--line);border-radius:8px;padding:12px 16px;margin:14px 0;background:var(--pl2)}
+.worked h4{margin:0 0 6px;font-size:16px}
+.recap{border:2px solid var(--ink);border-radius:8px;padding:10px 16px;margin:20px 0 6px;background:var(--pl2)}
+.recap h4{margin:0 0 4px;font-size:15px}
+.recap ul{margin:4px 0}
+.src{font-size:14px;color:var(--mut);margin:6px 0 14px}
+.src b{color:var(--ink)}
+.vids li{margin:.5em 0}
+.quiz details summary{font-weight:500}
+.quiz details>div{padding-top:6px}
+.pillrow{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
+.pill{font:13px "JetBrains Mono",monospace;padding:4px 9px;border-radius:14px;border:1px solid var(--line);background:var(--bg)}
+.pill.on{background:var(--y);color:var(--yi);border-color:var(--yi)}
+.tok{display:inline-block;font:14px "JetBrains Mono",monospace;padding:2px 6px;margin:2px;border-radius:4px;border:1px solid var(--line);cursor:pointer;background:var(--bg)}
+.tok.sel{outline:3px solid var(--y)}
+.chunkview{font:14px/1.9 "JetBrains Mono",monospace;padding:12px 14px;white-space:pre-wrap;overflow-wrap:anywhere}
+.chunkview span{border-radius:3px;padding:1px 0}
+.k0{background:color-mix(in srgb,#2f6fde 25%,transparent)}.k1{background:color-mix(in srgb,#ffe600 55%,transparent)}.k2{background:color-mix(in srgb,#15803d 25%,transparent)}.k3{background:color-mix(in srgb,#c2410c 25%,transparent)}
+.ov{text-decoration:underline wavy var(--bad);text-underline-offset:4px}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(260px,100%),1fr));gap:12px;margin:14px 0}
+.cards>div{border:1px solid var(--line);border-radius:8px;padding:12px 14px;background:var(--bg)}
+.cards h5{margin:0 0 4px;font-size:15px}
+.cards p{font-size:15px;margin:.3em 0}
+textarea.box{width:100%;min-height:110px;font:15px/1.5 "JetBrains Mono",monospace;padding:10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink)}
+.meter{display:grid;grid-template-columns:minmax(0,11em) minmax(0,1fr) 4.5em;gap:8px;align-items:center;font-size:15px;margin:4px 0}
+.meter i{display:block;height:16px;background:var(--ink);border-radius:3px;transition:width .2s}
+.meter i.hot{background:var(--bad)}
+.meter span:last-child{text-align:right;font-family:"JetBrains Mono",monospace;font-size:13px}
+.chnav{display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between;margin-top:18px}
+.trace{font:14px/1.6 "JetBrains Mono",monospace;padding:12px 14px;max-height:360px;overflow:auto}
+.trace div{padding:3px 8px;border-radius:4px;margin:2px 0;border-left:4px solid var(--line);white-space:pre-wrap;overflow-wrap:anywhere}
+.trace .t-th{border-left-color:var(--blue)}.trace .t-act{border-left-color:#9333ea}.trace .t-obs{border-left-color:var(--ok)}.trace .t-ans{border-left-color:var(--ink);font-weight:700}.trace .t-err{border-left-color:var(--bad);color:var(--bad)}.trace .t-sys{border-left-color:var(--y)}
+.trace div.now{background:var(--y);color:var(--yi)}
+.kv{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;padding:10px 14px}
+.kv div{border:1px solid var(--line);border-radius:6px;padding:8px 10px;background:var(--pl2)}
+.kv b{display:block;font:700 20px "JetBrains Mono",monospace}
+.kv small{color:var(--mut);font-size:13px}
+.kv .bad b{color:var(--bad)}.kv .good b{color:var(--ok)}
+.flow{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:12px 14px}
+.flow span{font:13px "JetBrains Mono",monospace;padding:6px 10px;border:1px solid var(--line);border-radius:6px;background:var(--pl2)}
+.flow span.hot{background:var(--y);color:var(--yi);border-color:var(--yi)}
+.flow span.dead{opacity:.45;text-decoration:line-through}
+.flow i{font-style:normal;color:var(--mut)}
+.btnrow{display:flex;flex-wrap:wrap;gap:8px;padding:10px 14px}
+
+</style>
+</head>
+<body>
+<nav class="topnav"><a href="/supervised-ml/">Supervised ML: from raw data to linear regression · all chapters</a><span><a href="/supervised-ml/ch03/">← Ch 3</a> · Chapter 4 of 10 · <a href="/supervised-ml/ch05/">Ch 5 →</a></span></nav>
+<section class="band">
+ <div class="wrap">
+  <div class="meta"><span>Supervised ML · Chapter 4 of 10</span><span>core path about 3 hours · everything about 6 hours</span><span>5 tested exercises</span></div>
+  <h1>Scaling and encoding: making every column a fair number</h1>
+  <p>A model only understands numbers. Your table has salaries in the lakhs next to ages in the tens, a "City" column full of words, a "Credit rating" that runs Poor &lt; Fair &lt; Good &lt; Excellent, and an "Author" column with 3,000 different names. This chapter turns all of them into numbers <b>without lying to the model</b>: rescaling so no feature shouts louder just because of its units, and encoding categories so the model doesn't invent an order ("Europe is twice Asia") that doesn't exist. Then it packs every step into one scikit-learn <code>Pipeline</code>, the object you actually ship.</p>
+  <p class="src">Built from <b>Applied Supervised Learning, Session 1</b> (normalisation and standardisation recap with the six salaries, label vs ordinal encoding with regions and credit ratings, OrdinalEncoder with education levels, OneHotEncoder vs <code>pd.get_dummies</code>) and <b>Linear_V2</b> (frequency encoding of Author and Genre, target encoding of Author, one-hot Genre). Extra material added: which models care about scale, the robust scaler, the dummy-variable trap, unseen categories, why the notebook's printed outputs and <code>sparse=False</code> no longer match current scikit-learn, smoothed and out-of-fold target encoding, and ColumnTransformer pipelines.</p>
+  <div class="fig" aria-label="Encoding and scaling explorer">
+   <div style="padding:14px 14px 0"><div class="ctl">
+    <div><label for="enE">Encode the City column as…</label><select id="enE" class="sel"><option value="label">label encoding (0, 1, 2, …)</option><option value="onehot">one-hot (one 0/1 column per city)</option><option value="drop">one-hot, drop first</option><option value="freq">frequency (how common)</option><option value="target">target mean (avg price in that city)</option><option value="smooth">smoothed target mean (m = 5)</option></select></div>
+    <div><label for="enS">Scale the Salary column with…</label><select id="enS" class="sel"><option value="raw">nothing (raw rupees)</option><option value="std">StandardScaler (z-score)</option><option value="mm">MinMaxScaler (0 to 1)</option><option value="rob">RobustScaler (median, IQR)</option></select></div>
+   </div></div>
+   <div style="display:flex;flex-wrap:wrap;gap:14px;padding:0 14px 8px">
+    <div style="flex:1 1 300px;overflow:auto" id="enTable"></div>
+    <div style="flex:1 1 300px" id="enSvg"></div>
+   </div>
+   <div class="rd" id="enRead"></div>
+   <div class="cap">Left: six flat listings and what the City column turns into. "Kochi" appears only in the test row at the bottom, as a city the model never saw. Right: the notebook's six salaries on a number line before and after scaling.</div>
+  </div>
+ </div>
+</section>
+<div class="tocwrap"><nav class="toc" aria-label="Sections"><a href="#p1">1 · Why scale</a><a href="#p2">2 · Standardise</a><a href="#p3">3 · Min-max and robust</a><a href="#p4">4 · Label vs ordinal</a><a href="#p5">5 · One-hot</a><a href="#p6">6 · Frequency and target</a><a href="#p7">7 · Pipelines</a><a href="#p8">8 · Production</a><a href="#vids">Videos</a><a href="#quiz">Quick check</a><a href="#lab">Lab</a></nav></div>
+
+<section class="band alt" id="p1"><div class="wrap">
+ <h2>1 · Why scale at all?</h2>
+ <p>Two customers: A is 25 years old earning ₹30,000 a month; B is 55 earning ₹31,000. How different are they? Life-stage says "very". A distance calculation on raw numbers says otherwise:</p>
+ <div class="worked"><h4>Worked example: raw units hide the important feature</h4>
+ <ol>
+  <li>Age difference: 55 − 25 = 30. Salary difference: 31,000 − 30,000 = 1,000.</li>
+  <li>Euclidean distance = √(30² + 1,000²) = √(900 + 1,000,000) = √1,000,900 ≈ <b>1,000.45</b>.</li>
+  <li>The age gap contributes 0.45 of that. Salary wins only because rupees are small units. Measure salary in lakhs and suddenly age dominates. The model's opinion should not depend on whether you used rupees or lakhs.</li>
+  <li>After standardising both (Section 2) they're in "standard deviations from average" units, and a 30-year age gap is a big number again.</li>
+ </ol></div>
+ <div class="scroll"><table class="stack"><thead><tr><th>Model</th><th>Cares about scale?</th><th>Why</th></tr></thead><tbody>
+  <tr><td>k-nearest neighbours, k-means, SVM, PCA</td><td><b>Yes, a lot</b></td><td>They use distances or variances directly.</td></tr>
+  <tr><td>Gradient descent (Chapter 5), neural networks</td><td><b>Yes</b></td><td>Unscaled features make a long, narrow loss valley; descent zig-zags and needs thousands more steps.</td></tr>
+  <tr><td>Ridge, Lasso (Chapter 7)</td><td><b>Yes</b></td><td>The penalty treats all coefficients equally; a feature in rupees gets a tiny coefficient and escapes the penalty.</td></tr>
+  <tr><td>Plain linear regression (OLS)</td><td>Predictions: no. Coefficients: yes.</td><td>OLS rescales coefficients to compensate, so predictions are identical, but you can only compare coefficient sizes after scaling.</td></tr>
+  <tr><td>Decision trees, random forests, gradient boosting</td><td>No</td><td>They split on thresholds ("salary &gt; 50,000?"); any order-preserving rescale gives the same splits.</td></tr>
+ </tbody></table></div>
+ <div class="recap"><h4>Recap</h4><ul><li>Without scaling, big-unit features dominate distances and penalties.</li><li>Scale for distance models, gradient descent and regularisation; trees don't care.</li></ul></div>
+</div></section>
+
+<section class="band" id="p2"><div class="wrap">
+ <h2>2 · Standardisation (z-score): mean 0, spread 1</h2>
+ <p>Formula from the notebook: <b>z = (x − μ) ÷ σ</b>, where μ is the mean and σ the standard deviation. Each value becomes "how many standard deviations above or below average". scikit-learn's <code>StandardScaler</code> uses the <b>population</b> standard deviation (divide by n, not n − 1).</p>
+ <div class="worked"><h4>Worked example: the notebook's six salaries, step by step</h4>
+ <p>Salaries: 30,000, 45,000, 55,000, 60,000, 75,000, 120,000.</p>
+ <ol>
+  <li><b>Mean</b> μ = 385,000 ÷ 6 = <b>64,166.67</b>.</li>
+  <li><b>Deviations</b> x − μ: −34,166.67, −19,166.67, −9,166.67, −4,166.67, +10,833.33, +55,833.33.</li>
+  <li><b>Squares</b> (in millions): 1,167.36, 367.36, 84.03, 17.36, 117.36, 3,117.36. Sum = 4,870.83 million.</li>
+  <li><b>Variance</b> = 4,870.83 million ÷ 6 = 811.81 million. <b>σ</b> = √811.81 million = <b>28,492.2</b>.</li>
+  <li><b>z for 30,000</b> = −34,166.67 ÷ 28,492.2 = <b>−1.199</b>. For 120,000: 55,833.33 ÷ 28,492.2 = <b>+1.960</b>.</li>
+  <li>All six: <b>−1.199, −0.673, −0.322, −0.146, +0.380, +1.960</b>. Their mean is 0 and their standard deviation is 1.</li>
+ </ol></div>
+ <div class="trap"><b>Run the code; don't trust printed outputs</b>
+ <p>The notebook's markdown shows the standardised values as −1.168695, −0.678817, … Running its own code gives −1.199, −0.673, … (the numbers above). The printed table was never produced by that code. The same notebook writes <code>OneHotEncoder(sparse=False)</code>, which was renamed to <code>sparse_output=False</code> in scikit-learn 1.2 and removed in 1.4, so it now raises a <code>TypeError</code>. Professional habit: re-run examples, pin library versions in <code>requirements.txt</code>, and check the docs for the version you use.</p></div>
+ <div class="kid"><b>Like you're ten</b>Your maths score is 72 and your PE score is 8. Which is better? You can't say until you know the class: if the maths average is 70 with most people between 60 and 80, 72 is ordinary. If the PE average is 5 and most kids score 4 to 6, an 8 is amazing. Standardising turns every score into "how far above the class average, in typical-spread steps", so you can compare apples with oranges.</div>
+ <div class="recap"><h4>Recap</h4><ul><li>z = (x − mean) ÷ std (population std in scikit-learn).</li><li>Salaries → −1.199 … +1.960.</li><li>Re-run notebook code; versions change APIs.</li></ul></div>
+</div></section>
+
+<section class="band alt" id="p3"><div class="wrap">
+ <h2>3 · Min-max and robust scaling</h2>
+ <p><b>Min-max</b> (normalisation): x' = (x − min) ÷ (max − min), which squeezes values into 0 … 1. For the salaries: min 30,000, max 120,000, range 90,000.</p>
+ <ul>
+  <li>30,000 → 0 ÷ 90,000 = <b>0</b>; 45,000 → 15,000 ÷ 90,000 = <b>0.167</b>; 55,000 → <b>0.278</b>; 60,000 → <b>0.333</b>; 75,000 → <b>0.5</b>; 120,000 → <b>1</b>.</li>
+  <li>Notice that five of six values sit in 0 … 0.5, because the one big salary stretched the range. Min-max is very sensitive to outliers: one ₹10 crore salary would push everyone else to about 0.00.</li>
+ </ul>
+ <p><b>Robust scaling</b>: x' = (x − median) ÷ IQR. Median = (55,000 + 60,000) ÷ 2 = 57,500; Q1 = 47,500, Q3 = 71,250, IQR = 23,750. So 30,000 → −27,500 ÷ 23,750 = <b>−1.158</b> and 120,000 → 62,500 ÷ 23,750 = <b>+2.632</b>. The middle of the data keeps a sensible spread no matter how extreme the tail is (Chapter 3's robust statistics again).</p>
+ <div class="scroll"><table class="stack"><thead><tr><th>Scaler</th><th>Formula</th><th>Output range</th><th>Use when</th></tr></thead><tbody>
+  <tr><td>StandardScaler</td><td>(x − mean) ÷ std</td><td>unbounded, mostly −3 … 3</td><td>Default for linear models, regularisation, PCA, gradient descent</td></tr>
+  <tr><td>MinMaxScaler</td><td>(x − min) ÷ (max − min)</td><td>0 … 1 on training data</td><td>Bounded inputs: pixel brightness (Chapter 10), neural nets; no big outliers</td></tr>
+  <tr><td>RobustScaler</td><td>(x − median) ÷ IQR</td><td>unbounded</td><td>Outliers you've decided to keep</td></tr>
+  <tr><td>log then standard</td><td>z-score of log1p(x)</td><td>unbounded</td><td>Right-skewed money and counts (Chapter 3)</td></tr>
+ </tbody></table></div>
+ <div class="trap"><b>Test values can leave 0 … 1</b><p>Min-max is fitted on training data. A test salary of ₹1,50,000 becomes (150,000 − 30,000) ÷ 90,000 = <b>1.33</b>. That's correct behaviour, not a bug; don't refit the scaler on the test set to "fix" it. (Refitting would leak, and would give the same salary a different number in production than in training.)</p></div>
+ <div class="recap"><h4>Recap</h4><ul><li>Min-max: 0 … 1, outlier-sensitive. Robust: median and IQR.</li><li>Fit on train; test values outside the range are expected.</li></ul></div>
+</div></section>
+
+<section class="band" id="p4"><div class="wrap">
+ <h2>4 · Categories, part 1: label encoding vs ordinal encoding</h2>
+ <p>The notebook's rule: if categories have a natural order, encode them in that order; if not, don't pretend they do.</p>
+ <div class="worked"><h4>Worked example: credit ratings have an order</h4>
+ <p>Poor, Fair, Good, Excellent → 0, 1, 2, 3 with <code>OrdinalEncoder(categories=[["Poor", "Fair", "Good", "Excellent"]])</code>. Now a linear model can learn one coefficient, say −₹2,000 of interest per step up. "Excellent is 3 steps better than Poor" is roughly true, so the number helps. The same goes for education (High School &lt; Bachelor &lt; Master &lt; PhD), shirt sizes and satisfaction scores.</p>
+ <p><b>Always pass the order yourself.</b> Without <code>categories=</code>, OrdinalEncoder sorts alphabetically: Excellent 0, Fair 1, Good 2, Poor 3. That makes "Poor" the best rating.</p></div>
+ <div class="worked"><h4>Worked example: why label-encoding regions misleads a linear model</h4>
+ <p>The notebook label-encodes regions: <code>LabelEncoder</code> sorts alphabetically, giving Asia 0, Australia 1, Europe 2, North America 3. Feed that column to a linear regression and it learns one slope, say +₹500 per unit:</p>
+ <ol>
+  <li>Asia → 0 × 500 = ₹0; Australia → ₹500; Europe → ₹1,000; North America → ₹1,500.</li>
+  <li>The model is <b>forced</b> to believe Europe is exactly "two Australias" above Asia and that the effects grow in alphabetical order. If Australia is actually the most expensive region, a single slope can't express that.</li>
+  <li>Tree models can split such numbers repeatedly ("&lt; 1.5", "&lt; 2.5") and recover, which is why label encoding is common for trees. For linear models, use one-hot (Section 5).</li>
+ </ol>
+ <p>One more detail: <code>LabelEncoder</code> is designed for the <b>target</b> y in classification (it takes a 1-D array). For feature columns use <code>OrdinalEncoder</code>, which works on 2-D X and fits into pipelines.</p></div>
+ <div class="net"><b>.NET bridge</b>An ordinal encoding is a C# <code>enum CreditRating { Poor, Fair, Good, Excellent }</code>: the underlying ints have a meaningful order, so <code>(int)rating</code> is a fair feature. A label encoding of regions is like casting <code>enum Region { Asia, Australia, Europe, NorthAmerica }</code> to int and doing arithmetic on it: legal, but <code>Region.Europe - Region.Asia == 2</code> means nothing.</div>
+ <div class="recap"><h4>Recap</h4><ul><li>Ordered categories → OrdinalEncoder with an explicit order.</li><li>Unordered categories → don't label-encode for linear models.</li><li>LabelEncoder is for y.</li></ul></div>
+</div></section>
+
+<section class="band alt" id="p5"><div class="wrap">
+ <h2>5 · Categories, part 2: one-hot encoding</h2>
+ <p>One-hot gives each category its own 0/1 column. The notebook's example, cities New York, Paris, London, Paris:</p>
+<pre>   City        City_London  City_New York  City_Paris
+0  New York  →      0             1             0
+1  Paris     →      0             0             1
+2  London    →      1             0             0
+3  Paris     →      0             0             1</pre>
+ <p>A linear model now learns a separate coefficient per city: no fake order, no fake distances. The cost is width: 50 cities → 50 columns.</p>
+ <h3>OneHotEncoder vs pd.get_dummies (the notebook's comparison, plus the bug it hides)</h3>
+ <div class="worked"><h4>Worked example: get_dummies breaks when train and test differ</h4>
+ <ol>
+  <li>Training data has cities Pune, Delhi, Goa. <code>pd.get_dummies(train)</code> makes 3 columns: City_Delhi, City_Goa, City_Pune. The model learns 3 coefficients.</li>
+  <li>Tomorrow's batch only has Pune and Kochi. <code>pd.get_dummies(test)</code> makes City_Kochi, City_Pune: 2 columns, different names, different order.</li>
+  <li>Best case, <code>model.predict</code> crashes with a feature-mismatch error. Worst case (plain NumPy arrays), column 0 now means Kochi instead of Delhi and you get silently wrong prices.</li>
+  <li><code>OneHotEncoder</code> learns the category list during <code>fit</code> and always produces the same columns. With <code>handle_unknown="ignore"</code>, Kochi becomes all zeros: "none of the cities I know", so the model falls back on the intercept.</li>
+ </ol></div>
+<pre>from sklearn.preprocessing import OneHotEncoder
+ohe = OneHotEncoder(handle_unknown="ignore", sparse_output=False)   # sparse_output, not sparse
+ohe.fit(train[["City"]])
+ohe.get_feature_names_out()          # ['City_Delhi', 'City_Goa', 'City_Pune']
+ohe.transform(test[["City"]])        # Kochi → [0, 0, 0]</pre>
+ <div class="trap"><b>The dummy-variable trap</b>
+ <p>With all three city columns <i>and</i> an intercept, the columns always add up to 1 for every row, which is exactly the intercept's column of ones. The design matrix is "perfectly collinear" (Chapter 7): infinitely many coefficient sets give the same predictions. scikit-learn's solver still returns an answer, but the individual city coefficients become meaningless. Fix: <code>drop="first"</code> (keep 2 of 3 columns; the dropped city becomes the baseline the intercept describes) or use regularisation. For interpretation, drop one; for Ridge/Lasso, keeping all is fine.</p></div>
+ <div class="recap"><h4>Recap</h4><ul><li>One-hot: one 0/1 column per category, no fake order.</li><li>Use OneHotEncoder (fixed columns, handle_unknown) rather than get_dummies in anything you deploy.</li><li><code>sparse_output=False</code>; drop one column for interpretable OLS.</li></ul></div>
+</div></section>
+
+<section class="band" id="p6"><div class="wrap">
+ <h2>6 · Many categories: frequency and target encoding (from Linear_V2)</h2>
+ <p>The book dataset (Chapter 9) has thousands of authors. One-hot would add thousands of columns, most used by one book. Linear_V2 uses two compact tricks:</p>
+ <h3>Frequency encoding</h3>
+ <p><code>df["Author_freq"] = df["Author"].map(df["Author"].value_counts())</code>: replace each author by how many books they have in the data. Prolific authors (often bestselling, often cheaper mass-market editions) get big numbers. It's one column, can't leak the target, and handles unseen authors (count 0). Downside: two different authors with the same count look identical.</p>
+ <h3>Target (mean) encoding, and its trap</h3>
+ <p>Linear_V2 replaces each author by the average price of their books: <code>df["Author"].map(df.groupby("Author")["Price"].mean())</code>. That's a very strong feature, often too strong:</p>
+ <div class="worked"><h4>Worked example: the one-book author leak</h4>
+ <ol>
+  <li>Six listings: Pune ₹300, ₹340, ₹320; Delhi ₹500, ₹460; Goa ₹900. Overall mean = 2,820 ÷ 6 = ₹470.</li>
+  <li>Naive target encoding: Pune → 320, Delhi → 480, Goa → <b>900</b>.</li>
+  <li>The Goa row's feature <i>is</i> its own price. On training data the model scores perfectly on it, then fails on a new Goa flat. With thousands of one-book authors, a model can look brilliant in training and be mediocre in production. That's target leakage via encoding.</li>
+  <li><b>Fix 1: smoothing.</b> Blend the category mean with the overall mean, weighted by how many rows the category has: enc = (n × cat_mean + m × overall_mean) ÷ (n + m), with m = 5:
+   <ul><li>Pune (n = 3): (3 × 320 + 5 × 470) ÷ 8 = (960 + 2,350) ÷ 8 = <b>413.75</b></li>
+   <li>Delhi (n = 2): (2 × 480 + 5 × 470) ÷ 7 = (960 + 2,350) ÷ 7 = 3,310 ÷ 7 = <b>472.86</b></li>
+   <li>Goa (n = 1): (1 × 900 + 5 × 470) ÷ 6 = (900 + 2,350) ÷ 6 = 3,250 ÷ 6 = <b>541.67</b>: pulled strongly toward 470 because one row is weak evidence.</li></ul></li>
+  <li><b>Fix 2: out-of-fold encoding.</b> Split training data into k folds; encode each fold's rows using means computed on the <i>other</i> folds. A row never sees its own price. scikit-learn's <code>TargetEncoder</code> (1.3+) does both smoothing and this cross-fitting inside <code>fit_transform</code>. Exercise d4 builds it from scratch and measures the leak.</li>
+ </ol></div>
+ <div class="recap"><h4>Recap</h4><ul><li>Frequency encoding: count of the category; safe and compact.</li><li>Target encoding: powerful but leaks; smooth it and compute it out-of-fold.</li></ul></div>
+</div></section>
+
+<section class="band alt" id="p7"><div class="wrap">
+ <h2>7 · Put it all in one Pipeline</h2>
+ <p>Every step in Chapters 2–4 learns something from the training data (medians, fences, means, category lists) and must replay it identically on new data. Doing that by hand across a notebook guarantees a bug. scikit-learn's answer:</p>
+<pre>from sklearn.compose import ColumnTransformer
+from sklearn.pipeline import Pipeline
+from sklearn.impute import SimpleImputer
+from sklearn.preprocessing import StandardScaler, OneHotEncoder, OrdinalEncoder
+from sklearn.linear_model import LinearRegression
+
+numeric = Pipeline([("impute", SimpleImputer(strategy="median")), ("scale", StandardScaler())])
+prep = ColumnTransformer([
+    ("num", numeric, ["size_sqft", "age_years"]),
+    ("ord", OrdinalEncoder(categories=[["Poor", "Fair", "Good", "Excellent"]]), ["condition"]),
+    ("cat", OneHotEncoder(handle_unknown="ignore"), ["city"]),
+])
+model = Pipeline([("prep", prep), ("reg", LinearRegression())])
+model.fit(X_train, y_train)        # every step is fitted on TRAIN only, in order
+model.predict(X_test)              # every step replays with the training statistics</pre>
+ <div class="net"><b>.NET bridge</b>This is ML.NET's <code>EstimatorChain</code>: <code>ml.Transforms.ReplaceMissingValues(...).Append(ml.Transforms.NormalizeMeanVariance(...)).Append(ml.Transforms.Categorical.OneHotEncoding("City")).Append(ml.Regression.Trainers.Ols())</code>. One <code>Fit</code> produces one <code>ITransformer</code> you save to a .zip and load in an ASP.NET Core service. In Python you save the fitted pipeline with <code>joblib.dump(model, "model.joblib")</code> and load it in FastAPI.</div>
+ <div class="recap"><h4>Recap</h4><ul><li>ColumnTransformer routes columns to the right preprocessing; Pipeline chains it with the model.</li><li>One fit, one object to save, no train/serve mismatch.</li></ul></div>
+</div></section>
+
+<section class="band" id="p8"><div class="wrap">
+ <h2>8 · Production lens</h2>
+ <div class="prod"><b>Encoding and scaling after launch</b>
+ <ul>
+  <li><b>New categories arrive</b> (a new city, a new author). Count how often <code>handle_unknown="ignore"</code> fires; if a new category becomes common, retrain.</li>
+  <li><b>Category spelling drifts</b> ("Bengaluru" vs "Bangalore"). Normalise text (lower-case, trim, a synonym map) <i>before</i> encoding, at training and serving.</li>
+  <li><b>Wide one-hot matrices</b>: keep them sparse (the default output) for thousands of categories; group rare categories with <code>min_frequency=</code> or <code>max_categories=</code>.</li>
+  <li><b>Version the pipeline</b> with the library versions. A pipeline pickled with scikit-learn 1.4 may not load in 1.6.</li>
+ </ul></div>
+</div></section>
+
+<section class="band alt" id="vids"><div class="wrap">
+ <h2>Videos and reading</h2>
+ <ul class="vids">
+  <li><a href="https://scikit-learn.org/stable/modules/preprocessing.html">scikit-learn user guide · Preprocessing data</a>: every scaler and encoder, with the exact formulas.</li>
+  <li><a href="https://scikit-learn.org/stable/auto_examples/preprocessing/plot_all_scaling.html">scikit-learn example · Compare the effect of different scalers on data with outliers</a>: pictures of Standard, MinMax, Robust and power transforms side by side.</li>
+  <li><a href="https://scikit-learn.org/stable/modules/preprocessing.html#target-encoder">scikit-learn · TargetEncoder</a>: smoothing and cross-fitting explained, with a diagram.</li>
+  <li><a href="https://www.youtube.com/watch?v=irHhDMbw3xo">Data School · ColumnTransformer and Pipeline in scikit-learn</a>: Kevin Markham's walkthrough of the exact code in Section 7.</li>
+  <li><a href="https://www.kaggle.com/learn/feature-engineering">Kaggle Learn · Feature Engineering</a>: target encoding, with a hands-on notebook.</li>
+ </ul>
+</div></section>
+
+<section class="band" id="quiz"><div class="wrap quiz">
+ <h2>Quick check</h2>
+ <details><summary>1. Values 2, 4, 6 (population std). Standardise them.</summary><div>Mean 4. Deviations −2, 0, 2. Variance (4 + 0 + 4) ÷ 3 = 2.667, std 1.633. z = −1.225, 0, +1.225.</div></details>
+ <details><summary>2. Min-max on 10, 20, 50 trained data. What is a test value of 60?</summary><div>(60 − 10) ÷ (50 − 10) = 1.25. Values outside 0 … 1 on test data are expected.</div></details>
+ <details><summary>3. Does plain LinearRegression need scaling to predict well?</summary><div>No: predictions are the same, coefficients rescale. Scale anyway if you'll compare coefficients, use regularisation or gradient descent.</div></details>
+ <details><summary>4. OrdinalEncoder on ["Low", "High", "Medium"] with no categories argument. What goes wrong?</summary><div>It sorts alphabetically: High 0, Low 1, Medium 2, so the order is wrong. Pass categories=[["Low", "Medium", "High"]].</div></details>
+ <details><summary>5. Five cities, one-hot with drop="first". How many columns, and what does the intercept mean?</summary><div>Four columns. The intercept is the prediction for the dropped (first) city; each coefficient is "this city minus the baseline city".</div></details>
+ <details><summary>6. Why does naive target encoding overfit for categories with one row?</summary><div>The encoded value equals that row's own target, so the feature contains the answer. Smoothing and out-of-fold encoding fix it.</div></details>
+ <details><summary>7. Smoothed encoding with m = 10, a category with n = 2 and mean 1,000, overall mean 500?</summary><div>(2 × 1,000 + 10 × 500) ÷ 12 = 7,000 ÷ 12 ≈ 583.3.</div></details>
+ <details><summary>8. Why fit a ColumnTransformer inside a Pipeline instead of transforming the whole dataset first?</summary><div>So every statistic is learned from training data only (no leakage), and the identical steps replay at prediction time from one saved object.</div></details>
+</div></section>
+
+<section class="band alt" id="lab"><div class="wrap">
+ <h2>Lab: scalers, ordinal and label codes, one-hot from scratch, leak-free target encoding and a full pipeline</h2>
+ 
+<div class="lab" data-id="d1">
+ <h4>Exercise d1 · Three scalers from scratch, fitted on train only <span class="tag core">CORE</span> <span class="mins">about 30 min</span></h4>
+ <p>Write a tiny scaler factory that learns from training data and replays on any data.</p>
+<p><code>fit_scaler(train, kind)</code> takes a 1-D array and <code>kind</code> in <code>"standard"</code>, <code>"minmax"</code>, <code>"robust"</code>. It returns a function <code>f(x)</code> that scales any array with the <b>training</b> statistics:</p>
+<ul>
+<li>standard: (x − mean) ÷ std, population std (ddof=0), like scikit-learn.</li>
+<li>minmax: (x − min) ÷ (max − min).</li>
+<li>robust: (x − median) ÷ (Q3 − Q1), with <code>np.percentile</code>.</li>
+</ul>
+<p>Raise <code>ValueError</code> for an unknown kind, and also if the spread (std, range or IQR) is 0, since dividing by zero would produce NaN or inf.</p>
+ <textarea class="ed" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Code editor for exercise d1">import numpy as np
+
+def fit_scaler(train, kind):
+    return lambda x: np.asarray(x, float)
+
+# ---------- tests: leave these below, press Run ----------
+import numpy as np
+from sklearn.preprocessing import StandardScaler, MinMaxScaler, RobustScaler
+sal = np.array([30000, 45000, 55000, 60000, 75000, 120000.])
+z = fit_scaler(sal, &quot;standard&quot;)(sal)
+assert np.round(z, 3).tolist() == [-1.199, -0.673, -0.322, -0.146, 0.38, 1.96], np.round(z, 3)
+assert np.allclose(z, StandardScaler().fit_transform(sal.reshape(-1, 1)).ravel())
+mm = fit_scaler(sal, &quot;minmax&quot;)
+assert np.round(mm(sal), 3).tolist() == [0.0, 0.167, 0.278, 0.333, 0.5, 1.0]
+assert round(float(mm([150000])[0]), 3) == 1.333, &quot;test values may leave 0..1&quot;
+rb = fit_scaler(sal, &quot;robust&quot;)(sal)
+assert np.allclose(rb, RobustScaler().fit_transform(sal.reshape(-1, 1)).ravel())
+assert round(float(rb[-1]), 3) == 2.632
+for bad in [(&quot;standard&quot;, [5, 5, 5]), (&quot;cubic&quot;, [1, 2])]:
+    try:
+        fit_scaler(bad[1], bad[0]); raise AssertionError(f&quot;{bad} must raise ValueError&quot;)
+    except ValueError:
+        pass
+print(&quot;✅ d1 passed&quot;)
+</textarea>
+ <div class="btns"><button class="btn pri run">Run tests</button><button class="btn reset">Reset</button><button class="btn copy" data-l="Copy code">Copy code</button><span class="status" aria-live="polite"></span></div>
+ <pre class="out" aria-live="polite"></pre>
+ <details><summary>Show solution (try for 20 minutes first)</summary>
+  <div class="btns"><button class="btn copysol" data-l="Copy solution">Copy solution</button></div>
+  <pre class="sol"><code>import numpy as np
+
+def fit_scaler(train, kind):
+    t = np.asarray(train, float)
+    if kind == &quot;standard&quot;:
+        centre, spread = t.mean(), t.std()
+    elif kind == &quot;minmax&quot;:
+        centre, spread = t.min(), t.max() - t.min()
+    elif kind == &quot;robust&quot;:
+        q1, q3 = np.percentile(t, [25, 75])
+        centre, spread = np.median(t), q3 - q1
+    else:
+        raise ValueError(f&quot;unknown scaler: {kind}&quot;)
+    if spread == 0:
+        raise ValueError(&quot;zero spread: this feature is constant on the training data&quot;)
+    return lambda x: (np.asarray(x, float) - centre) / spread</code></pre>
+ </details>
+</div>
+ 
+<div class="lab" data-id="d2">
+ <h4>Exercise d2 · Ordinal codes with an explicit order, and what LabelEncoder does <span class="tag core">CORE</span> <span class="mins">about 25 min</span></h4>
+ <ol>
+<li><code>ordinal_encode(values, order)</code>: map each value to its position in <code>order</code> (a list). Raise <code>ValueError</code> naming the value if it isn't in the order. Return a list of ints.</li>
+<li><code>label_encode(values)</code>: what <code>LabelEncoder</code> does: sort the distinct values alphabetically and map each to its index. Return <code>(codes, classes)</code>, codes a list of ints and classes the sorted list.</li>
+<li><code>implied_effects(codes_by_cat, slope)</code>: given a dict category → code and a single slope a linear model learned, return a dict category → slope × code: the effect the model is <b>forced</b> to assign each category.</li>
+</ol>
+ <textarea class="ed" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Code editor for exercise d2">def ordinal_encode(values, order):
+    return [0] * len(values)
+
+def label_encode(values):
+    return [], []
+
+def implied_effects(codes_by_cat, slope):
+    return {}
+
+# ---------- tests: leave these below, press Run ----------
+edu = [&quot;High School&quot;, &quot;Bachelor&quot;, &quot;Master&quot;, &quot;PhD&quot;, &quot;Bachelor&quot;, &quot;Master&quot;]
+assert ordinal_encode(edu, [&quot;High School&quot;, &quot;Bachelor&quot;, &quot;Master&quot;, &quot;PhD&quot;]) == [0, 1, 2, 3, 1, 2]
+assert ordinal_encode([&quot;Good&quot;, &quot;Poor&quot;], [&quot;Poor&quot;, &quot;Fair&quot;, &quot;Good&quot;, &quot;Excellent&quot;]) == [2, 0]
+try:
+    ordinal_encode([&quot;Superb&quot;], [&quot;Poor&quot;, &quot;Good&quot;]); raise AssertionError(&quot;unknown must raise&quot;)
+except ValueError as e:
+    assert &quot;Superb&quot; in str(e)
+regions = [&quot;North America&quot;, &quot;Europe&quot;, &quot;Asia&quot;, &quot;Australia&quot;, &quot;Europe&quot;, &quot;Asia&quot;]
+codes, classes = label_encode(regions)
+assert codes == [3, 2, 0, 1, 2, 0], &quot;the notebook&#x27;s output&quot;
+assert classes == [&quot;Asia&quot;, &quot;Australia&quot;, &quot;Europe&quot;, &quot;North America&quot;]
+from sklearn.preprocessing import LabelEncoder
+assert codes == LabelEncoder().fit_transform(regions).tolist()
+eff = implied_effects(dict(zip(classes, range(4))), 500)
+assert eff == {&quot;Asia&quot;: 0, &quot;Australia&quot;: 500, &quot;Europe&quot;: 1000, &quot;North America&quot;: 1500}
+rating_codes, _ = label_encode([&quot;Poor&quot;, &quot;Fair&quot;, &quot;Good&quot;, &quot;Excellent&quot;])
+assert rating_codes == [3, 1, 2, 0], &quot;alphabetical order makes Poor the &#x27;highest&#x27; rating&quot;
+print(&quot;✅ d2 passed&quot;)
+</textarea>
+ <div class="btns"><button class="btn pri run">Run tests</button><button class="btn reset">Reset</button><button class="btn copy" data-l="Copy code">Copy code</button><span class="status" aria-live="polite"></span></div>
+ <pre class="out" aria-live="polite"></pre>
+ <details><summary>Show solution (try for 20 minutes first)</summary>
+  <div class="btns"><button class="btn copysol" data-l="Copy solution">Copy solution</button></div>
+  <pre class="sol"><code>def ordinal_encode(values, order):
+    pos = {v: i for i, v in enumerate(order)}
+    out = []
+    for v in values:
+        if v not in pos:
+            raise ValueError(f&quot;unknown category: {v!r}&quot;)
+        out.append(pos[v])
+    return out
+
+def label_encode(values):
+    classes = sorted(set(values))
+    idx = {c: i for i, c in enumerate(classes)}
+    return [idx[v] for v in values], classes
+
+def implied_effects(codes_by_cat, slope):
+    return {c: slope * k for c, k in codes_by_cat.items()}</code></pre>
+ </details>
+</div>
+ 
+<div class="lab" data-id="d3">
+ <h4>Exercise d3 · One-hot encoding from scratch, with unknowns and drop-first <span class="tag core">CORE</span> <span class="mins">about 35 min</span></h4>
+ <p>Build a <code>OneHot</code> class with the transformer contract.</p>
+<ul>
+<li><code>OneHot(drop_first=False)</code>. <code>fit(values)</code> stores the sorted distinct categories in <code>self.categories_</code> and returns self.</li>
+<li><code>transform(values)</code> returns a NumPy int array of shape (n, k) (k = number of categories, or k − 1 with drop_first, which removes the first sorted category's column). Unknown values become a row of zeros.</li>
+<li><code>feature_names(prefix)</code>: e.g. <code>["City_Delhi", "City_Goa", "City_Pune"]</code> (respecting drop_first).</li>
+</ul>
+<p>Then <code>align_dummies(train, test, col)</code>: use <code>pd.get_dummies</code> on both DataFrames' <code>col</code> (with <code>prefix=col</code>, <code>dtype=int</code>) and return the test dummies <b>re-indexed</b> to the train dummy columns (missing columns filled with 0, extra ones dropped). That's the fix for the get_dummies mismatch.</p>
+ <textarea class="ed" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Code editor for exercise d3">import numpy as np
+import pandas as pd
+
+class OneHot:
+    def __init__(self, drop_first=False):
+        self.drop_first = drop_first
+
+    def fit(self, values):
+        return self
+
+    def transform(self, values):
+        return np.zeros((len(values), 0), int)
+
+    def feature_names(self, prefix):
+        return []
+
+def align_dummies(train, test, col):
+    return pd.get_dummies(test[col])
+
+# ---------- tests: leave these below, press Run ----------
+import numpy as np
+import pandas as pd
+oh = OneHot().fit([&quot;New York&quot;, &quot;Paris&quot;, &quot;London&quot;, &quot;Paris&quot;])
+assert oh.categories_ == [&quot;London&quot;, &quot;New York&quot;, &quot;Paris&quot;]
+assert oh.transform([&quot;New York&quot;, &quot;Paris&quot;, &quot;London&quot;, &quot;Paris&quot;]).tolist() == [[0, 1, 0], [0, 0, 1], [1, 0, 0], [0, 0, 1]]
+assert oh.transform([&quot;Tokyo&quot;]).tolist() == [[0, 0, 0]], &quot;unknown → zeros&quot;
+assert oh.feature_names(&quot;City&quot;) == [&quot;City_London&quot;, &quot;City_New York&quot;, &quot;City_Paris&quot;]
+d = OneHot(drop_first=True).fit([&quot;Pune&quot;, &quot;Delhi&quot;, &quot;Goa&quot;])
+assert d.feature_names(&quot;City&quot;) == [&quot;City_Goa&quot;, &quot;City_Pune&quot;] and d.transform([&quot;Delhi&quot;, &quot;Pune&quot;]).tolist() == [[0, 0], [0, 1]]
+from sklearn.preprocessing import OneHotEncoder
+sk = OneHotEncoder(handle_unknown=&quot;ignore&quot;).fit(np.array([&quot;Pune&quot;, &quot;Delhi&quot;, &quot;Goa&quot;]).reshape(-1, 1))
+assert sk.transform(np.array([[&quot;Kochi&quot;], [&quot;Goa&quot;]])).toarray().astype(int).tolist() == OneHot().fit([&quot;Pune&quot;, &quot;Delhi&quot;, &quot;Goa&quot;]).transform([&quot;Kochi&quot;, &quot;Goa&quot;]).tolist()
+train = pd.DataFrame({&quot;City&quot;: [&quot;Pune&quot;, &quot;Delhi&quot;, &quot;Goa&quot;, &quot;Pune&quot;]})
+test = pd.DataFrame({&quot;City&quot;: [&quot;Pune&quot;, &quot;Kochi&quot;]})
+assert list(pd.get_dummies(test[&quot;City&quot;], prefix=&quot;City&quot;).columns) == [&quot;City_Kochi&quot;, &quot;City_Pune&quot;], &quot;the mismatch&quot;
+al = align_dummies(train, test, &quot;City&quot;)
+assert list(al.columns) == [&quot;City_Delhi&quot;, &quot;City_Goa&quot;, &quot;City_Pune&quot;]
+assert al.values.tolist() == [[0, 0, 1], [0, 0, 0]]
+print(&quot;✅ d3 passed&quot;)
+</textarea>
+ <div class="btns"><button class="btn pri run">Run tests</button><button class="btn reset">Reset</button><button class="btn copy" data-l="Copy code">Copy code</button><span class="status" aria-live="polite"></span></div>
+ <pre class="out" aria-live="polite"></pre>
+ <details><summary>Show solution (try for 20 minutes first)</summary>
+  <div class="btns"><button class="btn copysol" data-l="Copy solution">Copy solution</button></div>
+  <pre class="sol"><code>import numpy as np
+import pandas as pd
+
+class OneHot:
+    def __init__(self, drop_first=False):
+        self.drop_first = drop_first
+
+    def fit(self, values):
+        self.categories_ = sorted(set(values))
+        return self
+
+    def _kept(self):
+        return self.categories_[1:] if self.drop_first else self.categories_
+
+    def transform(self, values):
+        kept = self._kept()
+        col = {c: j for j, c in enumerate(kept)}
+        out = np.zeros((len(values), len(kept)), int)
+        for i, v in enumerate(values):
+            if v in col:
+                out[i, col[v]] = 1
+        return out
+
+    def feature_names(self, prefix):
+        return [f&quot;{prefix}_{c}&quot; for c in self._kept()]
+
+def align_dummies(train, test, col):
+    tr = pd.get_dummies(train[col], prefix=col, dtype=int)
+    te = pd.get_dummies(test[col], prefix=col, dtype=int)
+    return te.reindex(columns=tr.columns, fill_value=0)</code></pre>
+ </details>
+</div>
+ 
+<div class="lab" data-id="d4">
+ <h4>Exercise d4 · Target encoding: naive, smoothed, and out-of-fold <span class="tag stretch">STRETCH</span> <span class="mins">about 45 min</span></h4>
+ <ol>
+<li><code>smoothed_te(train_cat, train_y, m)</code>: return a dict category → (n·mean + m·overall_mean) ÷ (n + m), using pandas.</li>
+<li><code>apply_te(mapping, cats, default)</code>: a NumPy float array mapping each category, unknowns → <code>default</code>.</li>
+<li><code>oof_te(cat, y, m=5, k=5, seed=0)</code>: out-of-fold encoding for <b>training</b> rows. Split row indices with <code>sklearn.model_selection.KFold(k, shuffle=True, random_state=seed)</code>; for each fold, fit <code>smoothed_te</code> on the other folds and encode this fold (unknowns → the other folds' overall mean). Return a float array aligned with the input.</li>
+</ol>
+<p>The tests use a <b>useless</b> feature (500 random IDs, unrelated to y) and show naive encoding fakes a good training fit while out-of-fold encoding doesn't.</p>
+ <textarea class="ed" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Code editor for exercise d4">import numpy as np
+import pandas as pd
+from sklearn.model_selection import KFold
+
+def smoothed_te(train_cat, train_y, m):
+    return {}
+
+def apply_te(mapping, cats, default):
+    return np.zeros(len(cats))
+
+def oof_te(cat, y, m=5, k=5, seed=0):
+    return np.zeros(len(cat))
+
+# ---------- tests: leave these below, press Run ----------
+import numpy as np
+from sklearn.linear_model import LinearRegression
+mp = smoothed_te([&quot;Pune&quot;, &quot;Pune&quot;, &quot;Pune&quot;, &quot;Delhi&quot;, &quot;Delhi&quot;, &quot;Goa&quot;], [300, 340, 320, 500, 460, 900], 5)
+assert {c: round(v, 2) for c, v in mp.items()} == {&quot;Delhi&quot;: 472.86, &quot;Goa&quot;: 541.67, &quot;Pune&quot;: 413.75}
+assert smoothed_te([&quot;a&quot;, &quot;a&quot;, &quot;b&quot;], [1, 3, 10], 0) == {&quot;a&quot;: 2.0, &quot;b&quot;: 10.0}, &quot;m = 0 is the naive mean&quot;
+assert apply_te(mp, [&quot;Goa&quot;, &quot;Kochi&quot;], 470.0).tolist() == [mp[&quot;Goa&quot;], 470.0]
+rng = np.random.default_rng(0)
+n = 1000
+ids = rng.integers(0, 500, n).astype(str)
+y = rng.normal(100, 20, n)
+r2 = lambda f: LinearRegression().fit(f.reshape(-1, 1), y).score(f.reshape(-1, 1), y)
+naive = apply_te(smoothed_te(ids, y, 0), ids, y.mean())
+oof = oof_te(ids, y, m=0, k=5, seed=0)
+print(f&quot;train R² of a useless feature: naive {r2(naive):.2f}  out-of-fold {r2(oof):.2f}&quot;)
+assert r2(naive) &gt; 0.4, &quot;naive target encoding looks great on training data&quot;
+assert r2(oof) &lt; 0.05, &quot;out-of-fold encoding reveals it&#x27;s useless&quot;
+assert len(oof) == n and not np.isnan(oof).any()
+print(&quot;✅ d4 passed&quot;)
+</textarea>
+ <div class="btns"><button class="btn pri run">Run tests</button><button class="btn reset">Reset</button><button class="btn copy" data-l="Copy code">Copy code</button><span class="status" aria-live="polite"></span></div>
+ <pre class="out" aria-live="polite"></pre>
+ <details><summary>Show solution (try for 20 minutes first)</summary>
+  <div class="btns"><button class="btn copysol" data-l="Copy solution">Copy solution</button></div>
+  <pre class="sol"><code>import numpy as np
+import pandas as pd
+from sklearn.model_selection import KFold
+
+def smoothed_te(train_cat, train_y, m):
+    df = pd.DataFrame({&quot;c&quot;: list(train_cat), &quot;y&quot;: np.asarray(train_y, float)})
+    g = df.groupby(&quot;c&quot;)[&quot;y&quot;].agg([&quot;count&quot;, &quot;mean&quot;])
+    overall = df[&quot;y&quot;].mean()
+    enc = (g[&quot;count&quot;] * g[&quot;mean&quot;] + m * overall) / (g[&quot;count&quot;] + m)
+    return enc.to_dict()
+
+def apply_te(mapping, cats, default):
+    return np.array([mapping.get(c, default) for c in cats], float)
+
+def oof_te(cat, y, m=5, k=5, seed=0):
+    cat, y = np.asarray(cat), np.asarray(y, float)
+    out = np.empty(len(cat))
+    for tr, va in KFold(k, shuffle=True, random_state=seed).split(cat):
+        mp = smoothed_te(cat[tr], y[tr], m)
+        out[va] = apply_te(mp, cat[va], y[tr].mean())
+    return out</code></pre>
+ </details>
+</div>
+ 
+<div class="lab" data-id="d5">
+ <h4>Exercise d5 · One ColumnTransformer pipeline for messy flat listings <span class="tag boss">BOSS</span> <span class="mins">about 50 min</span></h4>
+ <p>Build the Section 7 pipeline for the given synthetic flats data: numeric <code>size_sqft</code> (with holes) and <code>age_years</code>, ordinal <code>condition</code> (Poor &lt; Fair &lt; Good &lt; Excellent), nominal <code>city</code>.</p>
+<ol>
+<li><code>build_pipeline()</code>: return an unfitted <code>Pipeline</code> with steps named <code>"prep"</code> (a ColumnTransformer: median-impute + StandardScaler for the two numeric columns, OrdinalEncoder with the right order for condition, OneHotEncoder with <code>handle_unknown="ignore"</code> for city) and <code>"reg"</code> (LinearRegression).</li>
+<li><code>evaluate(seed)</code>: make data with <code>make_flats(1200, seed)</code>, train on the first 900 rows, return the test R² (<code>pipe.score</code>) as a float.</li>
+</ol>
+ <textarea class="ed" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Code editor for exercise d5">import numpy as np
+import pandas as pd
+from sklearn.compose import ColumnTransformer
+from sklearn.pipeline import Pipeline
+from sklearn.impute import SimpleImputer
+from sklearn.preprocessing import StandardScaler, OrdinalEncoder, OneHotEncoder
+from sklearn.linear_model import LinearRegression
+
+COND = [&quot;Poor&quot;, &quot;Fair&quot;, &quot;Good&quot;, &quot;Excellent&quot;]
+CITY_EFFECT = {&quot;Pune&quot;: 0, &quot;Delhi&quot;: 25, &quot;Mumbai&quot;: 60, &quot;Goa&quot;: 10, &quot;Jaipur&quot;: -5}
+
+def make_flats(n, seed):
+    rng = np.random.default_rng(seed)
+    size = rng.uniform(400, 1800, n)
+    age = rng.uniform(0, 30, n)
+    cond = rng.integers(0, 4, n)
+    city = rng.choice(list(CITY_EFFECT), n)
+    price = 0.07 * size - 0.6 * age + 6 * cond + np.array([CITY_EFFECT[c] for c in city]) + rng.normal(0, 4, n)
+    df = pd.DataFrame({&quot;size_sqft&quot;: size, &quot;age_years&quot;: age, &quot;condition&quot;: [COND[i] for i in cond], &quot;city&quot;: city})
+    df.loc[rng.random(n) &lt; 0.08, &quot;size_sqft&quot;] = np.nan
+    return df, price
+
+def build_pipeline():
+    return Pipeline([(&quot;reg&quot;, LinearRegression())])
+
+def evaluate(seed):
+    return 0.0
+
+# ---------- tests: leave these below, press Run ----------
+import numpy as np
+import pandas as pd
+pipe = build_pipeline()
+assert list(pipe.named_steps) == [&quot;prep&quot;, &quot;reg&quot;]
+X, y = make_flats(1200, 0)
+pipe.fit(X.iloc[:900], y[:900])
+names = list(pipe.named_steps[&quot;prep&quot;].get_feature_names_out())
+print(names)
+assert len(names) == 2 + 1 + 5, &quot;2 numeric + 1 ordinal + 5 one-hot cities&quot;
+assert pipe.named_steps[&quot;prep&quot;].named_transformers_[&quot;ord&quot;].transform(pd.DataFrame({&quot;condition&quot;: [&quot;Poor&quot;, &quot;Excellent&quot;]})).ravel().tolist() == [0, 3]
+r2 = evaluate(0)
+print(f&quot;test R² = {r2:.3f}&quot;)
+assert r2 &gt; 0.9
+new = pd.DataFrame({&quot;size_sqft&quot;: [np.nan, 1000], &quot;age_years&quot;: [5, 5], &quot;condition&quot;: [&quot;Good&quot;, &quot;Good&quot;], &quot;city&quot;: [&quot;Kochi&quot;, &quot;Pune&quot;]})
+p = pipe.predict(new)
+assert np.isfinite(p).all(), &quot;missing size and an unseen city must not crash&quot;
+assert all(evaluate(s) &gt; 0.9 for s in (1, 2))
+print(&quot;✅ d5 passed&quot;)
+</textarea>
+ <div class="btns"><button class="btn pri run">Run tests</button><button class="btn reset">Reset</button><button class="btn copy" data-l="Copy code">Copy code</button><span class="status" aria-live="polite"></span></div>
+ <pre class="out" aria-live="polite"></pre>
+ <details><summary>Show solution (try for 20 minutes first)</summary>
+  <div class="btns"><button class="btn copysol" data-l="Copy solution">Copy solution</button></div>
+  <pre class="sol"><code>import numpy as np
+import pandas as pd
+from sklearn.compose import ColumnTransformer
+from sklearn.pipeline import Pipeline
+from sklearn.impute import SimpleImputer
+from sklearn.preprocessing import StandardScaler, OrdinalEncoder, OneHotEncoder
+from sklearn.linear_model import LinearRegression
+
+COND = [&quot;Poor&quot;, &quot;Fair&quot;, &quot;Good&quot;, &quot;Excellent&quot;]
+CITY_EFFECT = {&quot;Pune&quot;: 0, &quot;Delhi&quot;: 25, &quot;Mumbai&quot;: 60, &quot;Goa&quot;: 10, &quot;Jaipur&quot;: -5}
+
+def make_flats(n, seed):
+    rng = np.random.default_rng(seed)
+    size = rng.uniform(400, 1800, n)
+    age = rng.uniform(0, 30, n)
+    cond = rng.integers(0, 4, n)
+    city = rng.choice(list(CITY_EFFECT), n)
+    price = 0.07 * size - 0.6 * age + 6 * cond + np.array([CITY_EFFECT[c] for c in city]) + rng.normal(0, 4, n)
+    df = pd.DataFrame({&quot;size_sqft&quot;: size, &quot;age_years&quot;: age, &quot;condition&quot;: [COND[i] for i in cond], &quot;city&quot;: city})
+    df.loc[rng.random(n) &lt; 0.08, &quot;size_sqft&quot;] = np.nan
+    return df, price
+
+def build_pipeline():
+    numeric = Pipeline([(&quot;impute&quot;, SimpleImputer(strategy=&quot;median&quot;)), (&quot;scale&quot;, StandardScaler())])
+    prep = ColumnTransformer([
+        (&quot;num&quot;, numeric, [&quot;size_sqft&quot;, &quot;age_years&quot;]),
+        (&quot;ord&quot;, OrdinalEncoder(categories=[COND]), [&quot;condition&quot;]),
+        (&quot;cat&quot;, OneHotEncoder(handle_unknown=&quot;ignore&quot;), [&quot;city&quot;]),
+    ])
+    return Pipeline([(&quot;prep&quot;, prep), (&quot;reg&quot;, LinearRegression())])
+
+def evaluate(seed):
+    X, y = make_flats(1200, seed)
+    pipe = build_pipeline().fit(X.iloc[:900], y[:900])
+    return float(pipe.score(X.iloc[900:], y[900:]))</code></pre>
+ </details>
+</div>
+ <h3>Homework</h3>
+ <ol>
+  <li>Take the Kaggle "House Prices" data. Build one ColumnTransformer with a numeric branch (median + StandardScaler), an ordinal branch for <code>ExterQual</code> (Po &lt; Fa &lt; TA &lt; Gd &lt; Ex) and a one-hot branch for <code>Neighborhood</code>. Fit LinearRegression and report test MAE.</li>
+  <li>Swap one-hot Neighborhood for <code>TargetEncoder</code>. Better or worse, and by how much?</li>
+  <li>Print <code>model[:-1].get_feature_names_out()</code> and the coefficients side by side. Which neighbourhood adds the most?</li>
+ </ol>
+ <div class="foot">git commit -m "sml ch04: standard/min-max/robust scalers by hand, ordinal vs label encoding, one-hot with unknown categories, smoothed out-of-fold target encoding, ColumnTransformer pipeline"</div>
+ <div class="chnav"><a class="btn" href="/supervised-ml/ch03/">← Outliers and skew</a><a class="btn pri" href="/supervised-ml/ch05/">Next: Linear regression from scratch →</a></div>
+</div></section>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const KEYPREFIX = "sml-ch04-";
+/* Encoding and scaling explorer */
+(() => {
+  const ROWS = [["Pune", 300], ["Pune", 340], ["Pune", 320], ["Delhi", 500], ["Delhi", 460], ["Goa", 900]];
+  const TEST = ["Kochi", null];
+  const cats = ["Delhi", "Goa", "Pune"];
+  const all = ROWS.map(r => r[1]), gmean = all.reduce((a, b) => a + b, 0) / all.length;
+  const stats = {}; cats.forEach(c => { const v = ROWS.filter(r => r[0] === c).map(r => r[1]); stats[c] = { n: v.length, mean: v.reduce((a, b) => a + b, 0) / v.length }; });
+  const SAL = [30000, 45000, 55000, 60000, 75000, 120000];
+  function enc(city, how) {
+    const known = city in stats;
+    if (how === "label") return [known ? cats.indexOf(city) : "error"];
+    if (how === "onehot") return cats.map(c => +(c === city));
+    if (how === "drop") return cats.slice(1).map(c => +(c === city));
+    if (how === "freq") return [known ? stats[city].n : 0];
+    if (how === "target") return [known ? stats[city].mean : gmean];
+    if (how === "smooth") { if (!known) return [gmean]; const s = stats[city]; return [(s.n * s.mean + 5 * gmean) / (s.n + 5)]; }
+  }
+  const heads = how => how === "onehot" ? cats.map(c => "City_" + c) : how === "drop" ? cats.slice(1).map(c => "City_" + c) : how === "label" ? ["City_code"] : how === "freq" ? ["City_freq"] : ["City_te"];
+  const fmt = v => typeof v === "number" ? (Number.isInteger(v) ? v : v.toFixed(1)) : v;
+  function scale(how) {
+    const n = SAL.length, mean = SAL.reduce((a, b) => a + b, 0) / n, sd = Math.sqrt(SAL.reduce((a, v) => a + (v - mean) ** 2, 0) / n);
+    const mn = Math.min(...SAL), mx = Math.max(...SAL);
+    if (how === "std") return { v: SAL.map(x => (x - mean) / sd), lo: -2, hi: 2.5, ticks: [-2, -1, 0, 1, 2] };
+    if (how === "mm") return { v: SAL.map(x => (x - mn) / (mx - mn)), lo: -0.1, hi: 1.1, ticks: [0, 0.25, 0.5, 0.75, 1] };
+    if (how === "rob") return { v: SAL.map(x => (x - 57500) / 23750), lo: -1.5, hi: 3, ticks: [-1, 0, 1, 2, 3] };
+    return { v: SAL, lo: 0, hi: 130000, ticks: [0, 30000, 60000, 90000, 120000] };
+  }
+  function draw() {
+    const how = $("enE").value, sc = $("enS").value, h = heads(how);
+    let t = `<table class="stack" style="font-size:14px"><thead><tr><th>City</th><th>Price (₹L)</th>${h.map(x => `<th>${x}</th>`).join("")}</tr></thead><tbody>`;
+    ROWS.forEach(r => t += `<tr><td>${r[0]}</td><td>${r[1]}</td>${enc(r[0], how).map(v => `<td><b>${fmt(v)}</b></td>`).join("")}</tr>`);
+    t += `<tr style="outline:2px dashed var(--yi)"><td>${TEST[0]} <small>(test)</small></td><td>?</td>${enc(TEST[0], how).map(v => `<td><b style="color:${v === "error" ? "var(--bad)" : "inherit"}">${fmt(v)}</b></td>`).join("")}</tr></tbody></table>`;
+    $("enTable").innerHTML = t;
+    const S = scale(sc), W = 340, H = 150, L = 16, R = 16, X = v => L + (W - L - R) * (v - S.lo) / (S.hi - S.lo);
+    let s = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Salaries before and after scaling">`;
+    const X0 = v => L + (W - L - R) * v / 130000;
+    s += `<text x="${L}" y="16" font-size="11">raw salary (₹)</text><line x1="${L}" x2="${W - R}" y1="40" y2="40" stroke="var(--line)"/>`;
+    SAL.forEach(v => s += `<circle cx="${X0(v)}" cy="40" r="5" fill="var(--mut)"/>`);
+    [0, 60000, 120000].forEach(v => s += `<text x="${X0(v)}" y="58" font-size="10" text-anchor="middle">${v.toLocaleString("en-IN")}</text>`);
+    s += `<text x="${L}" y="86" font-size="11">${sc === "raw" ? "unchanged" : "after " + { std: "StandardScaler", mm: "MinMaxScaler", rob: "RobustScaler" }[sc]}</text><line x1="${L}" x2="${W - R}" y1="110" y2="110" stroke="var(--line)"/>`;
+    S.ticks.forEach(v => s += `<line x1="${X(v)}" x2="${X(v)}" y1="104" y2="116" stroke="var(--mut)"/><text x="${X(v)}" y="132" font-size="10" text-anchor="middle">${sc === "raw" ? v.toLocaleString("en-IN") : v}</text>`);
+    S.v.forEach((v, i) => s += `<circle cx="${X(v)}" cy="110" r="5" fill="${i === 5 ? "var(--y)" : "var(--ink)"}" stroke="${i === 5 ? "var(--yi)" : "none"}" stroke-width="1.5"/>`);
+    $("enSvg").innerHTML = s + "</svg>";
+    const msgs = {
+      label: `Alphabetical codes Delhi 0, Goa 1, Pune 2. A linear model learns one slope for this column, so it must believe Pune is "two steps" above Delhi. And Kochi has no code at all: <b>LabelEncoder raises an error</b> on unseen labels.`,
+      onehot: `Three 0/1 columns, no fake order: each city gets its own coefficient. Kochi becomes 0, 0, 0 with <code>handle_unknown="ignore"</code>, so the model falls back to its intercept. Note every training row sums to 1, the same as the intercept column (the dummy-variable trap).`,
+      drop: `Delhi's column is dropped and becomes the baseline: the intercept describes Delhi, and each coefficient is "this city minus Delhi". The collinearity with the intercept is gone. Kochi still maps to all zeros, which now reads as "treat it like Delhi".`,
+      freq: `Pune appears 3 times, Delhi 2, Goa 1. One compact column that never sees the price, so it can't leak. Kochi gets 0 (never seen). Two cities with the same count become indistinguishable.`,
+      target: `Each city becomes its average price. Look at Goa: one listing, so its feature is <b>exactly its own price, 900</b>. That's the answer hidden in a feature (target leakage). Kochi falls back to the overall mean ${gmean}.`,
+      smooth: `Smoothing with m = 5 pulls small groups toward the overall mean ${gmean}: Goa drops from 900 to <b>541.7</b> because one row is weak evidence, while Pune (3 rows) moves less. Combine with out-of-fold encoding (Exercise d4) to remove the leak fully.`
+    };
+    const smsg = { raw: "Raw rupees: the salary axis runs to 1,20,000, dwarfing any feature measured in tens.", std: "z-scores: mean 0, spread 1. The ₹1.2 lakh salary (yellow) is +1.96 standard deviations.", mm: "0 to 1: five of six salaries are squeezed into the left half because the one big salary sets the max.", rob: "Median 57,500 → 0 and IQR 23,750 → 1. The middle four keep a healthy spread; the big salary sits at +2.63." };
+    $("enRead").innerHTML = msgs[how] + " " + smsg[sc];
+  }
+  ["enE", "enS"].forEach(id => $(id).addEventListener("input", draw));
+  draw();
+})();
+
+/* ---------- exercises: editor + Pyodide runner ---------- */
+const store = {
+  get(k){ try { return localStorage.getItem(k); } catch { return null; } },
+  set(k, v){ try { localStorage.setItem(k, v); } catch {} },
+  del(k){ try { localStorage.removeItem(k); } catch {} }
+};
+let pyPromise = null;
+function loadPy(){
+  if (!pyPromise) pyPromise = new Promise((res, rej) => {
+    const base = "https://cdn.jsdelivr.net/pyodide/v0.26.4/full/";
+    const s = document.createElement("script");
+    s.src = base + "pyodide.js";
+    s.onload = () => loadPyodide({ indexURL: base }).then(res, rej);
+    s.onerror = () => rej(new Error("Could not download Python. Run the code on your machine instead (copy it into a .py file)."));
+    document.head.appendChild(s);
+  }).catch(e => { pyPromise = null; throw e; });
+  return pyPromise;
+}
+let busy = false;
+async function runLab(lab){
+  if (busy) return;
+  const ed = lab.querySelector(".ed"), out = lab.querySelector(".out"), st = lab.querySelector(".status");
+  busy = true; out.className = "out show"; out.textContent = "";
+  st.textContent = pyPromise ? "running…" : "loading Python (about 10 MB, first time only)…";
+  let text = "", images = [];
+  let figs = lab.querySelector(".figs");
+  if (!figs) { figs = document.createElement("div"); figs.className = "figs"; out.after(figs); }
+  figs.innerHTML = "";
+  try {
+    const py = await loadPy();
+    st.textContent = "running…";
+    await new Promise(r => setTimeout(r, 20));
+    py.setStdout({ batched: s => { text += s + "\n"; } });
+    py.setStderr({ batched: s => { text += s + "\n"; } });
+    let code = ed.value;
+    const usesAsync = /asyncio\.run\(/.test(code);
+    if (usesAsync) code = code.replace(/^asyncio\.run\(/gm, "await (");
+    if (/^\s*(from|import)\s+(numpy|pandas|pydantic|matplotlib|scipy|sklearn)/m.test(code)) { st.textContent = "loading libraries (first time only)…"; await py.loadPackagesFromImports(code); st.textContent = "running…"; }
+    py.runPython("import warnings; warnings.filterwarnings('ignore', category=DeprecationWarning)");
+    const ns = py.globals.get("dict")();
+    py.runPython(`import os, sys
+os.environ.setdefault("MPLBACKEND", "Agg")
+if "matplotlib.pyplot" in sys.modules:
+    sys.modules["matplotlib.pyplot"].close("all")
+__images__ = []
+def show(fig):
+    import io, base64
+    buf = io.BytesIO()
+    fig.savefig(buf, format="png", dpi=100)
+    __images__.append(base64.b64encode(buf.getvalue()).decode())
+`, { globals: ns });
+    try {
+      if (usesAsync) await py.runPythonAsync(code, { globals: ns }); else py.runPython(code, { globals: ns });
+      out.classList.add(text.includes("✅") ? "ok" : "show");
+    } catch (e) {
+      const lines = String(e.message).split("\n").filter(l => !l.includes("/lib/python3") || l.includes("<exec>"));
+      const tb = lines.filter(l => !/_pyodide|pyodide\/|^\s+\^+$|\.run\(globals|coroutine = eval/.test(l)).slice(-14).join("\n");
+      text += "\n" + tb.replace(/File "<exec>"/g, "your code");
+      out.classList.add("err");
+    } finally {
+      const im = ns.get("__images__");
+      if (im) { images = im.toJs(); im.destroy(); }
+      ns.destroy();
+    }
+    st.textContent = out.classList.contains("err") ? "not yet: read the last line of the error" : (text.includes("✅") ? "passed" : "ran");
+  } catch (e) {
+    text = e.message; st.textContent = ""; out.classList.add("err");
+  }
+  out.textContent = text.trim() || "(no output)";
+  for (const b64 of images) { const img = new Image(); img.src = "data:image/png;base64," + b64; img.alt = "Figure drawn by your code"; figs.appendChild(img); }
+  busy = false;
+}
+async function copyText(btn, txt){
+  try { await navigator.clipboard.writeText(txt); btn.textContent = "Copied"; }
+  catch { btn.textContent = "Select and copy manually"; }
+  setTimeout(() => btn.textContent = btn.dataset.l, 1500);
+}
+for (const lab of document.querySelectorAll(".lab[data-id]")) {
+  const id = lab.dataset.id, ed = lab.querySelector(".ed"), key = KEYPREFIX + id;
+  const orig = ed.value;
+  const saved = store.get(key); if (saved) ed.value = saved;
+  const fit = () => { ed.style.height = "auto"; ed.style.height = Math.min(ed.scrollHeight + 4, 640) + "px"; };
+  fit();
+  ed.addEventListener("input", () => { store.set(key, ed.value); fit(); });
+  ed.addEventListener("keydown", e => {
+    if (e.key === "Tab" && !e.shiftKey) { e.preventDefault(); ed.setRangeText("    ", ed.selectionStart, ed.selectionEnd, "end"); store.set(key, ed.value); }
+    if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); runLab(lab); }
+  });
+  lab.querySelector(".run").addEventListener("click", () => runLab(lab));
+  lab.querySelector(".reset").addEventListener("click", () => { ed.value = orig; store.del(key); fit(); lab.querySelector(".out").className = "out"; lab.querySelector(".status").textContent = ""; });
+  const cb = lab.querySelector(".copy"); cb.addEventListener("click", () => copyText(cb, ed.value));
+  const sb = lab.querySelector(".copysol"); sb.addEventListener("click", () => copyText(sb, lab.querySelector(".sol code").textContent));
+}
+
+}
+</script>
+</body></html>

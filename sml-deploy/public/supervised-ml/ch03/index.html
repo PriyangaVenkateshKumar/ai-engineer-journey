@@ -1,0 +1,992 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Supervised ML · 3 · Outliers and skew: IQR fences, capping and log transforms</title>
+<meta name="claude:search" content="Chapter 3 of a beginner course on supervised machine learning: outliers, mean versus median, quartiles and interquartile range, 1.5 IQR fences, z score and robust modified z score with MAD, removing, capping and winsorization, log and log1p transforms, skewness, target transformation and domain knowledge. Outlier fence explorer and NumPy exercises.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* VOICE patient teacher, workbook density; simple words, deep content
+   IDEA a lab notebook: every idea is a drawing you can poke, then code you can run
+   PICTURE one live mechanism per chapter (imputer, outlier fences, encoder, line fitter, metric meter, k-fold strips)
+   COLOUR white ground, black ink, safety-yellow "you are here" accents, same as Python for AI
+   TYPE Hanken Grotesk + JetBrains Mono
+   LAYOUT nav strip, hero with the live picture, sticky section links, alternating bands */
+
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#1a1a19);--ink:light-dark(#141414,#ecebe6);--mut:light-dark(#5b5b57,#a9a8a1);--pl:light-dark(#d8d8d4,#2c2c2a);--pl2:light-dark(#efefec,#232321);--y:#ffe600;--yi:#141414;--ok:light-dark(#1e7a3c,#6ad08a);--bad:light-dark(#b3261e,#ff8a80);--line:light-dark(#c9c9c4,#3a3a37);--blue:light-dark(#1d4ed8,#8ab4ff)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Hanken Grotesk",system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(28px,4vw,56px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1100px;margin:0 auto}
+.alt{background:var(--pl2)}
+h1{font-size:clamp(34px,5vw,50px);line-height:1.05;letter-spacing:-.02em;margin:.1em 0 .2em;font-weight:700;text-wrap:balance}
+h2{font-size:clamp(24px,3vw,30px);line-height:1.15;letter-spacing:-.01em;margin:0 0 .5em;font-weight:700}
+h3{font-size:19px;margin:1.4em 0 .3em}
+p{margin:.5em 0;max-width:75ch}
+.meta{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;color:var(--mut);font-size:15px}
+code,pre,.mono{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:14px}
+pre{overflow-x:auto;background:var(--pl2);border:1px solid var(--line);border-radius:6px;padding:14px;line-height:1.5;margin:10px 0}
+.alt pre{background:var(--bg)}
+:not(pre)>code{background:var(--pl);padding:1px 5px;border-radius:3px;font-size:.9em;overflow-wrap:anywhere}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(320px,100%),1fr));gap:18px 36px}
+.jb{border-left:4px solid var(--y);background:var(--pl2);padding:10px 14px;margin:12px 0;border-radius:0 6px 6px 0}
+.alt .jb{background:var(--bg)}
+.trap{border-left:4px solid var(--bad);background:var(--pl2);padding:10px 14px;margin:12px 0;border-radius:0 6px 6px 0}
+.alt .trap{background:var(--bg)}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:700}
+td code{white-space:nowrap}
+a{color:inherit;text-decoration-thickness:1px;text-underline-offset:3px}
+ol,ul{padding-left:1.3em}li{margin:.3em 0}
+details{border:1px solid var(--line);border-radius:6px;padding:10px 14px;margin:8px 0;background:var(--bg)}
+summary{cursor:pointer;font-weight:500}
+.why{color:var(--mut);font-size:15px}
+.links{display:flex;flex-wrap:wrap;gap:10px;margin:14px 0}
+.links a{display:inline-block;padding:8px 14px;border:1px solid var(--ink);border-radius:6px;text-decoration:none;font-weight:500;min-height:44px;line-height:26px}
+.tocwrap{background:var(--bg);border-bottom:1px solid var(--line)}
+.toc{display:flex;gap:8px;overflow-x:auto;padding:8px max(5vw,16px)}.toc a{flex:none;padding:6px 12px;border:1px solid var(--line);border-radius:16px;text-decoration:none;font-size:14px}
+@media(min-width:900px){.tocwrap{position:sticky;top:0;z-index:5}}
+.tag{display:inline-block;font-size:12px;font-weight:700;padding:2px 8px;border-radius:10px;margin-left:6px;vertical-align:middle}
+.core{background:#141414;color:#ffe600}.stretch{background:#ffe600;color:#141414}.boss{background:#b3261e;color:#fff}
+:root[data-theme=dark] .core,.x{outline:1px solid #555}
+.lab{border:2px solid var(--ink);border-radius:8px;padding:14px 16px;margin:18px 0;background:var(--bg)}
+.lab h4{margin:0 0 6px;font-size:17px}
+.lab .mins{color:var(--mut);font-size:14px;font-weight:400}
+.ed{width:100%;min-height:220px;font:14px/1.5 "JetBrains Mono",monospace;padding:12px;border:1px solid var(--line);border-radius:6px;background:var(--pl2);color:var(--ink);tab-size:4;resize:vertical;white-space:pre;overflow:auto}
+.btns{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
+.btn{font:500 15px "Hanken Grotesk",sans-serif;padding:8px 14px;border:1px solid var(--ink);border-radius:6px;background:var(--bg);color:var(--ink);cursor:pointer;min-height:44px}
+.btn.pri{background:var(--ink);color:var(--bg)}
+.btn:focus-visible,.ed:focus-visible,a:focus-visible{outline:3px solid var(--y);outline-offset:2px}
+.out{margin:6px 0 0;min-height:0;white-space:pre-wrap;display:none}
+.out.show{display:block}.out.ok{border-color:var(--ok)}.out.err{border-color:var(--bad)}
+.fig{position:relative;border:1px solid var(--line);border-radius:8px;background:var(--bg);margin:14px 0;overflow:hidden}
+.alt .fig{background:var(--bg)}
+.fig svg{display:block;width:100%;height:auto}
+.fig svg text{font-family:"Hanken Grotesk",system-ui,sans-serif;fill:var(--ink)}
+.fig svg .mono{font-family:"JetBrains Mono",monospace}
+.cap{padding:8px 14px;border-top:1px solid var(--line);font-size:15px;color:var(--mut)}
+.stepper{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);gap:0}
+@media(max-width:700px){.stepper{grid-template-columns:1fr}}
+.codecol{padding:14px;border-right:1px solid var(--line);font:14px/1.9 "JetBrains Mono",monospace}
+.codecol div{padding:0 8px;border-radius:4px}
+.codecol div.now{background:var(--y);color:var(--yi)}
+.codecol div.done{color:var(--mut)}
+.ruler{display:flex;flex-wrap:wrap;gap:4px;margin:10px 0}
+.cell{width:44px;text-align:center;border:1px solid var(--line);border-radius:6px;padding:4px 0;font:14px "JetBrains Mono",monospace}
+.cell b{display:block;font-size:20px;line-height:1.4}
+.cell small{display:block;color:var(--mut);font-size:12px}
+.cell.on{background:var(--y);color:var(--yi);border-color:var(--yi)}
+.cell.on small{color:var(--yi)}
+.ctl{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin:10px 0}
+label{font-weight:500;display:block;margin-bottom:4px;font-size:15px}
+input[type=text]{width:100%;font:16px "JetBrains Mono",monospace;padding:10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink)}
+input[type=range]{width:100%;accent-color:var(--ink);height:28px}
+.res{font:18px "JetBrains Mono",monospace;padding:10px 14px;background:var(--ink);color:var(--bg);border-radius:6px;overflow-wrap:anywhere}
+.pace{display:grid;gap:6px;margin:14px 0}
+.pace div{display:grid;grid-template-columns:minmax(0,13em) minmax(0,1fr) 5.5em;gap:10px;align-items:center;font-size:15px}
+.pace i{display:block;height:14px;background:var(--ink);border-radius:3px}
+.pace i.s{background:var(--y);border:1px solid var(--yi)}
+.pace span:last-child{text-align:right;white-space:nowrap;color:var(--mut)}
+@media(max-width:600px){.pace div{grid-template-columns:minmax(0,1fr) 4.5em}.pace div i{grid-column:1/-1;grid-row:2}table{font-size:13px}th,td{padding:6px 4px}}
+.cmp{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.cmp pre{margin:0}
+.cmp h5{margin:0 0 4px;font-size:14px;color:var(--mut)}
+@media(max-width:600px){.cmp{grid-template-columns:1fr}}
+.c1{color:#c2410c}.c2{color:var(--blue)}.c3{color:#15803d}.c4{color:#9333ea}
+:root[data-theme=dark] .c1{color:#fb923c}:root[data-theme=dark] .c3{color:#4ade80}:root[data-theme=dark] .c4{color:#c084fc}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .c1{color:#fb923c}:root:not([data-theme=light]) .c3{color:#4ade80}:root:not([data-theme=light]) .c4{color:#c084fc}}
+.anat{font:clamp(15px,2.6vw,22px)/1.6 "JetBrains Mono",monospace;padding:16px;overflow-x:auto;white-space:nowrap}
+.pipe{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:10px 0}
+.stage{border:1px solid var(--line);border-radius:8px;padding:10px;min-height:96px;background:var(--pl2)}
+.stage b{display:block;font-size:14px}
+.stage .slot{font:13px "JetBrains Mono",monospace;margin-top:8px;min-height:22px;padding:2px 6px;border-radius:4px;transition:background .2s}
+.stage .slot.hot{background:var(--y);color:var(--yi)}
+.memrow{display:grid;grid-template-columns:8em minmax(0,1fr) 6em;gap:10px;align-items:center;font-size:15px;margin:4px 0}
+.memrow i{display:block;height:16px;border-radius:3px;background:var(--ink);transition:width .3s}
+.memrow span:last-child{text-align:right;white-space:nowrap}
+@media(max-width:600px){.pipe{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+.foot{font-family:"JetBrains Mono",monospace;font-size:15px;background:var(--ink);color:var(--bg);padding:12px 14px;border-radius:6px;overflow-wrap:anywhere}
+.status{font-size:14px;color:var(--mut);margin-left:4px;align-self:center}
+select.sel{width:100%;font:16px "Hanken Grotesk",sans-serif;padding:10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);min-height:44px}
+.gantt{display:grid;gap:6px;margin:12px 0}
+.grow{display:grid;grid-template-columns:4.5em minmax(0,1fr);gap:8px;align-items:center;font:13px "JetBrains Mono",monospace}
+.gtrack{position:relative;height:22px;background:var(--pl2);border-radius:4px}
+.gbar{position:absolute;top:2px;bottom:2px;background:var(--ink);border-radius:3px;transition:left .4s,width .4s}
+.gbar.q{background:transparent;border:1px dashed var(--mut)}
+.nums{display:grid;grid-template-columns:repeat(auto-fit,minmax(10em,1fr));gap:10px}
+.nums div{border:1px solid var(--line);border-radius:6px;padding:8px 12px}
+.nums b{display:block;font-size:clamp(22px,3vw,30px);line-height:1.1;white-space:nowrap}
+.nums span{color:var(--mut);font-size:14px}
+
+.bcrow{display:flex;flex-wrap:wrap;gap:18px;align-items:center;margin:14px 0}
+.bgrid{display:grid;gap:3px}
+.bgrid i{width:26px;height:26px;border-radius:4px;background:var(--ink);display:block}
+.bgrid i.v{background:transparent;border:2px dashed var(--mut)}
+.bgrid i.r{background:var(--y);border:1px solid var(--yi)}
+.bop{font:700 22px "JetBrains Mono",monospace}
+.blab{font:13px "JetBrains Mono",monospace;color:var(--mut);text-align:center;margin-top:4px}
+.axisdemo{padding:14px;display:flex;flex-wrap:wrap;gap:24px;align-items:center;font:15px "JetBrains Mono",monospace}
+.axisdemo table{width:auto;border-collapse:separate;border-spacing:4px}
+.axisdemo td{border:1px solid var(--line);border-radius:4px;text-align:center;min-width:36px;padding:6px}
+.axisdemo td.hl{background:var(--y);color:var(--yi)}
+.bars{display:grid;gap:5px;margin-top:12px}
+.bar{display:grid;grid-template-columns:7em minmax(0,1fr) 4.5em;gap:8px;align-items:center;font-size:15px}
+.bar i{display:block;height:18px;background:var(--ink);border-radius:3px;transition:width .2s}
+.bar.off i{background:var(--pl)}.bar.off{color:var(--mut)}
+.bar span:last-child{text-align:right;font-family:"JetBrains Mono",monospace;font-size:13px}
+.attgrid{display:grid;grid-template-columns:5.5em repeat(6,minmax(0,1fr));gap:3px;font-size:13px;max-width:560px}
+.attgrid div{aspect-ratio:1/1;border-radius:3px;display:flex;align-items:center;justify-content:center;font:11px "JetBrains Mono",monospace}
+.attgrid .lab2{aspect-ratio:auto;justify-content:flex-start;font:13px "Hanken Grotesk",sans-serif}
+.attgrid .top{aspect-ratio:auto;font:12px "Hanken Grotesk",sans-serif;overflow:hidden}
+
+.sac{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1.3fr) minmax(0,1fr);gap:12px;margin-top:12px}
+@media(max-width:700px){.sac{grid-template-columns:1fr}}
+.sac h5{margin:0 0 6px;font-size:14px;color:var(--mut)}
+.sac .col{border:1px solid var(--line);border-radius:8px;padding:8px;min-height:120px;background:var(--bg)}
+.rowc{display:grid;grid-template-columns:3em 1fr 4.5em;gap:6px;font:13px "JetBrains Mono",monospace;padding:3px 6px;border-radius:4px;margin:2px 0;transition:opacity .3s}
+.rowc span:last-child{text-align:right}
+.k-luna{background:color-mix(in srgb,var(--y) 70%,transparent)}.k-pro{background:color-mix(in srgb,var(--blue) 25%,transparent)}.k-mini{background:color-mix(in srgb,var(--ok) 25%,transparent)}
+.grp{border:1px dashed var(--line);border-radius:6px;padding:4px;margin:6px 0}
+.dim{opacity:.25}
+.jt table{font:13px "JetBrains Mono",monospace}.jt td,.jt th{padding:4px 8px}
+.jt tr.keep td{background:color-mix(in srgb,var(--y) 55%,transparent)}
+.jt td.na{color:var(--mut)}
+
+.fig svg .pb{fill:var(--ink);opacity:.75}
+.fig svg .mb{fill:var(--y);stroke:var(--yi);stroke-width:.5}
+.fig svg .pick{stroke:var(--bad);stroke-width:2}
+.fig svg .mu,.fig svg .truth{stroke:var(--bad);stroke-width:2}
+.fig svg .grid{stroke:var(--line);stroke-width:1}
+.fig svg .ciOk{stroke:var(--ink);stroke-width:2.2}.fig svg .ciBad{stroke:var(--bad);stroke-width:3}
+.fig svg .dotOk{fill:var(--ink)}.fig svg .dotBad{fill:var(--bad)}
+.rd{font-size:15px;padding:10px 14px;border-top:1px solid var(--line)}
+.bygrid{display:grid;grid-template-columns:repeat(40,1fr);gap:2px;padding:12px 14px}
+.bygrid i{display:block;aspect-ratio:1/1;border-radius:1px}
+.tp{background:var(--y);outline:1px solid var(--yi)}.fn{background:transparent;outline:2px solid var(--yi);outline-offset:-2px}
+.fp{background:var(--bad)}.tn{background:var(--pl)}
+:root[data-theme=dark] .fn{outline-color:var(--y)}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .fn{outline-color:var(--y)}}
+.kf{display:inline-block;width:12px;height:12px;vertical-align:-1px;border-radius:2px}
+.chips{display:flex;flex-wrap:wrap;gap:4px;padding:12px 14px 0}
+.chip{font:13px "JetBrains Mono",monospace;padding:3px 7px;border-radius:12px;border:1px solid var(--line)}
+.chip.A{background:var(--pl2)}.chip.B{background:var(--y);color:var(--yi);border-color:var(--yi)}
+.figs img{display:block;max-width:100%;height:auto;margin:8px 0;border:1px solid var(--line);border-radius:6px;background:#fff}
+.anat2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0}
+@media(max-width:700px){.anat2{grid-template-columns:1fr}}
+
+.fig svg .lvl{fill:none;stroke:var(--line);stroke-width:1.2}
+.fig svg .minpt{fill:var(--ok)}
+.fig svg .gdpath{fill:none;stroke:var(--bad);stroke-width:2}
+.fig svg .ball{fill:var(--y);stroke:var(--yi);stroke-width:2}
+.fig svg .startpt{fill:var(--ink)}
+.fig svg .grid0{stroke:var(--pl);stroke-width:1}
+.fig svg .tgrid{stroke:var(--blue);stroke-width:1;opacity:.45}
+.fig svg .usq{fill:color-mix(in srgb,var(--y) 60%,transparent);stroke:var(--yi);stroke-width:1}
+.fig svg .vu{stroke:#c2410c;stroke-width:3}.fig svg .vv{stroke:var(--blue);stroke-width:3}
+.fig svg .fu{fill:#c2410c}.fig svg .fv{fill:var(--blue)}
+.fig svg .hdl{fill:transparent;stroke:var(--mut);stroke-dasharray:3 3;cursor:grab;touch-action:none}
+.fig svg .proj{stroke:var(--ink);stroke-width:6;opacity:.5}.fig svg .projl{stroke:var(--mut);stroke-dasharray:4 4}
+.fig svg .curve{fill:none;stroke:var(--ink);stroke-width:2.5}
+.fig svg .tang{stroke:var(--ok);stroke-width:2.5}.fig svg .sec{stroke:var(--bad);stroke-width:2;stroke-dasharray:6 4}
+#gdSvg,#vecSvg{cursor:crosshair;touch-action:none}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0;align-items:start}
+@media(max-width:700px){.two{grid-template-columns:1fr}}
+.two .side{padding:14px;font-size:15px;border-left:1px solid var(--line)}
+@media(max-width:700px){.two .side{border-left:0;border-top:1px solid var(--line)}}
+.mut{color:var(--mut)}.cu{color:#c2410c;font-weight:700}.cv{color:var(--blue);font-weight:700}
+.pres{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.pres .btn{min-height:40px;padding:6px 10px}
+#cgSvg .nd rect{fill:var(--pl2);stroke:var(--ink);stroke-width:1.5}
+#cgSvg .nd.now rect{fill:var(--y);stroke:var(--yi)}
+#cgSvg .nd.now text{fill:var(--yi)}
+#cgSvg .gr{fill:var(--bad);font-weight:700}
+#cgSvg .hid{opacity:.12}
+#cgSvg .gr.hid{opacity:0}
+#cgSvg .edge{stroke:var(--mut);stroke-width:1.5;fill:none}
+.topnav{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between;padding:10px max(5vw,16px);border-bottom:1px solid var(--line);font-size:15px}
+.topnav a{text-decoration:none}.topnav a:hover{text-decoration:underline}
+.kid{border-left:4px solid var(--blue);background:var(--pl2);padding:10px 14px;margin:12px 0;border-radius:0 6px 6px 0}
+.net{border-left:4px solid #9333ea;background:var(--pl2);padding:10px 14px;margin:12px 0;border-radius:0 6px 6px 0}
+.prod{border-left:4px solid var(--ok);background:var(--pl2);padding:10px 14px;margin:12px 0;border-radius:0 6px 6px 0}
+.alt .kid,.alt .net,.alt .prod,.alt .recap,.alt .worked{background:var(--bg)}
+.kid>b:first-child,.net>b:first-child,.prod>b:first-child,.jb>b:first-child,.trap>b:first-child{display:block;font-size:14px;margin-bottom:2px}
+.worked{border:1px solid var(--line);border-radius:8px;padding:12px 16px;margin:14px 0;background:var(--pl2)}
+.worked h4{margin:0 0 6px;font-size:16px}
+.recap{border:2px solid var(--ink);border-radius:8px;padding:10px 16px;margin:20px 0 6px;background:var(--pl2)}
+.recap h4{margin:0 0 4px;font-size:15px}
+.recap ul{margin:4px 0}
+.src{font-size:14px;color:var(--mut);margin:6px 0 14px}
+.src b{color:var(--ink)}
+.vids li{margin:.5em 0}
+.quiz details summary{font-weight:500}
+.quiz details>div{padding-top:6px}
+.pillrow{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
+.pill{font:13px "JetBrains Mono",monospace;padding:4px 9px;border-radius:14px;border:1px solid var(--line);background:var(--bg)}
+.pill.on{background:var(--y);color:var(--yi);border-color:var(--yi)}
+.tok{display:inline-block;font:14px "JetBrains Mono",monospace;padding:2px 6px;margin:2px;border-radius:4px;border:1px solid var(--line);cursor:pointer;background:var(--bg)}
+.tok.sel{outline:3px solid var(--y)}
+.chunkview{font:14px/1.9 "JetBrains Mono",monospace;padding:12px 14px;white-space:pre-wrap;overflow-wrap:anywhere}
+.chunkview span{border-radius:3px;padding:1px 0}
+.k0{background:color-mix(in srgb,#2f6fde 25%,transparent)}.k1{background:color-mix(in srgb,#ffe600 55%,transparent)}.k2{background:color-mix(in srgb,#15803d 25%,transparent)}.k3{background:color-mix(in srgb,#c2410c 25%,transparent)}
+.ov{text-decoration:underline wavy var(--bad);text-underline-offset:4px}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(260px,100%),1fr));gap:12px;margin:14px 0}
+.cards>div{border:1px solid var(--line);border-radius:8px;padding:12px 14px;background:var(--bg)}
+.cards h5{margin:0 0 4px;font-size:15px}
+.cards p{font-size:15px;margin:.3em 0}
+textarea.box{width:100%;min-height:110px;font:15px/1.5 "JetBrains Mono",monospace;padding:10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink)}
+.meter{display:grid;grid-template-columns:minmax(0,11em) minmax(0,1fr) 4.5em;gap:8px;align-items:center;font-size:15px;margin:4px 0}
+.meter i{display:block;height:16px;background:var(--ink);border-radius:3px;transition:width .2s}
+.meter i.hot{background:var(--bad)}
+.meter span:last-child{text-align:right;font-family:"JetBrains Mono",monospace;font-size:13px}
+.chnav{display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between;margin-top:18px}
+.trace{font:14px/1.6 "JetBrains Mono",monospace;padding:12px 14px;max-height:360px;overflow:auto}
+.trace div{padding:3px 8px;border-radius:4px;margin:2px 0;border-left:4px solid var(--line);white-space:pre-wrap;overflow-wrap:anywhere}
+.trace .t-th{border-left-color:var(--blue)}.trace .t-act{border-left-color:#9333ea}.trace .t-obs{border-left-color:var(--ok)}.trace .t-ans{border-left-color:var(--ink);font-weight:700}.trace .t-err{border-left-color:var(--bad);color:var(--bad)}.trace .t-sys{border-left-color:var(--y)}
+.trace div.now{background:var(--y);color:var(--yi)}
+.kv{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;padding:10px 14px}
+.kv div{border:1px solid var(--line);border-radius:6px;padding:8px 10px;background:var(--pl2)}
+.kv b{display:block;font:700 20px "JetBrains Mono",monospace}
+.kv small{color:var(--mut);font-size:13px}
+.kv .bad b{color:var(--bad)}.kv .good b{color:var(--ok)}
+.flow{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:12px 14px}
+.flow span{font:13px "JetBrains Mono",monospace;padding:6px 10px;border:1px solid var(--line);border-radius:6px;background:var(--pl2)}
+.flow span.hot{background:var(--y);color:var(--yi);border-color:var(--yi)}
+.flow span.dead{opacity:.45;text-decoration:line-through}
+.flow i{font-style:normal;color:var(--mut)}
+.btnrow{display:flex;flex-wrap:wrap;gap:8px;padding:10px 14px}
+
+</style>
+</head>
+<body>
+<nav class="topnav"><a href="/supervised-ml/">Supervised ML: from raw data to linear regression · all chapters</a><span><a href="/supervised-ml/ch02/">← Ch 2</a> · Chapter 3 of 10 · <a href="/supervised-ml/ch04/">Ch 4 →</a></span></nav>
+<section class="band">
+ <div class="wrap">
+  <div class="meta"><span>Supervised ML · Chapter 3 of 10</span><span>core path about 3 hours · everything about 5.5 hours</span><span>5 tested exercises</span></div>
+  <h1>Outliers and skew: IQR fences, capping and log transforms</h1>
+  <p>One luxury penthouse in a dataset of ordinary flats. One typo that turned an age of 24 into 240. One customer who spent ₹9 lakh on biryani in a month (a caterer using a personal account). These <b>outliers</b> are a handful of rows, but linear regression squares every error, so a single far-away point can drag the whole line toward itself. This chapter shows how to find outliers with numbers you compute by hand (quartiles, IQR fences, z-scores and their robust cousin), why the popular "|z| &gt; 3" rule can miss the most extreme point, the three treatments from the notebook (remove, cap, transform), and how skewed targets like prices are tamed with a log.</p>
+  <p class="src">Built from <b>Applied Supervised Learning, Session 1</b>: why handling outliers matters (the house-price example and the 50…70 vs 250 mean demo), identifying outliers with IQR step by step (Q1 = 12.75, Q3 = 16.5, fences 7.125 and 22.125), how to treat outliers (remove, impute, transform), the capping and log-transform box plots, and the skewness check on sales. Extra material added: how percentiles are interpolated, z-score masking, the MAD-based modified z-score, winsorizing by percentile, log1p, skewness from scratch, log targets and the back-transform, Huber regression, and train-only fences.</p>
+  <div class="fig" aria-label="Outlier fence explorer">
+   <div style="padding:14px 14px 0"><div class="ctl">
+    <div><label for="ofV">The last customer's monthly spend: ₹<span id="ofVv"></span> thousand</label><input type="range" id="ofV" min="20" max="600" step="5" value="55"></div>
+    <div><label for="ofView">Show the data…</label><select id="ofView" class="sel"><option value="raw">as it is</option><option value="cap">capped at the IQR fences</option><option value="log">after a log transform</option></select></div>
+   </div></div>
+   <div id="ofSvg"></div>
+   <div class="kv" id="ofOut"></div>
+   <div class="rd" id="ofRead"></div>
+   <div class="cap">Twelve customers' monthly food-delivery spend in ₹ thousand. Drag the slider to move the last customer (the yellow dot). The box spans Q1 to Q3, the whiskers show the 1.5 × IQR fences, the red tick is the mean and the black tick the median. Watch which rules flag the yellow dot, and which one is fooled.</div>
+  </div>
+ </div>
+</section>
+<div class="tocwrap"><nav class="toc" aria-label="Sections"><a href="#p1">1 · What an outlier is</a><a href="#p2">2 · Quartiles and IQR</a><a href="#p3">3 · z-scores and masking</a><a href="#p4">4 · Remove, cap, transform</a><a href="#p5">5 · Skew and log targets</a><a href="#p6">6 · Decide with the domain</a><a href="#p7">7 · Production</a><a href="#vids">Videos</a><a href="#quiz">Quick check</a><a href="#lab">Lab</a></nav></div>
+
+<section class="band alt" id="p1"><div class="wrap">
+ <h2>1 · What an outlier is, and why linear models fear it</h2>
+ <p>An <b>outlier</b> is a value far away from the rest. That definition hides three very different things:</p>
+ <div class="scroll"><table class="stack"><thead><tr><th>Kind</th><th>Example</th><th>What to do</th></tr></thead><tbody>
+  <tr><td><b>Error</b></td><td>Age 240; a price of ₹1 for a laptop; a sensor reading of −9,999</td><td>Fix it if you can find the truth, otherwise treat it as missing (Chapter 2).</td></tr>
+  <tr><td><b>Rare but real</b></td><td>A ₹15 crore penthouse among ₹80 lakh flats; a ₹9 lakh monthly order from a caterer</td><td>Keep it, but stop it dominating: cap, transform, or use a robust loss.</td></tr>
+  <tr><td><b>A different population</b></td><td>Business accounts mixed into a personal-banking dataset</td><td>Split them out and model them separately, or add a feature that marks them.</td></tr>
+ </tbody></table></div>
+ <div class="worked"><h4>Worked example: one value moves the mean, not the median</h4>
+ <p>From the notebook. Five daily sales: 50, 55, 60, 65, 70.</p>
+ <ol>
+  <li>Mean = (50 + 55 + 60 + 65 + 70) ÷ 5 = 300 ÷ 5 = <b>60</b>. Median (middle value) = <b>60</b>.</li>
+  <li>Replace 70 by 250: 50, 55, 60, 65, 250. Mean = 480 ÷ 5 = <b>96</b>. Median = still <b>60</b>.</li>
+  <li>One value moved the mean by 60%. Now imagine the "average" is the fill value for missing data (Chapter 2) or the line that linear regression draws through the middle of the data (Chapter 5): one point has moved the whole answer.</li>
+ </ol></div>
+ <h3>Why squared error makes it worse</h3>
+ <p>Linear regression minimises the <b>sum of squared errors</b>. Say a line misses ordinary points by about 5 each, and misses the outlier by 100. The outlier's squared error is 100² = 10,000, the same as 400 ordinary points (400 × 5² = 10,000). To shrink that one huge square, the fitting procedure tilts the whole line toward the outlier, making it worse for everyone else. Exercise c4 measures exactly how far one corrupted point moves the slope.</p>
+ <div class="kid"><b>Like you're ten</b>Ten friends stand on a see-saw plank, and you have to put the pivot where it balances. One friend is replaced by an elephant standing at the far end. To balance it, the pivot has to slide almost all the way to the elephant. The mean is the pivot. The median is "stand behind the middle friend", and doesn't care how heavy the elephant is.</div>
+ <div class="recap"><h4>Recap</h4><ul><li>Outliers are errors, rare-but-real values, or a different population; each needs a different fix.</li><li>The mean and squared error are pulled hard by them; the median isn't.</li></ul></div>
+</div></section>
+
+<section class="band" id="p2"><div class="wrap">
+ <h2>2 · Quartiles, IQR and the 1.5 × IQR fences</h2>
+ <p>Sort the data and cut it into four equal parts. The cut points are <b>quartiles</b>:</p>
+ <ul>
+  <li><b>Q1</b> (25th percentile): 25% of values are below it.</li>
+  <li><b>Q2</b> = the median (50th percentile).</li>
+  <li><b>Q3</b> (75th percentile): 75% of values are below it.</li>
+  <li><b>IQR</b> = Q3 − Q1, the width of the middle half of the data. It ignores the extremes, so outliers can't inflate it much.</li>
+ </ul>
+ <p>John Tukey's rule (1977): anything below <b>Q1 − 1.5 × IQR</b> or above <b>Q3 + 1.5 × IQR</b> is a suspected outlier. Those limits are the <b>fences</b>. For bell-shaped data they flag only about 0.7% of points.</p>
+ <div class="worked"><h4>Worked example: the notebook's data, including how Q1 = 12.75 is computed</h4>
+ <p>Data (already sorted, n = 8): 10, 12, 13, 14, 15, 16, 18, 50.</p>
+ <ol>
+  <li><b>Positions.</b> NumPy and pandas use linear interpolation: the p-th percentile sits at position (n − 1) × p, counting from 0. For Q1: (8 − 1) × 0.25 = <b>1.75</b>. For Q3: 7 × 0.75 = <b>5.25</b>.</li>
+  <li><b>Q1.</b> Position 1.75 is three-quarters of the way from position 1 (value 12) to position 2 (value 13): 12 + 0.75 × (13 − 12) = <b>12.75</b>.</li>
+  <li><b>Q3.</b> Position 5.25 is a quarter of the way from position 5 (16) to position 6 (18): 16 + 0.25 × (18 − 16) = <b>16.5</b>.</li>
+  <li><b>IQR</b> = 16.5 − 12.75 = <b>3.75</b>.</li>
+  <li><b>Fences.</b> Lower = 12.75 − 1.5 × 3.75 = 12.75 − 5.625 = <b>7.125</b>. Upper = 16.5 + 5.625 = <b>22.125</b>.</li>
+  <li><b>Verdict.</b> 50 &gt; 22.125, so 50 is an outlier. Nothing is below 7.125.</li>
+ </ol>
+ <p>Other tools (Excel's QUARTILE.EXC, some textbooks) use slightly different interpolation and may give Q1 = 12.25. Neither is wrong; be consistent and say which you used.</p></div>
+<pre>        lower fence          Q1   median  Q3          upper fence
+           7.125            12.75  14.5  16.5           22.125                 50
+  ───────────|────────────────┌──────┬────┐───────────────|──────────────────── ● ──
+                    whisker   │      │    │   whisker                    outlier
+                              └──────┴────┘
+                              the box = the middle 50% (IQR = 3.75)</pre>
+ <p>That picture is a <b>box plot</b>, the notebook's <code>sns.boxplot</code>. The whiskers stop at the most extreme data point still inside the fences; dots beyond them are drawn individually.</p>
+ <div class="net"><b>.NET bridge</b>There's no built-in percentile in LINQ, but the logic is a sorted array plus interpolation: <code>double Pct(double[] s, double p) { var pos = (s.Length - 1) * p; int lo = (int)Math.Floor(pos); return s[lo] + (pos - lo) * (s[Math.Min(lo + 1, s.Length - 1)] - s[lo]); }</code>. Libraries like MathNet.Numerics expose <code>Statistics.Quantile</code> with a choice of definitions, the same way NumPy offers <code>np.percentile(x, 25, method="linear")</code>.</div>
+ <div class="recap"><h4>Recap</h4><ul><li>IQR = Q3 − Q1; fences at Q1 − 1.5·IQR and Q3 + 1.5·IQR.</li><li>Percentile position = (n − 1) × p with linear interpolation.</li><li>Notebook data: fences 7.125 and 22.125, so 50 is flagged.</li></ul></div>
+</div></section>
+
+<section class="band alt" id="p3"><div class="wrap">
+ <h2>3 · z-scores, masking, and the robust modified z-score</h2>
+ <p>A <b>z-score</b> says how many standard deviations a value is from the mean: <code>z = (x − mean) ÷ std</code>. A popular rule flags |z| &gt; 3. It looks scientific, but it has a weakness: the outlier itself inflates the mean and the standard deviation it's measured against.</p>
+ <div class="worked"><h4>Worked example: the outlier that hides itself (masking)</h4>
+ <p>The notebook's capping demo uses ten values: 10, 12, 13, 14, 15, 16, 18, 50, 52, 550.</p>
+ <ol>
+  <li>Mean = 750 ÷ 10 = <b>75</b>, even though 7 of the 10 values are below 20.</li>
+  <li>Standard deviation (population) ≈ <b>159.0</b>, again blown up by 550.</li>
+  <li>z for 550 = (550 − 75) ÷ 159.0 = <b>2.99</b>. Below 3: the rule says "not an outlier"! The most extreme value in the data escaped because it moved the ruler it was measured with. This is called <b>masking</b>.</li>
+ </ol>
+ <p><b>The fix: measure with robust statistics.</b> Replace the mean with the median and the standard deviation with the <b>MAD</b> (median absolute deviation):</p>
+ <ol>
+  <li>Median = average of the 5th and 6th sorted values = (15 + 16) ÷ 2 = <b>15.5</b>.</li>
+  <li>Absolute deviations from 15.5: 5.5, 3.5, 2.5, 1.5, 0.5, 0.5, 2.5, 34.5, 36.5, 534.5. Their median (sorted: 0.5, 0.5, 1.5, 2.5, 2.5, 3.5, 5.5, …) is (2.5 + 3.5) ÷ 2 = <b>3.0</b>. That's the MAD.</li>
+  <li><b>Modified z</b> = 0.6745 × (x − median) ÷ MAD. (0.6745 makes it comparable to a normal z-score.) For 550: 0.6745 × 534.5 ÷ 3 = <b>120.2</b>. For 50: 0.6745 × 34.5 ÷ 3 = <b>7.76</b>. For 52: <b>8.21</b>.</li>
+  <li>Iglewicz and Hoaglin's rule flags |modified z| &gt; 3.5: all three of 50, 52 and 550 are flagged, and nothing else.</li>
+ </ol>
+ <p>And the IQR rule on these ten? Q1 = 13.25, Q3 = 42.0 (pulled up by 50 and 52), IQR = 28.75, upper fence = <b>85.125</b>. It flags only 550: 50 and 52 are close enough together to look like a normal "upper group". Different rules, different answers, which is why Section 6 says "ask the domain".</p></div>
+ <div class="scroll"><table class="stack"><thead><tr><th>Rule</th><th>Centre and spread</th><th>Flags on 10…550</th><th>Good for</th></tr></thead><tbody>
+  <tr><td>|z| &gt; 3</td><td>mean, std (not robust)</td><td>nothing (masked)</td><td>large, bell-shaped data with rare outliers</td></tr>
+  <tr><td>IQR fences</td><td>quartiles</td><td>550</td><td>skewed data, box plots, quick EDA</td></tr>
+  <tr><td>|modified z| &gt; 3.5</td><td>median, MAD (robust)</td><td>50, 52, 550</td><td>small samples, several outliers</td></tr>
+ </tbody></table></div>
+ <div class="jb"><b>Jargon buster</b><b>Robust statistic</b>: one that barely moves when a few values go wild (median, IQR, MAD). <b>Masking</b>: outliers hiding themselves or each other by inflating the spread. <b>Breakdown point</b>: the share of data that can be corrupted before a statistic goes arbitrarily wrong: 0% for the mean, 50% for the median.</div>
+ <div class="recap"><h4>Recap</h4><ul><li>z = (x − mean) ÷ std; outliers inflate both, so |z| &gt; 3 can miss them.</li><li>Modified z = 0.6745·(x − median) ÷ MAD; flag above 3.5.</li><li>Rules disagree; use them to find candidates, then look.</li></ul></div>
+</div></section>
+
+<section class="band" id="p4"><div class="wrap">
+ <h2>4 · Treat them: remove, cap, or transform</h2>
+ <p>The notebook lists three treatments. Here's what each does to the ten values 10 … 550:</p>
+ <div class="worked"><h4>Worked example: the notebook's three box plots, in numbers</h4>
+ <ol>
+  <li><b>Remove</b> (drop rows beyond the fences): 550 goes. Nine values left; the mean falls from 75 to 200 ÷ 9 = <b>22.2</b>. Fine for clear errors; dangerous for rare-but-real values, and impossible at prediction time.</li>
+  <li><b>Cap</b> (also called <b>clipping</b> or <b>winsorizing</b>): values beyond a fence are set to the fence. With IQR fences −29.875 and 85.125, 550 becomes <b>85.125</b> and everything else stays. <code>df["Value"].clip(lower=lo, upper=hi)</code>. The row and its information "this is a big spender" survive; only its extreme pull is removed. New mean: (200 + 85.125) ÷ 10 = <b>28.5</b>.</li>
+  <li><b>Log transform</b>: replace each x with ln(x). 10 → 2.303, 50 → 3.912, 550 → <b>6.310</b>. On the log scale 550 is only 2.4 units above 50 instead of 500. Big values are squeezed much more than small ones, so the long tail shrinks while the order is kept.</li>
+ </ol></div>
+ <div class="kid"><b>Like you're ten</b>Your class measures how far everyone can throw a ball. One kid has a cannon. <b>Remove</b>: send the cannon kid home. <b>Cap</b>: write down "at least 30 metres" for anyone who threw past the fence. <b>Log</b>: switch from metres to "how many times did the distance double": 1, 2, 4, 8 m become 0, 1, 2, 3 doublings, and the cannon's 1,000 m is only about 10 doublings.</div>
+ <h3>Details that matter</h3>
+ <ul>
+  <li><b>Zeros and negatives:</b> ln(0) is −∞ and ln of a negative is undefined. Use <code>np.log1p(x)</code> = ln(1 + x), which maps 0 to 0, and undo it with <code>np.expm1</code>. For data with negatives (profit, temperature), use the Yeo–Johnson power transform: <code>sklearn.preprocessing.PowerTransformer()</code>.</li>
+  <li><b>Percentile capping:</b> instead of IQR fences, many teams clip at the 1st and 99th percentiles. Simple, and it always touches exactly 1% at each end.</li>
+  <li><b>Robust models instead of data surgery:</b> <code>HuberRegressor</code> uses squared error for small misses and absolute error for big ones, so outliers pull linearly instead of quadratically. Exercise c4 compares it with ordinary least squares.</li>
+ </ul>
+ <div class="trap"><b>Fit the fences on training data only</b><p>Fences are learned statistics, exactly like the imputer's median in Chapter 2. Compute Q1, Q3 from <code>X_train</code>, store them, and clip test and production data with the <b>same</b> numbers. Exercise c5 builds this as a transformer class.</p></div>
+ <div class="recap"><h4>Recap</h4><ul><li>Remove errors; cap or transform rare-but-real values.</li><li>Cap: 550 → 85.125. Log: 550 → 6.31. log1p for zeros, Yeo–Johnson for negatives.</li><li>Fences come from training data.</li></ul></div>
+</div></section>
+
+<section class="band alt" id="p5"><div class="wrap">
+ <h2>5 · Skewness, and why we often predict log(price)</h2>
+ <p><b>Skewness</b> measures lopsidedness. The notebook's rule of thumb: skew ≈ 0 is symmetric; skew &gt; 0 means a long tail to the right (most values small, a few huge: incomes, prices, house sizes, order values); skew &lt; 0 means a long tail to the left (exam scores when most students do well).</p>
+ <div class="worked"><h4>Worked example: computing skewness from scratch</h4>
+ <p>The formula scipy uses: skew = m₃ ÷ m₂<sup>1.5</sup>, where m₂ = average of (x − mean)² and m₃ = average of (x − mean)³. Cubing keeps the sign, so values far to the right add big positive amounts.</p>
+ <ol>
+  <li>Tiny data: 1, 2, 3, 10. Mean = 16 ÷ 4 = 4.</li>
+  <li>Deviations: −3, −2, −1, 6.</li>
+  <li>m₂ = (9 + 4 + 1 + 36) ÷ 4 = 50 ÷ 4 = 12.5.</li>
+  <li>m₃ = (−27 − 8 − 1 + 216) ÷ 4 = 180 ÷ 4 = 45.</li>
+  <li>m₂<sup>1.5</sup> = 12.5 × √12.5 = 12.5 × 3.536 = 44.19. Skew = 45 ÷ 44.19 = <b>1.02</b>: clearly right-skewed, all because of the 10.</li>
+ </ol>
+ <p>For the notebook's ten values, skew = <b>2.62</b>; after the log it drops to <b>1.77</b>. Exercise c3 implements this and checks it against <code>scipy.stats.skew</code>.</p></div>
+ <h3>Log-transforming the target</h3>
+ <p>Book prices (Chapter 9), house prices and salaries are right-skewed. Fitting a straight line to raw prices has two problems: the expensive few dominate the squared error, and errors grow with price (Chapter 7 calls that heteroscedasticity). The standard trick:</p>
+<pre>y_log = np.log1p(y_train)                 # train on log(1 + price)
+model.fit(X_train, y_log)
+pred  = np.expm1(model.predict(X_test))   # back to rupees before computing MAE</pre>
+ <p>A straight line in log space means "each extra unit of x multiplies the price by a constant", which is how prices usually behave (an extra bedroom adds ~20%, not a fixed ₹10 lakh). Errors become relative: being ₹1 lakh off on a ₹10 lakh flat and ₹10 lakh off on a ₹1 crore flat count the same.</p>
+ <div class="trap"><b>Two traps with log targets</b>
+ <ol>
+  <li><b>Report metrics in rupees.</b> An MAE of 0.21 on the log scale means nothing to the business. Transform predictions back first.</li>
+  <li><b>The back-transform predicts the median, not the mean.</b> exp(average of logs) is a geometric mean, which is below the arithmetic mean for skewed data. If the business sums predictions (total revenue), they'll come out low. A common correction multiplies by the average of exp(residuals) on the training set (Duan's smearing estimate).</li>
+ </ol></div>
+ <div class="recap"><h4>Recap</h4><ul><li>skew = m₃ ÷ m₂<sup>1.5</sup>; money is usually right-skewed.</li><li>Train on log1p(y), predict with expm1, report in original units.</li><li>The back-transform under-predicts totals; correct if you sum.</li></ul></div>
+</div></section>
+
+<section class="band" id="p6"><div class="wrap">
+ <h2>6 · Decide with domain knowledge (the notebook's last word)</h2>
+ <p>The notebook ends: "Use domain knowledge to decide whether outliers represent real variations or errors." Here's that as a decision path:</p>
+<pre>found a suspicious value
+   │
+   ├─ impossible? (age 240, negative price, date in 2099) ──► error: fix or set to NaN → Chapter 2
+   │
+   ├─ from a different population? (business account) ─────► split it out or add a flag feature
+   │
+   ├─ rare but real, and the model must handle such cases? ─► keep; log-transform or use a robust loss
+   │
+   └─ rare but real, but irrelevant to this product? ───────► cap (winsorize) so it can't dominate</pre>
+ <div class="worked"><h4>Worked example: when outliers are the whole point</h4>
+ <p>A card-fraud team receives a model where every transaction above the 99th percentile was clipped "to clean the data". Fraud is concentrated in exactly those unusual amounts. The clipping erased the strongest signal, and recall on large frauds fell sharply. In fraud detection, predictive maintenance and security, <b>outliers are the target</b>, not noise.</p></div>
+ <div class="recap"><h4>Recap</h4><ul><li>Errors → fix or NaN; different population → separate; rare-but-real → keep and tame.</li><li>In fraud and anomaly detection, never clip away the signal.</li></ul></div>
+</div></section>
+
+<section class="band alt" id="p7"><div class="wrap">
+ <h2>7 · Production lens</h2>
+ <div class="prod"><b>Outliers after launch</b>
+ <ul>
+  <li><b>Clip at serving with the training fences.</b> A linear model extrapolates without limit: feed it a 50,000 sq ft "flat" (a typo) and it confidently predicts ₹40 crore. Clip inputs to the training range and log when you do.</li>
+  <li><b>Alert on out-of-range traffic.</b> If 5% of requests suddenly exceed the training fences, the world (or an upstream bug) has changed. That's an input-drift alarm.</li>
+  <li><b>Store the fence values</b> with the model, like the imputer medians.</li>
+  <li><b>Document every removal.</b> Auditors will ask why 312 loans were excluded from training. "Below the 1.5 × IQR fence on income, verified as data-entry errors with the ops team" is an answer; "they looked weird" is not.</li>
+ </ul></div>
+</div></section>
+
+<section class="band" id="vids"><div class="wrap">
+ <h2>Videos and reading</h2>
+ <ul class="vids">
+  <li><a href="https://www.youtube.com/watch?v=fHLhBnmwUM0">StatQuest · Boxplots are awesome</a>: quartiles, whiskers and outliers explained in a few minutes.</li>
+  <li><a href="https://www.itl.nist.gov/div898/handbook/eda/section3/eda35h.htm">NIST Engineering Statistics Handbook · Detection of outliers</a>: z-scores, the modified z-score and the 3.5 cut-off from Iglewicz and Hoaglin.</li>
+  <li><a href="https://scikit-learn.org/stable/auto_examples/linear_model/plot_huber_vs_ridge.html">scikit-learn example · HuberRegressor vs Ridge on data with strong outliers</a>: see a robust loss resist outliers.</li>
+  <li><a href="https://scikit-learn.org/stable/auto_examples/compose/plot_transformed_target.html">scikit-learn example · Effect of transforming the targets in a regression model</a>: TransformedTargetRegressor with log targets.</li>
+  <li><a href="https://numpy.org/doc/stable/reference/generated/numpy.percentile.html">NumPy · percentile</a>: every interpolation method, with pictures.</li>
+ </ul>
+</div></section>
+
+<section class="band alt" id="quiz"><div class="wrap quiz">
+ <h2>Quick check</h2>
+ <details><summary>1. Data 2, 4, 6, 8, 10 (n = 5). Compute Q1 and Q3 with linear interpolation.</summary><div>Q1 position = 4 × 0.25 = 1 → value 4. Q3 position = 4 × 0.75 = 3 → value 8. IQR = 4, fences −2 and 14.</div></details>
+ <details><summary>2. With Q1 = 20, Q3 = 30, which of 4, 12, 44, 46 are outliers?</summary><div>IQR = 10, fences 20 − 15 = 5 and 30 + 15 = 45. Outliers: 4 (below 5) and 46 (above 45). 12 and 44 are inside.</div></details>
+ <details><summary>3. Why can |z| &gt; 3 miss the most extreme value?</summary><div>The extreme value inflates the mean and the standard deviation used to compute its own z-score (masking). With 10…550, z(550) = 2.99.</div></details>
+ <details><summary>4. Median 100, MAD 10. Modified z of 160? Outlier?</summary><div>0.6745 × 60 ÷ 10 = 4.05 &gt; 3.5, so yes.</div></details>
+ <details><summary>5. Why use log1p instead of log for order values?</summary><div>Some orders are ₹0 (cancelled); log(0) is −∞. log1p(0) = 0, and expm1 undoes it.</div></details>
+ <details><summary>6. You trained on log(price). Test MAE in log space is 0.18. What do you report?</summary><div>Convert predictions back with expm1 and report MAE in rupees. Optionally say "typical error about 18–20%", since a log difference of 0.18 is a factor of e^0.18 ≈ 1.20.</div></details>
+ <details><summary>7. Data 1, 2, 3, 10: is the skew positive or negative, and why?</summary><div>Positive (1.02): the cube of the large positive deviation (+6)³ = 216 outweighs the negative cubes.</div></details>
+ <details><summary>8. A fraud model's training data was capped at the 99th percentile of amount. Problem?</summary><div>Fraud lives in unusual amounts; capping erased the signal. In anomaly problems, keep outliers.</div></details>
+</div></section>
+
+<section class="band" id="lab"><div class="wrap">
+ <h2>Lab: fences, robust scores, treatments, one bad point vs the slope, and a train-only capper</h2>
+ 
+<div class="lab" data-id="c1">
+ <h4>Exercise c1 · Quartiles, IQR fences and a box-plot summary <span class="tag core">CORE</span> <span class="mins">about 25 min</span></h4>
+ <p>Reproduce the notebook's IQR walk-through with NumPy.</p>
+<ol>
+<li><code>iqr_fences(x, k=1.5)</code>: return <code>(q1, q3, lower, upper)</code> as floats using <code>np.percentile</code> (default linear method).</li>
+<li><code>iqr_outliers(x, k=1.5)</code>: a NumPy boolean array, True where a value is below the lower fence or above the upper fence.</li>
+<li><code>five_number(x)</code>: a dict with keys <code>min, q1, median, q3, max</code> (floats).</li>
+<li><code>whiskers(x, k=1.5)</code>: <code>(low_end, high_end)</code>: the most extreme data values still <b>inside</b> the fences (that's where a box plot's whiskers stop).</li>
+</ol>
+ <textarea class="ed" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Code editor for exercise c1">import numpy as np
+
+def iqr_fences(x, k=1.5):
+    return 0.0, 0.0, 0.0, 0.0
+
+def iqr_outliers(x, k=1.5):
+    return np.zeros(len(x), bool)
+
+def five_number(x):
+    return {}
+
+def whiskers(x, k=1.5):
+    return 0.0, 0.0
+
+# ---------- tests: leave these below, press Run ----------
+import numpy as np
+a = [10, 12, 13, 14, 15, 16, 18, 50]
+assert iqr_fences(a) == (12.75, 16.5, 7.125, 22.125), iqr_fences(a)
+assert iqr_outliers(a).tolist() == [False] * 7 + [True]
+b = [10, 12, 13, 14, 15, 16, 18, 50, 52, 550]
+q1, q3, lo, hi = iqr_fences(b)
+assert (q1, q3, hi) == (13.25, 42.0, 85.125)
+assert iqr_outliers(b).sum() == 1 and iqr_outliers(b)[-1]
+assert five_number(a) == {&quot;min&quot;: 10.0, &quot;q1&quot;: 12.75, &quot;median&quot;: 14.5, &quot;q3&quot;: 16.5, &quot;max&quot;: 50.0}
+assert whiskers(a) == (10.0, 18.0) and whiskers(b) == (10.0, 52.0)
+assert iqr_outliers([1, 2, 3, 4, 100], k=3.0).tolist() == [False, False, False, False, True]
+print(&quot;✅ c1 passed&quot;)
+</textarea>
+ <div class="btns"><button class="btn pri run">Run tests</button><button class="btn reset">Reset</button><button class="btn copy" data-l="Copy code">Copy code</button><span class="status" aria-live="polite"></span></div>
+ <pre class="out" aria-live="polite"></pre>
+ <details><summary>Show solution (try for 20 minutes first)</summary>
+  <div class="btns"><button class="btn copysol" data-l="Copy solution">Copy solution</button></div>
+  <pre class="sol"><code>import numpy as np
+
+def iqr_fences(x, k=1.5):
+    q1, q3 = np.percentile(np.asarray(x, float), [25, 75])
+    iqr = q3 - q1
+    return float(q1), float(q3), float(q1 - k * iqr), float(q3 + k * iqr)
+
+def iqr_outliers(x, k=1.5):
+    x = np.asarray(x, float)
+    _, _, lo, hi = iqr_fences(x, k)
+    return (x &lt; lo) | (x &gt; hi)
+
+def five_number(x):
+    q = np.percentile(np.asarray(x, float), [0, 25, 50, 75, 100])
+    return dict(zip([&quot;min&quot;, &quot;q1&quot;, &quot;median&quot;, &quot;q3&quot;, &quot;max&quot;], map(float, q)))
+
+def whiskers(x, k=1.5):
+    x = np.asarray(x, float)
+    inside = x[~iqr_outliers(x, k)]
+    return float(inside.min()), float(inside.max())</code></pre>
+ </details>
+</div>
+ 
+<div class="lab" data-id="c2">
+ <h4>Exercise c2 · z-scores, masking and the modified z-score <span class="tag core">CORE</span> <span class="mins">about 30 min</span></h4>
+ <p>Show that the |z| &gt; 3 rule is fooled by the notebook's ten values, and the robust rule isn't.</p>
+<ol>
+<li><code>zscores(x)</code>: (x − mean) ÷ std with the <b>population</b> std (<code>np.std</code>, ddof=0). NumPy array.</li>
+<li><code>mad(x)</code>: the median of |x − median(x)|.</li>
+<li><code>modified_z(x)</code>: 0.6745 × (x − median) ÷ MAD. If MAD is 0, raise <code>ValueError</code> (half the data is identical; use another rule).</li>
+<li><code>flag(x, method)</code>: a list of the <b>values</b> flagged, for method <code>"z"</code> (|z| &gt; 3), <code>"mz"</code> (|modified z| &gt; 3.5) or <code>"iqr"</code> (1.5 × IQR fences).</li>
+</ol>
+ <textarea class="ed" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Code editor for exercise c2">import numpy as np
+
+def zscores(x):
+    return np.zeros(len(x))
+
+def mad(x):
+    return 0.0
+
+def modified_z(x):
+    return np.zeros(len(x))
+
+def flag(x, method):
+    return []
+
+# ---------- tests: leave these below, press Run ----------
+import numpy as np
+b = [10, 12, 13, 14, 15, 16, 18, 50, 52, 550]
+z = zscores(b)
+assert round(float(z[-1]), 2) == 2.99, &quot;550 has z = 2.99: masked!&quot;
+assert mad(b) == 3.0
+mz = modified_z(b)
+assert round(float(mz[-1]), 1) == 120.2 and round(float(mz[7]), 2) == 7.76
+assert flag(b, &quot;z&quot;) == [], &quot;the z rule misses everything here&quot;
+assert flag(b, &quot;mz&quot;) == [50.0, 52.0, 550.0]
+assert flag(b, &quot;iqr&quot;) == [550.0]
+try:
+    modified_z([5, 5, 5, 5, 9]); raise AssertionError(&quot;MAD = 0 must raise ValueError&quot;)
+except ValueError:
+    pass
+rng = np.random.default_rng(1)
+big = np.concatenate([rng.normal(50, 5, 5000), [120]])
+assert 120.0 in flag(big, &quot;z&quot;), &quot;with lots of data the z rule works again&quot;
+print(&quot;✅ c2 passed&quot;)
+</textarea>
+ <div class="btns"><button class="btn pri run">Run tests</button><button class="btn reset">Reset</button><button class="btn copy" data-l="Copy code">Copy code</button><span class="status" aria-live="polite"></span></div>
+ <pre class="out" aria-live="polite"></pre>
+ <details><summary>Show solution (try for 20 minutes first)</summary>
+  <div class="btns"><button class="btn copysol" data-l="Copy solution">Copy solution</button></div>
+  <pre class="sol"><code>import numpy as np
+
+def zscores(x):
+    x = np.asarray(x, float)
+    return (x - x.mean()) / x.std()
+
+def mad(x):
+    x = np.asarray(x, float)
+    return float(np.median(np.abs(x - np.median(x))))
+
+def modified_z(x):
+    x = np.asarray(x, float)
+    d = mad(x)
+    if d == 0:
+        raise ValueError(&quot;MAD is 0: more than half the values are identical&quot;)
+    return 0.6745 * (x - np.median(x)) / d
+
+def flag(x, method):
+    x = np.asarray(x, float)
+    if method == &quot;z&quot;:
+        m = np.abs(zscores(x)) &gt; 3
+    elif method == &quot;mz&quot;:
+        m = np.abs(modified_z(x)) &gt; 3.5
+    elif method == &quot;iqr&quot;:
+        q1, q3 = np.percentile(x, [25, 75])
+        i = q3 - q1
+        m = (x &lt; q1 - 1.5 * i) | (x &gt; q3 + 1.5 * i)
+    else:
+        raise ValueError(method)
+    return x[m].tolist()</code></pre>
+ </details>
+</div>
+ 
+<div class="lab" data-id="c3">
+ <h4>Exercise c3 · Cap, winsorize, log1p and skewness from scratch <span class="tag core">CORE</span> <span class="mins">about 35 min</span></h4>
+ <ol>
+<li><code>cap(x, lo, hi)</code>: clip values into [lo, hi] (NumPy array).</li>
+<li><code>winsorize_pct(x, p=0.05)</code>: clip at the p-th and (1 − p)-th percentiles of x.</li>
+<li><code>safe_log(x)</code>: <code>np.log1p</code> of x; raise <code>ValueError</code> if any value is negative.</li>
+<li><code>skewness(x)</code>: m₃ ÷ m₂<sup>1.5</sup> where m_k is the mean of (x − mean)<sup>k</sup>. Write it yourself with NumPy (no scipy); the tests compare with <code>scipy.stats.skew</code>.</li>
+</ol>
+ <textarea class="ed" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Code editor for exercise c3">import numpy as np
+
+def cap(x, lo, hi):
+    return np.asarray(x, float)
+
+def winsorize_pct(x, p=0.05):
+    return np.asarray(x, float)
+
+def safe_log(x):
+    return np.asarray(x, float)
+
+def skewness(x):
+    return 0.0
+
+# ---------- tests: leave these below, press Run ----------
+import numpy as np
+from scipy.stats import skew
+b = np.array([10, 12, 13, 14, 15, 16, 18, 50, 52, 550.])
+assert cap(b, -29.875, 85.125)[-1] == 85.125 and cap(b, -29.875, 85.125)[:9].tolist() == b[:9].tolist()
+w = winsorize_pct(np.arange(1, 101), 0.05)
+assert w.min() == 5.95 and w.max() == 95.05
+assert safe_log([0, np.e - 1])[0] == 0 and abs(safe_log([0, np.e - 1])[1] - 1) &lt; 1e-12
+try:
+    safe_log([3, -1]); raise AssertionError(&quot;negatives must raise&quot;)
+except ValueError:
+    pass
+assert round(skewness([1, 2, 3, 10]), 2) == 1.02
+assert abs(skewness(b) - skew(b)) &lt; 1e-12 and round(skewness(b), 2) == 2.62
+assert round(skewness(np.log(b)), 2) == 1.77, &quot;log shrinks the skew&quot;
+rng = np.random.default_rng(0)
+assert abs(skewness(rng.normal(size=20000))) &lt; 0.05
+print(&quot;✅ c3 passed&quot;)
+</textarea>
+ <div class="btns"><button class="btn pri run">Run tests</button><button class="btn reset">Reset</button><button class="btn copy" data-l="Copy code">Copy code</button><span class="status" aria-live="polite"></span></div>
+ <pre class="out" aria-live="polite"></pre>
+ <details><summary>Show solution (try for 20 minutes first)</summary>
+  <div class="btns"><button class="btn copysol" data-l="Copy solution">Copy solution</button></div>
+  <pre class="sol"><code>import numpy as np
+
+def cap(x, lo, hi):
+    return np.clip(np.asarray(x, float), lo, hi)
+
+def winsorize_pct(x, p=0.05):
+    x = np.asarray(x, float)
+    lo, hi = np.percentile(x, [100 * p, 100 * (1 - p)])
+    return np.clip(x, lo, hi)
+
+def safe_log(x):
+    x = np.asarray(x, float)
+    if (x &lt; 0).any():
+        raise ValueError(&quot;log1p needs non-negative values; use PowerTransformer (Yeo-Johnson) for negatives&quot;)
+    return np.log1p(x)
+
+def skewness(x):
+    x = np.asarray(x, float)
+    d = x - x.mean()
+    m2, m3 = (d ** 2).mean(), (d ** 3).mean()
+    return float(m3 / m2 ** 1.5)</code></pre>
+ </details>
+</div>
+ 
+<div class="lab" data-id="c4">
+ <h4>Exercise c4 · One bad point vs the slope: OLS and Huber <span class="tag stretch">STRETCH</span> <span class="mins">about 40 min</span></h4>
+ <p>Measure how much a single corrupted label moves a fitted line, and how a robust loss resists it.</p>
+<ol>
+<li><code>ols_slope(x, y)</code>: the least-squares slope Σ(x−x̄)(y−ȳ) ÷ Σ(x−x̄)².</li>
+<li><code>corrupt(y, i, value)</code>: a copy of y with element i replaced.</li>
+<li><code>slopes_after_corruption(x, y, i, value)</code>: return <code>(ols, huber)</code>: the slope from your OLS and from <code>sklearn.linear_model.HuberRegressor()</code> fitted on the corrupted data (reshape x to 2-D). Floats.</li>
+</ol>
+<p>The tests use flats where the true slope is 0.072 lakh per sq ft and turn the largest flat's price into a typo of ₹900 lakh.</p>
+ <textarea class="ed" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Code editor for exercise c4">import numpy as np
+from sklearn.linear_model import HuberRegressor
+
+def ols_slope(x, y):
+    return 0.0
+
+def corrupt(y, i, value):
+    return y
+
+def slopes_after_corruption(x, y, i, value):
+    return 0.0, 0.0
+
+# ---------- tests: leave these below, press Run ----------
+import numpy as np
+rng = np.random.default_rng(3)
+x = rng.uniform(400, 1600, 40)
+y = 0.072 * x + 6 + rng.normal(0, 3, 40)
+clean = ols_slope(x, y)
+assert abs(clean - 0.072) &lt; 0.003
+yc = corrupt(y, 0, 1.0)
+assert y[0] != 1.0 and yc[0] == 1.0, &quot;corrupt must copy&quot;
+i = int(np.argmax(x))
+ols, hub = slopes_after_corruption(x, y, i, 900.0)
+print(f&quot;clean OLS slope {clean:.4f} | after one typo: OLS {ols:.4f}, Huber {hub:.4f}&quot;)
+assert ols &gt; 0.1, &quot;one point should drag OLS a lot&quot;
+assert abs(hub - 0.072) &lt; 0.006, &quot;Huber should barely move&quot;
+assert abs(hub - clean) &lt; abs(ols - clean) / 10
+print(&quot;✅ c4 passed&quot;)
+</textarea>
+ <div class="btns"><button class="btn pri run">Run tests</button><button class="btn reset">Reset</button><button class="btn copy" data-l="Copy code">Copy code</button><span class="status" aria-live="polite"></span></div>
+ <pre class="out" aria-live="polite"></pre>
+ <details><summary>Show solution (try for 20 minutes first)</summary>
+  <div class="btns"><button class="btn copysol" data-l="Copy solution">Copy solution</button></div>
+  <pre class="sol"><code>import numpy as np
+from sklearn.linear_model import HuberRegressor
+
+def ols_slope(x, y):
+    x, y = np.asarray(x, float), np.asarray(y, float)
+    dx = x - x.mean()
+    return float((dx * (y - y.mean())).sum() / (dx ** 2).sum())
+
+def corrupt(y, i, value):
+    y = np.array(y, float)
+    y[i] = value
+    return y
+
+def slopes_after_corruption(x, y, i, value):
+    yc = corrupt(y, i, value)
+    h = HuberRegressor(max_iter=1000).fit(np.asarray(x, float).reshape(-1, 1), yc)
+    return ols_slope(x, yc), float(h.coef_[0])</code></pre>
+ </details>
+</div>
+ 
+<div class="lab" data-id="c5">
+ <h4>Exercise c5 · A train-only outlier capper and a log-target experiment <span class="tag boss">BOSS</span> <span class="mins">about 50 min</span></h4>
+ <p>Part 1. Build <code>IQRCapper</code> with the transformer contract:</p>
+<ul>
+<li><code>fit(X)</code> (X: 2-D NumPy array) learns per-column fences into <code>self.lower_</code> and <code>self.upper_</code> (arrays) with factor <code>k</code> (constructor argument, default 1.5); returns self.</li>
+<li><code>transform(X)</code> clips each column to its training fences and returns a new array; it also sets <code>self.n_clipped_</code> to the number of cells changed.</li>
+</ul>
+<p>Part 2. <code>compare_targets(seed)</code>: the data generator is given (prices grow multiplicatively with x). Use the first 300 rows to train and the rest to test. Fit <code>LinearRegression</code> on raw y, and another on <code>np.log(y)</code> (predict with <code>np.exp</code>). Return <code>(mae_raw, mae_log)</code>, both in original units.</p>
+ <textarea class="ed" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Code editor for exercise c5">import numpy as np
+from sklearn.linear_model import LinearRegression
+
+class IQRCapper:
+    def __init__(self, k=1.5):
+        self.k = k
+
+    def fit(self, X):
+        return self
+
+    def transform(self, X):
+        return X
+
+def make_prices(seed):
+    rng = np.random.default_rng(seed)
+    x = rng.uniform(0, 4, (400, 1))
+    y = np.exp(0.5 + 0.8 * x[:, 0] + rng.normal(0, 0.3, 400))
+    return x, y
+
+def compare_targets(seed):
+    return 0.0, 0.0
+
+# ---------- tests: leave these below, press Run ----------
+import numpy as np
+train = np.array([[10, 1.0], [12, 2.0], [13, 2.0], [14, 3.0], [15, 3.0], [16, 4.0], [18, 4.0], [50, 5.0]])
+cap = IQRCapper().fit(train)
+assert cap.lower_.tolist() == [7.125, -1.0] and cap.upper_.tolist() == [22.125, 7.0], (cap.lower_, cap.upper_)
+test = np.array([[100, 2.0], [0, 9.0], [15, 3.0]])
+out = cap.transform(test)
+assert out.tolist() == [[22.125, 2.0], [7.125, 7.0], [15.0, 3.0]] and cap.n_clipped_ == 3
+assert test[0, 0] == 100, &quot;don&#x27;t modify the input&quot;
+assert IQRCapper(k=3).fit(train).upper_[0] == 27.75
+raw, lg = compare_targets(0)
+print(f&quot;test MAE: raw target {raw:.2f}, log target {lg:.2f}&quot;)
+assert lg &lt; raw * 0.9
+assert all(compare_targets(s)[1] &lt; compare_targets(s)[0] for s in (1, 2, 3))
+print(&quot;✅ c5 passed&quot;)
+</textarea>
+ <div class="btns"><button class="btn pri run">Run tests</button><button class="btn reset">Reset</button><button class="btn copy" data-l="Copy code">Copy code</button><span class="status" aria-live="polite"></span></div>
+ <pre class="out" aria-live="polite"></pre>
+ <details><summary>Show solution (try for 20 minutes first)</summary>
+  <div class="btns"><button class="btn copysol" data-l="Copy solution">Copy solution</button></div>
+  <pre class="sol"><code>import numpy as np
+from sklearn.linear_model import LinearRegression
+
+class IQRCapper:
+    def __init__(self, k=1.5):
+        self.k = k
+
+    def fit(self, X):
+        X = np.asarray(X, float)
+        q1, q3 = np.percentile(X, [25, 75], axis=0)
+        iqr = q3 - q1
+        self.lower_, self.upper_ = q1 - self.k * iqr, q3 + self.k * iqr
+        return self
+
+    def transform(self, X):
+        X = np.asarray(X, float)
+        out = np.clip(X, self.lower_, self.upper_)
+        self.n_clipped_ = int((out != X).sum())
+        return out
+
+def make_prices(seed):
+    rng = np.random.default_rng(seed)
+    x = rng.uniform(0, 4, (400, 1))
+    y = np.exp(0.5 + 0.8 * x[:, 0] + rng.normal(0, 0.3, 400))
+    return x, y
+
+def compare_targets(seed):
+    x, y = make_prices(seed)
+    xtr, xte, ytr, yte = x[:300], x[300:], y[:300], y[300:]
+    raw = LinearRegression().fit(xtr, ytr)
+    lg = LinearRegression().fit(xtr, np.log(ytr))
+    mae_raw = float(np.abs(raw.predict(xte) - yte).mean())
+    mae_log = float(np.abs(np.exp(lg.predict(xte)) - yte).mean())
+    return mae_raw, mae_log</code></pre>
+ </details>
+</div>
+ <h3>Homework</h3>
+ <ol>
+  <li>Load any price dataset (Kaggle "House Prices" <code>SalePrice</code> works). Compute skew before and after <code>np.log1p</code>, and draw both histograms.</li>
+  <li>Run IQR, |z| &gt; 3 and modified-z on <code>GrLivArea</code>. Which rows does each flag? Look at three of them: errors or rare-but-real?</li>
+  <li>Fit <code>LinearRegression</code> on raw <code>SalePrice</code> and with <code>TransformedTargetRegressor(func=np.log1p, inverse_func=np.expm1)</code>. Compare test MAE in dollars.</li>
+ </ol>
+ <div class="foot">git commit -m "sml ch03: IQR fences with interpolation, z-score masking and modified z, capping and log1p, skewness from scratch, outlier pull on OLS vs Huber, train-only capper and log targets"</div>
+ <div class="chnav"><a class="btn" href="/supervised-ml/ch02/">← Know your data and fix missing values</a><a class="btn pri" href="/supervised-ml/ch04/">Next: Scaling and encoding →</a></div>
+</div></section>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const KEYPREFIX = "sml-ch03-";
+/* Outlier fence explorer */
+(() => {
+  const BASE = [8, 11, 12, 14, 15, 17, 18, 20, 22, 25, 28];
+  const pct = (s, p) => { const pos = (s.length - 1) * p, lo = Math.floor(pos), hi = Math.min(lo + 1, s.length - 1); return s[lo] + (pos - lo) * (s[hi] - s[lo]); };
+  const mean = a => a.reduce((s, v) => s + v, 0) / a.length;
+  const std0 = a => { const m = mean(a); return Math.sqrt(a.reduce((s, v) => s + (v - m) ** 2, 0) / a.length); };
+  const med = a => pct([...a].sort((x, y) => x - y), 0.5);
+  function draw() {
+    const v = +$("ofV").value, view = $("ofView").value;
+    $("ofVv").textContent = v;
+    const raw = [...BASE, v], sorted = [...raw].sort((a, b) => a - b);
+    const q1 = pct(sorted, .25), q3 = pct(sorted, .75), iqr = q3 - q1, lo = q1 - 1.5 * iqr, hi = q3 + 1.5 * iqr;
+    const z = (v - mean(raw)) / std0(raw);
+    const m = med(raw), mad = med(raw.map(x => Math.abs(x - m))), mz = 0.6745 * (v - m) / mad;
+    let data = raw, unit = "₹ thousand", f = x => x;
+    if (view === "cap") data = raw.map(x => Math.min(hi, Math.max(lo, x)));
+    if (view === "log") { data = raw.map(x => Math.log(x)); unit = "ln(₹ thousand)"; f = Math.log; }
+    const ds = [...data].sort((a, b) => a - b), dq1 = pct(ds, .25), dq3 = pct(ds, .75), di = dq3 - dq1;
+    const dlo = dq1 - 1.5 * di, dhi = dq3 + 1.5 * di;
+    const top = Math.max(100, v * 1.08), maxV = view === "log" ? Math.log(650) : top, minV = view === "log" ? Math.log(5) : 0;
+    const W = 640, H = 170, L = 20, R = 20, X = x => L + (W - L - R) * (x - minV) / (maxV - minV), cy = 70;
+    let s = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Strip and box plot of 12 spend values">`;
+    const step = top > 400 ? 100 : top > 200 ? 50 : 20, ticks = view === "log" ? [10, 20, 50, 100, 200, 500] : Array.from({ length: Math.floor(top / step) + 1 }, (_, i) => i * step);
+    ticks.forEach(t => s += `<line class="grid" x1="${X(f(t))}" x2="${X(f(t))}" y1="20" y2="${H - 40}"/><text x="${X(f(t))}" y="${H - 24}" font-size="11" text-anchor="middle">${t}</text>`);
+    s += `<text x="${W / 2}" y="${H - 6}" font-size="11" text-anchor="middle">${view === "log" ? "monthly spend, ₹ thousand (log scale)" : "monthly spend, ₹ thousand"}</text>`;
+    const wlo = Math.min(...ds.filter(x => x >= dlo)), whi = Math.max(...ds.filter(x => x <= dhi));
+    s += `<line x1="${X(wlo)}" x2="${X(dq1)}" y1="${cy}" y2="${cy}" stroke="var(--ink)" stroke-width="1.5"/><line x1="${X(dq3)}" x2="${X(whi)}" y1="${cy}" y2="${cy}" stroke="var(--ink)" stroke-width="1.5"/>`;
+    s += `<rect x="${X(dq1)}" y="${cy - 16}" width="${Math.max(1, X(dq3) - X(dq1))}" height="32" fill="color-mix(in srgb,var(--blue) 18%,transparent)" stroke="var(--ink)"/>`;
+    if (X(dhi) < W - R) s += `<line x1="${X(dhi)}" x2="${X(dhi)}" y1="${cy - 26}" y2="${cy + 26}" stroke="var(--bad)" stroke-dasharray="4 3"/><text x="${X(dhi) + 3}" y="${cy - 28}" font-size="10" fill="var(--bad)">fence ${view === "log" ? Math.exp(dhi).toFixed(1) : dhi.toFixed(1)}</text>`;
+    const dm = mean(data), dmed = med(data);
+    s += `<line x1="${X(dmed)}" x2="${X(dmed)}" y1="${cy - 16}" y2="${cy + 16}" stroke="var(--ink)" stroke-width="3"/><line x1="${X(dm)}" x2="${X(dm)}" y1="${cy - 30}" y2="${cy + 30}" stroke="var(--bad)" stroke-width="2.5"/>`;
+    data.forEach((x, i) => { const last = i === data.length - 1; s += `<circle cx="${X(x)}" cy="${cy + 38}" r="${last ? 7 : 5}" fill="${last ? "var(--y)" : "var(--ink)"}" stroke="${last ? "var(--yi)" : "none"}" stroke-width="2"/>`; });
+    $("ofSvg").innerHTML = s + "</svg>";
+    const iqrFlag = v > hi, zFlag = Math.abs(z) > 3, mzFlag = Math.abs(mz) > 3.5;
+    $("ofOut").innerHTML =
+      `<div><b>${q1.toFixed(2)} · ${q3.toFixed(2)}</b><small>Q1 · Q3 (IQR ${iqr.toFixed(2)}, upper fence ${hi.toFixed(2)})</small></div>` +
+      `<div class="${iqrFlag ? "bad" : "good"}"><b>${iqrFlag ? "outlier" : "normal"}</b><small>IQR rule (above ${hi.toFixed(1)}?)</small></div>` +
+      `<div class="${zFlag ? "bad" : (mzFlag ? "" : "good")}"><b>z = ${z.toFixed(2)}</b><small>${zFlag ? "flagged by |z| &gt; 3" : "|z| &gt; 3 rule says normal"}</small></div>` +
+      `<div class="${mzFlag ? "bad" : "good"}"><b>${mz.toFixed(1)}</b><small>modified z (median ${m.toFixed(1)}, MAD ${mad.toFixed(1)}) ${mzFlag ? "flagged" : "normal"}</small></div>` +
+      `<div><b>${mean(raw).toFixed(1)} vs ${m.toFixed(1)}</b><small>mean vs median of the raw data</small></div>`;
+    let msg;
+    if (!iqrFlag) msg = `At ₹${v}k the last customer sits inside the fences. Mean ${mean(raw).toFixed(1)} and median ${m.toFixed(1)} are close. Drag right.`;
+    else if (!zFlag && mzFlag) msg = `<b>Masking:</b> ₹${v}k is far outside the IQR fence and the robust modified z is ${mz.toFixed(1)}, but its ordinary z-score is only ${z.toFixed(2)}, because this one value has inflated the standard deviation to ${std0(raw).toFixed(1)}. With only 12 points no z-score can ever exceed √11 ≈ 3.32, so the |z| &gt; 3 rule has almost no room to fire.`;
+    else msg = `Every rule flags ₹${v}k now. The mean (${mean(raw).toFixed(1)}) has been dragged ${(mean(raw) - m).toFixed(1)} above the median.`;
+    if (view === "cap" && iqrFlag) msg += ` <b>Capped:</b> the value is set to the fence ${hi.toFixed(1)}, so the mean falls back to ${dm.toFixed(1)} while the row is kept.`;
+    if (view === "log") msg += ` <b>Log view:</b> ln squeezes big numbers far more than small ones; ₹${v}k becomes ${Math.log(v).toFixed(2)} vs ${Math.log(28).toFixed(2)} for ₹28k.`;
+    $("ofRead").innerHTML = msg;
+  }
+  ["ofV", "ofView"].forEach(id => $(id).addEventListener("input", draw));
+  draw();
+})();
+
+/* ---------- exercises: editor + Pyodide runner ---------- */
+const store = {
+  get(k){ try { return localStorage.getItem(k); } catch { return null; } },
+  set(k, v){ try { localStorage.setItem(k, v); } catch {} },
+  del(k){ try { localStorage.removeItem(k); } catch {} }
+};
+let pyPromise = null;
+function loadPy(){
+  if (!pyPromise) pyPromise = new Promise((res, rej) => {
+    const base = "https://cdn.jsdelivr.net/pyodide/v0.26.4/full/";
+    const s = document.createElement("script");
+    s.src = base + "pyodide.js";
+    s.onload = () => loadPyodide({ indexURL: base }).then(res, rej);
+    s.onerror = () => rej(new Error("Could not download Python. Run the code on your machine instead (copy it into a .py file)."));
+    document.head.appendChild(s);
+  }).catch(e => { pyPromise = null; throw e; });
+  return pyPromise;
+}
+let busy = false;
+async function runLab(lab){
+  if (busy) return;
+  const ed = lab.querySelector(".ed"), out = lab.querySelector(".out"), st = lab.querySelector(".status");
+  busy = true; out.className = "out show"; out.textContent = "";
+  st.textContent = pyPromise ? "running…" : "loading Python (about 10 MB, first time only)…";
+  let text = "", images = [];
+  let figs = lab.querySelector(".figs");
+  if (!figs) { figs = document.createElement("div"); figs.className = "figs"; out.after(figs); }
+  figs.innerHTML = "";
+  try {
+    const py = await loadPy();
+    st.textContent = "running…";
+    await new Promise(r => setTimeout(r, 20));
+    py.setStdout({ batched: s => { text += s + "\n"; } });
+    py.setStderr({ batched: s => { text += s + "\n"; } });
+    let code = ed.value;
+    const usesAsync = /asyncio\.run\(/.test(code);
+    if (usesAsync) code = code.replace(/^asyncio\.run\(/gm, "await (");
+    if (/^\s*(from|import)\s+(numpy|pandas|pydantic|matplotlib|scipy|sklearn)/m.test(code)) { st.textContent = "loading libraries (first time only)…"; await py.loadPackagesFromImports(code); st.textContent = "running…"; }
+    py.runPython("import warnings; warnings.filterwarnings('ignore', category=DeprecationWarning)");
+    const ns = py.globals.get("dict")();
+    py.runPython(`import os, sys
+os.environ.setdefault("MPLBACKEND", "Agg")
+if "matplotlib.pyplot" in sys.modules:
+    sys.modules["matplotlib.pyplot"].close("all")
+__images__ = []
+def show(fig):
+    import io, base64
+    buf = io.BytesIO()
+    fig.savefig(buf, format="png", dpi=100)
+    __images__.append(base64.b64encode(buf.getvalue()).decode())
+`, { globals: ns });
+    try {
+      if (usesAsync) await py.runPythonAsync(code, { globals: ns }); else py.runPython(code, { globals: ns });
+      out.classList.add(text.includes("✅") ? "ok" : "show");
+    } catch (e) {
+      const lines = String(e.message).split("\n").filter(l => !l.includes("/lib/python3") || l.includes("<exec>"));
+      const tb = lines.filter(l => !/_pyodide|pyodide\/|^\s+\^+$|\.run\(globals|coroutine = eval/.test(l)).slice(-14).join("\n");
+      text += "\n" + tb.replace(/File "<exec>"/g, "your code");
+      out.classList.add("err");
+    } finally {
+      const im = ns.get("__images__");
+      if (im) { images = im.toJs(); im.destroy(); }
+      ns.destroy();
+    }
+    st.textContent = out.classList.contains("err") ? "not yet: read the last line of the error" : (text.includes("✅") ? "passed" : "ran");
+  } catch (e) {
+    text = e.message; st.textContent = ""; out.classList.add("err");
+  }
+  out.textContent = text.trim() || "(no output)";
+  for (const b64 of images) { const img = new Image(); img.src = "data:image/png;base64," + b64; img.alt = "Figure drawn by your code"; figs.appendChild(img); }
+  busy = false;
+}
+async function copyText(btn, txt){
+  try { await navigator.clipboard.writeText(txt); btn.textContent = "Copied"; }
+  catch { btn.textContent = "Select and copy manually"; }
+  setTimeout(() => btn.textContent = btn.dataset.l, 1500);
+}
+for (const lab of document.querySelectorAll(".lab[data-id]")) {
+  const id = lab.dataset.id, ed = lab.querySelector(".ed"), key = KEYPREFIX + id;
+  const orig = ed.value;
+  const saved = store.get(key); if (saved) ed.value = saved;
+  const fit = () => { ed.style.height = "auto"; ed.style.height = Math.min(ed.scrollHeight + 4, 640) + "px"; };
+  fit();
+  ed.addEventListener("input", () => { store.set(key, ed.value); fit(); });
+  ed.addEventListener("keydown", e => {
+    if (e.key === "Tab" && !e.shiftKey) { e.preventDefault(); ed.setRangeText("    ", ed.selectionStart, ed.selectionEnd, "end"); store.set(key, ed.value); }
+    if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); runLab(lab); }
+  });
+  lab.querySelector(".run").addEventListener("click", () => runLab(lab));
+  lab.querySelector(".reset").addEventListener("click", () => { ed.value = orig; store.del(key); fit(); lab.querySelector(".out").className = "out"; lab.querySelector(".status").textContent = ""; });
+  const cb = lab.querySelector(".copy"); cb.addEventListener("click", () => copyText(cb, ed.value));
+  const sb = lab.querySelector(".copysol"); sb.addEventListener("click", () => copyText(sb, lab.querySelector(".sol code").textContent));
+}
+
+}
+</script>
+</body></html>

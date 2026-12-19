@@ -1,0 +1,965 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Supervised ML · 2 · Know your data: data types, missing values and imputation</title>
+<meta name="claude:search" content="Chapter 2 of a beginner course on supervised machine learning: exploratory data understanding, data types, missing values, MCAR MAR MNAR, listwise deletion, mean median mode imputation, group-by imputation with pandas transform, missing indicators, SimpleImputer, imputation leakage and the pandas copy-on-write inplace fillna trap. Imputation explorer and pandas exercises.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* VOICE patient teacher, workbook density; simple words, deep content
+   IDEA a lab notebook: every idea is a drawing you can poke, then code you can run
+   PICTURE one live mechanism per chapter (imputer, outlier fences, encoder, line fitter, metric meter, k-fold strips)
+   COLOUR white ground, black ink, safety-yellow "you are here" accents, same as Python for AI
+   TYPE Hanken Grotesk + JetBrains Mono
+   LAYOUT nav strip, hero with the live picture, sticky section links, alternating bands */
+
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#1a1a19);--ink:light-dark(#141414,#ecebe6);--mut:light-dark(#5b5b57,#a9a8a1);--pl:light-dark(#d8d8d4,#2c2c2a);--pl2:light-dark(#efefec,#232321);--y:#ffe600;--yi:#141414;--ok:light-dark(#1e7a3c,#6ad08a);--bad:light-dark(#b3261e,#ff8a80);--line:light-dark(#c9c9c4,#3a3a37);--blue:light-dark(#1d4ed8,#8ab4ff)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Hanken Grotesk",system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(28px,4vw,56px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1100px;margin:0 auto}
+.alt{background:var(--pl2)}
+h1{font-size:clamp(34px,5vw,50px);line-height:1.05;letter-spacing:-.02em;margin:.1em 0 .2em;font-weight:700;text-wrap:balance}
+h2{font-size:clamp(24px,3vw,30px);line-height:1.15;letter-spacing:-.01em;margin:0 0 .5em;font-weight:700}
+h3{font-size:19px;margin:1.4em 0 .3em}
+p{margin:.5em 0;max-width:75ch}
+.meta{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;color:var(--mut);font-size:15px}
+code,pre,.mono{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:14px}
+pre{overflow-x:auto;background:var(--pl2);border:1px solid var(--line);border-radius:6px;padding:14px;line-height:1.5;margin:10px 0}
+.alt pre{background:var(--bg)}
+:not(pre)>code{background:var(--pl);padding:1px 5px;border-radius:3px;font-size:.9em;overflow-wrap:anywhere}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(320px,100%),1fr));gap:18px 36px}
+.jb{border-left:4px solid var(--y);background:var(--pl2);padding:10px 14px;margin:12px 0;border-radius:0 6px 6px 0}
+.alt .jb{background:var(--bg)}
+.trap{border-left:4px solid var(--bad);background:var(--pl2);padding:10px 14px;margin:12px 0;border-radius:0 6px 6px 0}
+.alt .trap{background:var(--bg)}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:700}
+td code{white-space:nowrap}
+a{color:inherit;text-decoration-thickness:1px;text-underline-offset:3px}
+ol,ul{padding-left:1.3em}li{margin:.3em 0}
+details{border:1px solid var(--line);border-radius:6px;padding:10px 14px;margin:8px 0;background:var(--bg)}
+summary{cursor:pointer;font-weight:500}
+.why{color:var(--mut);font-size:15px}
+.links{display:flex;flex-wrap:wrap;gap:10px;margin:14px 0}
+.links a{display:inline-block;padding:8px 14px;border:1px solid var(--ink);border-radius:6px;text-decoration:none;font-weight:500;min-height:44px;line-height:26px}
+.tocwrap{background:var(--bg);border-bottom:1px solid var(--line)}
+.toc{display:flex;gap:8px;overflow-x:auto;padding:8px max(5vw,16px)}.toc a{flex:none;padding:6px 12px;border:1px solid var(--line);border-radius:16px;text-decoration:none;font-size:14px}
+@media(min-width:900px){.tocwrap{position:sticky;top:0;z-index:5}}
+.tag{display:inline-block;font-size:12px;font-weight:700;padding:2px 8px;border-radius:10px;margin-left:6px;vertical-align:middle}
+.core{background:#141414;color:#ffe600}.stretch{background:#ffe600;color:#141414}.boss{background:#b3261e;color:#fff}
+:root[data-theme=dark] .core,.x{outline:1px solid #555}
+.lab{border:2px solid var(--ink);border-radius:8px;padding:14px 16px;margin:18px 0;background:var(--bg)}
+.lab h4{margin:0 0 6px;font-size:17px}
+.lab .mins{color:var(--mut);font-size:14px;font-weight:400}
+.ed{width:100%;min-height:220px;font:14px/1.5 "JetBrains Mono",monospace;padding:12px;border:1px solid var(--line);border-radius:6px;background:var(--pl2);color:var(--ink);tab-size:4;resize:vertical;white-space:pre;overflow:auto}
+.btns{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
+.btn{font:500 15px "Hanken Grotesk",sans-serif;padding:8px 14px;border:1px solid var(--ink);border-radius:6px;background:var(--bg);color:var(--ink);cursor:pointer;min-height:44px}
+.btn.pri{background:var(--ink);color:var(--bg)}
+.btn:focus-visible,.ed:focus-visible,a:focus-visible{outline:3px solid var(--y);outline-offset:2px}
+.out{margin:6px 0 0;min-height:0;white-space:pre-wrap;display:none}
+.out.show{display:block}.out.ok{border-color:var(--ok)}.out.err{border-color:var(--bad)}
+.fig{position:relative;border:1px solid var(--line);border-radius:8px;background:var(--bg);margin:14px 0;overflow:hidden}
+.alt .fig{background:var(--bg)}
+.fig svg{display:block;width:100%;height:auto}
+.fig svg text{font-family:"Hanken Grotesk",system-ui,sans-serif;fill:var(--ink)}
+.fig svg .mono{font-family:"JetBrains Mono",monospace}
+.cap{padding:8px 14px;border-top:1px solid var(--line);font-size:15px;color:var(--mut)}
+.stepper{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);gap:0}
+@media(max-width:700px){.stepper{grid-template-columns:1fr}}
+.codecol{padding:14px;border-right:1px solid var(--line);font:14px/1.9 "JetBrains Mono",monospace}
+.codecol div{padding:0 8px;border-radius:4px}
+.codecol div.now{background:var(--y);color:var(--yi)}
+.codecol div.done{color:var(--mut)}
+.ruler{display:flex;flex-wrap:wrap;gap:4px;margin:10px 0}
+.cell{width:44px;text-align:center;border:1px solid var(--line);border-radius:6px;padding:4px 0;font:14px "JetBrains Mono",monospace}
+.cell b{display:block;font-size:20px;line-height:1.4}
+.cell small{display:block;color:var(--mut);font-size:12px}
+.cell.on{background:var(--y);color:var(--yi);border-color:var(--yi)}
+.cell.on small{color:var(--yi)}
+.ctl{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin:10px 0}
+label{font-weight:500;display:block;margin-bottom:4px;font-size:15px}
+input[type=text]{width:100%;font:16px "JetBrains Mono",monospace;padding:10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink)}
+input[type=range]{width:100%;accent-color:var(--ink);height:28px}
+.res{font:18px "JetBrains Mono",monospace;padding:10px 14px;background:var(--ink);color:var(--bg);border-radius:6px;overflow-wrap:anywhere}
+.pace{display:grid;gap:6px;margin:14px 0}
+.pace div{display:grid;grid-template-columns:minmax(0,13em) minmax(0,1fr) 5.5em;gap:10px;align-items:center;font-size:15px}
+.pace i{display:block;height:14px;background:var(--ink);border-radius:3px}
+.pace i.s{background:var(--y);border:1px solid var(--yi)}
+.pace span:last-child{text-align:right;white-space:nowrap;color:var(--mut)}
+@media(max-width:600px){.pace div{grid-template-columns:minmax(0,1fr) 4.5em}.pace div i{grid-column:1/-1;grid-row:2}table{font-size:13px}th,td{padding:6px 4px}}
+.cmp{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.cmp pre{margin:0}
+.cmp h5{margin:0 0 4px;font-size:14px;color:var(--mut)}
+@media(max-width:600px){.cmp{grid-template-columns:1fr}}
+.c1{color:#c2410c}.c2{color:var(--blue)}.c3{color:#15803d}.c4{color:#9333ea}
+:root[data-theme=dark] .c1{color:#fb923c}:root[data-theme=dark] .c3{color:#4ade80}:root[data-theme=dark] .c4{color:#c084fc}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .c1{color:#fb923c}:root:not([data-theme=light]) .c3{color:#4ade80}:root:not([data-theme=light]) .c4{color:#c084fc}}
+.anat{font:clamp(15px,2.6vw,22px)/1.6 "JetBrains Mono",monospace;padding:16px;overflow-x:auto;white-space:nowrap}
+.pipe{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:10px 0}
+.stage{border:1px solid var(--line);border-radius:8px;padding:10px;min-height:96px;background:var(--pl2)}
+.stage b{display:block;font-size:14px}
+.stage .slot{font:13px "JetBrains Mono",monospace;margin-top:8px;min-height:22px;padding:2px 6px;border-radius:4px;transition:background .2s}
+.stage .slot.hot{background:var(--y);color:var(--yi)}
+.memrow{display:grid;grid-template-columns:8em minmax(0,1fr) 6em;gap:10px;align-items:center;font-size:15px;margin:4px 0}
+.memrow i{display:block;height:16px;border-radius:3px;background:var(--ink);transition:width .3s}
+.memrow span:last-child{text-align:right;white-space:nowrap}
+@media(max-width:600px){.pipe{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+.foot{font-family:"JetBrains Mono",monospace;font-size:15px;background:var(--ink);color:var(--bg);padding:12px 14px;border-radius:6px;overflow-wrap:anywhere}
+.status{font-size:14px;color:var(--mut);margin-left:4px;align-self:center}
+select.sel{width:100%;font:16px "Hanken Grotesk",sans-serif;padding:10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);min-height:44px}
+.gantt{display:grid;gap:6px;margin:12px 0}
+.grow{display:grid;grid-template-columns:4.5em minmax(0,1fr);gap:8px;align-items:center;font:13px "JetBrains Mono",monospace}
+.gtrack{position:relative;height:22px;background:var(--pl2);border-radius:4px}
+.gbar{position:absolute;top:2px;bottom:2px;background:var(--ink);border-radius:3px;transition:left .4s,width .4s}
+.gbar.q{background:transparent;border:1px dashed var(--mut)}
+.nums{display:grid;grid-template-columns:repeat(auto-fit,minmax(10em,1fr));gap:10px}
+.nums div{border:1px solid var(--line);border-radius:6px;padding:8px 12px}
+.nums b{display:block;font-size:clamp(22px,3vw,30px);line-height:1.1;white-space:nowrap}
+.nums span{color:var(--mut);font-size:14px}
+
+.bcrow{display:flex;flex-wrap:wrap;gap:18px;align-items:center;margin:14px 0}
+.bgrid{display:grid;gap:3px}
+.bgrid i{width:26px;height:26px;border-radius:4px;background:var(--ink);display:block}
+.bgrid i.v{background:transparent;border:2px dashed var(--mut)}
+.bgrid i.r{background:var(--y);border:1px solid var(--yi)}
+.bop{font:700 22px "JetBrains Mono",monospace}
+.blab{font:13px "JetBrains Mono",monospace;color:var(--mut);text-align:center;margin-top:4px}
+.axisdemo{padding:14px;display:flex;flex-wrap:wrap;gap:24px;align-items:center;font:15px "JetBrains Mono",monospace}
+.axisdemo table{width:auto;border-collapse:separate;border-spacing:4px}
+.axisdemo td{border:1px solid var(--line);border-radius:4px;text-align:center;min-width:36px;padding:6px}
+.axisdemo td.hl{background:var(--y);color:var(--yi)}
+.bars{display:grid;gap:5px;margin-top:12px}
+.bar{display:grid;grid-template-columns:7em minmax(0,1fr) 4.5em;gap:8px;align-items:center;font-size:15px}
+.bar i{display:block;height:18px;background:var(--ink);border-radius:3px;transition:width .2s}
+.bar.off i{background:var(--pl)}.bar.off{color:var(--mut)}
+.bar span:last-child{text-align:right;font-family:"JetBrains Mono",monospace;font-size:13px}
+.attgrid{display:grid;grid-template-columns:5.5em repeat(6,minmax(0,1fr));gap:3px;font-size:13px;max-width:560px}
+.attgrid div{aspect-ratio:1/1;border-radius:3px;display:flex;align-items:center;justify-content:center;font:11px "JetBrains Mono",monospace}
+.attgrid .lab2{aspect-ratio:auto;justify-content:flex-start;font:13px "Hanken Grotesk",sans-serif}
+.attgrid .top{aspect-ratio:auto;font:12px "Hanken Grotesk",sans-serif;overflow:hidden}
+
+.sac{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1.3fr) minmax(0,1fr);gap:12px;margin-top:12px}
+@media(max-width:700px){.sac{grid-template-columns:1fr}}
+.sac h5{margin:0 0 6px;font-size:14px;color:var(--mut)}
+.sac .col{border:1px solid var(--line);border-radius:8px;padding:8px;min-height:120px;background:var(--bg)}
+.rowc{display:grid;grid-template-columns:3em 1fr 4.5em;gap:6px;font:13px "JetBrains Mono",monospace;padding:3px 6px;border-radius:4px;margin:2px 0;transition:opacity .3s}
+.rowc span:last-child{text-align:right}
+.k-luna{background:color-mix(in srgb,var(--y) 70%,transparent)}.k-pro{background:color-mix(in srgb,var(--blue) 25%,transparent)}.k-mini{background:color-mix(in srgb,var(--ok) 25%,transparent)}
+.grp{border:1px dashed var(--line);border-radius:6px;padding:4px;margin:6px 0}
+.dim{opacity:.25}
+.jt table{font:13px "JetBrains Mono",monospace}.jt td,.jt th{padding:4px 8px}
+.jt tr.keep td{background:color-mix(in srgb,var(--y) 55%,transparent)}
+.jt td.na{color:var(--mut)}
+
+.fig svg .pb{fill:var(--ink);opacity:.75}
+.fig svg .mb{fill:var(--y);stroke:var(--yi);stroke-width:.5}
+.fig svg .pick{stroke:var(--bad);stroke-width:2}
+.fig svg .mu,.fig svg .truth{stroke:var(--bad);stroke-width:2}
+.fig svg .grid{stroke:var(--line);stroke-width:1}
+.fig svg .ciOk{stroke:var(--ink);stroke-width:2.2}.fig svg .ciBad{stroke:var(--bad);stroke-width:3}
+.fig svg .dotOk{fill:var(--ink)}.fig svg .dotBad{fill:var(--bad)}
+.rd{font-size:15px;padding:10px 14px;border-top:1px solid var(--line)}
+.bygrid{display:grid;grid-template-columns:repeat(40,1fr);gap:2px;padding:12px 14px}
+.bygrid i{display:block;aspect-ratio:1/1;border-radius:1px}
+.tp{background:var(--y);outline:1px solid var(--yi)}.fn{background:transparent;outline:2px solid var(--yi);outline-offset:-2px}
+.fp{background:var(--bad)}.tn{background:var(--pl)}
+:root[data-theme=dark] .fn{outline-color:var(--y)}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .fn{outline-color:var(--y)}}
+.kf{display:inline-block;width:12px;height:12px;vertical-align:-1px;border-radius:2px}
+.chips{display:flex;flex-wrap:wrap;gap:4px;padding:12px 14px 0}
+.chip{font:13px "JetBrains Mono",monospace;padding:3px 7px;border-radius:12px;border:1px solid var(--line)}
+.chip.A{background:var(--pl2)}.chip.B{background:var(--y);color:var(--yi);border-color:var(--yi)}
+.figs img{display:block;max-width:100%;height:auto;margin:8px 0;border:1px solid var(--line);border-radius:6px;background:#fff}
+.anat2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0}
+@media(max-width:700px){.anat2{grid-template-columns:1fr}}
+
+.fig svg .lvl{fill:none;stroke:var(--line);stroke-width:1.2}
+.fig svg .minpt{fill:var(--ok)}
+.fig svg .gdpath{fill:none;stroke:var(--bad);stroke-width:2}
+.fig svg .ball{fill:var(--y);stroke:var(--yi);stroke-width:2}
+.fig svg .startpt{fill:var(--ink)}
+.fig svg .grid0{stroke:var(--pl);stroke-width:1}
+.fig svg .tgrid{stroke:var(--blue);stroke-width:1;opacity:.45}
+.fig svg .usq{fill:color-mix(in srgb,var(--y) 60%,transparent);stroke:var(--yi);stroke-width:1}
+.fig svg .vu{stroke:#c2410c;stroke-width:3}.fig svg .vv{stroke:var(--blue);stroke-width:3}
+.fig svg .fu{fill:#c2410c}.fig svg .fv{fill:var(--blue)}
+.fig svg .hdl{fill:transparent;stroke:var(--mut);stroke-dasharray:3 3;cursor:grab;touch-action:none}
+.fig svg .proj{stroke:var(--ink);stroke-width:6;opacity:.5}.fig svg .projl{stroke:var(--mut);stroke-dasharray:4 4}
+.fig svg .curve{fill:none;stroke:var(--ink);stroke-width:2.5}
+.fig svg .tang{stroke:var(--ok);stroke-width:2.5}.fig svg .sec{stroke:var(--bad);stroke-width:2;stroke-dasharray:6 4}
+#gdSvg,#vecSvg{cursor:crosshair;touch-action:none}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0;align-items:start}
+@media(max-width:700px){.two{grid-template-columns:1fr}}
+.two .side{padding:14px;font-size:15px;border-left:1px solid var(--line)}
+@media(max-width:700px){.two .side{border-left:0;border-top:1px solid var(--line)}}
+.mut{color:var(--mut)}.cu{color:#c2410c;font-weight:700}.cv{color:var(--blue);font-weight:700}
+.pres{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.pres .btn{min-height:40px;padding:6px 10px}
+#cgSvg .nd rect{fill:var(--pl2);stroke:var(--ink);stroke-width:1.5}
+#cgSvg .nd.now rect{fill:var(--y);stroke:var(--yi)}
+#cgSvg .nd.now text{fill:var(--yi)}
+#cgSvg .gr{fill:var(--bad);font-weight:700}
+#cgSvg .hid{opacity:.12}
+#cgSvg .gr.hid{opacity:0}
+#cgSvg .edge{stroke:var(--mut);stroke-width:1.5;fill:none}
+.topnav{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between;padding:10px max(5vw,16px);border-bottom:1px solid var(--line);font-size:15px}
+.topnav a{text-decoration:none}.topnav a:hover{text-decoration:underline}
+.kid{border-left:4px solid var(--blue);background:var(--pl2);padding:10px 14px;margin:12px 0;border-radius:0 6px 6px 0}
+.net{border-left:4px solid #9333ea;background:var(--pl2);padding:10px 14px;margin:12px 0;border-radius:0 6px 6px 0}
+.prod{border-left:4px solid var(--ok);background:var(--pl2);padding:10px 14px;margin:12px 0;border-radius:0 6px 6px 0}
+.alt .kid,.alt .net,.alt .prod,.alt .recap,.alt .worked{background:var(--bg)}
+.kid>b:first-child,.net>b:first-child,.prod>b:first-child,.jb>b:first-child,.trap>b:first-child{display:block;font-size:14px;margin-bottom:2px}
+.worked{border:1px solid var(--line);border-radius:8px;padding:12px 16px;margin:14px 0;background:var(--pl2)}
+.worked h4{margin:0 0 6px;font-size:16px}
+.recap{border:2px solid var(--ink);border-radius:8px;padding:10px 16px;margin:20px 0 6px;background:var(--pl2)}
+.recap h4{margin:0 0 4px;font-size:15px}
+.recap ul{margin:4px 0}
+.src{font-size:14px;color:var(--mut);margin:6px 0 14px}
+.src b{color:var(--ink)}
+.vids li{margin:.5em 0}
+.quiz details summary{font-weight:500}
+.quiz details>div{padding-top:6px}
+.pillrow{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
+.pill{font:13px "JetBrains Mono",monospace;padding:4px 9px;border-radius:14px;border:1px solid var(--line);background:var(--bg)}
+.pill.on{background:var(--y);color:var(--yi);border-color:var(--yi)}
+.tok{display:inline-block;font:14px "JetBrains Mono",monospace;padding:2px 6px;margin:2px;border-radius:4px;border:1px solid var(--line);cursor:pointer;background:var(--bg)}
+.tok.sel{outline:3px solid var(--y)}
+.chunkview{font:14px/1.9 "JetBrains Mono",monospace;padding:12px 14px;white-space:pre-wrap;overflow-wrap:anywhere}
+.chunkview span{border-radius:3px;padding:1px 0}
+.k0{background:color-mix(in srgb,#2f6fde 25%,transparent)}.k1{background:color-mix(in srgb,#ffe600 55%,transparent)}.k2{background:color-mix(in srgb,#15803d 25%,transparent)}.k3{background:color-mix(in srgb,#c2410c 25%,transparent)}
+.ov{text-decoration:underline wavy var(--bad);text-underline-offset:4px}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(260px,100%),1fr));gap:12px;margin:14px 0}
+.cards>div{border:1px solid var(--line);border-radius:8px;padding:12px 14px;background:var(--bg)}
+.cards h5{margin:0 0 4px;font-size:15px}
+.cards p{font-size:15px;margin:.3em 0}
+textarea.box{width:100%;min-height:110px;font:15px/1.5 "JetBrains Mono",monospace;padding:10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink)}
+.meter{display:grid;grid-template-columns:minmax(0,11em) minmax(0,1fr) 4.5em;gap:8px;align-items:center;font-size:15px;margin:4px 0}
+.meter i{display:block;height:16px;background:var(--ink);border-radius:3px;transition:width .2s}
+.meter i.hot{background:var(--bad)}
+.meter span:last-child{text-align:right;font-family:"JetBrains Mono",monospace;font-size:13px}
+.chnav{display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between;margin-top:18px}
+.trace{font:14px/1.6 "JetBrains Mono",monospace;padding:12px 14px;max-height:360px;overflow:auto}
+.trace div{padding:3px 8px;border-radius:4px;margin:2px 0;border-left:4px solid var(--line);white-space:pre-wrap;overflow-wrap:anywhere}
+.trace .t-th{border-left-color:var(--blue)}.trace .t-act{border-left-color:#9333ea}.trace .t-obs{border-left-color:var(--ok)}.trace .t-ans{border-left-color:var(--ink);font-weight:700}.trace .t-err{border-left-color:var(--bad);color:var(--bad)}.trace .t-sys{border-left-color:var(--y)}
+.trace div.now{background:var(--y);color:var(--yi)}
+.kv{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;padding:10px 14px}
+.kv div{border:1px solid var(--line);border-radius:6px;padding:8px 10px;background:var(--pl2)}
+.kv b{display:block;font:700 20px "JetBrains Mono",monospace}
+.kv small{color:var(--mut);font-size:13px}
+.kv .bad b{color:var(--bad)}.kv .good b{color:var(--ok)}
+.flow{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:12px 14px}
+.flow span{font:13px "JetBrains Mono",monospace;padding:6px 10px;border:1px solid var(--line);border-radius:6px;background:var(--pl2)}
+.flow span.hot{background:var(--y);color:var(--yi);border-color:var(--yi)}
+.flow span.dead{opacity:.45;text-decoration:line-through}
+.flow i{font-style:normal;color:var(--mut)}
+.btnrow{display:flex;flex-wrap:wrap;gap:8px;padding:10px 14px}
+
+</style>
+</head>
+<body>
+<nav class="topnav"><a href="/supervised-ml/">Supervised ML: from raw data to linear regression · all chapters</a><span><a href="/supervised-ml/ch01/">← Ch 1</a> · Chapter 2 of 10 · <a href="/supervised-ml/ch03/">Ch 3 →</a></span></nav>
+<section class="band">
+ <div class="wrap">
+  <div class="meta"><span>Supervised ML · Chapter 2 of 10</span><span>core path about 3 hours · everything about 5.5 hours</span><span>5 tested exercises</span></div>
+  <h1>Know your data: data types, missing values and imputation</h1>
+  <p>The notebook says it plainly: "the real power lies in understanding the data before modelling." Real datasets have holes. A customer skipped the income box, a sensor dropped out, a form changed last year and an old column is blank for every earlier row. scikit-learn's <code>LinearRegression</code> refuses to train on a single empty cell, and if you fill the holes carelessly the model learns a world that doesn't exist. This chapter gives you a data-understanding checklist, the three reasons data goes missing (which decide the fix), and every filling method from the notebook (mean, median, mode, group-by) worked out by hand, plus the two professional habits the notebook doesn't mention: <b>missing-value flags</b> and <b>fitting the imputer on training data only</b>.</p>
+  <p class="src">Built from <b>Applied Supervised Learning, Session 1, §8.1.1 Data understanding</b>: understanding variables, why handling missing values matters (the bank loan example and the insurance dummy data), the premium data with missing incomes, mean, median and group-by-occupation imputation, and the when-to-use table. Extra material added: an EDA checklist, MCAR/MAR/MNAR, how fast deletion throws data away, variance shrinkage, missing indicators, leakage, <code>SimpleImputer</code>, KNN and iterative imputers, and the pandas 3 <code>inplace</code> trap.</p>
+  <div class="fig" aria-label="Imputation explorer">
+   <div style="padding:14px 14px 0"><div class="ctl">
+    <div><label for="imM">Fill the missing incomes with…</label><select id="imM" class="sel"><option value="none">nothing yet (show the holes)</option><option value="drop">drop rows with a hole</option><option value="mean">the mean</option><option value="median">the median</option><option value="group">the mean of the same occupation</option><option value="zero">0 (a common bug)</option></select></div>
+    <div><label for="imK">How many incomes are missing: <span id="imKv"></span></label><input type="range" id="imK" min="1" max="8" step="1" value="4"></div>
+    <div><label for="imW">Who skips the question</label><select id="imW" class="sel"><option value="rand">random people (MCAR)</option><option value="rich">the highest earners (MNAR)</option></select></div>
+   </div></div>
+   <div id="imSvg"></div>
+   <div class="kv" id="imOut"></div>
+   <div class="rd" id="imRead"></div>
+   <div class="cap">16 customers in three occupations. Each dot is an annual income (₹ lakh), one row per occupation. Hollow dots are the true values the form never captured; yellow dots are what your method filled in. The black tick is the average of the data the model would see, the red tick the true average.</div>
+  </div>
+ </div>
+</section>
+<div class="tocwrap"><nav class="toc" aria-label="Sections"><a href="#p1">1 · EDA checklist</a><a href="#p2">2 · Why holes hurt</a><a href="#p3">3 · Why data goes missing</a><a href="#p4">4 · Delete</a><a href="#p5">5 · Mean, median, mode</a><a href="#p6">6 · Group-by</a><a href="#p7">7 · Flags and leakage</a><a href="#p8">8 · Production</a><a href="#vids">Videos</a><a href="#quiz">Quick check</a><a href="#lab">Lab</a></nav></div>
+
+<section class="band alt" id="p1"><div class="wrap">
+ <h2>1 · Understand before you model: the 10-minute EDA checklist</h2>
+ <p><b>EDA</b> (exploratory data analysis) means looking at the data before trusting it. The notebook starts with step 8.1.1.1: identify the dependent variable (target) and the independent variables (features). Then a professional runs the same ten checks on every new dataset:</p>
+ <div class="scroll"><table class="stack"><thead><tr><th>#</th><th>Check</th><th>pandas</th><th>What you're hunting for</th></tr></thead><tbody>
+  <tr><td>1</td><td>Size</td><td><code>df.shape</code></td><td>Rows vs features. 200 rows and 4,096 columns (Chapter 10) changes everything.</td></tr>
+  <tr><td>2</td><td>Types</td><td><code>df.dtypes</code>, <code>df.info()</code></td><td>Numbers stored as text ("4.0 out of 5 stars" in Chapter 9), dates as strings.</td></tr>
+  <tr><td>3</td><td>Peek</td><td><code>df.head()</code>, <code>df.sample(5)</code></td><td>Units (₹ or ₹ lakh?), messy text, IDs.</td></tr>
+  <tr><td>4</td><td>Missing</td><td><code>df.isna().sum()</code>, <code>.mean()</code></td><td>How many holes per column, and hidden holes like "", "NA", "?", −999, 0.</td></tr>
+  <tr><td>5</td><td>Summary</td><td><code>df.describe()</code></td><td>Impossible values (age −3, age 240), suspicious min/max.</td></tr>
+  <tr><td>6</td><td>Categories</td><td><code>df[c].value_counts()</code></td><td>"Mumbai", "mumbai", "Bombay" as three cities; rare categories.</td></tr>
+  <tr><td>7</td><td>Duplicates</td><td><code>df.duplicated().sum()</code></td><td>The same row twice lands in train <i>and</i> test (leak).</td></tr>
+  <tr><td>8</td><td>Target</td><td><code>df[y].describe()</code>, histogram</td><td>Skew and outliers in y (Chapter 3), class balance.</td></tr>
+  <tr><td>9</td><td>Relationships</td><td><code>df.corr(numeric_only=True)</code>, scatter plots</td><td>Which features move with y; features that copy each other (Chapter 7).</td></tr>
+  <tr><td>10</td><td>Leak check</td><td>your brain</td><td>"Is this known at prediction time?" (Chapter 1)</td></tr>
+ </tbody></table></div>
+ <div class="net"><b>.NET bridge</b><code>df.info()</code> is like opening the table schema in SQL Server Management Studio: column names, types, and how many rows are NOT NULL. <code>df.describe()</code> is a <code>GroupBy</code>-free LINQ <code>Aggregate</code> that returns count, mean, std, min, quartiles and max for every numeric column at once. <code>df[c].value_counts()</code> is <code>rows.GroupBy(r =&gt; r.City).Select(g =&gt; (g.Key, g.Count())).OrderByDescending(x =&gt; x.Item2)</code>.</div>
+ <div class="recap"><h4>Recap</h4><ul><li>Run the ten checks on every new dataset before modelling.</li><li>Look for hidden missing values and wrong types, not just NaN.</li></ul></div>
+</div></section>
+
+<section class="band" id="p2"><div class="wrap">
+ <h2>2 · Why missing values hurt</h2>
+ <p>The notebook's bank example: a bank uses age, income and credit score to decide on loans. If income is missing for some applicants and the problem is ignored, the bank may approve people with unknown or very low incomes and take on risk it never priced. Three concrete things go wrong:</p>
+ <ol>
+  <li><b>The code crashes.</b> <code>LinearRegression().fit(X, y)</code> with one NaN raises <code>ValueError: Input X contains NaN</code>. (Some models like gradient-boosted trees accept NaN; linear models don't.)</li>
+  <li><b>NaN spreads.</b> In NumPy, <code>np.mean([50, np.nan])</code> is NaN. One hole poisons every sum it touches. (pandas skips NaN in <code>.mean()</code> by default, which hides the problem instead.)</li>
+  <li><b>A bad fill invents a fake world.</b> Fill income with 0 and the model "learns" that a big group of customers earn nothing, which drags the income coefficient around. The hero figure's "0" option shows the average falling off a cliff.</li>
+ </ol>
+ <div class="trap"><b>Hidden missing values</b>
+ <p>Missing doesn't always look like NaN. Real files contain <code>""</code>, <code>" "</code>, <code>"NA"</code>, <code>"n/a"</code>, <code>"-"</code>, <code>"?"</code>, sentinel numbers like <code>-999</code> or <code>9999</code>, and dates like <code>1900-01-01</code>. A column of incomes with a few <code>"NA"</code> strings is read as <i>text</i>, so <code>df.isna().sum()</code> says 0 missing and <code>describe()</code> skips it. Fix it at load time: <code>pd.read_csv(path, na_values=["", "NA", "n/a", "?", -999])</code>, or convert later with <code>pd.to_numeric(s, errors="coerce")</code> (anything that isn't a number becomes NaN). Exercise b1 builds a cleaner for this.</p></div>
+ <div class="jb"><b>Jargon buster</b><b>NaN</b>: "not a number", the float that means "missing" in NumPy and pandas. <b>None</b>: Python's null; pandas turns it into NaN in numeric columns. <b>Imputation</b>: filling a missing value with an estimate. <b>Sentinel</b>: a fake value (−999) used to mean "missing".</div>
+ <div class="recap"><h4>Recap</h4><ul><li>Linear models crash on NaN; NumPy spreads it; bad fills invent patterns.</li><li>Convert hidden missing markers to NaN first.</li></ul></div>
+</div></section>
+
+<section class="band alt" id="p3"><div class="wrap">
+ <h2>3 · Why data goes missing decides how to fix it</h2>
+ <p>Statisticians name three mechanisms. You can't always prove which one you have, but asking the question changes the fix.</p>
+ <div class="scroll"><table class="stack"><thead><tr><th>Mechanism</th><th>Meaning</th><th>Example</th><th>Safe fixes</th></tr></thead><tbody>
+  <tr><td><b>MCAR</b><br>missing completely at random</td><td>The hole has nothing to do with any value, seen or unseen.</td><td>A server crash lost 3% of form submissions at random.</td><td>Dropping rows is unbiased (just wasteful). Mean or median fill is fine.</td></tr>
+  <tr><td><b>MAR</b><br>missing at random (given other columns)</td><td>The chance of a hole depends on <i>other</i> columns you can see.</td><td>Self-employed applicants skip "employer salary" more often; occupation is recorded.</td><td>Fill using the related columns: group-by (Section 6), KNN or iterative imputation.</td></tr>
+  <tr><td><b>MNAR</b><br>missing not at random</td><td>The chance of a hole depends on the missing value <i>itself</i>.</td><td>The highest earners skip the income question; very sick patients miss follow-up visits.</td><td>Any fill is biased. Add a "was missing" flag (Section 7) so the model can learn from the fact that it's missing. Ask the business why.</td></tr>
+ </tbody></table></div>
+ <div class="kid"><b>Like you're ten</b>A teacher collects homework. If the wind blew a few sheets away, that's MCAR: the lost ones are a random handful. If the kids on the school bus forgot more often because the bus is early, that's MAR: you can predict who's missing from "rides the bus". If the kids who didn't do their homework "forgot" it, that's MNAR: the missing sheets are missing <i>because</i> of what would be on them. Guessing "average mark" for them is wrong in a very specific direction.</div>
+ <p>Try it in the hero figure: set "Who skips" to <b>the highest earners</b> and fill with the mean. The yellow dots land in the middle, the true hollow dots are far to the right, and the black average sits well below the red true average. No filling method can see values that were hidden on purpose; the flag at least tells the model "this person is one of the skippers".</p>
+ <div class="recap"><h4>Recap</h4><ul><li>MCAR: random. MAR: explained by other columns. MNAR: explained by the missing value itself.</li><li>MNAR makes every fill biased; add a missing flag and ask why.</li></ul></div>
+</div></section>
+
+<section class="band" id="p4"><div class="wrap">
+ <h2>4 · Option 1: delete (and how fast it eats your data)</h2>
+ <p>Two kinds of deletion:</p>
+ <ul>
+  <li><b>Drop rows</b> with any hole: <code>df.dropna()</code> (also called listwise deletion).</li>
+  <li><b>Drop a column</b> that's mostly empty: <code>df.drop(columns=["fax_number"])</code>. A common rule of thumb: consider dropping a feature that's more than 40–60% missing <i>and</i> isn't important, but check first whether "missing" itself predicts y.</li>
+ </ul>
+ <div class="worked"><h4>Worked example: 5% missing sounds harmless</h4>
+ <p>A loan table has 20 feature columns. Each column is independently missing 5% of the time. What fraction of rows survives <code>dropna()</code>?</p>
+ <ol>
+  <li>A row survives only if <b>all 20</b> cells are present.</li>
+  <li>For one cell, the chance of being present is 1 − 0.05 = 0.95.</li>
+  <li>For 20 independent cells: 0.95 × 0.95 × … (20 times) = 0.95²⁰.</li>
+  <li>0.95² = 0.9025; 0.95⁴ = 0.8145; 0.95⁸ = 0.6634; 0.95¹⁶ = 0.4401; times 0.95⁴ again = 0.4401 × 0.8145 = <b>0.358</b>.</li>
+ </ol>
+ <p>Only <b>35.8%</b> of rows survive. You threw away two-thirds of your data to fix 5% of the cells. And if the holes are MAR or MNAR, the rows you kept are no longer a fair sample: you might have deleted most self-employed applicants. Exercise b1 computes this for any table.</p></div>
+ <div class="trap"><b>Deleting rows at prediction time is impossible</b><p>You can drop training rows, but in production a customer with a blank field still needs an answer. Whatever you decide, the serving code must handle a missing value, so you need a fill rule anyway.</p></div>
+ <div class="recap"><h4>Recap</h4><ul><li>Row deletion loses data fast: 0.95²⁰ ≈ 36% survive.</li><li>It biases the sample unless holes are MCAR, and it doesn't work at prediction time.</li></ul></div>
+</div></section>
+
+<section class="band alt" id="p5"><div class="wrap">
+ <h2>5 · Option 2: fill with one number (mean, median, mode)</h2>
+ <p>The notebook's insurance example: predict premiums from age, gender, occupation and income, where two incomes are missing.</p>
+<pre>   Age Gender Occupation   Income
+0   25   M    Engineer      50,000
+1   30   F    Doctor           NaN
+2   45   M    Doctor        80,000
+3   40   F    Engineer         NaN
+4   55   M    Lawyer       120,000
+5   50   F    Lawyer       100,000</pre>
+ <div class="worked"><h4>Worked example: mean and median fill</h4>
+ <ol>
+  <li><b>Known incomes:</b> 50,000, 80,000, 120,000, 100,000 (4 values).</li>
+  <li><b>Mean</b> = (50,000 + 80,000 + 120,000 + 100,000) ÷ 4 = 350,000 ÷ 4 = <b>87,500</b>. Rows 1 and 3 both get 87,500.</li>
+  <li><b>Median</b>: sort → 50,000, 80,000, 100,000, 120,000. With an even count, average the two middle ones: (80,000 + 100,000) ÷ 2 = <b>90,000</b>.</li>
+  <li><b>The hidden cost: spread shrinks.</b> The standard deviation of the 4 known incomes is ₹29,861. After mean-filling, the 6 values have standard deviation ₹23,130, about <b>23% smaller</b>, because we added two values sitting exactly at the centre. The model now thinks incomes vary less than they really do, which weakens the income–premium relationship it learns.</li>
+ </ol></div>
+ <div class="scroll"><table class="stack"><thead><tr><th>Method</th><th>When to use (from the notebook, expanded)</th><th>pandas</th></tr></thead><tbody>
+  <tr><td>Mean</td><td>Roughly symmetric data, no extreme outliers, few holes (under ~5%)</td><td><code>s.fillna(s.mean())</code></td></tr>
+  <tr><td>Median</td><td>Skewed data or outliers (incomes, prices, house sizes). Default choice for money.</td><td><code>s.fillna(s.median())</code></td></tr>
+  <tr><td>Mode</td><td>Categorical columns ("most common city") or small discrete counts</td><td><code>s.fillna(s.mode()[0])</code></td></tr>
+  <tr><td>Constant</td><td>A category like <code>"Unknown"</code> for text columns; 0 only when missing truly means zero (no purchases)</td><td><code>s.fillna("Unknown")</code></td></tr>
+  <tr><td>Group-by</td><td>Values differ a lot between groups and the group is known (Section 6). The notebook calls this the industry standard.</td><td><code>groupby(...).transform(...)</code></td></tr>
+ </tbody></table></div>
+ <p>Why median for money? One billionaire in the data moves the mean, but not the median. Incomes [50k, 80k, 100k, 120k, 5 crore]: the mean is about ₹1.01 crore (nobody in the list earns anything like that); the median is still ₹1 lakh. Chapter 3 explores this in depth.</p>
+ <div class="trap"><b>The pandas 3 trap in the notebook's code</b>
+ <p>The notebook writes <code>df_mean['Income'].fillna(mean_income, inplace=True)</code>. In pandas 3 (copy-on-write is now always on), <code>df_mean['Income']</code> gives you a temporary copy; <code>inplace=True</code> fills <b>the copy</b>, and <code>df_mean</code> keeps its NaNs, with only a warning. Always assign back instead:</p>
+<pre>df_mean["Income"] = df_mean["Income"].fillna(mean_income)     # works in every pandas version</pre></div>
+ <div class="recap"><h4>Recap</h4><ul><li>Mean 87,500, median 90,000 for the notebook's data.</li><li>Single-number fills shrink the spread (here by 23%).</li><li>Median for skewed numbers, mode or "Unknown" for categories; assign back, don't use inplace.</li></ul></div>
+</div></section>
+
+<section class="band" id="p6"><div class="wrap">
+ <h2>6 · Option 3: group-by imputation (borrow from similar rows)</h2>
+ <p>Doctors and engineers earn differently. Giving a missing doctor the overall average ignores what we know about them. Group-by imputation fills each hole with the average <b>of its own group</b>:</p>
+<pre>df["Income"] = df.groupby("Occupation")["Income"].transform(lambda s: s.fillna(s.mean()))</pre>
+ <div class="worked"><h4>Worked example: the notebook's group-by fill, row by row</h4>
+ <ol>
+  <li><code>groupby("Occupation")</code> splits the rows into three piles: Doctor (rows 1, 2), Engineer (rows 0, 3), Lawyer (rows 4, 5).</li>
+  <li>Doctor pile incomes: NaN, 80,000. Mean of known = 80,000. Row 1 gets <b>80,000</b>.</li>
+  <li>Engineer pile: 50,000, NaN. Mean of known = 50,000. Row 3 gets <b>50,000</b>.</li>
+  <li>Lawyer pile: 120,000, 100,000, no holes, nothing changes.</li>
+  <li><code>transform</code> returns a column the <b>same length and order</b> as the original, so it drops straight back into <code>df["Income"]</code>. (<code>.agg</code> or <code>.mean()</code> would return one value per group: 3 rows, not 6.)</li>
+ </ol>
+ <p>Result: 50,000, 80,000, 80,000, 50,000, 120,000, 100,000. Standard deviation ₹27,568, much closer to the true spread than the mean fill (₹23,130), because each fill respects its group.</p></div>
+ <div class="net"><b>.NET bridge</b><code>transform</code> is a LINQ <code>GroupBy</code> followed by a <code>SelectMany</code> that writes each group's result back to the original rows: <code>rows.GroupBy(r =&gt; r.Occupation).SelectMany(g =&gt; { var avg = g.Where(r =&gt; r.Income != null).Average(r =&gt; r.Income); return g.Select(r =&gt; r with { Income = r.Income ?? avg }); })</code>, then re-sort by the original index.</div>
+ <div class="trap"><b>Three ways group-by goes wrong</b>
+ <ol>
+  <li><b>A group with no known values</b> (every Architect skipped the question): its mean is NaN, so the hole stays. Fall back to the overall median. Exercise b3 makes you handle this.</li>
+  <li><b>Tiny groups</b>: the Doctor fill above came from <i>one</i> person. With 2 members, the "group average" is noise. Professionals only use a group's value when it has, say, 5+ known members, and fall back otherwise.</li>
+  <li><b>Groups defined by the target</b>: filling income by "defaulted or not" uses y to build X. That's leakage; the test-time row has no y.</li>
+ </ol></div>
+ <div class="recap"><h4>Recap</h4><ul><li>Group-by fill: each hole gets its own group's average, via <code>transform</code>.</li><li>Fall back when a group is empty or tiny; never group by the target.</li></ul></div>
+</div></section>
+
+<section class="band alt" id="p7"><div class="wrap">
+ <h2>7 · Two professional habits: missing flags and train-only fitting</h2>
+ <h3>Habit 1: keep a "was missing" flag</h3>
+ <p>Filling a hole destroys one piece of information: <i>that it was a hole</i>. Under MNAR that fact is predictive ("skipped income" correlates with high income). So add a 0/1 column before filling:</p>
+<pre>df["Income_was_missing"] = df["Income"].isna().astype(int)
+df["Income"] = df["Income"].fillna(df["Income"].median())</pre>
+ <p>A linear model then learns a separate adjustment for the skippers. Exercise b5 simulates high earners hiding their income and measures how much the flag reduces the test error.</p>
+ <h3>Habit 2: learn the fill value from training data only</h3>
+ <div class="worked"><h4>Worked example: how the test set leaks through a mean</h4>
+ <ol>
+  <li>You have 1,000 rows. You compute the mean income of <b>all 1,000</b> (₹8.2 lakh), fill holes, then split 800/200.</li>
+  <li>The 200 test rows helped compute ₹8.2 lakh, so a little of their information is now inside the training data.</li>
+  <li>For a mean of 1,000 rows the leak is small. For target encoding (Chapter 4) or scaling with extreme test values, it can be large, and the test score becomes optimistic.</li>
+  <li>The rule: <b>split first</b>, then <code>imputer.fit(X_train)</code>, then <code>transform</code> both train and test with the training mean. In production the training mean is saved with the model and used for every new request.</li>
+ </ol></div>
+<pre>from sklearn.impute import SimpleImputer
+
+imp = SimpleImputer(strategy="median", add_indicator=True)  # median fill + a was-missing column
+X_train_f = imp.fit_transform(X_train)   # learns medians from TRAIN only
+X_test_f  = imp.transform(X_test)        # reuses them
+print(imp.statistics_)                   # the learned medians, one per column</pre>
+ <p>Beyond one number per column, scikit-learn has <code>KNNImputer</code> (average the k most similar rows: a smarter group-by that finds its own groups) and <code>IterativeImputer</code> (predict each column from the others with a regression model, round by round). Both are slower and can still leak if fitted on all data.</p>
+ <div class="net"><b>.NET bridge</b>An imputer is a stateful service with two phases, like a <code>JsonSerializerOptions</code> you build once and reuse: <code>Fit</code> computes and stores the medians (private fields), <code>Transform</code> only reads them. ML.NET's equivalent is <code>ml.Transforms.ReplaceMissingValues("Income", replacementMode: MissingValueReplacingEstimator.ReplacementMode.Mean)</code>, and it also returns an <code>ITransformer</code> you fit on the training data.</div>
+ <div class="recap"><h4>Recap</h4><ul><li>Add a was-missing flag, especially if the hole might be MNAR.</li><li>Split first; fit the imputer on train; transform train and test.</li><li><code>SimpleImputer(add_indicator=True)</code> does both habits in one object.</li></ul></div>
+</div></section>
+
+<section class="band" id="p8"><div class="wrap">
+ <h2>8 · Production lens: missing values after launch</h2>
+ <div class="prod"><b>What changes in production</b>
+ <ul>
+  <li><b>New holes appear.</b> A mobile release makes "employer" optional; the missing rate jumps from 2% to 40% overnight. The model still answers, silently filling with the training median. Monitor the <b>missing rate per feature</b> and alert on jumps.</li>
+  <li><b>Validate the schema at the door.</b> Reject or flag requests where a required field is null, has the wrong type, or contains a sentinel. Libraries like Pandera or Pydantic (like FluentValidation in .NET) make these rules explicit.</li>
+  <li><b>Store the fill values with the model.</b> The fitted imputer (or the whole pipeline, Chapter 4) is saved as one artefact, so serving uses exactly the training medians.</li>
+  <li><b>Explain the fill to auditors.</b> In lending, "we assumed your income was the occupation median" may need to be disclosed. Simple, documented rules beat clever ones you can't explain.</li>
+ </ul></div>
+ <div class="recap"><h4>Recap</h4><ul><li>Monitor missing rates; validate inputs; ship the fitted imputer with the model.</li></ul></div>
+</div></section>
+
+<section class="band alt" id="vids"><div class="wrap">
+ <h2>Videos and reading</h2>
+ <ul class="vids">
+  <li><a href="https://scikit-learn.org/stable/modules/impute.html">scikit-learn user guide · Imputation of missing values</a>: SimpleImputer, KNNImputer, IterativeImputer and missing indicators with examples.</li>
+  <li><a href="https://pandas.pydata.org/docs/user_guide/missing_data.html">pandas user guide · Working with missing data</a>: isna, fillna, dropna, and how NaN, None and NA behave.</li>
+  <li><a href="https://pandas.pydata.org/docs/user_guide/copy_on_write.html">pandas · Copy-on-Write</a>: why <code>df["col"].fillna(..., inplace=True)</code> no longer works in pandas 3.</li>
+  <li><a href="https://www.youtube.com/watch?v=EYySNJU8qR0">StatQuest · Random Forests part 2: missing data and clustering</a>: a visual take on iterative filling.</li>
+  <li><a href="https://stefvanbuuren.name/fimd/sec-MCAR.html">Stef van Buuren · Flexible Imputation of Missing Data, §1.2</a>: MCAR, MAR and MNAR explained by the author of the MICE method (free online book).</li>
+  <li><a href="https://www.kaggle.com/learn/data-cleaning">Kaggle Learn · Data Cleaning</a>: a free hands-on mini course with real messy datasets.</li>
+ </ul>
+</div></section>
+
+<section class="band" id="quiz"><div class="wrap quiz">
+ <h2>Quick check</h2>
+ <details><summary>1. Incomes 40k, 60k, NaN, 200k. What do mean and median fill give?</summary><div>Mean = (40 + 60 + 200) ÷ 3 = 100k. Median of 40, 60, 200 = 60k. With the 200k outlier, the median is the safer fill.</div></details>
+ <details><summary>2. 10 columns, each 10% missing independently. What fraction of rows survives dropna()?</summary><div>0.9¹⁰ ≈ 0.349, about 35%.</div></details>
+ <details><summary>3. Patients who felt worse skipped the follow-up survey. Which mechanism?</summary><div>MNAR: missingness depends on the unseen value (how they felt). Add a flag; any fill is biased.</div></details>
+ <details><summary>4. df.isna().sum() says 0 for "income", but describe() doesn't show it. Why?</summary><div>The column is text, probably because of strings like "NA" or "-". Convert with pd.to_numeric(errors="coerce") or read with na_values.</div></details>
+ <details><summary>5. Why use transform rather than mean() in group-by imputation?</summary><div>transform returns one value per original row (same length, same order), so it can be assigned back to the column. mean() returns one value per group.</div></details>
+ <details><summary>6. Why does mean filling weaken a feature's relationship with y?</summary><div>It adds values at the centre regardless of y, shrinking the spread and adding points that don't follow the real trend, so the fitted slope is pulled toward zero.</div></details>
+ <details><summary>7. You fitted SimpleImputer on the full dataset before splitting. What's wrong?</summary><div>The test rows influenced the fill values: a leak that makes the test score slightly optimistic. Split first, fit on train only.</div></details>
+ <details><summary>8. What does add_indicator=True add, and when is it most valuable?</summary><div>A 0/1 column per feature that had missing values in training. Most valuable when data is MNAR, because "was missing" itself predicts y.</div></details>
+</div></section>
+
+<section class="band alt" id="lab"><div class="wrap">
+ <h2>Lab: audit, fill, group-fill, a leak-proof imputer and an MNAR experiment</h2>
+ <p>These exercises use pandas, NumPy and (b5) scikit-learn. The first run downloads the libraries into your browser, which takes about 20 seconds.</p>
+ 
+<div class="lab" data-id="b1">
+ <h4>Exercise b1 · Audit a messy table: hidden missing values and survival maths <span class="tag core">CORE</span> <span class="mins">about 30 min</span></h4>
+ <p>Write the first three checks you'd run on any new file.</p>
+<ol>
+<li><code>clean_numeric(s, sentinels=(-999,))</code>: take a pandas Series that may hold numbers, numeric strings, and junk like <code>""</code>, <code>"NA"</code>, <code>"n/a"</code>, <code>"?"</code>, <code>"-"</code>. Return a <b>float</b> Series where every non-number and every sentinel value is NaN. (Hint: <code>pd.to_numeric(..., errors="coerce")</code>.)</li>
+<li><code>missing_report(df)</code>: return a list of <code>(column, n_missing, pct_missing)</code> tuples for columns with at least one NaN, sorted by n_missing descending (ties by column name). pct is a percentage rounded to 1.</li>
+<li><code>dropna_survival(p_missing, n_cols)</code>: the fraction of rows that survive <code>dropna()</code> when each of n_cols columns is independently missing with probability p_missing. Round to 3.</li>
+</ol>
+ <textarea class="ed" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Code editor for exercise b1">import numpy as np
+import pandas as pd
+
+def clean_numeric(s, sentinels=(-999,)):
+    return s
+
+def missing_report(df):
+    return []
+
+def dropna_survival(p_missing, n_cols):
+    return 1.0
+
+# ---------- tests: leave these below, press Run ----------
+import numpy as np
+import pandas as pd
+raw = pd.Series([&quot;50000&quot;, &quot;NA&quot;, &quot;&quot;, 80000, &quot;n/a&quot;, &quot;?&quot;, &quot;-999&quot;, -999, &quot;120000&quot;, &quot;-&quot;], dtype=object)
+c = clean_numeric(raw)
+assert c.dtype == float
+assert c.isna().sum() == 7, c.tolist()
+assert c.dropna().tolist() == [50000.0, 80000.0, 120000.0]
+assert clean_numeric(pd.Series([1, 9999, 2]), sentinels=(9999,)).isna().sum() == 1
+df = pd.DataFrame({&quot;age&quot;: [25, np.nan, 40, 31], &quot;income&quot;: [np.nan, np.nan, 7.0, np.nan], &quot;city&quot;: [&quot;A&quot;, &quot;B&quot;, None, &quot;C&quot;], &quot;id&quot;: [1, 2, 3, 4]})
+assert missing_report(df) == [(&quot;income&quot;, 3, 75.0), (&quot;age&quot;, 1, 25.0), (&quot;city&quot;, 1, 25.0)]
+assert dropna_survival(0.05, 20) == 0.358
+assert dropna_survival(0.1, 10) == 0.349 and dropna_survival(0, 50) == 1.0
+print(&quot;✅ b1 passed&quot;)
+</textarea>
+ <div class="btns"><button class="btn pri run">Run tests</button><button class="btn reset">Reset</button><button class="btn copy" data-l="Copy code">Copy code</button><span class="status" aria-live="polite"></span></div>
+ <pre class="out" aria-live="polite"></pre>
+ <details><summary>Show solution (try for 20 minutes first)</summary>
+  <div class="btns"><button class="btn copysol" data-l="Copy solution">Copy solution</button></div>
+  <pre class="sol"><code>import numpy as np
+import pandas as pd
+
+def clean_numeric(s, sentinels=(-999,)):
+    out = pd.to_numeric(s, errors=&quot;coerce&quot;).astype(float)
+    return out.mask(out.isin([float(v) for v in sentinels]))
+
+def missing_report(df):
+    rows = []
+    for c in df.columns:
+        n = int(df[c].isna().sum())
+        if n:
+            rows.append((c, n, round(100 * n / len(df), 1)))
+    return sorted(rows, key=lambda t: (-t[1], t[0]))
+
+def dropna_survival(p_missing, n_cols):
+    return round((1 - p_missing) ** n_cols, 3)</code></pre>
+ </details>
+</div>
+ 
+<div class="lab" data-id="b2">
+ <h4>Exercise b2 · Mean, median and mode fills that don&#x27;t touch the original <span class="tag core">CORE</span> <span class="mins">about 30 min</span></h4>
+ <p>Implement the notebook's single-value fills properly (assign back, never <code>inplace</code>), and measure how much each one shrinks the spread.</p>
+<ol>
+<li><code>fill(df, col, how)</code>: return a <b>new</b> DataFrame where NaNs in <code>col</code> are filled with the column's <code>"mean"</code>, <code>"median"</code> or <code>"mode"</code> (for mode use the first mode). The input df must keep its NaNs. Raise <code>ValueError</code> for any other <code>how</code>.</li>
+<li><code>std_shrink(before, after)</code>: how much the sample standard deviation dropped, as a fraction of the std of the <b>known</b> values in <code>before</code> (NaNs ignored), rounded to 3. Formula: 1 − std(after) ÷ std(before.dropna()).</li>
+</ol>
+ <textarea class="ed" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Code editor for exercise b2">import numpy as np
+import pandas as pd
+
+def fill(df, col, how):
+    return df
+
+def std_shrink(before, after):
+    return 0.0
+
+# ---------- tests: leave these below, press Run ----------
+import numpy as np
+import pandas as pd
+df = pd.DataFrame({&quot;Age&quot;: [25, 30, 45, 40, 55, 50], &quot;Occupation&quot;: [&quot;Engineer&quot;, &quot;Doctor&quot;, &quot;Doctor&quot;, &quot;Engineer&quot;, &quot;Lawyer&quot;, &quot;Lawyer&quot;],
+                   &quot;Income&quot;: [50000, np.nan, 80000, np.nan, 120000, 100000]})
+m = fill(df, &quot;Income&quot;, &quot;mean&quot;)
+assert m[&quot;Income&quot;].tolist() == [50000, 87500, 80000, 87500, 120000, 100000]
+assert df[&quot;Income&quot;].isna().sum() == 2, &quot;the original must keep its NaNs&quot;
+md = fill(df, &quot;Income&quot;, &quot;median&quot;)
+assert md.loc[1, &quot;Income&quot;] == 90000 and md.loc[3, &quot;Income&quot;] == 90000
+cities = pd.DataFrame({&quot;city&quot;: [&quot;Pune&quot;, None, &quot;Pune&quot;, &quot;Delhi&quot;, None]})
+assert fill(cities, &quot;city&quot;, &quot;mode&quot;)[&quot;city&quot;].tolist() == [&quot;Pune&quot;, &quot;Pune&quot;, &quot;Pune&quot;, &quot;Delhi&quot;, &quot;Pune&quot;]
+try:
+    fill(df, &quot;Income&quot;, &quot;zero&quot;); raise AssertionError(&quot;unknown method must raise ValueError&quot;)
+except ValueError:
+    pass
+sh = std_shrink(df[&quot;Income&quot;], m[&quot;Income&quot;])
+assert sh == 0.225, sh
+print(f&quot;mean fill shrinks the spread by {sh:.1%}&quot;)
+print(&quot;✅ b2 passed&quot;)
+</textarea>
+ <div class="btns"><button class="btn pri run">Run tests</button><button class="btn reset">Reset</button><button class="btn copy" data-l="Copy code">Copy code</button><span class="status" aria-live="polite"></span></div>
+ <pre class="out" aria-live="polite"></pre>
+ <details><summary>Show solution (try for 20 minutes first)</summary>
+  <div class="btns"><button class="btn copysol" data-l="Copy solution">Copy solution</button></div>
+  <pre class="sol"><code>import numpy as np
+import pandas as pd
+
+def fill(df, col, how):
+    s = df[col]
+    if how == &quot;mean&quot;:
+        v = s.mean()
+    elif how == &quot;median&quot;:
+        v = s.median()
+    elif how == &quot;mode&quot;:
+        v = s.mode().iloc[0]
+    else:
+        raise ValueError(f&quot;unknown fill method: {how}&quot;)
+    out = df.copy()
+    out[col] = s.fillna(v)
+    return out
+
+def std_shrink(before, after):
+    return round(1 - after.std() / before.dropna().std(), 3)</code></pre>
+ </details>
+</div>
+ 
+<div class="lab" data-id="b3">
+ <h4>Exercise b3 · Group-by imputation with a safe fallback <span class="tag core">CORE</span> <span class="mins">about 35 min</span></h4>
+ <p>The notebook's group-by fill breaks when a group has no known values or only one. Make it production-safe.</p>
+<p><code>group_fill(df, col, by, min_known=1, stat="mean")</code> returns a new <b>Series</b> (same index as df) where each NaN in <code>col</code> becomes the <code>stat</code> (<code>"mean"</code> or <code>"median"</code>) of the known values in its group, <b>but only if</b> that group has at least <code>min_known</code> known values. Otherwise use the overall median of the column. Known values never change.</p>
+<p>Use <code>groupby(...).transform(...)</code> so the result lines up with the original rows.</p>
+ <textarea class="ed" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Code editor for exercise b3">import numpy as np
+import pandas as pd
+
+def group_fill(df, col, by, min_known=1, stat=&quot;mean&quot;):
+    return df[col]
+
+# ---------- tests: leave these below, press Run ----------
+import numpy as np
+import pandas as pd
+df = pd.DataFrame({&quot;Occupation&quot;: [&quot;Engineer&quot;, &quot;Doctor&quot;, &quot;Doctor&quot;, &quot;Engineer&quot;, &quot;Lawyer&quot;, &quot;Lawyer&quot;],
+                   &quot;Income&quot;: [50000, np.nan, 80000, np.nan, 120000, 100000]})
+out = group_fill(df, &quot;Income&quot;, &quot;Occupation&quot;)
+assert out.tolist() == [50000, 80000, 80000, 50000, 120000, 100000], out.tolist()
+assert list(out.index) == list(df.index)
+df2 = pd.concat([df, pd.DataFrame({&quot;Occupation&quot;: [&quot;Architect&quot;, &quot;Architect&quot;], &quot;Income&quot;: [np.nan, np.nan]})], ignore_index=True)
+out2 = group_fill(df2, &quot;Income&quot;, &quot;Occupation&quot;)
+assert out2.iloc[6] == 90000 and out2.iloc[7] == 90000, &quot;empty group falls back to the overall median&quot;
+out3 = group_fill(df, &quot;Income&quot;, &quot;Occupation&quot;, min_known=2)
+assert out3.iloc[1] == 90000 and out3.iloc[3] == 90000, &quot;groups with only 1 known value fall back&quot;
+big = pd.DataFrame({&quot;g&quot;: [&quot;a&quot;] * 4 + [&quot;b&quot;] * 3, &quot;v&quot;: [1, 2, 100, np.nan, 5, 7, np.nan]})
+assert group_fill(big, &quot;v&quot;, &quot;g&quot;, stat=&quot;median&quot;).tolist() == [1, 2, 100, 2, 5, 7, 6]
+assert df[&quot;Income&quot;].isna().sum() == 2
+print(&quot;✅ b3 passed&quot;)
+</textarea>
+ <div class="btns"><button class="btn pri run">Run tests</button><button class="btn reset">Reset</button><button class="btn copy" data-l="Copy code">Copy code</button><span class="status" aria-live="polite"></span></div>
+ <pre class="out" aria-live="polite"></pre>
+ <details><summary>Show solution (try for 20 minutes first)</summary>
+  <div class="btns"><button class="btn copysol" data-l="Copy solution">Copy solution</button></div>
+  <pre class="sol"><code>import numpy as np
+import pandas as pd
+
+def group_fill(df, col, by, min_known=1, stat=&quot;mean&quot;):
+    g = df.groupby(by)[col]
+    group_stat = g.transform(stat)
+    n_known = g.transform(&quot;count&quot;)
+    use_group = n_known &gt;= min_known
+    fallback = df[col].median()
+    fill_values = group_stat.where(use_group, fallback)
+    return df[col].fillna(fill_values)</code></pre>
+ </details>
+</div>
+ 
+<div class="lab" data-id="b4">
+ <h4>Exercise b4 · A leak-proof imputer with missing indicators <span class="tag stretch">STRETCH</span> <span class="mins">about 40 min</span></h4>
+ <p>Write your own version of <code>SimpleImputer(strategy="median", add_indicator=True)</code> for DataFrames.</p>
+<ul>
+<li><code>fit(df)</code>: remember the median of every numeric column in <code>self.medians_</code> (a dict) and the list of columns that had at least one NaN <b>in the training data</b> in <code>self.flag_cols_</code>. Return self.</li>
+<li><code>transform(df)</code>: return a new DataFrame: every numeric column filled with the <b>training</b> median, plus a column <code>&lt;col&gt;_missing</code> (0/1 ints) for each column in <code>flag_cols_</code>, in that order after the original columns. Columns that had no NaN in training get no flag, even if the new data has NaNs (they are still filled). Raise <code>RuntimeError</code> if called before fit.</li>
+<li><code>fit_transform(df)</code>.</li>
+</ul>
+<p>The tests check that test data is filled with the training median, not its own.</p>
+ <textarea class="ed" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Code editor for exercise b4">import numpy as np
+import pandas as pd
+
+class MedianImputer:
+    def fit(self, df):
+        return self
+
+    def transform(self, df):
+        return df
+
+    def fit_transform(self, df):
+        return df
+
+# ---------- tests: leave these below, press Run ----------
+import numpy as np
+import pandas as pd
+train = pd.DataFrame({&quot;income&quot;: [50.0, np.nan, 80.0, 120.0, 100.0], &quot;age&quot;: [25, 30, 45, 40, 55], &quot;city&quot;: list(&quot;ABABA&quot;)})
+test = pd.DataFrame({&quot;income&quot;: [np.nan, 1000.0, 1000.0], &quot;age&quot;: [np.nan, 20, 21], &quot;city&quot;: list(&quot;ABA&quot;)})
+imp = MedianImputer()
+try:
+    imp.transform(test); raise AssertionError(&quot;transform before fit must raise&quot;)
+except RuntimeError:
+    pass
+tr = imp.fit_transform(train)
+assert imp.medians_ == {&quot;income&quot;: 90.0, &quot;age&quot;: 40.0}
+assert imp.flag_cols_ == [&quot;income&quot;]
+assert list(tr.columns) == [&quot;income&quot;, &quot;age&quot;, &quot;city&quot;, &quot;income_missing&quot;]
+assert tr[&quot;income&quot;].tolist() == [50, 90, 80, 120, 100] and tr[&quot;income_missing&quot;].tolist() == [0, 1, 0, 0, 0]
+te = imp.transform(test)
+assert te.loc[0, &quot;income&quot;] == 90.0, &quot;test holes use the TRAINING median (90), not the test median (1000)&quot;
+assert te.loc[0, &quot;age&quot;] == 40.0 and &quot;age_missing&quot; not in te.columns
+assert te[&quot;income_missing&quot;].tolist() == [1, 0, 0]
+assert test[&quot;income&quot;].isna().sum() == 1, &quot;don&#x27;t modify the input&quot;
+print(&quot;✅ b4 passed&quot;)
+</textarea>
+ <div class="btns"><button class="btn pri run">Run tests</button><button class="btn reset">Reset</button><button class="btn copy" data-l="Copy code">Copy code</button><span class="status" aria-live="polite"></span></div>
+ <pre class="out" aria-live="polite"></pre>
+ <details><summary>Show solution (try for 20 minutes first)</summary>
+  <div class="btns"><button class="btn copysol" data-l="Copy solution">Copy solution</button></div>
+  <pre class="sol"><code>import numpy as np
+import pandas as pd
+
+class MedianImputer:
+    def fit(self, df):
+        num = df.select_dtypes(&quot;number&quot;)
+        self.medians_ = {c: float(num[c].median()) for c in num.columns}
+        self.flag_cols_ = [c for c in num.columns if num[c].isna().any()]
+        return self
+
+    def transform(self, df):
+        if not hasattr(self, &quot;medians_&quot;):
+            raise RuntimeError(&quot;MedianImputer is not fitted; call fit first&quot;)
+        out = df.copy()
+        flags = {f&quot;{c}_missing&quot;: df[c].isna().astype(int) for c in self.flag_cols_}
+        for c, m in self.medians_.items():
+            out[c] = out[c].fillna(m)
+        for name, f in flags.items():
+            out[name] = f
+        return out
+
+    def fit_transform(self, df):
+        return self.fit(df).transform(df)</code></pre>
+ </details>
+</div>
+ 
+<div class="lab" data-id="b5">
+ <h4>Exercise b5 · Experiment: when the rich hide their income, does a flag help? <span class="tag boss">BOSS</span> <span class="mins">about 45 min</span></h4>
+ <p>Simulate MNAR data and measure whether a was-missing flag rescues a linear model.</p>
+<p><code>make_data(n, seed)</code> is given: 1 feature <code>income</code> (₹ lakh), target <code>spend</code> = 0.3 × income + noise, and the top 25% of earners have their income hidden (NaN). Write:</p>
+<ol>
+<li><code>prepare(train, test, flag)</code>: fill <code>income</code> NaNs in both with the <b>training</b> median. If <code>flag</code> is True also add an <code>income_missing</code> 0/1 column. Return <code>(X_train, X_test)</code> as DataFrames with only the feature columns.</li>
+<li><code>test_mae(flag, seed=0)</code>: build data with <code>make_data(2000, seed)</code>, split the first 1,500 rows as train and the rest as test, prepare, fit <code>LinearRegression</code> on <code>spend</code>, and return the test MAE as a float.</li>
+</ol>
+<p>The tests require the flagged model to cut the error by at least 30%.</p>
+ <textarea class="ed" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Code editor for exercise b5">import numpy as np
+import pandas as pd
+from sklearn.linear_model import LinearRegression
+
+def make_data(n, seed):
+    rng = np.random.default_rng(seed)
+    income = rng.lognormal(mean=2.5, sigma=0.5, size=n)
+    spend = 0.3 * income + rng.normal(0, 1.0, n)
+    df = pd.DataFrame({&quot;income&quot;: income, &quot;spend&quot;: spend})
+    df.loc[df[&quot;income&quot;] &gt; np.quantile(income, 0.75), &quot;income&quot;] = np.nan
+    return df
+
+def prepare(train, test, flag):
+    return train[[&quot;income&quot;]], test[[&quot;income&quot;]]
+
+def test_mae(flag, seed=0):
+    return 0.0
+
+# ---------- tests: leave these below, press Run ----------
+import numpy as np
+import pandas as pd
+df = make_data(2000, 0)
+tr, te = df.iloc[:1500], df.iloc[1500:]
+Xtr, Xte = prepare(tr, te, flag=True)
+assert list(Xtr.columns) == [&quot;income&quot;, &quot;income_missing&quot;] and Xtr.isna().sum().sum() == 0
+assert (Xte.loc[te[&quot;income&quot;].isna().values, &quot;income&quot;] == tr[&quot;income&quot;].median()).all(), &quot;test uses the TRAINING median&quot;
+plain, flagged = test_mae(False), test_mae(True)
+print(f&quot;test MAE without flag: {plain:.3f}   with flag: {flagged:.3f}   ({1 - flagged/plain:.0%} better)&quot;)
+assert flagged &lt; 0.7 * plain
+assert all(test_mae(True, s) &lt; test_mae(False, s) for s in (1, 2, 3)), &quot;the flag should help on every seed&quot;
+print(&quot;✅ b5 passed&quot;)
+</textarea>
+ <div class="btns"><button class="btn pri run">Run tests</button><button class="btn reset">Reset</button><button class="btn copy" data-l="Copy code">Copy code</button><span class="status" aria-live="polite"></span></div>
+ <pre class="out" aria-live="polite"></pre>
+ <details><summary>Show solution (try for 20 minutes first)</summary>
+  <div class="btns"><button class="btn copysol" data-l="Copy solution">Copy solution</button></div>
+  <pre class="sol"><code>import numpy as np
+import pandas as pd
+from sklearn.linear_model import LinearRegression
+
+def make_data(n, seed):
+    rng = np.random.default_rng(seed)
+    income = rng.lognormal(mean=2.5, sigma=0.5, size=n)
+    spend = 0.3 * income + rng.normal(0, 1.0, n)
+    df = pd.DataFrame({&quot;income&quot;: income, &quot;spend&quot;: spend})
+    df.loc[df[&quot;income&quot;] &gt; np.quantile(income, 0.75), &quot;income&quot;] = np.nan
+    return df
+
+def prepare(train, test, flag):
+    med = train[&quot;income&quot;].median()
+    out = []
+    for d in (train, test):
+        X = pd.DataFrame({&quot;income&quot;: d[&quot;income&quot;].fillna(med)})
+        if flag:
+            X[&quot;income_missing&quot;] = d[&quot;income&quot;].isna().astype(int)
+        out.append(X)
+    return out[0], out[1]
+
+def test_mae(flag, seed=0):
+    df = make_data(2000, seed)
+    train, test = df.iloc[:1500], df.iloc[1500:]
+    Xtr, Xte = prepare(train, test, flag)
+    model = LinearRegression().fit(Xtr, train[&quot;spend&quot;])
+    return float(np.abs(model.predict(Xte) - test[&quot;spend&quot;]).mean())</code></pre>
+ </details>
+</div>
+ <h3>Homework</h3>
+ <ol>
+  <li>Download the Kaggle "Titanic" or "House Prices" training CSV. Run all ten EDA checks and write down, for each column with holes, your guess at the mechanism (MCAR/MAR/MNAR) and your fill method.</li>
+  <li>For "Age" in Titanic, compare three fills (median, median by passenger class, median by title extracted from the name). Which keeps the distribution closest to the original?</li>
+  <li>Run <code>IterativeImputer</code> (remember <code>from sklearn.experimental import enable_iterative_imputer</code>) and compare its fills for the notebook's six-row insurance table with your group-by result.</li>
+ </ol>
+ <div class="foot">git commit -m "sml ch02: EDA checklist, hidden missing values, mean/median/mode and group-by imputation with fallback, train-only imputer with indicators, MNAR experiment"</div>
+ <div class="chnav"><a class="btn" href="/supervised-ml/ch01/">← Supervised learning, the big picture</a><a class="btn pri" href="/supervised-ml/ch03/">Next: Outliers and skew →</a></div>
+</div></section>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const KEYPREFIX = "sml-ch02-";
+/* Imputation explorer */
+(() => {
+  const OCC = ["Engineer", "Doctor", "Lawyer"];
+  const rows = [
+    ["Engineer", 9], ["Engineer", 11], ["Engineer", 12.5], ["Engineer", 14], ["Engineer", 16], ["Engineer", 21],
+    ["Doctor", 18], ["Doctor", 22], ["Doctor", 26], ["Doctor", 31], ["Doctor", 38],
+    ["Lawyer", 15], ["Lawyer", 24], ["Lawyer", 33], ["Lawyer", 45], ["Lawyer", 58]
+  ];
+  const RAND = [3, 9, 13, 0, 7, 14, 5, 10];
+  const mean = a => a.reduce((s, v) => s + v, 0) / a.length;
+  const sd = a => { const m = mean(a); return Math.sqrt(a.reduce((s, v) => s + (v - m) ** 2, 0) / (a.length - 1)); };
+  const median = a => { const b = [...a].sort((x, y) => x - y), n = b.length; return n % 2 ? b[(n - 1) / 2] : (b[n / 2 - 1] + b[n / 2]) / 2; };
+  function draw() {
+    const meth = $("imM").value, k = +$("imK").value, who = $("imW").value;
+    $("imKv").textContent = k;
+    const miss = new Set(who === "rand" ? RAND.slice(0, k) : rows.map((r, i) => [r[1], i]).sort((a, b) => b[0] - a[0]).slice(0, k).map(x => x[1]));
+    const known = rows.filter((r, i) => !miss.has(i)).map(r => r[1]);
+    const gm = {}; OCC.forEach(o => { const v = rows.filter((r, i) => r[0] === o && !miss.has(i)).map(r => r[1]); gm[o] = v.length ? mean(v) : median(known); });
+    const filled = rows.map((r, i) => {
+      if (!miss.has(i)) return r[1];
+      if (meth === "mean") return mean(known);
+      if (meth === "median") return median(known);
+      if (meth === "group") return gm[r[0]];
+      if (meth === "zero") return 0;
+      return null;
+    });
+    const seen = meth === "none" || meth === "drop" ? known : filled;
+    const W = 640, H = 230, L = 86, R = 16, T = 18, B = 36, X = v => L + (W - L - R) * v / 62, rowY = o => T + 30 + OCC.indexOf(o) * 52;
+    let s = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Incomes by occupation with filled values">`;
+    for (let v = 0; v <= 60; v += 10) s += `<line class="grid" x1="${X(v)}" x2="${X(v)}" y1="${T}" y2="${H - B}"/><text x="${X(v)}" y="${H - 18}" font-size="11" text-anchor="middle">${v}</text>`;
+    s += `<text x="${(L + W) / 2}" y="${H - 3}" font-size="11" text-anchor="middle">annual income (₹ lakh)</text>`;
+    OCC.forEach(o => s += `<text x="${L - 10}" y="${rowY(o) + 4}" font-size="12" text-anchor="end">${o}</text>`);
+    rows.forEach((r, i) => {
+      const y = rowY(r[0]);
+      if (miss.has(i)) {
+        s += `<circle cx="${X(r[1])}" cy="${y}" r="6" fill="none" stroke="var(--mut)" stroke-width="1.6" stroke-dasharray="2 2"/>`;
+        if (filled[i] !== null) s += `<line x1="${X(r[1])}" x2="${X(filled[i])}" y1="${y}" y2="${y + 12}" stroke="var(--yi)" stroke-width="1" opacity=".6"/><circle cx="${X(filled[i])}" cy="${y + 12}" r="6" fill="var(--y)" stroke="var(--yi)" stroke-width="1.6"/>`;
+      } else s += `<circle cx="${X(r[1])}" cy="${y}" r="6" fill="var(--ink)"/>`;
+    });
+    const tm = mean(rows.map(r => r[1])), sm = mean(seen);
+    s += `<line x1="${X(tm)}" x2="${X(tm)}" y1="${T - 6}" y2="${H - B}" stroke="var(--bad)" stroke-width="2"/><line x1="${X(sm)}" x2="${X(sm)}" y1="${T - 6}" y2="${H - B}" stroke="var(--ink)" stroke-width="2" stroke-dasharray="5 3"/>`;
+    $("imSvg").innerHTML = s + "</svg>";
+    const bias = sm - tm, shrink = 1 - sd(seen) / sd(rows.map(r => r[1])), chg = -shrink;
+    const nRows = meth === "drop" || meth === "none" ? rows.length - miss.size : rows.length;
+    $("imOut").innerHTML =
+      `<div><b>${tm.toFixed(1)}</b><small>true average income (₹ lakh)</small></div>` +
+      `<div class="${Math.abs(bias) > 2 ? "bad" : "good"}"><b>${sm.toFixed(1)}</b><small>average the model sees (bias ${bias >= 0 ? "+" : ""}${bias.toFixed(1)})</small></div>` +
+      `<div class="${shrink > 0.12 ? "bad" : ""}"><b>${chg >= 0 ? "+" : "−"}${Math.abs(chg * 100).toFixed(0)}%</b><small>spread vs the truth (std ${sd(seen).toFixed(1)} vs ${sd(rows.map(r => r[1])).toFixed(1)})</small></div>` +
+      `<div class="${nRows < 12 ? "bad" : ""}"><b>${nRows} / 16</b><small>rows left for training</small></div>`;
+    let msg;
+    if (meth === "none") msg = `${k} incomes are missing. LinearRegression would refuse to train ("Input X contains NaN"). Pick a method.`;
+    else if (meth === "zero") msg = `Filling with 0 invents ${k} people who earn nothing. The average drops by ₹${(-bias).toFixed(1)} lakh and the spread is distorted. Only use 0 when missing really means zero.`;
+    else if (meth === "drop") msg = `Dropping keeps only ${nRows} of 16 rows. ${who === "rich" ? "Because the top earners skipped, every survivor is a lower earner: the sample itself is now biased." : "The holes were random, so the average barely moves, but you lost data and you still can't drop a customer at prediction time."}`;
+    else if (who === "rich") msg = `The hidden values were the <b>highest</b> incomes (MNAR). Every method fills toward the middle of the incomes it can see, so the average stays ${(-bias).toFixed(1)} lakh too low. No fill can recover values hidden on purpose: add a was-missing flag so the model can learn "skippers earn more".`;
+    else if (meth === "group") msg = `Each hole gets its own occupation's average, so a missing lawyer gets a lawyer-sized income. The spread is kept better than a single global number.`;
+    else msg = `Every hole gets the same ${meth} (₹${filled[[...miss][0]].toFixed(1)} lakh). The average is fine when holes are random, but the yellow dots pile up in one spot and the spread shrinks by ${(shrink * 100).toFixed(0)}%.`;
+    $("imRead").innerHTML = msg;
+  }
+  ["imM", "imK", "imW"].forEach(id => $(id).addEventListener("input", draw));
+  draw();
+})();
+
+/* ---------- exercises: editor + Pyodide runner ---------- */
+const store = {
+  get(k){ try { return localStorage.getItem(k); } catch { return null; } },
+  set(k, v){ try { localStorage.setItem(k, v); } catch {} },
+  del(k){ try { localStorage.removeItem(k); } catch {} }
+};
+let pyPromise = null;
+function loadPy(){
+  if (!pyPromise) pyPromise = new Promise((res, rej) => {
+    const base = "https://cdn.jsdelivr.net/pyodide/v0.26.4/full/";
+    const s = document.createElement("script");
+    s.src = base + "pyodide.js";
+    s.onload = () => loadPyodide({ indexURL: base }).then(res, rej);
+    s.onerror = () => rej(new Error("Could not download Python. Run the code on your machine instead (copy it into a .py file)."));
+    document.head.appendChild(s);
+  }).catch(e => { pyPromise = null; throw e; });
+  return pyPromise;
+}
+let busy = false;
+async function runLab(lab){
+  if (busy) return;
+  const ed = lab.querySelector(".ed"), out = lab.querySelector(".out"), st = lab.querySelector(".status");
+  busy = true; out.className = "out show"; out.textContent = "";
+  st.textContent = pyPromise ? "running…" : "loading Python (about 10 MB, first time only)…";
+  let text = "", images = [];
+  let figs = lab.querySelector(".figs");
+  if (!figs) { figs = document.createElement("div"); figs.className = "figs"; out.after(figs); }
+  figs.innerHTML = "";
+  try {
+    const py = await loadPy();
+    st.textContent = "running…";
+    await new Promise(r => setTimeout(r, 20));
+    py.setStdout({ batched: s => { text += s + "\n"; } });
+    py.setStderr({ batched: s => { text += s + "\n"; } });
+    let code = ed.value;
+    const usesAsync = /asyncio\.run\(/.test(code);
+    if (usesAsync) code = code.replace(/^asyncio\.run\(/gm, "await (");
+    if (/^\s*(from|import)\s+(numpy|pandas|pydantic|matplotlib|scipy|sklearn)/m.test(code)) { st.textContent = "loading libraries (first time only)…"; await py.loadPackagesFromImports(code); st.textContent = "running…"; }
+    py.runPython("import warnings; warnings.filterwarnings('ignore', category=DeprecationWarning)");
+    const ns = py.globals.get("dict")();
+    py.runPython(`import os, sys
+os.environ.setdefault("MPLBACKEND", "Agg")
+if "matplotlib.pyplot" in sys.modules:
+    sys.modules["matplotlib.pyplot"].close("all")
+__images__ = []
+def show(fig):
+    import io, base64
+    buf = io.BytesIO()
+    fig.savefig(buf, format="png", dpi=100)
+    __images__.append(base64.b64encode(buf.getvalue()).decode())
+`, { globals: ns });
+    try {
+      if (usesAsync) await py.runPythonAsync(code, { globals: ns }); else py.runPython(code, { globals: ns });
+      out.classList.add(text.includes("✅") ? "ok" : "show");
+    } catch (e) {
+      const lines = String(e.message).split("\n").filter(l => !l.includes("/lib/python3") || l.includes("<exec>"));
+      const tb = lines.filter(l => !/_pyodide|pyodide\/|^\s+\^+$|\.run\(globals|coroutine = eval/.test(l)).slice(-14).join("\n");
+      text += "\n" + tb.replace(/File "<exec>"/g, "your code");
+      out.classList.add("err");
+    } finally {
+      const im = ns.get("__images__");
+      if (im) { images = im.toJs(); im.destroy(); }
+      ns.destroy();
+    }
+    st.textContent = out.classList.contains("err") ? "not yet: read the last line of the error" : (text.includes("✅") ? "passed" : "ran");
+  } catch (e) {
+    text = e.message; st.textContent = ""; out.classList.add("err");
+  }
+  out.textContent = text.trim() || "(no output)";
+  for (const b64 of images) { const img = new Image(); img.src = "data:image/png;base64," + b64; img.alt = "Figure drawn by your code"; figs.appendChild(img); }
+  busy = false;
+}
+async function copyText(btn, txt){
+  try { await navigator.clipboard.writeText(txt); btn.textContent = "Copied"; }
+  catch { btn.textContent = "Select and copy manually"; }
+  setTimeout(() => btn.textContent = btn.dataset.l, 1500);
+}
+for (const lab of document.querySelectorAll(".lab[data-id]")) {
+  const id = lab.dataset.id, ed = lab.querySelector(".ed"), key = KEYPREFIX + id;
+  const orig = ed.value;
+  const saved = store.get(key); if (saved) ed.value = saved;
+  const fit = () => { ed.style.height = "auto"; ed.style.height = Math.min(ed.scrollHeight + 4, 640) + "px"; };
+  fit();
+  ed.addEventListener("input", () => { store.set(key, ed.value); fit(); });
+  ed.addEventListener("keydown", e => {
+    if (e.key === "Tab" && !e.shiftKey) { e.preventDefault(); ed.setRangeText("    ", ed.selectionStart, ed.selectionEnd, "end"); store.set(key, ed.value); }
+    if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); runLab(lab); }
+  });
+  lab.querySelector(".run").addEventListener("click", () => runLab(lab));
+  lab.querySelector(".reset").addEventListener("click", () => { ed.value = orig; store.del(key); fit(); lab.querySelector(".out").className = "out"; lab.querySelector(".status").textContent = ""; });
+  const cb = lab.querySelector(".copy"); cb.addEventListener("click", () => copyText(cb, ed.value));
+  const sb = lab.querySelector(".copysol"); sb.addEventListener("click", () => copyText(sb, lab.querySelector(".sol code").textContent));
+}
+
+}
+</script>
+</body></html>

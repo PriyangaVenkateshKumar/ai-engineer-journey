@@ -1,0 +1,937 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Supervised ML · 6 · Measuring regression error: MAE, MedAE, MSE, RMSE, R² and residuals</title>
+<meta name="claude:search" content="Chapter 6 of a beginner course on supervised machine learning: regression evaluation metrics, mean absolute error, median absolute error, mean squared error, root mean squared error, R squared and adjusted R squared, negative R squared, MAPE, baselines, residual plots, actual versus predicted plots and choosing a metric for the business. Metric explorer and NumPy exercises.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* VOICE patient teacher, workbook density; simple words, deep content
+   IDEA a lab notebook: every idea is a drawing you can poke, then code you can run
+   PICTURE one live mechanism per chapter (imputer, outlier fences, encoder, line fitter, metric meter, k-fold strips)
+   COLOUR white ground, black ink, safety-yellow "you are here" accents, same as Python for AI
+   TYPE Hanken Grotesk + JetBrains Mono
+   LAYOUT nav strip, hero with the live picture, sticky section links, alternating bands */
+
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#1a1a19);--ink:light-dark(#141414,#ecebe6);--mut:light-dark(#5b5b57,#a9a8a1);--pl:light-dark(#d8d8d4,#2c2c2a);--pl2:light-dark(#efefec,#232321);--y:#ffe600;--yi:#141414;--ok:light-dark(#1e7a3c,#6ad08a);--bad:light-dark(#b3261e,#ff8a80);--line:light-dark(#c9c9c4,#3a3a37);--blue:light-dark(#1d4ed8,#8ab4ff)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Hanken Grotesk",system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(28px,4vw,56px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1100px;margin:0 auto}
+.alt{background:var(--pl2)}
+h1{font-size:clamp(34px,5vw,50px);line-height:1.05;letter-spacing:-.02em;margin:.1em 0 .2em;font-weight:700;text-wrap:balance}
+h2{font-size:clamp(24px,3vw,30px);line-height:1.15;letter-spacing:-.01em;margin:0 0 .5em;font-weight:700}
+h3{font-size:19px;margin:1.4em 0 .3em}
+p{margin:.5em 0;max-width:75ch}
+.meta{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;color:var(--mut);font-size:15px}
+code,pre,.mono{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:14px}
+pre{overflow-x:auto;background:var(--pl2);border:1px solid var(--line);border-radius:6px;padding:14px;line-height:1.5;margin:10px 0}
+.alt pre{background:var(--bg)}
+:not(pre)>code{background:var(--pl);padding:1px 5px;border-radius:3px;font-size:.9em;overflow-wrap:anywhere}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(320px,100%),1fr));gap:18px 36px}
+.jb{border-left:4px solid var(--y);background:var(--pl2);padding:10px 14px;margin:12px 0;border-radius:0 6px 6px 0}
+.alt .jb{background:var(--bg)}
+.trap{border-left:4px solid var(--bad);background:var(--pl2);padding:10px 14px;margin:12px 0;border-radius:0 6px 6px 0}
+.alt .trap{background:var(--bg)}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:700}
+td code{white-space:nowrap}
+a{color:inherit;text-decoration-thickness:1px;text-underline-offset:3px}
+ol,ul{padding-left:1.3em}li{margin:.3em 0}
+details{border:1px solid var(--line);border-radius:6px;padding:10px 14px;margin:8px 0;background:var(--bg)}
+summary{cursor:pointer;font-weight:500}
+.why{color:var(--mut);font-size:15px}
+.links{display:flex;flex-wrap:wrap;gap:10px;margin:14px 0}
+.links a{display:inline-block;padding:8px 14px;border:1px solid var(--ink);border-radius:6px;text-decoration:none;font-weight:500;min-height:44px;line-height:26px}
+.tocwrap{background:var(--bg);border-bottom:1px solid var(--line)}
+.toc{display:flex;gap:8px;overflow-x:auto;padding:8px max(5vw,16px)}.toc a{flex:none;padding:6px 12px;border:1px solid var(--line);border-radius:16px;text-decoration:none;font-size:14px}
+@media(min-width:900px){.tocwrap{position:sticky;top:0;z-index:5}}
+.tag{display:inline-block;font-size:12px;font-weight:700;padding:2px 8px;border-radius:10px;margin-left:6px;vertical-align:middle}
+.core{background:#141414;color:#ffe600}.stretch{background:#ffe600;color:#141414}.boss{background:#b3261e;color:#fff}
+:root[data-theme=dark] .core,.x{outline:1px solid #555}
+.lab{border:2px solid var(--ink);border-radius:8px;padding:14px 16px;margin:18px 0;background:var(--bg)}
+.lab h4{margin:0 0 6px;font-size:17px}
+.lab .mins{color:var(--mut);font-size:14px;font-weight:400}
+.ed{width:100%;min-height:220px;font:14px/1.5 "JetBrains Mono",monospace;padding:12px;border:1px solid var(--line);border-radius:6px;background:var(--pl2);color:var(--ink);tab-size:4;resize:vertical;white-space:pre;overflow:auto}
+.btns{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
+.btn{font:500 15px "Hanken Grotesk",sans-serif;padding:8px 14px;border:1px solid var(--ink);border-radius:6px;background:var(--bg);color:var(--ink);cursor:pointer;min-height:44px}
+.btn.pri{background:var(--ink);color:var(--bg)}
+.btn:focus-visible,.ed:focus-visible,a:focus-visible{outline:3px solid var(--y);outline-offset:2px}
+.out{margin:6px 0 0;min-height:0;white-space:pre-wrap;display:none}
+.out.show{display:block}.out.ok{border-color:var(--ok)}.out.err{border-color:var(--bad)}
+.fig{position:relative;border:1px solid var(--line);border-radius:8px;background:var(--bg);margin:14px 0;overflow:hidden}
+.alt .fig{background:var(--bg)}
+.fig svg{display:block;width:100%;height:auto}
+.fig svg text{font-family:"Hanken Grotesk",system-ui,sans-serif;fill:var(--ink)}
+.fig svg .mono{font-family:"JetBrains Mono",monospace}
+.cap{padding:8px 14px;border-top:1px solid var(--line);font-size:15px;color:var(--mut)}
+.stepper{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);gap:0}
+@media(max-width:700px){.stepper{grid-template-columns:1fr}}
+.codecol{padding:14px;border-right:1px solid var(--line);font:14px/1.9 "JetBrains Mono",monospace}
+.codecol div{padding:0 8px;border-radius:4px}
+.codecol div.now{background:var(--y);color:var(--yi)}
+.codecol div.done{color:var(--mut)}
+.ruler{display:flex;flex-wrap:wrap;gap:4px;margin:10px 0}
+.cell{width:44px;text-align:center;border:1px solid var(--line);border-radius:6px;padding:4px 0;font:14px "JetBrains Mono",monospace}
+.cell b{display:block;font-size:20px;line-height:1.4}
+.cell small{display:block;color:var(--mut);font-size:12px}
+.cell.on{background:var(--y);color:var(--yi);border-color:var(--yi)}
+.cell.on small{color:var(--yi)}
+.ctl{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin:10px 0}
+label{font-weight:500;display:block;margin-bottom:4px;font-size:15px}
+input[type=text]{width:100%;font:16px "JetBrains Mono",monospace;padding:10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink)}
+input[type=range]{width:100%;accent-color:var(--ink);height:28px}
+.res{font:18px "JetBrains Mono",monospace;padding:10px 14px;background:var(--ink);color:var(--bg);border-radius:6px;overflow-wrap:anywhere}
+.pace{display:grid;gap:6px;margin:14px 0}
+.pace div{display:grid;grid-template-columns:minmax(0,13em) minmax(0,1fr) 5.5em;gap:10px;align-items:center;font-size:15px}
+.pace i{display:block;height:14px;background:var(--ink);border-radius:3px}
+.pace i.s{background:var(--y);border:1px solid var(--yi)}
+.pace span:last-child{text-align:right;white-space:nowrap;color:var(--mut)}
+@media(max-width:600px){.pace div{grid-template-columns:minmax(0,1fr) 4.5em}.pace div i{grid-column:1/-1;grid-row:2}table{font-size:13px}th,td{padding:6px 4px}}
+.cmp{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.cmp pre{margin:0}
+.cmp h5{margin:0 0 4px;font-size:14px;color:var(--mut)}
+@media(max-width:600px){.cmp{grid-template-columns:1fr}}
+.c1{color:#c2410c}.c2{color:var(--blue)}.c3{color:#15803d}.c4{color:#9333ea}
+:root[data-theme=dark] .c1{color:#fb923c}:root[data-theme=dark] .c3{color:#4ade80}:root[data-theme=dark] .c4{color:#c084fc}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .c1{color:#fb923c}:root:not([data-theme=light]) .c3{color:#4ade80}:root:not([data-theme=light]) .c4{color:#c084fc}}
+.anat{font:clamp(15px,2.6vw,22px)/1.6 "JetBrains Mono",monospace;padding:16px;overflow-x:auto;white-space:nowrap}
+.pipe{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:10px 0}
+.stage{border:1px solid var(--line);border-radius:8px;padding:10px;min-height:96px;background:var(--pl2)}
+.stage b{display:block;font-size:14px}
+.stage .slot{font:13px "JetBrains Mono",monospace;margin-top:8px;min-height:22px;padding:2px 6px;border-radius:4px;transition:background .2s}
+.stage .slot.hot{background:var(--y);color:var(--yi)}
+.memrow{display:grid;grid-template-columns:8em minmax(0,1fr) 6em;gap:10px;align-items:center;font-size:15px;margin:4px 0}
+.memrow i{display:block;height:16px;border-radius:3px;background:var(--ink);transition:width .3s}
+.memrow span:last-child{text-align:right;white-space:nowrap}
+@media(max-width:600px){.pipe{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+.foot{font-family:"JetBrains Mono",monospace;font-size:15px;background:var(--ink);color:var(--bg);padding:12px 14px;border-radius:6px;overflow-wrap:anywhere}
+.status{font-size:14px;color:var(--mut);margin-left:4px;align-self:center}
+select.sel{width:100%;font:16px "Hanken Grotesk",sans-serif;padding:10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);min-height:44px}
+.gantt{display:grid;gap:6px;margin:12px 0}
+.grow{display:grid;grid-template-columns:4.5em minmax(0,1fr);gap:8px;align-items:center;font:13px "JetBrains Mono",monospace}
+.gtrack{position:relative;height:22px;background:var(--pl2);border-radius:4px}
+.gbar{position:absolute;top:2px;bottom:2px;background:var(--ink);border-radius:3px;transition:left .4s,width .4s}
+.gbar.q{background:transparent;border:1px dashed var(--mut)}
+.nums{display:grid;grid-template-columns:repeat(auto-fit,minmax(10em,1fr));gap:10px}
+.nums div{border:1px solid var(--line);border-radius:6px;padding:8px 12px}
+.nums b{display:block;font-size:clamp(22px,3vw,30px);line-height:1.1;white-space:nowrap}
+.nums span{color:var(--mut);font-size:14px}
+
+.bcrow{display:flex;flex-wrap:wrap;gap:18px;align-items:center;margin:14px 0}
+.bgrid{display:grid;gap:3px}
+.bgrid i{width:26px;height:26px;border-radius:4px;background:var(--ink);display:block}
+.bgrid i.v{background:transparent;border:2px dashed var(--mut)}
+.bgrid i.r{background:var(--y);border:1px solid var(--yi)}
+.bop{font:700 22px "JetBrains Mono",monospace}
+.blab{font:13px "JetBrains Mono",monospace;color:var(--mut);text-align:center;margin-top:4px}
+.axisdemo{padding:14px;display:flex;flex-wrap:wrap;gap:24px;align-items:center;font:15px "JetBrains Mono",monospace}
+.axisdemo table{width:auto;border-collapse:separate;border-spacing:4px}
+.axisdemo td{border:1px solid var(--line);border-radius:4px;text-align:center;min-width:36px;padding:6px}
+.axisdemo td.hl{background:var(--y);color:var(--yi)}
+.bars{display:grid;gap:5px;margin-top:12px}
+.bar{display:grid;grid-template-columns:7em minmax(0,1fr) 4.5em;gap:8px;align-items:center;font-size:15px}
+.bar i{display:block;height:18px;background:var(--ink);border-radius:3px;transition:width .2s}
+.bar.off i{background:var(--pl)}.bar.off{color:var(--mut)}
+.bar span:last-child{text-align:right;font-family:"JetBrains Mono",monospace;font-size:13px}
+.attgrid{display:grid;grid-template-columns:5.5em repeat(6,minmax(0,1fr));gap:3px;font-size:13px;max-width:560px}
+.attgrid div{aspect-ratio:1/1;border-radius:3px;display:flex;align-items:center;justify-content:center;font:11px "JetBrains Mono",monospace}
+.attgrid .lab2{aspect-ratio:auto;justify-content:flex-start;font:13px "Hanken Grotesk",sans-serif}
+.attgrid .top{aspect-ratio:auto;font:12px "Hanken Grotesk",sans-serif;overflow:hidden}
+
+.sac{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1.3fr) minmax(0,1fr);gap:12px;margin-top:12px}
+@media(max-width:700px){.sac{grid-template-columns:1fr}}
+.sac h5{margin:0 0 6px;font-size:14px;color:var(--mut)}
+.sac .col{border:1px solid var(--line);border-radius:8px;padding:8px;min-height:120px;background:var(--bg)}
+.rowc{display:grid;grid-template-columns:3em 1fr 4.5em;gap:6px;font:13px "JetBrains Mono",monospace;padding:3px 6px;border-radius:4px;margin:2px 0;transition:opacity .3s}
+.rowc span:last-child{text-align:right}
+.k-luna{background:color-mix(in srgb,var(--y) 70%,transparent)}.k-pro{background:color-mix(in srgb,var(--blue) 25%,transparent)}.k-mini{background:color-mix(in srgb,var(--ok) 25%,transparent)}
+.grp{border:1px dashed var(--line);border-radius:6px;padding:4px;margin:6px 0}
+.dim{opacity:.25}
+.jt table{font:13px "JetBrains Mono",monospace}.jt td,.jt th{padding:4px 8px}
+.jt tr.keep td{background:color-mix(in srgb,var(--y) 55%,transparent)}
+.jt td.na{color:var(--mut)}
+
+.fig svg .pb{fill:var(--ink);opacity:.75}
+.fig svg .mb{fill:var(--y);stroke:var(--yi);stroke-width:.5}
+.fig svg .pick{stroke:var(--bad);stroke-width:2}
+.fig svg .mu,.fig svg .truth{stroke:var(--bad);stroke-width:2}
+.fig svg .grid{stroke:var(--line);stroke-width:1}
+.fig svg .ciOk{stroke:var(--ink);stroke-width:2.2}.fig svg .ciBad{stroke:var(--bad);stroke-width:3}
+.fig svg .dotOk{fill:var(--ink)}.fig svg .dotBad{fill:var(--bad)}
+.rd{font-size:15px;padding:10px 14px;border-top:1px solid var(--line)}
+.bygrid{display:grid;grid-template-columns:repeat(40,1fr);gap:2px;padding:12px 14px}
+.bygrid i{display:block;aspect-ratio:1/1;border-radius:1px}
+.tp{background:var(--y);outline:1px solid var(--yi)}.fn{background:transparent;outline:2px solid var(--yi);outline-offset:-2px}
+.fp{background:var(--bad)}.tn{background:var(--pl)}
+:root[data-theme=dark] .fn{outline-color:var(--y)}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .fn{outline-color:var(--y)}}
+.kf{display:inline-block;width:12px;height:12px;vertical-align:-1px;border-radius:2px}
+.chips{display:flex;flex-wrap:wrap;gap:4px;padding:12px 14px 0}
+.chip{font:13px "JetBrains Mono",monospace;padding:3px 7px;border-radius:12px;border:1px solid var(--line)}
+.chip.A{background:var(--pl2)}.chip.B{background:var(--y);color:var(--yi);border-color:var(--yi)}
+.figs img{display:block;max-width:100%;height:auto;margin:8px 0;border:1px solid var(--line);border-radius:6px;background:#fff}
+.anat2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0}
+@media(max-width:700px){.anat2{grid-template-columns:1fr}}
+
+.fig svg .lvl{fill:none;stroke:var(--line);stroke-width:1.2}
+.fig svg .minpt{fill:var(--ok)}
+.fig svg .gdpath{fill:none;stroke:var(--bad);stroke-width:2}
+.fig svg .ball{fill:var(--y);stroke:var(--yi);stroke-width:2}
+.fig svg .startpt{fill:var(--ink)}
+.fig svg .grid0{stroke:var(--pl);stroke-width:1}
+.fig svg .tgrid{stroke:var(--blue);stroke-width:1;opacity:.45}
+.fig svg .usq{fill:color-mix(in srgb,var(--y) 60%,transparent);stroke:var(--yi);stroke-width:1}
+.fig svg .vu{stroke:#c2410c;stroke-width:3}.fig svg .vv{stroke:var(--blue);stroke-width:3}
+.fig svg .fu{fill:#c2410c}.fig svg .fv{fill:var(--blue)}
+.fig svg .hdl{fill:transparent;stroke:var(--mut);stroke-dasharray:3 3;cursor:grab;touch-action:none}
+.fig svg .proj{stroke:var(--ink);stroke-width:6;opacity:.5}.fig svg .projl{stroke:var(--mut);stroke-dasharray:4 4}
+.fig svg .curve{fill:none;stroke:var(--ink);stroke-width:2.5}
+.fig svg .tang{stroke:var(--ok);stroke-width:2.5}.fig svg .sec{stroke:var(--bad);stroke-width:2;stroke-dasharray:6 4}
+#gdSvg,#vecSvg{cursor:crosshair;touch-action:none}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0;align-items:start}
+@media(max-width:700px){.two{grid-template-columns:1fr}}
+.two .side{padding:14px;font-size:15px;border-left:1px solid var(--line)}
+@media(max-width:700px){.two .side{border-left:0;border-top:1px solid var(--line)}}
+.mut{color:var(--mut)}.cu{color:#c2410c;font-weight:700}.cv{color:var(--blue);font-weight:700}
+.pres{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.pres .btn{min-height:40px;padding:6px 10px}
+#cgSvg .nd rect{fill:var(--pl2);stroke:var(--ink);stroke-width:1.5}
+#cgSvg .nd.now rect{fill:var(--y);stroke:var(--yi)}
+#cgSvg .nd.now text{fill:var(--yi)}
+#cgSvg .gr{fill:var(--bad);font-weight:700}
+#cgSvg .hid{opacity:.12}
+#cgSvg .gr.hid{opacity:0}
+#cgSvg .edge{stroke:var(--mut);stroke-width:1.5;fill:none}
+.topnav{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between;padding:10px max(5vw,16px);border-bottom:1px solid var(--line);font-size:15px}
+.topnav a{text-decoration:none}.topnav a:hover{text-decoration:underline}
+.kid{border-left:4px solid var(--blue);background:var(--pl2);padding:10px 14px;margin:12px 0;border-radius:0 6px 6px 0}
+.net{border-left:4px solid #9333ea;background:var(--pl2);padding:10px 14px;margin:12px 0;border-radius:0 6px 6px 0}
+.prod{border-left:4px solid var(--ok);background:var(--pl2);padding:10px 14px;margin:12px 0;border-radius:0 6px 6px 0}
+.alt .kid,.alt .net,.alt .prod,.alt .recap,.alt .worked{background:var(--bg)}
+.kid>b:first-child,.net>b:first-child,.prod>b:first-child,.jb>b:first-child,.trap>b:first-child{display:block;font-size:14px;margin-bottom:2px}
+.worked{border:1px solid var(--line);border-radius:8px;padding:12px 16px;margin:14px 0;background:var(--pl2)}
+.worked h4{margin:0 0 6px;font-size:16px}
+.recap{border:2px solid var(--ink);border-radius:8px;padding:10px 16px;margin:20px 0 6px;background:var(--pl2)}
+.recap h4{margin:0 0 4px;font-size:15px}
+.recap ul{margin:4px 0}
+.src{font-size:14px;color:var(--mut);margin:6px 0 14px}
+.src b{color:var(--ink)}
+.vids li{margin:.5em 0}
+.quiz details summary{font-weight:500}
+.quiz details>div{padding-top:6px}
+.pillrow{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
+.pill{font:13px "JetBrains Mono",monospace;padding:4px 9px;border-radius:14px;border:1px solid var(--line);background:var(--bg)}
+.pill.on{background:var(--y);color:var(--yi);border-color:var(--yi)}
+.tok{display:inline-block;font:14px "JetBrains Mono",monospace;padding:2px 6px;margin:2px;border-radius:4px;border:1px solid var(--line);cursor:pointer;background:var(--bg)}
+.tok.sel{outline:3px solid var(--y)}
+.chunkview{font:14px/1.9 "JetBrains Mono",monospace;padding:12px 14px;white-space:pre-wrap;overflow-wrap:anywhere}
+.chunkview span{border-radius:3px;padding:1px 0}
+.k0{background:color-mix(in srgb,#2f6fde 25%,transparent)}.k1{background:color-mix(in srgb,#ffe600 55%,transparent)}.k2{background:color-mix(in srgb,#15803d 25%,transparent)}.k3{background:color-mix(in srgb,#c2410c 25%,transparent)}
+.ov{text-decoration:underline wavy var(--bad);text-underline-offset:4px}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(260px,100%),1fr));gap:12px;margin:14px 0}
+.cards>div{border:1px solid var(--line);border-radius:8px;padding:12px 14px;background:var(--bg)}
+.cards h5{margin:0 0 4px;font-size:15px}
+.cards p{font-size:15px;margin:.3em 0}
+textarea.box{width:100%;min-height:110px;font:15px/1.5 "JetBrains Mono",monospace;padding:10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink)}
+.meter{display:grid;grid-template-columns:minmax(0,11em) minmax(0,1fr) 4.5em;gap:8px;align-items:center;font-size:15px;margin:4px 0}
+.meter i{display:block;height:16px;background:var(--ink);border-radius:3px;transition:width .2s}
+.meter i.hot{background:var(--bad)}
+.meter span:last-child{text-align:right;font-family:"JetBrains Mono",monospace;font-size:13px}
+.chnav{display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between;margin-top:18px}
+.trace{font:14px/1.6 "JetBrains Mono",monospace;padding:12px 14px;max-height:360px;overflow:auto}
+.trace div{padding:3px 8px;border-radius:4px;margin:2px 0;border-left:4px solid var(--line);white-space:pre-wrap;overflow-wrap:anywhere}
+.trace .t-th{border-left-color:var(--blue)}.trace .t-act{border-left-color:#9333ea}.trace .t-obs{border-left-color:var(--ok)}.trace .t-ans{border-left-color:var(--ink);font-weight:700}.trace .t-err{border-left-color:var(--bad);color:var(--bad)}.trace .t-sys{border-left-color:var(--y)}
+.trace div.now{background:var(--y);color:var(--yi)}
+.kv{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;padding:10px 14px}
+.kv div{border:1px solid var(--line);border-radius:6px;padding:8px 10px;background:var(--pl2)}
+.kv b{display:block;font:700 20px "JetBrains Mono",monospace}
+.kv small{color:var(--mut);font-size:13px}
+.kv .bad b{color:var(--bad)}.kv .good b{color:var(--ok)}
+.flow{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:12px 14px}
+.flow span{font:13px "JetBrains Mono",monospace;padding:6px 10px;border:1px solid var(--line);border-radius:6px;background:var(--pl2)}
+.flow span.hot{background:var(--y);color:var(--yi);border-color:var(--yi)}
+.flow span.dead{opacity:.45;text-decoration:line-through}
+.flow i{font-style:normal;color:var(--mut)}
+.btnrow{display:flex;flex-wrap:wrap;gap:8px;padding:10px 14px}
+
+</style>
+</head>
+<body>
+<nav class="topnav"><a href="/supervised-ml/">Supervised ML: from raw data to linear regression · all chapters</a><span><a href="/supervised-ml/ch05/">← Ch 5</a> · Chapter 6 of 10 · <a href="/supervised-ml/ch07/">Ch 7 →</a></span></nav>
+<section class="band">
+ <div class="wrap">
+  <div class="meta"><span>Supervised ML · Chapter 6 of 10</span><span>core path about 3 hours · everything about 5.5 hours</span><span>5 tested exercises</span></div>
+  <h1>Measuring regression error: MAE, MedAE, MSE, RMSE, R² and residuals</h1>
+  <p>Your book-price model reports "RMSE 314, R² 0.77". Is that good? The honest answer is "it depends", and this chapter teaches you exactly what it depends on. You'll compute every metric from the notebooks by hand on the same five predictions, see what each one rewards and punishes, find out why R² can be negative and why a high R² can still hide useless predictions, learn the percentage metrics the business usually asks for, read residual plots, and finish with the professional's question: <b>which mistakes cost us money, and which metric measures that?</b></p>
+  <p class="src">Built from <b>Applied Supervised Learning, Session 1</b> (MSE and R² on the ad-spend model, the skewness check, and the MAE / MedAE / MSE / RMSE / R² formula cards with ranges and use cases) and <b>Linear_V2</b> (RMSE 314.44 and R² 0.770 on book prices, the "yard-stick" table, and the actual-vs-predicted plot). Extra material added: one worked example for every metric, the RMSE ÷ MAE ratio, negative R², adjusted R², MAPE, sMAPE and WAPE, residual plots, baselines, the best constant for each metric, and asymmetric business costs.</p>
+  <div class="fig" aria-label="Metric explorer">
+   <div style="padding:14px 14px 0"><div class="ctl">
+    <div><label for="meBig">Miss on the ₹2,000 coffee-table book: <span id="meBigV"></span></label><input type="range" id="meBig" min="-1500" max="1500" step="10" value="-800"></div>
+    <div><label for="meBias">Shift every prediction by: ₹<span id="meBiasV"></span></label><input type="range" id="meBias" min="-200" max="200" step="5" value="0"></div>
+    <div><label for="meNoise">Ordinary misses on the other 7 books</label><select id="meNoise" class="sel"><option value="0.5">small</option><option value="1" selected>medium</option><option value="2">large</option></select></div>
+   </div></div>
+   <div id="meSvg"></div>
+   <div id="meMeters" style="padding:4px 14px 8px"></div>
+   <div class="rd" id="meRead"></div>
+   <div class="cap">Eight books: grey bars are the real prices (₹), dots are the model's predictions, red lines are the residuals. The meters show each metric as a share of its value when the model is badly wrong. Make the big miss bigger and watch RMSE jump while the median barely notices; shift everything and watch R² and the bias change together.</div>
+  </div>
+ </div>
+</section>
+<div class="tocwrap"><nav class="toc" aria-label="Sections"><a href="#p1">1 · The five predictions</a><a href="#p2">2 · MAE and MedAE</a><a href="#p3">3 · MSE and RMSE</a><a href="#p4">4 · R²</a><a href="#p5">5 · Percentage errors</a><a href="#p6">6 · Residual plots</a><a href="#p7">7 · Choose by cost</a><a href="#p8">8 · Production</a><a href="#vids">Videos</a><a href="#quiz">Quick check</a><a href="#lab">Lab</a></nav></div>
+
+<section class="band alt" id="p1"><div class="wrap">
+ <h2>1 · One set of predictions, five verdicts</h2>
+ <p>Every metric in this chapter will be computed on the same five book listings (prices in ₹; the book data in Chapter 9 runs from ₹25 to ₹14,100 with a median of ₹373):</p>
+ <div class="scroll"><table class="stack"><thead><tr><th>Book</th><th>Actual y</th><th>Predicted ŷ</th><th>Error y − ŷ</th><th>|error|</th><th>error²</th><th>|error| ÷ y</th></tr></thead><tbody>
+  <tr><td>1 paperback</td><td>200</td><td>250</td><td>−50</td><td>50</td><td>2,500</td><td>25.0%</td></tr>
+  <tr><td>2 novel</td><td>350</td><td>300</td><td>+50</td><td>50</td><td>2,500</td><td>14.3%</td></tr>
+  <tr><td>3 biography</td><td>400</td><td>420</td><td>−20</td><td>20</td><td>400</td><td>5.0%</td></tr>
+  <tr><td>4 textbook</td><td>600</td><td>550</td><td>+50</td><td>50</td><td>2,500</td><td>8.3%</td></tr>
+  <tr><td>5 coffee-table book</td><td>2,000</td><td>1,200</td><td>+800</td><td>800</td><td>640,000</td><td>40.0%</td></tr>
+  <tr><td><b>Totals</b></td><td>3,550</td><td></td><td></td><td>970</td><td>647,900</td><td></td></tr>
+ </tbody></table></div>
+ <p>Four predictions are close; one is badly off. Keep that picture in mind: each metric is a different way of summarising "four small misses and one big one".</p>
+ <div class="jb"><b>Jargon buster</b><b>Error</b> or <b>residual</b>: y − ŷ. <b>Bias</b>: the average error (are we systematically high or low?). <b>Scale-dependent metric</b>: measured in the target's units (₹), so you can't compare across datasets. <b>Scale-free</b>: a ratio or percentage (R², MAPE).</div>
+</div></section>
+
+<section class="band" id="p2"><div class="wrap">
+ <h2>2 · MAE and MedAE: the typical miss, in rupees</h2>
+ <div class="worked"><h4>Worked example</h4>
+ <ol>
+  <li><b>MAE</b> (mean absolute error) = Σ|y − ŷ| ÷ n = 970 ÷ 5 = <b>₹194</b>. "On average we're ₹194 off."</li>
+  <li><b>MedAE</b> (median absolute error): sort the absolute errors: 20, 50, 50, 50, 800. The middle one is <b>₹50</b>. "A typical book is off by ₹50."</li>
+  <li>Same predictions, ₹194 vs ₹50. MAE includes the coffee-table disaster at full weight; MedAE ignores it entirely. Neither is wrong; they answer different questions.</li>
+ </ol></div>
+ <ul>
+  <li><b>MAE</b>: range [0, ∞), same units as y, every rupee of error counts the same. The notebook's use cases: retail sales forecasting, budgets, delivery times.</li>
+  <li><b>MedAE</b>: robust to a few huge misses (Chapter 3's median again). Use it when rare extreme cases are expected and not the main concern: healthcare costs with a few catastrophic patients, real estate with a few palaces. Don't use it alone: a model could be terrible on 49% of cases and MedAE wouldn't move.</li>
+ </ul>
+ <div class="recap"><h4>Recap</h4><ul><li>MAE = mean of |errors| = ₹194 here.</li><li>MedAE = median of |errors| = ₹50 here; robust, but blind to the worst half.</li></ul></div>
+</div></section>
+
+<section class="band alt" id="p3"><div class="wrap">
+ <h2>3 · MSE and RMSE: punishing big misses</h2>
+ <div class="worked"><h4>Worked example</h4>
+ <ol>
+  <li><b>MSE</b> = Σ(y − ŷ)² ÷ n = 647,900 ÷ 5 = <b>129,580</b> rupees². The coffee-table book contributes 640,000 of the 647,900, which is <b>98.8%</b> of the total, from one of five books.</li>
+  <li>The unit is "rupees squared", which nobody can picture. Take the square root: <b>RMSE</b> = √129,580 = <b>₹360</b>.</li>
+  <li><b>RMSE ≥ MAE, always.</b> Here 360 vs 194. The ratio RMSE ÷ MAE = 1.86 is a quick outlier detector: if every error had the same size, the ratio would be exactly 1. The bigger the ratio, the more your error is concentrated in a few rows. (For bell-shaped errors it's about 1.25.)</li>
+  <li><b>Fix only the big miss</b> (predict ₹1,950 instead of ₹1,200): MAE drops from 194 to 44, RMSE from 360 to 45.6. RMSE fell 8×, because it was almost entirely that one book.</li>
+ </ol></div>
+ <h3>Reading "RMSE = 314" correctly</h3>
+ <p>Linear_V2's yard-stick table says RMSE 314 means "my prediction is about ₹314 higher or lower than the real price" and that a ₹2,500 book will "typically" be predicted between 2,186 and 2,814. Two corrections a reviewer would make:</p>
+ <ol>
+  <li>RMSE is <b>not the average miss</b>; it's inflated by large misses. The typical miss (MAE, MedAE) is usually smaller. The book data's prices are skewed (median ₹373, max ₹14,100), so a few expensive books likely dominate that 314.</li>
+  <li>The band is not symmetric or guaranteed. For errors to be "about ±RMSE" you need roughly normal residuals with constant spread (Chapter 7). On skewed prices the error on a ₹200 book and a ₹5,000 book are very different sizes.</li>
+ </ol>
+ <p>Also, the dataset is in <b>rupees</b>, not dollars as the notebook's table says. And an RMSE of ₹314 when the median book costs ₹373 is a large error for an ordinary book. Context first, verdict second.</p>
+ <div class="kid"><b>Like you're ten</b>MAE is a fair teacher: every wrong answer loses the same points per mistake size. MSE is a strict teacher: a small slip costs a little, but a big blunder costs the square of its size, so one disaster can fail you. RMSE is the strict teacher's grade translated back into ordinary marks.</div>
+ <div class="recap"><h4>Recap</h4><ul><li>MSE = 129,580 ₹²; RMSE = ₹360; one book is 98.8% of the MSE.</li><li>RMSE ÷ MAE ≫ 1 means a few big misses dominate.</li><li>RMSE is not "the average miss".</li></ul></div>
+</div></section>
+
+<section class="band" id="p4"><div class="wrap">
+ <h2>4 · R²: how much better than guessing the average?</h2>
+ <p>Formula from the notebook: <b>R² = 1 − SSE ÷ SST</b>, where SSE = Σ(y − ŷ)² is your model's squared error and SST = Σ(y − ȳ)² is the squared error of the dumbest model, "always predict the mean".</p>
+ <div class="worked"><h4>Worked example</h4>
+ <ol>
+  <li>Mean actual price ȳ = 3,550 ÷ 5 = <b>710</b>.</li>
+  <li>SST: (200 − 710)² + (350 − 710)² + (400 − 710)² + (600 − 710)² + (2,000 − 710)² = 260,100 + 129,600 + 96,100 + 12,100 + 1,664,100 = <b>2,162,000</b>.</li>
+  <li>SSE = <b>647,900</b> (from Section 1).</li>
+  <li>R² = 1 − 647,900 ÷ 2,162,000 = 1 − 0.2997 = <b>0.700</b>. "Our model removes 70% of the squared error that the always-the-mean guess would make."</li>
+ </ol></div>
+ <h3>Five facts people get wrong about R²</h3>
+ <ol>
+  <li><b>It can be negative.</b> On test data, a model worse than predicting the mean has SSE &gt; SST, so R² &lt; 0. The notebook says the range is (−∞, 1]; that's why. Predicting every book at ₹5,000 gives a hugely negative R².</li>
+  <li><b>It is not "accuracy".</b> R² 0.77 does not mean "77% of predictions are right".</li>
+  <li><b>High R² can still mean useless predictions.</b> Prices from ₹25 to ₹14,100 have a huge SST; a model that only gets "cheap paperback vs expensive art book" right can score R² 0.77 and still be ₹150 off on most ordinary books. Always report a rupee metric next to R².</li>
+  <li><b>It depends on the spread of the test set.</b> The same model gets a higher R² on a test set with more varied prices. You can't compare R² across datasets.</li>
+  <li><b>Training R² only goes up as you add features</b>, even random ones. <b>Adjusted R²</b> = 1 − (1 − R²)(n − 1) ÷ (n − p − 1) penalises extra features: with R² 0.77, n = 100 rows and p = 10 features, adjusted R² = 1 − 0.23 × 99 ÷ 89 = <b>0.744</b>. Better still: just measure R² on held-out data (Chapter 8).</li>
+ </ol>
+ <div class="net"><b>.NET bridge</b>ML.NET's <code>ml.Regression.Evaluate(predictions)</code> returns a <code>RegressionMetrics</code> object with <code>MeanAbsoluteError</code>, <code>MeanSquaredError</code>, <code>RootMeanSquaredError</code> and <code>RSquared</code>: the same four numbers as scikit-learn's <code>sklearn.metrics</code>, so these interpretations transfer directly.</div>
+ <div class="recap"><h4>Recap</h4><ul><li>R² = 1 − SSE ÷ SST = 0.700 here.</li><li>Negative on test data means worse than the mean.</li><li>Always pair R² with MAE or RMSE in real units.</li></ul></div>
+</div></section>
+
+<section class="band alt" id="p5"><div class="wrap">
+ <h2>5 · Percentage errors: what the business usually asks for</h2>
+ <p>Managers ask "how far off are we, in percent?". Three ways to answer:</p>
+ <div class="worked"><h4>Worked example</h4>
+ <ol>
+  <li><b>MAPE</b> (mean absolute percentage error) = mean of |y − ŷ| ÷ |y| = (25.0 + 14.3 + 5.0 + 8.3 + 40.0) ÷ 5 = <b>18.5%</b>.</li>
+  <li><b>WAPE</b> (weighted APE) = Σ|y − ŷ| ÷ Σ|y| = 970 ÷ 3,550 = <b>27.3%</b>. Big items weigh more; it's MAE divided by the mean. Retail forecasting teams prefer it.</li>
+  <li><b>sMAPE</b> (symmetric MAPE) = mean of |y − ŷ| ÷ ((|y| + |ŷ|) ÷ 2). For book 5: 800 ÷ 1,600 = 50%.</li>
+ </ol></div>
+ <div class="trap"><b>MAPE's traps</b>
+ <ul>
+  <li><b>Zero or tiny actuals explode it.</b> A ₹0 sale (free download) gives division by zero; a ₹1 item predicted at ₹20 is a 1,900% error. scikit-learn's <code>mean_absolute_percentage_error</code> silently uses a tiny epsilon instead of 0 and returns an enormous number.</li>
+  <li><b>It's lopsided.</b> Under-predicting can never cost more than 100% (predict 0), but over-predicting has no limit. A model tuned for MAPE learns to predict low.</li>
+  <li><b>It favours cheap items.</b> Being ₹50 off a ₹200 book costs 25%; ₹50 off a ₹2,000 book costs 2.5%.</li>
+ </ul></div>
+ <div class="recap"><h4>Recap</h4><ul><li>MAPE 18.5%, WAPE 27.3% on our five books.</li><li>Use WAPE when items differ in size; avoid MAPE near zero.</li></ul></div>
+</div></section>
+
+<section class="band" id="p6"><div class="wrap">
+ <h2>6 · Look at the residuals, not just the score</h2>
+ <p>Two plots catch problems no single number shows:</p>
+ <ul>
+  <li><b>Actual vs predicted</b> (Linear_V2's last plot): x = actual, y = predicted, plus the diagonal y = x. Points on the diagonal are perfect. A cloud that's flatter than the diagonal means the model <b>shrinks toward the average</b>: it under-predicts expensive books and over-predicts cheap ones (classic for linear models on skewed targets).</li>
+  <li><b>Residuals vs predicted</b>: x = ŷ, y = y − ŷ. You want a shapeless horizontal band around 0. A curve means a missing non-linear pattern; a funnel (spread growing with ŷ) means errors scale with price; a band offset from 0 means bias. Chapter 7 turns these shapes into fixes.</li>
+ </ul>
+<pre>  good                       curve (missed pattern)       funnel (errors grow)
+  e │ ·  ·   ·  · ·          e │·             ·          e │              ·   ·
+    │·  · ·  ·  ·  ·           │ ·          ·              │        ·  ·    ·
+  0 ┼──·───·──·─·──·─        0 ┼───·──────·───           0 ┼──·─·──·──·──·──·──
+    │ ·  ·   · ·  ·            │      · ·                  │        ·   ·   ·
+    │  ·   ·   ·   ·           │                           │              ·    ·
+    └──────────────── ŷ        └──────────────── ŷ         └────────────────── ŷ</pre>
+ <p>The notebook also checks the <b>skewness of the target</b> (Sales skew near 0 = symmetric). A strongly skewed target is the usual cause of a funnel and of R² being dominated by a few large values. The usual fix is a log target (Chapter 3).</p>
+ <div class="recap"><h4>Recap</h4><ul><li>Actual-vs-predicted flatter than the diagonal = shrinkage to the mean.</li><li>Residual plots: curve, funnel or offset each point to a fix.</li></ul></div>
+</div></section>
+
+<section class="band alt" id="p7"><div class="wrap">
+ <h2>7 · Choose the metric the business feels</h2>
+ <p>Every metric has a "best constant guess", the single number you'd predict for everyone if you had no features. It tells you what the metric really rewards:</p>
+ <div class="scroll"><table class="stack"><thead><tr><th>Metric you minimise</th><th>Best constant</th><th>So the model aims for…</th></tr></thead><tbody>
+  <tr><td>MSE / RMSE</td><td>the <b>mean</b></td><td>the average outcome; big misses avoided at all costs</td></tr>
+  <tr><td>MAE</td><td>the <b>median</b></td><td>the typical outcome; outliers matter less</td></tr>
+  <tr><td>Asymmetric cost (under costs a, over costs b)</td><td>the <b>a ÷ (a + b) quantile</b></td><td>deliberately high or low on purpose</td></tr>
+ </tbody></table></div>
+ <div class="worked"><h4>Worked example: a bakery that hates running out</h4>
+ <p>Each unsold loaf costs ₹20 (waste); each customer turned away costs ₹60 (lost profit plus goodwill). Under-forecasting is 3 times worse than over-forecasting.</p>
+ <ol>
+  <li>The best constant is the 60 ÷ (60 + 20) = <b>0.75 quantile</b> of demand: bake enough to cover demand on 75% of days.</li>
+  <li>If daily demand over a month has median 100 loaves and 75th percentile 118, an MAE-trained model would bake about 100; the cost-aware choice is about 118.</li>
+  <li>Training with this cost directly is called <b>quantile regression</b> (scikit-learn's <code>QuantileRegressor</code>, or <code>loss="quantile"</code> in gradient boosting). Exercise f5 finds these best constants by brute force.</li>
+ </ol></div>
+ <p>Checklist before you pick: What does one rupee of error cost, and is it the same both directions? Do a few huge misses matter (insurance claims) or not (median house price)? Will results be summed (use unbiased, mean-targeting predictions)? Is there a natural baseline (last month's value, the mean) the metric should be compared to?</p>
+ <div class="recap"><h4>Recap</h4><ul><li>MSE → mean, MAE → median, asymmetric cost → a quantile.</li><li>Pick the metric from the business cost, then train and report with it.</li></ul></div>
+</div></section>
+
+<section class="band" id="p8"><div class="wrap">
+ <h2>8 · Production lens</h2>
+ <div class="prod"><b>Metrics after launch</b>
+ <ul>
+  <li><b>Labels arrive late.</b> You know the true delivery time 40 minutes later, the true loan outcome 12 months later. Log every prediction with an ID, join the label when it arrives, and compute live MAE on a schedule.</li>
+  <li><b>Slice the metric.</b> Overall MAE ₹60 can hide ₹400 on hardcovers or on one city. Report by segment (category, region, price band) and watch the worst slice.</li>
+  <li><b>Track bias, not just size.</b> A drift in the mean residual (predictions creeping low) is often the first sign the world changed.</li>
+  <li><b>Report with an interval.</b> A test MAE from 500 rows has noise. Bootstrap it (resample the test rows 1,000 times) and say "MAE ₹194 (95% interval ₹150–₹250)".</li>
+ </ul></div>
+</div></section>
+
+<section class="band alt" id="vids"><div class="wrap">
+ <h2>Videos and reading</h2>
+ <ul class="vids">
+  <li><a href="https://www.youtube.com/watch?v=2AQKmw14mHM">StatQuest · R-squared, clearly explained</a>: SST, SSE and "variance explained" with pictures.</li>
+  <li><a href="https://scikit-learn.org/stable/modules/model_evaluation.html#regression-metrics">scikit-learn · Regression metrics</a>: formulas for every metric in this chapter and more (max error, pinball loss, D²).</li>
+  <li><a href="https://otexts.com/fpp3/accuracy.html">Hyndman and Athanasopoulos · Forecasting: Principles and Practice, §5.8 Evaluating point forecast accuracy</a>: MAE vs RMSE vs MAPE vs scaled errors, from the forecasting world.</li>
+  <li><a href="https://scikit-learn.org/stable/auto_examples/linear_model/plot_quantile_regression.html">scikit-learn example · Quantile regression</a>: predicting a quantile instead of the mean.</li>
+  <li><a href="https://developers.google.com/machine-learning/crash-course/linear-regression/loss">Google ML Crash Course · Loss</a>: MSE vs MAE, with an interactive comparison.</li>
+ </ul>
+</div></section>
+
+<section class="band" id="quiz"><div class="wrap quiz">
+ <h2>Quick check</h2>
+ <details><summary>1. Errors 10, −10, 10, −10. MAE, RMSE, and the mean error?</summary><div>MAE 10, RMSE 10 (all errors the same size, ratio 1), mean error 0 (no bias).</div></details>
+ <details><summary>2. Errors 0, 0, 0, 40. MAE, MedAE and RMSE?</summary><div>MAE 10; MedAE 0 (median of 0, 0, 0, 40 = 0); RMSE √(1,600 ÷ 4) = 20. Ratio RMSE ÷ MAE = 2: one big miss.</div></details>
+ <details><summary>3. y = 10, 20, 30 and ŷ = 20, 20, 20. R²?</summary><div>ŷ is exactly the mean, so SSE = SST = 200 and R² = 0.</div></details>
+ <details><summary>4. y = 10, 20, 30 and ŷ = 30, 20, 10. R²?</summary><div>SSE = 400 + 0 + 400 = 800, SST = 200. R² = 1 − 4 = −3: much worse than the mean.</div></details>
+ <details><summary>5. Train R² 0.95, test R² 0.40. What happened?</summary><div>Overfitting: the model learned training-set noise. Simplify, regularise (Chapter 7) or get more data, and validate properly (Chapter 8).</div></details>
+ <details><summary>6. Why is MAPE a poor choice for daily sales of a slow-moving product?</summary><div>Many days have actual sales of 0 or 1, so percentage errors explode or are undefined. Use MAE or WAPE.</div></details>
+ <details><summary>7. Under-forecasting costs ₹90, over-forecasting ₹10. Which quantile should you predict?</summary><div>90 ÷ (90 + 10) = 0.9, the 90th percentile.</div></details>
+ <details><summary>8. A model's residuals have mean +₹40 on the test set. What does that tell you, and a cheap fix?</summary><div>It under-predicts by ₹40 on average (bias). Check for drift or a missing feature; a quick patch is to add the mean training residual, but find the cause.</div></details>
+</div></section>
+
+<section class="band alt" id="lab"><div class="wrap">
+ <h2>Lab: every metric by hand, R² edge cases, percentage errors, residual diagnostics and cost-aware constants</h2>
+ 
+<div class="lab" data-id="f1">
+ <h4>Exercise f1 · Every regression metric from scratch <span class="tag core">CORE</span> <span class="mins">about 30 min</span></h4>
+ <p>Implement the five notebook metrics with NumPy only, then the tests compare them with <code>sklearn.metrics</code> on the five books from Section 1.</p>
+<p><code>mae(y, p)</code>, <code>medae(y, p)</code>, <code>mse(y, p)</code>, <code>rmse(y, p)</code>, <code>r2(y, p)</code> (1 − SSE ÷ SST). All return Python floats. If SST is 0 (all actual values equal), <code>r2</code> should raise <code>ValueError</code>.</p>
+ <textarea class="ed" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Code editor for exercise f1">import numpy as np
+
+def mae(y, p):
+    return 0.0
+
+def medae(y, p):
+    return 0.0
+
+def mse(y, p):
+    return 0.0
+
+def rmse(y, p):
+    return 0.0
+
+def r2(y, p):
+    return 0.0
+
+# ---------- tests: leave these below, press Run ----------
+import numpy as np
+from sklearn import metrics as M
+y = [200, 350, 400, 600, 2000]
+p = [250, 300, 420, 550, 1200]
+assert mae(y, p) == 194.0 and medae(y, p) == 50.0 and mse(y, p) == 129580.0
+assert round(rmse(y, p), 2) == 359.97 and round(r2(y, p), 3) == 0.700
+for mine, ref in [(mae, M.mean_absolute_error), (medae, M.median_absolute_error), (mse, M.mean_squared_error), (r2, M.r2_score)]:
+    assert abs(mine(y, p) - ref(y, p)) &lt; 1e-9, mine.__name__
+assert rmse(y, p) &gt;= mae(y, p)
+p2 = [250, 300, 420, 550, 1950]
+print(f&quot;fix the big miss: MAE {mae(y, p2):.0f}, RMSE {rmse(y, p2):.1f}&quot;)
+assert mae(y, p2) == 44.0 and round(rmse(y, p2), 1) == 45.6
+try:
+    r2([5, 5, 5], [4, 5, 6]); raise AssertionError(&quot;constant y must raise&quot;)
+except ValueError:
+    pass
+print(&quot;✅ f1 passed&quot;)
+</textarea>
+ <div class="btns"><button class="btn pri run">Run tests</button><button class="btn reset">Reset</button><button class="btn copy" data-l="Copy code">Copy code</button><span class="status" aria-live="polite"></span></div>
+ <pre class="out" aria-live="polite"></pre>
+ <details><summary>Show solution (try for 20 minutes first)</summary>
+  <div class="btns"><button class="btn copysol" data-l="Copy solution">Copy solution</button></div>
+  <pre class="sol"><code>import numpy as np
+
+def _e(y, p):
+    return np.asarray(y, float) - np.asarray(p, float)
+
+def mae(y, p):
+    return float(np.abs(_e(y, p)).mean())
+
+def medae(y, p):
+    return float(np.median(np.abs(_e(y, p))))
+
+def mse(y, p):
+    return float((_e(y, p) ** 2).mean())
+
+def rmse(y, p):
+    return mse(y, p) ** 0.5
+
+def r2(y, p):
+    y = np.asarray(y, float)
+    sst = ((y - y.mean()) ** 2).sum()
+    if sst == 0:
+        raise ValueError(&quot;R² is undefined when every actual value is the same&quot;)
+    return float(1 - (_e(y, p) ** 2).sum() / sst)</code></pre>
+ </details>
+</div>
+ 
+<div class="lab" data-id="f2">
+ <h4>Exercise f2 · R² edge cases and adjusted R² <span class="tag core">CORE</span> <span class="mins">about 25 min</span></h4>
+ <ol>
+<li><code>r2(y, p)</code>: as in f1 (write it again or copy it).</li>
+<li><code>r2_of_constant(y, c)</code>: R² when every prediction is the constant c.</li>
+<li><code>adjusted_r2(r2_value, n, p)</code>: 1 − (1 − R²)(n − 1) ÷ (n − p − 1). Raise <code>ValueError</code> if n − p − 1 ≤ 0.</li>
+<li><code>r2_inflation(n, p_noise, seed=0)</code>: fit <code>LinearRegression</code> on n rows where y is pure noise and X is <code>p_noise</code> random noise columns (use <code>np.random.default_rng(seed)</code>, standard normal for both). Return the <b>training</b> R². It should grow with p_noise even though nothing is predictable.</li>
+</ol>
+ <textarea class="ed" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Code editor for exercise f2">import numpy as np
+from sklearn.linear_model import LinearRegression
+
+def r2(y, p):
+    return 0.0
+
+def r2_of_constant(y, c):
+    return 0.0
+
+def adjusted_r2(r2_value, n, p):
+    return r2_value
+
+def r2_inflation(n, p_noise, seed=0):
+    return 0.0
+
+# ---------- tests: leave these below, press Run ----------
+import numpy as np
+assert r2_of_constant([10, 20, 30], 20) == 0.0, &quot;predicting the mean scores exactly 0&quot;
+assert r2([10, 20, 30], [30, 20, 10]) == -3.0
+assert r2_of_constant([200, 350, 400, 600, 2000], 5000) &lt; -10
+assert round(adjusted_r2(0.77, 100, 10), 3) == 0.744
+assert adjusted_r2(0.5, 1000, 1) &gt; adjusted_r2(0.5, 30, 10)
+try:
+    adjusted_r2(0.9, 10, 9); raise AssertionError(&quot;must raise&quot;)
+except ValueError:
+    pass
+vals = [r2_inflation(50, p) for p in (1, 10, 25, 45)]
+print(&quot;training R² on pure noise with 1, 10, 25, 45 features:&quot;, [round(v, 2) for v in vals])
+assert vals == sorted(vals) and vals[0] &lt; 0.1 and vals[-1] &gt; 0.85
+print(&quot;✅ f2 passed&quot;)
+</textarea>
+ <div class="btns"><button class="btn pri run">Run tests</button><button class="btn reset">Reset</button><button class="btn copy" data-l="Copy code">Copy code</button><span class="status" aria-live="polite"></span></div>
+ <pre class="out" aria-live="polite"></pre>
+ <details><summary>Show solution (try for 20 minutes first)</summary>
+  <div class="btns"><button class="btn copysol" data-l="Copy solution">Copy solution</button></div>
+  <pre class="sol"><code>import numpy as np
+from sklearn.linear_model import LinearRegression
+
+def r2(y, p):
+    y, p = np.asarray(y, float), np.asarray(p, float)
+    return float(1 - ((y - p) ** 2).sum() / ((y - y.mean()) ** 2).sum())
+
+def r2_of_constant(y, c):
+    return r2(y, np.full(len(y), float(c)))
+
+def adjusted_r2(r2_value, n, p):
+    if n - p - 1 &lt;= 0:
+        raise ValueError(&quot;need more rows than features + 1&quot;)
+    return 1 - (1 - r2_value) * (n - 1) / (n - p - 1)
+
+def r2_inflation(n, p_noise, seed=0):
+    rng = np.random.default_rng(seed)
+    X = rng.standard_normal((n, p_noise))
+    y = rng.standard_normal(n)
+    return float(LinearRegression().fit(X, y).score(X, y))</code></pre>
+ </details>
+</div>
+ 
+<div class="lab" data-id="f3">
+ <h4>Exercise f3 · MAPE, sMAPE and WAPE, with their traps <span class="tag core">CORE</span> <span class="mins">about 30 min</span></h4>
+ <p>All return percentages (e.g. 18.52, not 0.1852), as floats.</p>
+<ol>
+<li><code>mape(y, p)</code>: mean of |y − p| ÷ |y| × 100. Raise <code>ZeroDivisionError</code> if any y is 0.</li>
+<li><code>smape(y, p)</code>: mean of |y − p| ÷ ((|y| + |p|) ÷ 2) × 100, with 0 for any term where y and p are both 0.</li>
+<li><code>wape(y, p)</code>: Σ|y − p| ÷ Σ|y| × 100.</li>
+<li><code>mape_asymmetry(y)</code>: return <code>(under, over)</code>: the MAPE of predicting 0 for every row, and the MAPE of predicting 3 × y. It shows under-prediction is capped at 100% and over-prediction isn't.</li>
+</ol>
+ <textarea class="ed" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Code editor for exercise f3">import numpy as np
+
+def mape(y, p):
+    return 0.0
+
+def smape(y, p):
+    return 0.0
+
+def wape(y, p):
+    return 0.0
+
+def mape_asymmetry(y):
+    return 0.0, 0.0
+
+# ---------- tests: leave these below, press Run ----------
+import numpy as np
+y = [200, 350, 400, 600, 2000]
+p = [250, 300, 420, 550, 1200]
+assert round(mape(y, p), 2) == 18.52 and round(wape(y, p), 2) == 27.32
+assert round(smape([2000], [1200]), 1) == 50.0
+assert smape([0, 10], [0, 10]) == 0.0
+try:
+    mape([0, 10], [1, 10]); raise AssertionError(&quot;zero actual must raise&quot;)
+except ZeroDivisionError:
+    pass
+from sklearn.metrics import mean_absolute_percentage_error
+assert abs(mape(y, p) / 100 - mean_absolute_percentage_error(y, p)) &lt; 1e-12
+print(&quot;scikit-learn&#x27;s MAPE with a zero actual:&quot;, f&quot;{mean_absolute_percentage_error([0, 10], [1, 10]):.3g}&quot;)
+under, over = mape_asymmetry(y)
+assert under == 100.0 and over == 200.0
+print(&quot;✅ f3 passed&quot;)
+</textarea>
+ <div class="btns"><button class="btn pri run">Run tests</button><button class="btn reset">Reset</button><button class="btn copy" data-l="Copy code">Copy code</button><span class="status" aria-live="polite"></span></div>
+ <pre class="out" aria-live="polite"></pre>
+ <details><summary>Show solution (try for 20 minutes first)</summary>
+  <div class="btns"><button class="btn copysol" data-l="Copy solution">Copy solution</button></div>
+  <pre class="sol"><code>import numpy as np
+
+def mape(y, p):
+    y, p = np.asarray(y, float), np.asarray(p, float)
+    if (y == 0).any():
+        raise ZeroDivisionError(&quot;MAPE is undefined when an actual value is 0; use WAPE or MAE&quot;)
+    return float(np.mean(np.abs(y - p) / np.abs(y)) * 100)
+
+def smape(y, p):
+    y, p = np.asarray(y, float), np.asarray(p, float)
+    den = (np.abs(y) + np.abs(p)) / 2
+    terms = np.where(den == 0, 0.0, np.abs(y - p) / np.where(den == 0, 1, den))
+    return float(terms.mean() * 100)
+
+def wape(y, p):
+    y, p = np.asarray(y, float), np.asarray(p, float)
+    return float(np.abs(y - p).sum() / np.abs(y).sum() * 100)
+
+def mape_asymmetry(y):
+    y = np.asarray(y, float)
+    return mape(y, np.zeros_like(y)), mape(y, 3 * y)</code></pre>
+ </details>
+</div>
+ 
+<div class="lab" data-id="f4">
+ <h4>Exercise f4 · Residual diagnostics and segment metrics <span class="tag stretch">STRETCH</span> <span class="mins">about 40 min</span></h4>
+ <ol>
+<li><code>diagnose(y, p)</code>: return a dict with <code>bias</code> (mean of p − y), <code>ratio</code> (RMSE ÷ MAE, rounded to 3), <code>within_10pct</code> (share of rows with |y − p| ≤ 0.1·|y|, rounded to 3), and <code>worst</code> (indices of the 3 largest absolute errors, largest first, as a list of ints).</li>
+<li><code>segment_mae(df, segment, y="y", p="p")</code>: a dict segment value → MAE for that segment, rounded to 2. Use pandas groupby.</li>
+<li><code>shrinkage_slope(y, p)</code>: the least-squares slope of p regressed on y (use <code>np.polyfit(y, p, 1)[0]</code>). Below 1 means the model shrinks toward the mean (flatter than the diagonal in an actual-vs-predicted plot).</li>
+</ol>
+ <textarea class="ed" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Code editor for exercise f4">import numpy as np
+import pandas as pd
+
+def diagnose(y, p):
+    return {}
+
+def segment_mae(df, segment, y=&quot;y&quot;, p=&quot;p&quot;):
+    return {}
+
+def shrinkage_slope(y, p):
+    return 1.0
+
+# ---------- tests: leave these below, press Run ----------
+import numpy as np
+import pandas as pd
+y = [200, 350, 400, 600, 2000]
+p = [250, 300, 420, 550, 1200]
+d = diagnose(y, p)
+assert d[&quot;bias&quot;] == -166.0 and d[&quot;ratio&quot;] == 1.856 and d[&quot;within_10pct&quot;] == 0.4 and d[&quot;worst&quot;] == [4, 0, 1], d
+df = pd.DataFrame({&quot;y&quot;: y, &quot;p&quot;: p, &quot;fmt&quot;: [&quot;paper&quot;, &quot;paper&quot;, &quot;hard&quot;, &quot;paper&quot;, &quot;hard&quot;]})
+assert segment_mae(df, &quot;fmt&quot;) == {&quot;hard&quot;: 410.0, &quot;paper&quot;: 50.0}
+rng = np.random.default_rng(0)
+yy = rng.lognormal(6, 0.8, 500)
+pp = 0.6 * yy + 0.4 * yy.mean() + rng.normal(0, 30, 500)
+s = shrinkage_slope(yy, pp)
+assert 0.55 &lt; s &lt; 0.65, s
+print(f&quot;shrinkage slope {s:.2f}: expensive items under-predicted, cheap ones over-predicted&quot;)
+print(&quot;✅ f4 passed&quot;)
+</textarea>
+ <div class="btns"><button class="btn pri run">Run tests</button><button class="btn reset">Reset</button><button class="btn copy" data-l="Copy code">Copy code</button><span class="status" aria-live="polite"></span></div>
+ <pre class="out" aria-live="polite"></pre>
+ <details><summary>Show solution (try for 20 minutes first)</summary>
+  <div class="btns"><button class="btn copysol" data-l="Copy solution">Copy solution</button></div>
+  <pre class="sol"><code>import numpy as np
+import pandas as pd
+
+def diagnose(y, p):
+    y, p = np.asarray(y, float), np.asarray(p, float)
+    e = np.abs(y - p)
+    rmse, mae = np.sqrt(((y - p) ** 2).mean()), e.mean()
+    return {
+        &quot;bias&quot;: float((p - y).mean()),
+        &quot;ratio&quot;: round(float(rmse / mae), 3),
+        &quot;within_10pct&quot;: round(float((e &lt;= 0.1 * np.abs(y)).mean()), 3),
+        &quot;worst&quot;: [int(i) for i in np.argsort(-e, kind=&quot;stable&quot;)[:3]],
+    }
+
+def segment_mae(df, segment, y=&quot;y&quot;, p=&quot;p&quot;):
+    err = (df[y] - df[p]).abs()
+    return {k: round(float(v), 2) for k, v in err.groupby(df[segment]).mean().items()}
+
+def shrinkage_slope(y, p):
+    return float(np.polyfit(np.asarray(y, float), np.asarray(p, float), 1)[0])</code></pre>
+ </details>
+</div>
+ 
+<div class="lab" data-id="f5">
+ <h4>Exercise f5 · Which constant does each metric reward? <span class="tag boss">BOSS</span> <span class="mins">about 45 min</span></h4>
+ <p>Prove Section 7's table by brute force.</p>
+<ol>
+<li><code>pinball(y, c, tau)</code>: the average asymmetric cost of predicting constant c: for each y, if y ≥ c the cost is tau·(y − c), else (1 − tau)·(c − y). Return a float.</li>
+<li><code>best_constant(y, loss, grid)</code>: return the value in <code>grid</code> with the lowest loss, where <code>loss</code> is <code>"mse"</code>, <code>"mae"</code> or a float tau (use pinball).</li>
+<li><code>tau_from_costs(under_cost, over_cost)</code>: under ÷ (under + over).</li>
+</ol>
+<p>The tests check that MSE picks the mean, MAE the median, and the bakery's costs pick the 75th percentile.</p>
+ <textarea class="ed" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Code editor for exercise f5">import numpy as np
+
+def pinball(y, c, tau):
+    return 0.0
+
+def best_constant(y, loss, grid):
+    return grid[0]
+
+def tau_from_costs(under_cost, over_cost):
+    return 0.5
+
+# ---------- tests: leave these below, press Run ----------
+import numpy as np
+rng = np.random.default_rng(4)
+demand = np.round(rng.gamma(9, 12, 2001))
+grid = np.arange(0, 400.5, 0.5)
+m_mse = best_constant(demand, &quot;mse&quot;, grid)
+m_mae = best_constant(demand, &quot;mae&quot;, grid)
+tau = tau_from_costs(60, 20)
+m_q = best_constant(demand, tau, grid)
+print(f&quot;mean {demand.mean():.1f} → MSE picks {m_mse}; median {np.median(demand)} → MAE picks {m_mae}; 75th pct {np.percentile(demand, 75)} → pinball picks {m_q}&quot;)
+assert tau == 0.75
+assert abs(m_mse - demand.mean()) &lt;= 0.25
+assert abs(m_mae - np.median(demand)) &lt;= 0.5
+assert abs(m_q - np.percentile(demand, 75)) &lt;= 1.0
+assert pinball([10], 4, 0.75) == 4.5 and pinball([10], 16, 0.75) == 1.5
+assert m_q &gt; m_mae, &quot;hating stock-outs means baking more than the median&quot;
+print(&quot;✅ f5 passed&quot;)
+</textarea>
+ <div class="btns"><button class="btn pri run">Run tests</button><button class="btn reset">Reset</button><button class="btn copy" data-l="Copy code">Copy code</button><span class="status" aria-live="polite"></span></div>
+ <pre class="out" aria-live="polite"></pre>
+ <details><summary>Show solution (try for 20 minutes first)</summary>
+  <div class="btns"><button class="btn copysol" data-l="Copy solution">Copy solution</button></div>
+  <pre class="sol"><code>import numpy as np
+
+def pinball(y, c, tau):
+    y = np.asarray(y, float)
+    d = y - c
+    return float(np.where(d &gt;= 0, tau * d, (tau - 1) * d).mean())
+
+def best_constant(y, loss, grid):
+    y = np.asarray(y, float)
+    def cost(c):
+        if loss == &quot;mse&quot;:
+            return ((y - c) ** 2).mean()
+        if loss == &quot;mae&quot;:
+            return np.abs(y - c).mean()
+        return pinball(y, c, float(loss))
+    return float(min(grid, key=cost))
+
+def tau_from_costs(under_cost, over_cost):
+    return under_cost / (under_cost + over_cost)</code></pre>
+ </details>
+</div>
+ <h3>Homework</h3>
+ <ol>
+  <li>Re-run the notebook's ad-spend example and print MAE, MedAE, RMSE, R² and RMSE ÷ MAE. Then replace one sales value with 10 × its value and print them again.</li>
+  <li>Draw the actual-vs-predicted and residual-vs-predicted plots for any regression you've built. Name the pattern you see.</li>
+  <li>Bootstrap a 95% interval for the test MAE: resample the test rows with replacement 1,000 times and take the 2.5th and 97.5th percentiles of the MAEs.</li>
+ </ol>
+ <div class="foot">git commit -m "sml ch06: MAE, MedAE, MSE, RMSE and R² from scratch, negative and adjusted R², MAPE/sMAPE/WAPE, residual diagnostics by segment, best constants for MSE, MAE and asymmetric cost"</div>
+ <div class="chnav"><a class="btn" href="/supervised-ml/ch05/">← Linear regression from scratch</a><a class="btn pri" href="/supervised-ml/ch07/">Next: Assumptions, diagnostics and regularization →</a></div>
+</div></section>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const KEYPREFIX = "sml-ch06-";
+/* Metric explorer */
+(() => {
+  const Y = [180, 250, 320, 373, 420, 560, 750, 2000];
+  const BASE_ERR = [30, -40, 25, -20, 45, -35, 60];
+  const med = a => { const s = [...a].sort((x, y) => x - y), n = s.length; return n % 2 ? s[(n - 1) / 2] : (s[n / 2 - 1] + s[n / 2]) / 2; };
+  function draw() {
+    const big = +$("meBig").value, bias = +$("meBias").value, k = +$("meNoise").value;
+    $("meBigV").textContent = (big >= 0 ? "+₹" : "−₹") + Math.abs(big) + (big < 0 ? " (predicted too low)" : big > 0 ? " (predicted too high)" : "");
+    $("meBiasV").textContent = (bias >= 0 ? "+" : "") + bias;
+    const P = Y.map((y, i) => (i < 7 ? y + k * BASE_ERR[i] : y + big) + bias).map(p => Math.max(0, p));
+    const E = Y.map((y, i) => y - P[i]), A = E.map(Math.abs), n = Y.length, ym = Y.reduce((a, b) => a + b, 0) / n;
+    const mae = A.reduce((a, b) => a + b, 0) / n, medae = med(A), mse = E.reduce((a, e) => a + e * e, 0) / n, rmse = Math.sqrt(mse);
+    const sst = Y.reduce((a, y) => a + (y - ym) ** 2, 0), r2 = 1 - mse * n / sst, mape = 100 * A.reduce((a, v, i) => a + v / Y[i], 0) / n, mbias = -E.reduce((a, b) => a + b, 0) / n;
+    const W = 640, H = 230, L = 44, R = 10, T = 10, B = 30, bw = (W - L - R) / n, Yp = v => T + (H - T - B) * (1 - v / 3600);
+    let s = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Actual prices as bars with predictions as dots">`;
+    [0, 1000, 2000, 3000].forEach(v => s += `<line class="grid" x1="${L}" x2="${W - R}" y1="${Yp(v)}" y2="${Yp(v)}"/><text x="${L - 5}" y="${Yp(v) + 4}" font-size="10" text-anchor="end">${v}</text>`);
+    Y.forEach((y, i) => {
+      const cx = L + bw * (i + .5);
+      s += `<rect x="${cx - bw * .3}" y="${Yp(y)}" width="${bw * .6}" height="${Yp(0) - Yp(y)}" fill="var(--line)"/>`;
+      s += `<line x1="${cx}" x2="${cx}" y1="${Yp(y)}" y2="${Yp(P[i])}" stroke="var(--bad)" stroke-width="2.5"/>`;
+      s += `<circle cx="${cx}" cy="${Yp(P[i])}" r="5.5" fill="${i === 7 ? "var(--y)" : "var(--ink)"}" stroke="${i === 7 ? "var(--yi)" : "none"}" stroke-width="2"/>`;
+      s += `<text x="${cx}" y="${H - 12}" font-size="10" text-anchor="middle">₹${y}</text>`;
+    });
+    $("meSvg").innerHTML = s + "</svg>";
+    const worst = { mae: 600, medae: 200, rmse: 900, mape: 60 };
+    const meter = (name, v, ref, txt, hot) => `<div class="meter"><span>${name}</span><span><i class="${hot ? "hot" : ""}" style="width:${Math.min(100, 100 * v / ref).toFixed(1)}%"></i></span><span>${txt}</span></div>`;
+    $("meMeters").innerHTML =
+      meter("MAE", mae, worst.mae, "₹" + mae.toFixed(0)) + meter("MedAE", medae, worst.medae, "₹" + medae.toFixed(0)) +
+      meter("RMSE", rmse, worst.rmse, "₹" + rmse.toFixed(0), rmse / mae > 1.8) + meter("MAPE", mape, worst.mape, mape.toFixed(1) + "%") +
+      meter("R²", Math.max(0, r2), 1, r2.toFixed(3), r2 < 0.5) + meter("bias (mean ŷ − y)", Math.abs(mbias), 200, (mbias >= 0 ? "+₹" : "−₹") + Math.abs(mbias).toFixed(0), Math.abs(mbias) > 50) +
+      meter("RMSE ÷ MAE", rmse / mae - 1, 2, (rmse / mae).toFixed(2), rmse / mae > 1.8);
+    let msg;
+    const share = (E[7] ** 2) / (mse * n);
+    if (Math.abs(big) >= 400) msg = `The coffee-table book alone is <b>${(share * 100).toFixed(0)}%</b> of the squared error. RMSE (₹${rmse.toFixed(0)}) is ${(rmse / mae).toFixed(1)}× the MAE, while the median miss is still ₹${medae.toFixed(0)}: one book is driving the headline numbers.`;
+    else msg = `Errors are similar in size, so RMSE ÷ MAE is ${(rmse / mae).toFixed(2)} (close to 1) and all three rupee metrics tell the same story.`;
+    if (Math.abs(bias) >= 60) msg += ` Shifting every prediction by ₹${bias} adds a <b>bias</b>: MAE rises and R² falls to ${r2.toFixed(2)}, even though the model ranks the books exactly as before.`;
+    if (r2 < 0) msg += ` <b>R² is negative</b>: always guessing the average price (₹${ym.toFixed(0)}) would do better.`;
+    $("meRead").innerHTML = msg;
+  }
+  ["meBig", "meBias", "meNoise"].forEach(id => $(id).addEventListener("input", draw));
+  draw();
+})();
+
+/* ---------- exercises: editor + Pyodide runner ---------- */
+const store = {
+  get(k){ try { return localStorage.getItem(k); } catch { return null; } },
+  set(k, v){ try { localStorage.setItem(k, v); } catch {} },
+  del(k){ try { localStorage.removeItem(k); } catch {} }
+};
+let pyPromise = null;
+function loadPy(){
+  if (!pyPromise) pyPromise = new Promise((res, rej) => {
+    const base = "https://cdn.jsdelivr.net/pyodide/v0.26.4/full/";
+    const s = document.createElement("script");
+    s.src = base + "pyodide.js";
+    s.onload = () => loadPyodide({ indexURL: base }).then(res, rej);
+    s.onerror = () => rej(new Error("Could not download Python. Run the code on your machine instead (copy it into a .py file)."));
+    document.head.appendChild(s);
+  }).catch(e => { pyPromise = null; throw e; });
+  return pyPromise;
+}
+let busy = false;
+async function runLab(lab){
+  if (busy) return;
+  const ed = lab.querySelector(".ed"), out = lab.querySelector(".out"), st = lab.querySelector(".status");
+  busy = true; out.className = "out show"; out.textContent = "";
+  st.textContent = pyPromise ? "running…" : "loading Python (about 10 MB, first time only)…";
+  let text = "", images = [];
+  let figs = lab.querySelector(".figs");
+  if (!figs) { figs = document.createElement("div"); figs.className = "figs"; out.after(figs); }
+  figs.innerHTML = "";
+  try {
+    const py = await loadPy();
+    st.textContent = "running…";
+    await new Promise(r => setTimeout(r, 20));
+    py.setStdout({ batched: s => { text += s + "\n"; } });
+    py.setStderr({ batched: s => { text += s + "\n"; } });
+    let code = ed.value;
+    const usesAsync = /asyncio\.run\(/.test(code);
+    if (usesAsync) code = code.replace(/^asyncio\.run\(/gm, "await (");
+    if (/^\s*(from|import)\s+(numpy|pandas|pydantic|matplotlib|scipy|sklearn)/m.test(code)) { st.textContent = "loading libraries (first time only)…"; await py.loadPackagesFromImports(code); st.textContent = "running…"; }
+    py.runPython("import warnings; warnings.filterwarnings('ignore', category=DeprecationWarning)");
+    const ns = py.globals.get("dict")();
+    py.runPython(`import os, sys
+os.environ.setdefault("MPLBACKEND", "Agg")
+if "matplotlib.pyplot" in sys.modules:
+    sys.modules["matplotlib.pyplot"].close("all")
+__images__ = []
+def show(fig):
+    import io, base64
+    buf = io.BytesIO()
+    fig.savefig(buf, format="png", dpi=100)
+    __images__.append(base64.b64encode(buf.getvalue()).decode())
+`, { globals: ns });
+    try {
+      if (usesAsync) await py.runPythonAsync(code, { globals: ns }); else py.runPython(code, { globals: ns });
+      out.classList.add(text.includes("✅") ? "ok" : "show");
+    } catch (e) {
+      const lines = String(e.message).split("\n").filter(l => !l.includes("/lib/python3") || l.includes("<exec>"));
+      const tb = lines.filter(l => !/_pyodide|pyodide\/|^\s+\^+$|\.run\(globals|coroutine = eval/.test(l)).slice(-14).join("\n");
+      text += "\n" + tb.replace(/File "<exec>"/g, "your code");
+      out.classList.add("err");
+    } finally {
+      const im = ns.get("__images__");
+      if (im) { images = im.toJs(); im.destroy(); }
+      ns.destroy();
+    }
+    st.textContent = out.classList.contains("err") ? "not yet: read the last line of the error" : (text.includes("✅") ? "passed" : "ran");
+  } catch (e) {
+    text = e.message; st.textContent = ""; out.classList.add("err");
+  }
+  out.textContent = text.trim() || "(no output)";
+  for (const b64 of images) { const img = new Image(); img.src = "data:image/png;base64," + b64; img.alt = "Figure drawn by your code"; figs.appendChild(img); }
+  busy = false;
+}
+async function copyText(btn, txt){
+  try { await navigator.clipboard.writeText(txt); btn.textContent = "Copied"; }
+  catch { btn.textContent = "Select and copy manually"; }
+  setTimeout(() => btn.textContent = btn.dataset.l, 1500);
+}
+for (const lab of document.querySelectorAll(".lab[data-id]")) {
+  const id = lab.dataset.id, ed = lab.querySelector(".ed"), key = KEYPREFIX + id;
+  const orig = ed.value;
+  const saved = store.get(key); if (saved) ed.value = saved;
+  const fit = () => { ed.style.height = "auto"; ed.style.height = Math.min(ed.scrollHeight + 4, 640) + "px"; };
+  fit();
+  ed.addEventListener("input", () => { store.set(key, ed.value); fit(); });
+  ed.addEventListener("keydown", e => {
+    if (e.key === "Tab" && !e.shiftKey) { e.preventDefault(); ed.setRangeText("    ", ed.selectionStart, ed.selectionEnd, "end"); store.set(key, ed.value); }
+    if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); runLab(lab); }
+  });
+  lab.querySelector(".run").addEventListener("click", () => runLab(lab));
+  lab.querySelector(".reset").addEventListener("click", () => { ed.value = orig; store.del(key); fit(); lab.querySelector(".out").className = "out"; lab.querySelector(".status").textContent = ""; });
+  const cb = lab.querySelector(".copy"); cb.addEventListener("click", () => copyText(cb, ed.value));
+  const sb = lab.querySelector(".copysol"); sb.addEventListener("click", () => copyText(sb, lab.querySelector(".sol code").textContent));
+}
+
+}
+</script>
+</body></html>

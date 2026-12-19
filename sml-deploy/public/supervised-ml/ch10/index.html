@@ -1,0 +1,1344 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Supervised ML · 10 · Project: predicting age from face images</title>
+<meta name="claude:search" content="Chapter 10 of a beginner course on supervised machine learning: an image regression project, UTKFace style file name labels, grayscale conversion, resizing and flattening pixels into feature vectors, more features than samples, ordinary least squares overfitting, ridge regression, principal component analysis, pixel scaling, linear versus logistic regression for age groups, fairness and why convolutional networks and image embeddings work better. Face-to-vector explorer and NumPy exercises.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* VOICE patient teacher, workbook density; simple words, deep content
+   IDEA a lab notebook: every idea is a drawing you can poke, then code you can run
+   PICTURE one live mechanism per chapter (imputer, outlier fences, encoder, line fitter, metric meter, k-fold strips)
+   COLOUR white ground, black ink, safety-yellow "you are here" accents, same as Python for AI
+   TYPE Hanken Grotesk + JetBrains Mono
+   LAYOUT nav strip, hero with the live picture, sticky section links, alternating bands */
+
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#1a1a19);--ink:light-dark(#141414,#ecebe6);--mut:light-dark(#5b5b57,#a9a8a1);--pl:light-dark(#d8d8d4,#2c2c2a);--pl2:light-dark(#efefec,#232321);--y:#ffe600;--yi:#141414;--ok:light-dark(#1e7a3c,#6ad08a);--bad:light-dark(#b3261e,#ff8a80);--line:light-dark(#c9c9c4,#3a3a37);--blue:light-dark(#1d4ed8,#8ab4ff)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Hanken Grotesk",system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(28px,4vw,56px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1100px;margin:0 auto}
+.alt{background:var(--pl2)}
+h1{font-size:clamp(34px,5vw,50px);line-height:1.05;letter-spacing:-.02em;margin:.1em 0 .2em;font-weight:700;text-wrap:balance}
+h2{font-size:clamp(24px,3vw,30px);line-height:1.15;letter-spacing:-.01em;margin:0 0 .5em;font-weight:700}
+h3{font-size:19px;margin:1.4em 0 .3em}
+p{margin:.5em 0;max-width:75ch}
+.meta{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;color:var(--mut);font-size:15px}
+code,pre,.mono{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:14px}
+pre{overflow-x:auto;background:var(--pl2);border:1px solid var(--line);border-radius:6px;padding:14px;line-height:1.5;margin:10px 0}
+.alt pre{background:var(--bg)}
+:not(pre)>code{background:var(--pl);padding:1px 5px;border-radius:3px;font-size:.9em;overflow-wrap:anywhere}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(320px,100%),1fr));gap:18px 36px}
+.jb{border-left:4px solid var(--y);background:var(--pl2);padding:10px 14px;margin:12px 0;border-radius:0 6px 6px 0}
+.alt .jb{background:var(--bg)}
+.trap{border-left:4px solid var(--bad);background:var(--pl2);padding:10px 14px;margin:12px 0;border-radius:0 6px 6px 0}
+.alt .trap{background:var(--bg)}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:700}
+td code{white-space:nowrap}
+a{color:inherit;text-decoration-thickness:1px;text-underline-offset:3px}
+ol,ul{padding-left:1.3em}li{margin:.3em 0}
+details{border:1px solid var(--line);border-radius:6px;padding:10px 14px;margin:8px 0;background:var(--bg)}
+summary{cursor:pointer;font-weight:500}
+.why{color:var(--mut);font-size:15px}
+.links{display:flex;flex-wrap:wrap;gap:10px;margin:14px 0}
+.links a{display:inline-block;padding:8px 14px;border:1px solid var(--ink);border-radius:6px;text-decoration:none;font-weight:500;min-height:44px;line-height:26px}
+.tocwrap{background:var(--bg);border-bottom:1px solid var(--line)}
+.toc{display:flex;gap:8px;overflow-x:auto;padding:8px max(5vw,16px)}.toc a{flex:none;padding:6px 12px;border:1px solid var(--line);border-radius:16px;text-decoration:none;font-size:14px}
+@media(min-width:900px){.tocwrap{position:sticky;top:0;z-index:5}}
+.tag{display:inline-block;font-size:12px;font-weight:700;padding:2px 8px;border-radius:10px;margin-left:6px;vertical-align:middle}
+.core{background:#141414;color:#ffe600}.stretch{background:#ffe600;color:#141414}.boss{background:#b3261e;color:#fff}
+:root[data-theme=dark] .core,.x{outline:1px solid #555}
+.lab{border:2px solid var(--ink);border-radius:8px;padding:14px 16px;margin:18px 0;background:var(--bg)}
+.lab h4{margin:0 0 6px;font-size:17px}
+.lab .mins{color:var(--mut);font-size:14px;font-weight:400}
+.ed{width:100%;min-height:220px;font:14px/1.5 "JetBrains Mono",monospace;padding:12px;border:1px solid var(--line);border-radius:6px;background:var(--pl2);color:var(--ink);tab-size:4;resize:vertical;white-space:pre;overflow:auto}
+.btns{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
+.btn{font:500 15px "Hanken Grotesk",sans-serif;padding:8px 14px;border:1px solid var(--ink);border-radius:6px;background:var(--bg);color:var(--ink);cursor:pointer;min-height:44px}
+.btn.pri{background:var(--ink);color:var(--bg)}
+.btn:focus-visible,.ed:focus-visible,a:focus-visible{outline:3px solid var(--y);outline-offset:2px}
+.out{margin:6px 0 0;min-height:0;white-space:pre-wrap;display:none}
+.out.show{display:block}.out.ok{border-color:var(--ok)}.out.err{border-color:var(--bad)}
+.fig{position:relative;border:1px solid var(--line);border-radius:8px;background:var(--bg);margin:14px 0;overflow:hidden}
+.alt .fig{background:var(--bg)}
+.fig svg{display:block;width:100%;height:auto}
+.fig svg text{font-family:"Hanken Grotesk",system-ui,sans-serif;fill:var(--ink)}
+.fig svg .mono{font-family:"JetBrains Mono",monospace}
+.cap{padding:8px 14px;border-top:1px solid var(--line);font-size:15px;color:var(--mut)}
+.stepper{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);gap:0}
+@media(max-width:700px){.stepper{grid-template-columns:1fr}}
+.codecol{padding:14px;border-right:1px solid var(--line);font:14px/1.9 "JetBrains Mono",monospace}
+.codecol div{padding:0 8px;border-radius:4px}
+.codecol div.now{background:var(--y);color:var(--yi)}
+.codecol div.done{color:var(--mut)}
+.ruler{display:flex;flex-wrap:wrap;gap:4px;margin:10px 0}
+.cell{width:44px;text-align:center;border:1px solid var(--line);border-radius:6px;padding:4px 0;font:14px "JetBrains Mono",monospace}
+.cell b{display:block;font-size:20px;line-height:1.4}
+.cell small{display:block;color:var(--mut);font-size:12px}
+.cell.on{background:var(--y);color:var(--yi);border-color:var(--yi)}
+.cell.on small{color:var(--yi)}
+.ctl{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin:10px 0}
+label{font-weight:500;display:block;margin-bottom:4px;font-size:15px}
+input[type=text]{width:100%;font:16px "JetBrains Mono",monospace;padding:10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink)}
+input[type=range]{width:100%;accent-color:var(--ink);height:28px}
+.res{font:18px "JetBrains Mono",monospace;padding:10px 14px;background:var(--ink);color:var(--bg);border-radius:6px;overflow-wrap:anywhere}
+.pace{display:grid;gap:6px;margin:14px 0}
+.pace div{display:grid;grid-template-columns:minmax(0,13em) minmax(0,1fr) 5.5em;gap:10px;align-items:center;font-size:15px}
+.pace i{display:block;height:14px;background:var(--ink);border-radius:3px}
+.pace i.s{background:var(--y);border:1px solid var(--yi)}
+.pace span:last-child{text-align:right;white-space:nowrap;color:var(--mut)}
+@media(max-width:600px){.pace div{grid-template-columns:minmax(0,1fr) 4.5em}.pace div i{grid-column:1/-1;grid-row:2}table{font-size:13px}th,td{padding:6px 4px}}
+.cmp{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.cmp pre{margin:0}
+.cmp h5{margin:0 0 4px;font-size:14px;color:var(--mut)}
+@media(max-width:600px){.cmp{grid-template-columns:1fr}}
+.c1{color:#c2410c}.c2{color:var(--blue)}.c3{color:#15803d}.c4{color:#9333ea}
+:root[data-theme=dark] .c1{color:#fb923c}:root[data-theme=dark] .c3{color:#4ade80}:root[data-theme=dark] .c4{color:#c084fc}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .c1{color:#fb923c}:root:not([data-theme=light]) .c3{color:#4ade80}:root:not([data-theme=light]) .c4{color:#c084fc}}
+.anat{font:clamp(15px,2.6vw,22px)/1.6 "JetBrains Mono",monospace;padding:16px;overflow-x:auto;white-space:nowrap}
+.pipe{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:10px 0}
+.stage{border:1px solid var(--line);border-radius:8px;padding:10px;min-height:96px;background:var(--pl2)}
+.stage b{display:block;font-size:14px}
+.stage .slot{font:13px "JetBrains Mono",monospace;margin-top:8px;min-height:22px;padding:2px 6px;border-radius:4px;transition:background .2s}
+.stage .slot.hot{background:var(--y);color:var(--yi)}
+.memrow{display:grid;grid-template-columns:8em minmax(0,1fr) 6em;gap:10px;align-items:center;font-size:15px;margin:4px 0}
+.memrow i{display:block;height:16px;border-radius:3px;background:var(--ink);transition:width .3s}
+.memrow span:last-child{text-align:right;white-space:nowrap}
+@media(max-width:600px){.pipe{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+.foot{font-family:"JetBrains Mono",monospace;font-size:15px;background:var(--ink);color:var(--bg);padding:12px 14px;border-radius:6px;overflow-wrap:anywhere}
+.status{font-size:14px;color:var(--mut);margin-left:4px;align-self:center}
+select.sel{width:100%;font:16px "Hanken Grotesk",sans-serif;padding:10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);min-height:44px}
+.gantt{display:grid;gap:6px;margin:12px 0}
+.grow{display:grid;grid-template-columns:4.5em minmax(0,1fr);gap:8px;align-items:center;font:13px "JetBrains Mono",monospace}
+.gtrack{position:relative;height:22px;background:var(--pl2);border-radius:4px}
+.gbar{position:absolute;top:2px;bottom:2px;background:var(--ink);border-radius:3px;transition:left .4s,width .4s}
+.gbar.q{background:transparent;border:1px dashed var(--mut)}
+.nums{display:grid;grid-template-columns:repeat(auto-fit,minmax(10em,1fr));gap:10px}
+.nums div{border:1px solid var(--line);border-radius:6px;padding:8px 12px}
+.nums b{display:block;font-size:clamp(22px,3vw,30px);line-height:1.1;white-space:nowrap}
+.nums span{color:var(--mut);font-size:14px}
+
+.bcrow{display:flex;flex-wrap:wrap;gap:18px;align-items:center;margin:14px 0}
+.bgrid{display:grid;gap:3px}
+.bgrid i{width:26px;height:26px;border-radius:4px;background:var(--ink);display:block}
+.bgrid i.v{background:transparent;border:2px dashed var(--mut)}
+.bgrid i.r{background:var(--y);border:1px solid var(--yi)}
+.bop{font:700 22px "JetBrains Mono",monospace}
+.blab{font:13px "JetBrains Mono",monospace;color:var(--mut);text-align:center;margin-top:4px}
+.axisdemo{padding:14px;display:flex;flex-wrap:wrap;gap:24px;align-items:center;font:15px "JetBrains Mono",monospace}
+.axisdemo table{width:auto;border-collapse:separate;border-spacing:4px}
+.axisdemo td{border:1px solid var(--line);border-radius:4px;text-align:center;min-width:36px;padding:6px}
+.axisdemo td.hl{background:var(--y);color:var(--yi)}
+.bars{display:grid;gap:5px;margin-top:12px}
+.bar{display:grid;grid-template-columns:7em minmax(0,1fr) 4.5em;gap:8px;align-items:center;font-size:15px}
+.bar i{display:block;height:18px;background:var(--ink);border-radius:3px;transition:width .2s}
+.bar.off i{background:var(--pl)}.bar.off{color:var(--mut)}
+.bar span:last-child{text-align:right;font-family:"JetBrains Mono",monospace;font-size:13px}
+.attgrid{display:grid;grid-template-columns:5.5em repeat(6,minmax(0,1fr));gap:3px;font-size:13px;max-width:560px}
+.attgrid div{aspect-ratio:1/1;border-radius:3px;display:flex;align-items:center;justify-content:center;font:11px "JetBrains Mono",monospace}
+.attgrid .lab2{aspect-ratio:auto;justify-content:flex-start;font:13px "Hanken Grotesk",sans-serif}
+.attgrid .top{aspect-ratio:auto;font:12px "Hanken Grotesk",sans-serif;overflow:hidden}
+
+.sac{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1.3fr) minmax(0,1fr);gap:12px;margin-top:12px}
+@media(max-width:700px){.sac{grid-template-columns:1fr}}
+.sac h5{margin:0 0 6px;font-size:14px;color:var(--mut)}
+.sac .col{border:1px solid var(--line);border-radius:8px;padding:8px;min-height:120px;background:var(--bg)}
+.rowc{display:grid;grid-template-columns:3em 1fr 4.5em;gap:6px;font:13px "JetBrains Mono",monospace;padding:3px 6px;border-radius:4px;margin:2px 0;transition:opacity .3s}
+.rowc span:last-child{text-align:right}
+.k-luna{background:color-mix(in srgb,var(--y) 70%,transparent)}.k-pro{background:color-mix(in srgb,var(--blue) 25%,transparent)}.k-mini{background:color-mix(in srgb,var(--ok) 25%,transparent)}
+.grp{border:1px dashed var(--line);border-radius:6px;padding:4px;margin:6px 0}
+.dim{opacity:.25}
+.jt table{font:13px "JetBrains Mono",monospace}.jt td,.jt th{padding:4px 8px}
+.jt tr.keep td{background:color-mix(in srgb,var(--y) 55%,transparent)}
+.jt td.na{color:var(--mut)}
+
+.fig svg .pb{fill:var(--ink);opacity:.75}
+.fig svg .mb{fill:var(--y);stroke:var(--yi);stroke-width:.5}
+.fig svg .pick{stroke:var(--bad);stroke-width:2}
+.fig svg .mu,.fig svg .truth{stroke:var(--bad);stroke-width:2}
+.fig svg .grid{stroke:var(--line);stroke-width:1}
+.fig svg .ciOk{stroke:var(--ink);stroke-width:2.2}.fig svg .ciBad{stroke:var(--bad);stroke-width:3}
+.fig svg .dotOk{fill:var(--ink)}.fig svg .dotBad{fill:var(--bad)}
+.rd{font-size:15px;padding:10px 14px;border-top:1px solid var(--line)}
+.bygrid{display:grid;grid-template-columns:repeat(40,1fr);gap:2px;padding:12px 14px}
+.bygrid i{display:block;aspect-ratio:1/1;border-radius:1px}
+.tp{background:var(--y);outline:1px solid var(--yi)}.fn{background:transparent;outline:2px solid var(--yi);outline-offset:-2px}
+.fp{background:var(--bad)}.tn{background:var(--pl)}
+:root[data-theme=dark] .fn{outline-color:var(--y)}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .fn{outline-color:var(--y)}}
+.kf{display:inline-block;width:12px;height:12px;vertical-align:-1px;border-radius:2px}
+.chips{display:flex;flex-wrap:wrap;gap:4px;padding:12px 14px 0}
+.chip{font:13px "JetBrains Mono",monospace;padding:3px 7px;border-radius:12px;border:1px solid var(--line)}
+.chip.A{background:var(--pl2)}.chip.B{background:var(--y);color:var(--yi);border-color:var(--yi)}
+.figs img{display:block;max-width:100%;height:auto;margin:8px 0;border:1px solid var(--line);border-radius:6px;background:#fff}
+.anat2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0}
+@media(max-width:700px){.anat2{grid-template-columns:1fr}}
+
+.fig svg .lvl{fill:none;stroke:var(--line);stroke-width:1.2}
+.fig svg .minpt{fill:var(--ok)}
+.fig svg .gdpath{fill:none;stroke:var(--bad);stroke-width:2}
+.fig svg .ball{fill:var(--y);stroke:var(--yi);stroke-width:2}
+.fig svg .startpt{fill:var(--ink)}
+.fig svg .grid0{stroke:var(--pl);stroke-width:1}
+.fig svg .tgrid{stroke:var(--blue);stroke-width:1;opacity:.45}
+.fig svg .usq{fill:color-mix(in srgb,var(--y) 60%,transparent);stroke:var(--yi);stroke-width:1}
+.fig svg .vu{stroke:#c2410c;stroke-width:3}.fig svg .vv{stroke:var(--blue);stroke-width:3}
+.fig svg .fu{fill:#c2410c}.fig svg .fv{fill:var(--blue)}
+.fig svg .hdl{fill:transparent;stroke:var(--mut);stroke-dasharray:3 3;cursor:grab;touch-action:none}
+.fig svg .proj{stroke:var(--ink);stroke-width:6;opacity:.5}.fig svg .projl{stroke:var(--mut);stroke-dasharray:4 4}
+.fig svg .curve{fill:none;stroke:var(--ink);stroke-width:2.5}
+.fig svg .tang{stroke:var(--ok);stroke-width:2.5}.fig svg .sec{stroke:var(--bad);stroke-width:2;stroke-dasharray:6 4}
+#gdSvg,#vecSvg{cursor:crosshair;touch-action:none}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0;align-items:start}
+@media(max-width:700px){.two{grid-template-columns:1fr}}
+.two .side{padding:14px;font-size:15px;border-left:1px solid var(--line)}
+@media(max-width:700px){.two .side{border-left:0;border-top:1px solid var(--line)}}
+.mut{color:var(--mut)}.cu{color:#c2410c;font-weight:700}.cv{color:var(--blue);font-weight:700}
+.pres{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.pres .btn{min-height:40px;padding:6px 10px}
+#cgSvg .nd rect{fill:var(--pl2);stroke:var(--ink);stroke-width:1.5}
+#cgSvg .nd.now rect{fill:var(--y);stroke:var(--yi)}
+#cgSvg .nd.now text{fill:var(--yi)}
+#cgSvg .gr{fill:var(--bad);font-weight:700}
+#cgSvg .hid{opacity:.12}
+#cgSvg .gr.hid{opacity:0}
+#cgSvg .edge{stroke:var(--mut);stroke-width:1.5;fill:none}
+.topnav{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between;padding:10px max(5vw,16px);border-bottom:1px solid var(--line);font-size:15px}
+.topnav a{text-decoration:none}.topnav a:hover{text-decoration:underline}
+.kid{border-left:4px solid var(--blue);background:var(--pl2);padding:10px 14px;margin:12px 0;border-radius:0 6px 6px 0}
+.net{border-left:4px solid #9333ea;background:var(--pl2);padding:10px 14px;margin:12px 0;border-radius:0 6px 6px 0}
+.prod{border-left:4px solid var(--ok);background:var(--pl2);padding:10px 14px;margin:12px 0;border-radius:0 6px 6px 0}
+.alt .kid,.alt .net,.alt .prod,.alt .recap,.alt .worked{background:var(--bg)}
+.kid>b:first-child,.net>b:first-child,.prod>b:first-child,.jb>b:first-child,.trap>b:first-child{display:block;font-size:14px;margin-bottom:2px}
+.worked{border:1px solid var(--line);border-radius:8px;padding:12px 16px;margin:14px 0;background:var(--pl2)}
+.worked h4{margin:0 0 6px;font-size:16px}
+.recap{border:2px solid var(--ink);border-radius:8px;padding:10px 16px;margin:20px 0 6px;background:var(--pl2)}
+.recap h4{margin:0 0 4px;font-size:15px}
+.recap ul{margin:4px 0}
+.src{font-size:14px;color:var(--mut);margin:6px 0 14px}
+.src b{color:var(--ink)}
+.vids li{margin:.5em 0}
+.quiz details summary{font-weight:500}
+.quiz details>div{padding-top:6px}
+.pillrow{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
+.pill{font:13px "JetBrains Mono",monospace;padding:4px 9px;border-radius:14px;border:1px solid var(--line);background:var(--bg)}
+.pill.on{background:var(--y);color:var(--yi);border-color:var(--yi)}
+.tok{display:inline-block;font:14px "JetBrains Mono",monospace;padding:2px 6px;margin:2px;border-radius:4px;border:1px solid var(--line);cursor:pointer;background:var(--bg)}
+.tok.sel{outline:3px solid var(--y)}
+.chunkview{font:14px/1.9 "JetBrains Mono",monospace;padding:12px 14px;white-space:pre-wrap;overflow-wrap:anywhere}
+.chunkview span{border-radius:3px;padding:1px 0}
+.k0{background:color-mix(in srgb,#2f6fde 25%,transparent)}.k1{background:color-mix(in srgb,#ffe600 55%,transparent)}.k2{background:color-mix(in srgb,#15803d 25%,transparent)}.k3{background:color-mix(in srgb,#c2410c 25%,transparent)}
+.ov{text-decoration:underline wavy var(--bad);text-underline-offset:4px}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(260px,100%),1fr));gap:12px;margin:14px 0}
+.cards>div{border:1px solid var(--line);border-radius:8px;padding:12px 14px;background:var(--bg)}
+.cards h5{margin:0 0 4px;font-size:15px}
+.cards p{font-size:15px;margin:.3em 0}
+textarea.box{width:100%;min-height:110px;font:15px/1.5 "JetBrains Mono",monospace;padding:10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink)}
+.meter{display:grid;grid-template-columns:minmax(0,11em) minmax(0,1fr) 4.5em;gap:8px;align-items:center;font-size:15px;margin:4px 0}
+.meter i{display:block;height:16px;background:var(--ink);border-radius:3px;transition:width .2s}
+.meter i.hot{background:var(--bad)}
+.meter span:last-child{text-align:right;font-family:"JetBrains Mono",monospace;font-size:13px}
+.chnav{display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between;margin-top:18px}
+.trace{font:14px/1.6 "JetBrains Mono",monospace;padding:12px 14px;max-height:360px;overflow:auto}
+.trace div{padding:3px 8px;border-radius:4px;margin:2px 0;border-left:4px solid var(--line);white-space:pre-wrap;overflow-wrap:anywhere}
+.trace .t-th{border-left-color:var(--blue)}.trace .t-act{border-left-color:#9333ea}.trace .t-obs{border-left-color:var(--ok)}.trace .t-ans{border-left-color:var(--ink);font-weight:700}.trace .t-err{border-left-color:var(--bad);color:var(--bad)}.trace .t-sys{border-left-color:var(--y)}
+.trace div.now{background:var(--y);color:var(--yi)}
+.kv{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;padding:10px 14px}
+.kv div{border:1px solid var(--line);border-radius:6px;padding:8px 10px;background:var(--pl2)}
+.kv b{display:block;font:700 20px "JetBrains Mono",monospace}
+.kv small{color:var(--mut);font-size:13px}
+.kv .bad b{color:var(--bad)}.kv .good b{color:var(--ok)}
+.flow{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:12px 14px}
+.flow span{font:13px "JetBrains Mono",monospace;padding:6px 10px;border:1px solid var(--line);border-radius:6px;background:var(--pl2)}
+.flow span.hot{background:var(--y);color:var(--yi);border-color:var(--yi)}
+.flow span.dead{opacity:.45;text-decoration:line-through}
+.flow i{font-style:normal;color:var(--mut)}
+.btnrow{display:flex;flex-wrap:wrap;gap:8px;padding:10px 14px}
+
+</style>
+</head>
+<body>
+<nav class="topnav"><a href="/supervised-ml/">Supervised ML: from raw data to linear regression · all chapters</a><span><a href="/supervised-ml/ch09/">← Ch 9</a> · Chapter 10 of 10</span></nav>
+<section class="band">
+ <div class="wrap">
+  <div class="meta"><span>Supervised ML · Chapter 10 of 10</span><span>core path about 3.5 hours · everything about 7 hours</span><span>5 tested exercises</span></div>
+  <h1>Project: predicting age from face images</h1>
+  <p>Can a straight line guess someone's age from a photo? The notebook tries it on real face photos: read the label from the file name, turn each picture into grey pixels, line the pixels up into one long row of numbers, and fit <code>LinearRegression</code>. It works a little, and the ways it struggles teach you more than any tidy table: what happens when a model has <b>more columns than rows</b>, why Ridge and PCA rescue it, what scaling pixels really does, how to turn regression into age-group classification, how to evaluate fairly when the same person appears many times, and why modern systems use learned image features instead of raw pixels.</p>
+  <p class="src">Built from the <b>LinearRegression</b> notebook (UTKFace: face crops named <code>age_gender_race_date.jpg</code>; the notebook keeps female faces, reads them with scikit-image, converts to grayscale, resizes, flattens, fits LinearRegression for age, reports MAE, R² and RMSE, compares StandardScaler and MinMaxScaler, shows actual-vs-predicted faces, and finishes with logistic regression on age groups). Extra material: file-name parsing with broken names, the grayscale formula, resizing by block averaging, the p ≫ n problem and double descent measured, Ridge and PCA ("eigenfaces") from scratch, why per-pixel StandardScaler amplifies noise, GroupKFold by person, per-group error for fairness, and when to switch to CNNs and embeddings. The exercises use generated cartoon faces (32 × 32) so they run in your browser; the techniques transfer to the real photos unchanged.</p>
+  <div class="fig" aria-label="Face to vector explorer">
+   <div style="padding:14px 14px 0"><div class="ctl">
+    <div><label for="fvA">Age: <span id="fvAv"></span></label><input type="range" id="fvA" min="1" max="80" step="1" value="45"></div>
+    <div><label for="fvR">Resolution</label><select id="fvR" class="sel"><option value="32">32 × 32 = 1,024 pixels</option><option value="16">16 × 16 = 256 pixels</option><option value="8">8 × 8 = 64 pixels</option></select></div>
+    <div><label for="fvP">Person</label><select id="fvP" class="sel"><option value="0">Person A</option><option value="1">Person B (glasses, fringe)</option><option value="2">Person C</option></select></div>
+    <div><label for="fvL">Photo: <span id="fvLv"></span></label><input type="range" id="fvL" min="0" max="10" step="1" value="0"></div>
+    <div><label for="fvV">Show</label><select id="fvV" class="sel"><option value="pix">the photo</option><option value="ols">what least squares learned</option><option value="ridge">what Ridge learned</option><option value="pca">what PCA + linear learned</option></select></div>
+   </div></div>
+   <div id="fvSvg"></div>
+   <div class="kv" id="fvOut"></div>
+   <div class="rd" id="fvRead"></div>
+   <div class="cap">Generated cartoon faces: age changes face shape, eye position, forehead lines, cheek folds and hair colour; each photo also gets its own lighting, contrast, a small shift and sensor noise. Left: the image. Right: the exact same numbers lined up as one feature row, which is all a linear model ever sees. The weight maps are real models trained on 480 generated photos.</div>
+  </div>
+ </div>
+</section>
+<div class="tocwrap"><nav class="toc" aria-label="Sections"><a href="#p1">1 · Labels in file names</a><a href="#p2">2 · Pixels to numbers</a><a href="#p3">3 · More columns than rows</a><a href="#p4">4 · Ridge and PCA</a><a href="#p5">5 · Scaling pixels</a><a href="#p6">6 · Age groups</a><a href="#p7">7 · Honest evaluation</a><a href="#p8">8 · Beyond pixels</a><a href="#p9">9 · Production</a><a href="#vids">Videos</a><a href="#quiz">Quick check</a><a href="#lab">Lab</a></nav></div>
+
+<section class="band alt" id="p1"><div class="wrap">
+ <h2>1 · The labels live in the file names</h2>
+ <p>UTKFace has over 20,000 face crops, ages 0 to 116. There's no CSV: every file is named <code>[age]_[gender]_[race]_[date&amp;time].jpg.chip.jpg</code>. So <code>25_1_0_20170116174525125.jpg.chip.jpg</code> means age 25, gender 1 (the dataset codes 0 = male, 1 = female), race 0 (the dataset's code for White), photographed 16 January 2017.</p>
+ <div class="worked"><h4>Worked example: parsing safely</h4>
+ <ol>
+  <li>Split on "_": <code>["25", "1", "0", "20170116174525125.jpg.chip.jpg"]</code>. Age = int("25") = 25.</li>
+  <li>A handful of UTKFace files are known to be missing a field, for example <code>39_1_20170116174525125.jpg.chip.jpg</code>: only three parts. Naive code reads race = "20170116174525125.jpg.chip.jpg" and crashes on <code>int()</code>, or worse, silently shifts fields.</li>
+  <li>Safe rule: use a regex that demands the whole shape, <code>^(\d+)_([01])_([0-4])_\d+</code>, and skip (and count) anything that doesn't match.</li>
+  <li>The notebook keeps only gender 1 (female faces) to make the problem smaller. That's fine for a lesson, but remember the model has never seen a male face; it isn't a general age estimator.</li>
+ </ol></div>
+<pre>import re
+PAT = re.compile(r"^(\d+)_([01])_([0-4])_\d+")
+def parse_name(name):
+    m = PAT.match(name)
+    return None if m is None else {"age": int(m[1]), "gender": int(m[2]), "race": int(m[3])}</pre>
+ <div class="trap"><b>Labels can be wrong too</b><p>UTKFace ages were estimated by an algorithm and then checked by people; some are off, and ages cluster at round numbers (25, 30, 40…). A model can't be more accurate than its labels. If the labels are ±3 years noisy, an MAE of 3 is already as good as it gets.</p></div>
+ <div class="net"><b>.NET bridge</b>Like reading metadata from <code>Directory.EnumerateFiles(dir, "*.jpg")</code> with <code>Regex.Match(Path.GetFileName(f), ...)</code> and a <code>TryParse</code>-style result: return <code>null</code> for bad names and log them, never throw in the middle of loading 20,000 files.</div>
+ <div class="recap"><h4>Recap</h4><ul><li>File name = label; parse with a strict regex and count rejects.</li><li>Filtering the data narrows what the model can be used for.</li></ul></div>
+</div></section>
+
+<section class="band" id="p2"><div class="wrap">
+ <h2>2 · Turning a photo into a row of numbers</h2>
+ <p>A colour photo is a grid of pixels; each pixel is three numbers, red, green and blue, from 0 to 255. A 200 × 200 photo is 200 × 200 × 3 = 120,000 numbers. The notebook makes it smaller in three steps.</p>
+ <h3>Step 1: grayscale</h3>
+ <p>Our eyes are most sensitive to green and least to blue, so a fair grey mixes the channels unequally. scikit-image's <code>rgb2gray</code> uses the BT.709 weights: <b>gray = 0.2125 R + 0.7154 G + 0.0721 B</b>, and returns floats from 0 to 1.</p>
+ <div class="worked"><h4>Worked example: one skin-tone pixel</h4>
+ <ol>
+  <li>Pixel (R, G, B) = (200, 150, 100).</li>
+  <li>0.2125 × 200 = 42.50; 0.7154 × 150 = 107.31; 0.0721 × 100 = 7.21.</li>
+  <li>Sum = 157.02 on the 0–255 scale. rgb2gray reports 157.02 ÷ 255 = <b>0.616</b>.</li>
+  <li>A simple average would give (200 + 150 + 100) ÷ 3 = 150: a bit darker, because it gives blue as much say as green. Different libraries use different weights (OpenCV and Pillow use 0.299, 0.587, 0.114), so the same photo gives slightly different numbers in different tools. Pick one and use it in training <i>and</i> serving.</li>
+ </ol></div>
+ <h3>Step 2: resize</h3>
+ <p>Shrinking 200 × 200 to 32 × 32 means each new pixel summarises a block of the old ones. The simplest honest way is <b>block averaging</b>: to halve 4 × 4 to 2 × 2, each output pixel is the mean of a 2 × 2 block. <code>skimage.transform.resize</code> does a smoother version with anti-aliasing (a blur before shrinking so fine stripes don't turn into fake patterns).</p>
+ <div class="worked"><h4>Worked example: 4 × 4 → 2 × 2</h4>
+ <ol>
+  <li>Image rows: [10, 20, 200, 210], [30, 40, 220, 230], [50, 50, 0, 0], [70, 70, 0, 20].</li>
+  <li>Top-left block {10, 20, 30, 40} → 100 ÷ 4 = <b>25</b>. Top-right {200, 210, 220, 230} → <b>215</b>.</li>
+  <li>Bottom-left {50, 50, 70, 70} → <b>60</b>. Bottom-right {0, 0, 0, 20} → <b>5</b>.</li>
+  <li>Result [[25, 215], [60, 5]]: 16 numbers became 4, the bright top-right corner survives.</li>
+ </ol></div>
+ <h3>Step 3: flatten</h3>
+ <p><code>img.reshape(-1)</code> (or <code>.flatten()</code>) reads the grid row by row into one long vector: row 0's pixels, then row 1's, and so on. A 32 × 32 image becomes 1,024 features; 64 × 64 becomes 4,096. Stack the photos and you have the usual table <b>X</b>: one row per photo, one column per pixel position. Move the "Photo" slider in the hero and watch how lighting changes every number in the row even though the person and age are the same.</p>
+<pre>import numpy as np
+from skimage.io import imread
+from skimage.color import rgb2gray
+from skimage.transform import resize
+def load(path, size=32):
+    img = rgb2gray(imread(path))                  # H×W floats in 0..1
+    img = resize(img, (size, size), anti_aliasing=True)
+    return img.reshape(-1)                          # 1,024 numbers
+X = np.stack([load(p) for p in paths])              # (n_photos, 1024)</pre>
+ <div class="kid"><b>Like you're ten</b>Take a photo, lay a 32 × 32 grid of squares over it, and write how bright each square is. Then copy all the numbers onto one long strip of paper, row by row. The model only ever gets the strip.</div>
+ <div class="recap"><h4>Recap</h4><ul><li>gray = 0.2125 R + 0.7154 G + 0.0721 B (scikit-image).</li><li>Resize = average blocks; flatten = read row by row.</li><li>1 photo = 1 row; 1 pixel position = 1 column.</li></ul></div>
+</div></section>
+
+<section class="band alt" id="p3"><div class="wrap">
+ <h2>3 · More columns than rows: why least squares breaks</h2>
+ <p>Linear regression needs to find one weight per column. With 1,024 pixels that's 1,024 unknowns (plus the intercept). If you have only 500 photos, you have 500 equations. More unknowns than equations means <b>infinitely many</b> perfect solutions.</p>
+ <div class="worked"><h4>Worked example: 2 photos, 3 pixels</h4>
+ <ol>
+  <li>Photo 1 pixels (1, 0, 1), age 20. Photo 2 pixels (0, 1, 1), age 40. Find w₁, w₂, w₃ with no intercept.</li>
+  <li>Equations: w₁ + w₃ = 20 and w₂ + w₃ = 40.</li>
+  <li>Solution A: w₃ = 0 → w₁ = 20, w₂ = 40. Solution B: w₃ = 20 → w₁ = 0, w₂ = 20. Solution C: w₃ = 100 → w₁ = −80, w₂ = −60. All fit both photos <b>exactly</b>: training error 0.</li>
+  <li>New photo (1, 1, 0): A predicts 60, B predicts 20, C predicts −140. Same training fit, wildly different answers. The data can't decide, so the "answer" is arbitrary.</li>
+  <li>scikit-learn's LinearRegression picks the solution with the <b>smallest total squared weight</b> (the minimum-norm solution, via the pseudo-inverse). That's a sensible tie-break, but it still fits every pixel of noise in the training photos.</li>
+ </ol></div>
+ <div class="fig" aria-label="Photos versus pixels learning curves">
+  <div style="padding:14px 14px 0"><div class="ctl">
+   <div><label for="pnR">Resolution</label><select id="pnR" class="sel"><option value="32">32 × 32 (1,024 pixels)</option><option value="16" selected>16 × 16 (256 pixels)</option><option value="8">8 × 8 (64 pixels)</option></select></div>
+   <div><label>Models</label><br><label><input type="checkbox" class="pnM" value="ols" checked> least squares</label> <label><input type="checkbox" class="pnM" value="ridge" checked> Ridge</label> <label><input type="checkbox" class="pnM" value="pca" checked> PCA + linear</label></div>
+  </div></div>
+  <div id="pnSvg"></div>
+  <div class="rd" id="pnRead"></div>
+  <div class="cap">Real results: generated faces from 450 people (3 photos each). The last 100 people are the test set; models train on the first n photos of the rest. Solid = test MAE, dashed = training MAE, in years. The dotted grey line is "always guess the average age".</div>
+ </div>
+ <p>Look at the spike. When the number of photos is close to the number of pixels, least squares has <i>just barely</i> enough equations to fit everything, and the only way to fit them all is with gigantic, wild weights. Test error explodes. With fewer photos, the minimum-norm tie-break keeps weights small; with many more photos, the data pins the weights down. This U-then-down shape is called <b>double descent</b>, and it's real: it shows up in neural networks too.</p>
+ <div class="trap"><b>Training error 0 is a warning, not a win</b><p>If training MAE is 0.00 years, the model has memorised. The notebook's lesson to take: always print training <i>and</i> test error side by side.</p></div>
+ <div class="recap"><h4>Recap</h4><ul><li>p &gt; n: infinitely many perfect fits; least squares picks the smallest one.</li><li>Worst case is p ≈ n: test error spikes (interpolation threshold).</li></ul></div>
+</div></section>
+
+<section class="band" id="p4"><div class="wrap">
+ <h2>4 · Two rescues: Ridge and PCA (eigenfaces)</h2>
+ <p><b>Ridge</b> (Chapter 7) adds a penalty α × (sum of squared weights). Now there's exactly one best answer even with more pixels than photos: the one that balances fit against weight size. Closed form: <b>w = (XᵀX + αI)⁻¹ Xᵀy</b> on centred data. Adding α to the diagonal makes the matrix invertible no matter how many pixels there are.</p>
+ <div class="worked"><h4>Worked example: Ridge picks one answer in the 2-photo puzzle</h4>
+ <ol>
+  <li>Among all exact solutions (w₁, w₂, w₃) = (20 − t, 40 − t, t), the squared size is (20 − t)² + (40 − t)² + t².</li>
+  <li>Derivative: −2(20 − t) − 2(40 − t) + 2t = 0 → 6t = 120 → t = 20. So the minimum-norm answer is (0, 20, 20): solution B.</li>
+  <li>With a Ridge penalty, the weights shrink further towards zero and the fit is no longer exact. That's the point: we trade a little training error for stability.</li>
+ </ol></div>
+ <p>In the hero, switch "Show" to "what least squares learned": a speckled mess. "What Ridge learned": a smooth map where the forehead lines, cheek folds and hair region stand out. The model is looking at the right places.</p>
+ <p><b>PCA</b> (principal component analysis) takes another route: instead of 1,024 pixel columns, find the 20 directions in which the faces vary most, and describe every face by 20 numbers ("how much of pattern 1, how much of pattern 2…"). For faces, those patterns are called <b>eigenfaces</b>: pattern 1 is often "overall brightness", the next ones "light from the left", "face wider", "hair lighter" and so on. Then fit linear regression on those 20 numbers: 20 unknowns, hundreds of photos, no problem.</p>
+<pre>from sklearn.pipeline import make_pipeline
+from sklearn.decomposition import PCA
+from sklearn.linear_model import Ridge, LinearRegression
+ridge = Ridge(alpha=10).fit(X_train, y_train)
+pca_lr = make_pipeline(PCA(n_components=20), LinearRegression()).fit(X_train, y_train)</pre>
+ <div class="worked"><h4>How PCA finds the patterns (in four lines of NumPy)</h4>
+ <ol>
+  <li>Centre: subtract the average face from every photo (<code>Xc = X − X.mean(0)</code>).</li>
+  <li>SVD: <code>U, S, Vt = np.linalg.svd(Xc, full_matrices=False)</code>. The rows of <code>Vt</code> are the patterns, strongest first.</li>
+  <li>Variance explained by pattern k = S[k]² ÷ sum(S²). If the first 20 explain 85%, 20 numbers keep 85% of the variation in 1,024.</li>
+  <li>New coordinates: <code>Z = Xc @ Vt[:20].T</code>, a (photos × 20) table. Exercise j4 builds this and checks it against scikit-learn.</li>
+ </ol></div>
+ <div class="kid"><b>Like you're ten</b>Instead of describing a face pixel by pixel, you describe it as a recipe: "2 spoons of 'bright', 1 spoon of 'wide face', half a spoon of 'grey hair'". PCA finds the best spoons.</div>
+ <div class="recap"><h4>Recap</h4><ul><li>Ridge: one stable answer, smooth weights.</li><li>PCA: compress 1,024 pixels into a few patterns, then regress.</li></ul></div>
+</div></section>
+
+<section class="band alt" id="p5"><div class="wrap">
+ <h2>5 · Scaling pixels: MinMax vs StandardScaler</h2>
+ <p>The notebook tries both. For pixels, the choice matters in a way it doesn't for tabular data.</p>
+ <div class="worked"><h4>Worked example: the boring corner pixel</h4>
+ <ol>
+  <li>Pixel #0 (top-left corner) is background in every photo: values around 40, standard deviation 2 (just sensor noise).</li>
+  <li>Pixel #300 (forehead) varies a lot with age: standard deviation 40.</li>
+  <li><b>MinMax (÷ 255)</b>: both keep their natural sizes; the corner's wiggle of ±2 becomes ±0.008, the forehead's ±40 becomes ±0.16. The corner stays quiet.</li>
+  <li><b>StandardScaler per pixel</b>: each pixel is divided by its own std. The corner's ±2 becomes ±1.0, exactly as loud as the forehead's ±40. You've amplified pure noise 20 times and told Ridge it's as important as the forehead.</li>
+  <li>For plain least squares with more photos than pixels, rescaling columns doesn't change predictions at all (the weights just rescale to compensate). It matters for Ridge, PCA and gradient descent, which all care about column sizes.</li>
+ </ol></div>
+ <p>Rule of thumb for images: divide by 255 (or use 0–1 floats from <code>rgb2gray</code>), optionally subtract the mean image. Per-pixel standardisation is rarely what you want.</p>
+ <div class="recap"><h4>Recap</h4><ul><li>Pixels already share a unit; ÷ 255 keeps quiet pixels quiet.</li><li>Per-pixel StandardScaler amplifies background noise.</li></ul></div>
+</div></section>
+
+<section class="band" id="p6"><div class="wrap">
+ <h2>6 · From age to age groups: logistic regression</h2>
+ <p>The notebook's last step turns age into groups and fits <code>LogisticRegression</code>. That changes the question from "how many years?" to "which bucket?". It's the bridge to the next course folder (logistic regression).</p>
+ <div class="worked"><h4>Worked example: buckets and what accuracy hides</h4>
+ <ol>
+  <li>Groups: child (0–12), teen (13–19), adult (20–39), middle (40–59), senior (60+). <code>pd.cut(age, [0, 12, 19, 39, 59, 200], labels=[...])</code> (the right edge is included).</li>
+  <li>Suppose 100 test photos and a confusion matrix where 62 are on the diagonal: accuracy 62%.</li>
+  <li>But not all mistakes are equal: calling a 41-year-old "adult" (one bucket off, true age 1 year from the boundary) is fine; calling a 70-year-old "child" is terrible. Accuracy treats them the same.</li>
+  <li>Better reports: accuracy, "within one bucket" accuracy, and the full confusion matrix. Or keep regression and report MAE: age is ordered, and regression respects that order.</li>
+ </ol></div>
+<pre>from sklearn.linear_model import LogisticRegression
+from sklearn.metrics import confusion_matrix
+groups = pd.cut(ages, [0, 12, 19, 39, 59, 200], labels=False)    # 0..4
+clf = make_pipeline(PCA(20), LogisticRegression(max_iter=2000)).fit(X_train, g_train)
+print(confusion_matrix(g_test, clf.predict(X_test)))</pre>
+ <div class="recap"><h4>Recap</h4><ul><li>Buckets turn regression into classification; report the confusion matrix.</li><li>"One bucket off" matters; ordered targets often stay regression.</li></ul></div>
+</div></section>
+
+<section class="band alt" id="p7"><div class="wrap">
+ <h2>7 · Honest evaluation: same person, many photos</h2>
+ <p>Face datasets often contain several photos of the same person. If one photo is in training and another in testing, the model can recognise the person (glasses, face shape, skin tone) instead of estimating age, and the test score flatters it. Use <code>GroupKFold</code> with a person ID (Chapter 8). When there's no person ID, near-duplicate detection on the pixel vectors is a fallback.</p>
+ <div class="worked"><h4>Worked example: the fairness table</h4>
+ <p>One MAE hides who the model fails. Break errors down (illustration):</p>
+ <div class="scroll"><table class="stack"><thead><tr><th>Group</th><th>Test photos</th><th>MAE (years)</th></tr></thead><tbody>
+  <tr><td>Age 0–12</td><td>310</td><td>3.1</td></tr><tr><td>Age 20–39</td><td>1,420</td><td>6.4</td></tr><tr><td>Age 60+</td><td>260</td><td>11.8</td></tr>
+  <tr><td>Race code 0</td><td>1,050</td><td>6.2</td></tr><tr><td>Race code 3</td><td>210</td><td>8.9</td></tr>
+ </tbody></table></div>
+ <ol>
+  <li>Children look alike in age quickly (huge changes in a few years), so errors are small. Older faces vary more, so errors grow; partly natural, partly because fewer training photos exist.</li>
+  <li>A group with fewer photos (here race code 3, 210 photos) gets a bigger error: the model has seen less of it. Collect more data for that group, or at least publish the table.</li>
+  <li>Relative error (MAE ÷ group mean age) is fairer across ages: 3.1 years on a 6-year-old (50%) is worse than 11.8 on a 70-year-old (17%).</li>
+ </ol></div>
+ <div class="recap"><h4>Recap</h4><ul><li>Split by person, not by photo.</li><li>Always publish error per age band and per demographic group.</li></ul></div>
+</div></section>
+
+<section class="band" id="p8"><div class="wrap">
+ <h2>8 · Beyond pixels: why CNNs and embeddings win</h2>
+ <p>A linear model on raw pixels has a fatal weakness you saw in the hero: move the face 2 pixels to the right, and every pixel changes, so every feature changes, even though the face didn't. Lighting does the same. The model wastes most of its capacity on things that aren't age.</p>
+ <ul>
+  <li><b>Convolutional neural networks (CNNs)</b> slide small learned filters over the image ("is there an edge here? a line? a curve?"), so a wrinkle is detected wherever it is. Stacked layers build eyes and face shapes out of edges.</li>
+  <li><b>Pre-trained embeddings</b>: run each photo through a network trained on millions of images (e.g. a CLIP image encoder or a face-recognition network) and take its output vector, say 512 numbers. Then fit <b>Ridge</b> on those 512 numbers. Same Chapter-7 tool, much better features. This "frozen embedding + linear head" baseline is cheap, needs no GPU at prediction time beyond the encoder, and is often within a year or two of full fine-tuning.</li>
+  <li>Published deep models on UTKFace report MAEs of roughly 4 to 5 years; raw-pixel linear models are typically far worse. The gap is the value of learned features.</li>
+ </ul>
+ <div class="net"><b>.NET bridge</b>ML.NET's image classification API does the same trick: a pre-trained network turns images into feature vectors, then a simple trainer learns the last layer. In ONNX Runtime terms: run the encoder model, take the embedding output, feed it to your own regressor.</div>
+ <div class="recap"><h4>Recap</h4><ul><li>Raw pixels aren't shift- or light-invariant; learned features are.</li><li>Embeddings + Ridge is the cheap, strong baseline.</li></ul></div>
+</div></section>
+
+<section class="band alt" id="p9"><div class="wrap">
+ <h2>9 · Production lens</h2>
+ <div class="prod"><b>What a senior engineer checks</b><ul>
+  <li><b>Is this OK to build at all?</b> Face images are biometric, sensitive personal data. India's Digital Personal Data Protection Act 2023, the EU's GDPR and AI Act and similar laws require a lawful basis (usually explicit consent), purpose limits and deletion. Age estimation for "is this user over 18?" gating is a real product; profiling people is not something to do casually.</li>
+  <li><b>Error budget:</b> an MAE of 6 years means many 15-year-olds will be estimated over 18. Use a buffer (require an estimate of 25+ to skip ID checks) and a fallback path.</li>
+  <li><b>Same preprocessing everywhere:</b> grayscale weights, resize method and scaling must be identical in training and serving. Version them with the model.</li>
+  <li><b>Data drift:</b> new phone cameras, filters, masks, lighting. Monitor the input brightness distribution and the share of low-confidence predictions.</li>
+  <li><b>Fairness:</b> publish the per-group error table; set a maximum allowed gap between groups as a launch gate.</li>
+  <li><b>Storage:</b> don't keep the photos once the estimate is made unless the user agreed; keep the estimate and model version.</li>
+ </ul></div>
+ <div class="jb"><b>Jargon buster</b><ul>
+  <li><b>Grayscale</b>: one brightness number per pixel instead of three colours.</li>
+  <li><b>Flatten</b>: read a grid row by row into one long vector.</li>
+  <li><b>p ≫ n</b>: many more features (p) than examples (n).</li>
+  <li><b>Minimum-norm solution</b>: of all perfect fits, the one with the smallest weights.</li>
+  <li><b>Double descent</b>: test error rises near p ≈ n, then falls again.</li>
+  <li><b>PCA / eigenfaces</b>: the main patterns in the data; faces described as a mix of them.</li>
+  <li><b>Embedding</b>: a vector a pre-trained network outputs to describe an input.</li>
+  <li><b>GroupKFold</b>: folds that keep all rows of one person together.</li>
+ </ul></div>
+</div></section>
+
+<section class="band" id="vids"><div class="wrap">
+ <h2>Videos and reading</h2>
+ <ul class="vids">
+  <li><a href="https://www.youtube.com/watch?v=FgakZw6K1QQ">StatQuest · PCA main ideas, step by step</a>: exactly the SVD picture in Section 4.</li>
+  <li><a href="https://www.youtube.com/watch?v=Q81RR3yKn30">StatQuest · Ridge regression, clearly explained</a>.</li>
+  <li><a href="https://www.youtube.com/watch?v=KuXjwB4LzSA">3Blue1Brown · But what is a convolution?</a>: the idea behind CNN filters.</li>
+  <li><a href="https://scikit-learn.org/stable/auto_examples/applications/plot_face_recognition.html">scikit-learn example · Faces recognition using eigenfaces and SVMs</a>: PCA on real face pixels, with the eigenfaces plotted.</li>
+  <li><a href="https://susanqq.github.io/UTKFace/">UTKFace dataset page</a>: the file-name format and licence (non-commercial research only).</li>
+  <li><a href="https://scikit-image.org/docs/stable/api/skimage.color.html#skimage.color.rgb2gray">scikit-image · rgb2gray</a>: the 0.2125 / 0.7154 / 0.0721 weights.</li>
+ </ul>
+</div></section>
+
+<section class="band alt" id="quiz"><div class="wrap quiz">
+ <h2>Quick check</h2>
+ <details><summary>1. Parse <code>8_0_2_20170109150557335.jpg.chip.jpg</code>.</summary><div>Age 8, gender code 0, race code 2.</div></details>
+ <details><summary>2. Grayscale of pixel (100, 200, 50) with scikit-image's weights, on the 0–255 scale?</summary><div>21.25 + 143.08 + 3.605 = 167.9.</div></details>
+ <details><summary>3. 64 × 64 grayscale photos. How many features?</summary><div>4,096.</div></details>
+ <details><summary>4. 300 photos, 1,024 pixels, plain least squares. Training MAE?</summary><div>0 (more unknowns than equations: it can fit every photo exactly). Test error will be high.</div></details>
+ <details><summary>5. Why does least-squares test error spike when photos ≈ pixels?</summary><div>It has just enough equations to fit everything exactly, and the only exact fit uses huge, unstable weights (the interpolation threshold).</div></details>
+ <details><summary>6. Why can StandardScaler per pixel hurt?</summary><div>It scales near-constant background pixels up to the same size as informative ones, amplifying noise.</div></details>
+ <details><summary>7. Each person has 5 photos. Which splitter?</summary><div>GroupKFold with person ID as the group.</div></details>
+ <details><summary>8. Cheapest strong upgrade over raw pixels?</summary><div>Pre-trained image embeddings + Ridge.</div></details>
+</div></section>
+
+<section class="band" id="lab"><div class="wrap">
+ <h2>Lab: file-name labels, pixels to vectors, p ≫ n, eigenfaces, a fair age model</h2>
+ 
+<div class="lab" data-id="j1">
+ <h4>Exercise j1 · Labels from file names <span class="tag core">CORE</span> <span class="mins">about 25 min</span></h4>
+ <ol>
+<li><code>parse_name(name)</code>: for UTKFace-style names <code>age_gender_race_datetime.jpg.chip.jpg</code> return <code>{"age": int, "gender": int, "race": int}</code>; return <code>None</code> unless the name matches <code>^(\d+)_([01])_([0-4])_\d+</code>.</li>
+<li><code>age_group(age)</code>: 0 for 0–12, 1 for 13–19, 2 for 20–39, 3 for 40–59, 4 for 60+.</li>
+<li><code>load_labels(names, gender=None)</code>: return <code>(df, rejected)</code>: a DataFrame with columns <code>name, age, gender, race, group</code> for the valid names (optionally only one gender), and the number of names that failed to parse.</li>
+</ol>
+ <textarea class="ed" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Code editor for exercise j1">import re
+import pandas as pd
+
+def parse_name(name):
+    return None
+
+def age_group(age):
+    return 0
+
+def load_labels(names, gender=None):
+    return pd.DataFrame(), 0
+
+# ---------- tests: leave these below, press Run ----------
+assert parse_name(&quot;25_1_0_20170116174525125.jpg.chip.jpg&quot;) == {&quot;age&quot;: 25, &quot;gender&quot;: 1, &quot;race&quot;: 0}
+assert parse_name(&quot;8_0_2_20170109150557335.jpg.chip.jpg&quot;) == {&quot;age&quot;: 8, &quot;gender&quot;: 0, &quot;race&quot;: 2}
+assert parse_name(&quot;39_1_20170116174525125.jpg.chip.jpg&quot;) is None, &quot;missing race field&quot;
+assert parse_name(&quot;61_3_1_20170109142408075.jpg.chip.jpg&quot;) is None, &quot;gender must be 0 or 1&quot;
+assert parse_name(&quot;notes.txt&quot;) is None
+assert [age_group(a) for a in [0, 12, 13, 19, 20, 39, 40, 59, 60, 116]] == [0, 0, 1, 1, 2, 2, 3, 3, 4, 4]
+names = [&quot;25_1_0_20170116174525125.jpg.chip.jpg&quot;, &quot;70_0_3_20170109150557335.jpg.chip.jpg&quot;, &quot;39_1_20170116174525125.jpg.chip.jpg&quot;,
+         &quot;4_1_2_20161219193419123.jpg.chip.jpg&quot;, &quot;readme.md&quot;]
+df, bad = load_labels(names)
+assert bad == 2 and len(df) == 3
+assert list(df.columns) == [&quot;name&quot;, &quot;age&quot;, &quot;gender&quot;, &quot;race&quot;, &quot;group&quot;]
+assert df[&quot;group&quot;].tolist() == [2, 4, 0]
+f, bad = load_labels(names, gender=1)
+assert f[&quot;age&quot;].tolist() == [25, 4] and bad == 2
+print(df)
+print(&quot;✅ j1 passed&quot;)
+</textarea>
+ <div class="btns"><button class="btn pri run">Run tests</button><button class="btn reset">Reset</button><button class="btn copy" data-l="Copy code">Copy code</button><span class="status" aria-live="polite"></span></div>
+ <pre class="out" aria-live="polite"></pre>
+ <details><summary>Show solution (try for 20 minutes first)</summary>
+  <div class="btns"><button class="btn copysol" data-l="Copy solution">Copy solution</button></div>
+  <pre class="sol"><code>import re
+import pandas as pd
+
+PAT = re.compile(r&quot;^(\d+)_([01])_([0-4])_\d+&quot;)
+
+def parse_name(name):
+    m = PAT.match(name)
+    return None if m is None else {&quot;age&quot;: int(m[1]), &quot;gender&quot;: int(m[2]), &quot;race&quot;: int(m[3])}
+
+def age_group(age):
+    for g, hi in enumerate([12, 19, 39, 59]):
+        if age &lt;= hi:
+            return g
+    return 4
+
+def load_labels(names, gender=None):
+    rows, bad = [], 0
+    for n in names:
+        p = parse_name(n)
+        if p is None:
+            bad += 1
+            continue
+        if gender is not None and p[&quot;gender&quot;] != gender:
+            continue
+        rows.append({&quot;name&quot;: n, **p, &quot;group&quot;: age_group(p[&quot;age&quot;])})
+    return pd.DataFrame(rows, columns=[&quot;name&quot;, &quot;age&quot;, &quot;gender&quot;, &quot;race&quot;, &quot;group&quot;]), bad</code></pre>
+ </details>
+</div>
+ 
+<div class="lab" data-id="j2">
+ <h4>Exercise j2 · Pixels to a feature row, in NumPy <span class="tag core">CORE</span> <span class="mins">about 30 min</span></h4>
+ <ol>
+<li><code>to_gray(rgb)</code>: an H×W×3 uint8 image → H×W floats in 0–1 using scikit-image's weights 0.2125, 0.7154, 0.0721 (divide by 255).</li>
+<li><code>block_resize(img, f)</code>: shrink an H×W image by an integer factor f by averaging f×f blocks (H and W are multiples of f).</li>
+<li><code>flatten_batch(images)</code>: a list of equal-size 2-D images → a 2-D array, one row per image (row-by-row order).</li>
+<li><code>unflatten(row, side)</code>: back to a side×side image.</li>
+</ol>
+ <textarea class="ed" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Code editor for exercise j2">import numpy as np
+
+W = np.array([0.2125, 0.7154, 0.0721])
+
+def to_gray(rgb):
+    return np.zeros(rgb.shape[:2])
+
+def block_resize(img, f):
+    return img
+
+def flatten_batch(images):
+    return np.zeros((len(images), 0))
+
+def unflatten(row, side):
+    return np.zeros((side, side))
+
+# ---------- tests: leave these below, press Run ----------
+import numpy as np
+px = np.array([[[200, 150, 100]]], dtype=np.uint8)
+assert abs(to_gray(px)[0, 0] - 157.02 / 255) &lt; 1e-9
+assert np.allclose(to_gray(np.full((2, 2, 3), 255, np.uint8)), 1.0), &quot;white stays white: the weights add up to 1&quot;
+assert to_gray(np.zeros((4, 5, 3), np.uint8)).shape == (4, 5)
+img = np.array([[10, 20, 200, 210], [30, 40, 220, 230], [50, 50, 0, 0], [70, 70, 0, 20]])
+assert block_resize(img, 2).tolist() == [[25.0, 215.0], [60.0, 5.0]]
+assert block_resize(np.arange(64).reshape(8, 8), 4).shape == (2, 2)
+assert block_resize(np.ones((6, 6)), 1).shape == (6, 6)
+B = flatten_batch([img, img * 2])
+assert B.shape == (2, 16) and B[0, :4].tolist() == [10, 20, 200, 210] and B[1, 4] == 60
+assert (unflatten(B[0], 4) == img).all()
+rng = np.random.default_rng(0)
+rgb = rng.integers(0, 256, (32, 32, 3)).astype(np.uint8)
+row = flatten_batch([block_resize(to_gray(rgb), 2)])
+assert row.shape == (1, 256) and 0 &lt;= row.min() and row.max() &lt;= 1
+print(&quot;one 32×32 colour photo → a feature row of&quot;, row.shape[1], &quot;numbers&quot;)
+print(&quot;✅ j2 passed&quot;)
+</textarea>
+ <div class="btns"><button class="btn pri run">Run tests</button><button class="btn reset">Reset</button><button class="btn copy" data-l="Copy code">Copy code</button><span class="status" aria-live="polite"></span></div>
+ <pre class="out" aria-live="polite"></pre>
+ <details><summary>Show solution (try for 20 minutes first)</summary>
+  <div class="btns"><button class="btn copysol" data-l="Copy solution">Copy solution</button></div>
+  <pre class="sol"><code>import numpy as np
+
+W = np.array([0.2125, 0.7154, 0.0721])
+
+def to_gray(rgb):
+    return (np.asarray(rgb, float) @ W) / 255.0
+
+def block_resize(img, f):
+    img = np.asarray(img, float)
+    h, w = img.shape
+    return img.reshape(h // f, f, w // f, f).mean(axis=(1, 3))
+
+def flatten_batch(images):
+    return np.stack([np.asarray(i).reshape(-1) for i in images])
+
+def unflatten(row, side):
+    return np.asarray(row).reshape(side, side)</code></pre>
+ </details>
+</div>
+ 
+<div class="lab" data-id="j3">
+ <h4>Exercise j3 · More pixels than photos: least squares vs Ridge <span class="tag stretch">STRETCH</span> <span class="mins">about 40 min</span></h4>
+ <p>Build both solvers yourself and watch least squares memorise.</p>
+<ol>
+<li><code>fit_min_norm(X, y)</code>: centre X and y, solve with the pseudo-inverse (<code>np.linalg.pinv</code>) for the minimum-norm weights, and return <code>(w, b)</code> where <code>b = mean(y) − mean(X) @ w</code>.</li>
+<li><code>fit_ridge(X, y, alpha)</code>: on centred data, <code>w = (XᵀX + αI)⁻¹ Xᵀy</code> (use <code>np.linalg.solve</code>), same intercept rule.</li>
+<li><code>mae(X, y, w, b)</code>: mean absolute error of <code>X @ w + b</code>.</li>
+</ol>
+<p>Data: generated 16×16 faces (256 pixels) scaled to 0–1, 150 training photos, 150 test photos from different people.</p>
+ <textarea class="ed" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Code editor for exercise j3">import numpy as np
+
+import numpy as np
+
+def make_face(age, skin, rng, size=32, person=None):
+    &quot;&quot;&quot;A 32x32 grayscale cartoon face (0-255 uint8) whose look changes with age.&quot;&quot;&quot;
+    yy, xx = np.mgrid[0:size, 0:size] / (size - 1) * 2 - 1          # -1..1
+    P = person or {&quot;rx&quot;: 0.0, &quot;ry&quot;: 0.0, &quot;eye&quot;: 0.28, &quot;glasses&quot;: False, &quot;bang&quot;: 0.0}
+    dx, dy = rng.normal(0, 0.07, 2)
+    x, y = xx - dx, yy - dy
+    kid = np.clip((18 - age) / 18, 0, 1)                             # 1 for babies, 0 for adults
+    old = np.clip((age - 30) / 50, 0, 1)                             # 0 under 30, 1 at 80
+    rx, ry = 0.62 + 0.1 * kid + P[&quot;rx&quot;], 0.78 - 0.12 * kid + P[&quot;ry&quot;]                     # kids: rounder faces
+    face = (x / rx) ** 2 + (y / ry) ** 2 &lt;= 1
+    img = np.full((size, size), 40.0)
+    img[face] = 120 + 25 * skin
+    hair = (~face) &amp; (y &lt; -0.2) &amp; ((x / (rx + 0.15)) ** 2 + ((y + 0.05) / (ry + 0.15)) ** 2 &lt;= 1)
+    img[hair] = 30 + 170 * old ** 1.5
+    img[face &amp; (y &lt; -0.6 + P[&quot;bang&quot;])] = 30 + 170 * old ** 1.5                                 # hair greys with age
+    eye_y = -0.05 + 0.15 * kid                                       # kids: eyes lower on the face
+    for ex in (-P[&quot;eye&quot;], P[&quot;eye&quot;]):
+        img[((x - ex) / (0.11 + 0.04 * kid)) ** 2 + ((y - eye_y) / 0.08) ** 2 &lt;= 1] = 25
+    if P[&quot;glasses&quot;]:
+        img[face &amp; (np.abs(y - eye_y) &lt; 0.02) &amp; (np.abs(x) &lt; P[&quot;eye&quot;] + 0.18)] = 15
+    mouth = (np.abs(y - (0.42 + 0.05 * kid)) &lt; 0.035) &amp; (np.abs(x) &lt; 0.22)
+    img[mouth] = 70
+    for k in range(3):                                               # forehead wrinkles
+        band = face &amp; (np.abs(y - (-0.5 + 0.1 * k)) &lt; 0.025) &amp; (np.abs(x) &lt; 0.35)
+        img[band] -= 55 * old
+    sag = face &amp; (np.abs(y - 0.25) &lt; 0.03) &amp; (np.abs(np.abs(x) - 0.35) &lt; 0.08)
+    img[sag] -= 45 * old
+    img = img * rng.uniform(0.75, 1.25) + rng.normal(0, 1) * 35 * xx + rng.normal(0, 1) * 20 * yy + rng.normal(0, 15)   # contrast + lighting
+    img += rng.normal(0, 10, img.shape)                              # sensor noise
+    return np.clip(img, 0, 255).astype(np.uint8)
+
+def make_dataset(n_people=120, per_person=3, seed=0, size=32):
+    rng = np.random.default_rng(seed)
+    X, ages, groups, gender, names = [], [], [], [], []
+    for p in range(n_people):
+        age = int(rng.integers(1, 81)); skin = rng.normal(0, 1); g = int(rng.integers(2)); race = int(rng.integers(5))
+        person = {&quot;rx&quot;: rng.normal(0, 0.05), &quot;ry&quot;: rng.normal(0, 0.05), &quot;eye&quot;: rng.uniform(0.22, 0.34), &quot;glasses&quot;: rng.random() &lt; 0.3, &quot;bang&quot;: rng.uniform(0, 0.35)}
+        for k in range(per_person):
+            a = int(np.clip(age + rng.integers(-1, 2), 1, 90))
+            X.append(make_face(a, skin, rng, size, person).ravel()); ages.append(a); groups.append(p); gender.append(g)
+            names.append(f&quot;{a}_{g}_{race}_2017{p:04d}{k:02d}.jpg.chip.jpg&quot;)
+    return np.array(X, np.uint8), np.array(ages), np.array(groups), np.array(gender), names
+
+def fit_min_norm(X, y):
+    return np.zeros(X.shape[1]), float(np.mean(y))
+
+def fit_ridge(X, y, alpha):
+    return np.zeros(X.shape[1]), float(np.mean(y))
+
+def mae(X, y, w, b):
+    return 99.0
+
+# ---------- tests: leave these below, press Run ----------
+import numpy as np
+from sklearn.linear_model import LinearRegression, Ridge
+X, y, g, _, _ = make_dataset(n_people=100, per_person=3, seed=2, size=16)
+X = X / 255.0
+tr, te = g &lt; 50, g &gt;= 50
+w, b = fit_min_norm(X[tr], y[tr])
+lr = LinearRegression().fit(X[tr], y[tr])
+assert np.abs(lr.predict(X[tr]) - y[tr]).mean() &lt; 0.05, &quot;scikit-learn also (almost) memorises the training photos&quot;
+assert abs(mae(X[te], y[te], w, b) - np.abs(lr.predict(X[te]) - y[te]).mean()) &lt; 0.5, &quot;close to scikit-learn on new photos (tiny numerical differences in a near-singular problem)&quot;
+train_ols, test_ols = mae(X[tr], y[tr], w, b), mae(X[te], y[te], w, b)
+wr, br = fit_ridge(X[tr], y[tr], 1.0)
+assert np.allclose(X[te] @ wr + br, Ridge(alpha=1.0).fit(X[tr], y[tr]).predict(X[te]), atol=1e-6)
+train_r, test_r = mae(X[tr], y[tr], wr, br), mae(X[te], y[te], wr, br)
+print(f&quot;least squares: train MAE {train_ols:.2f}, test MAE {test_ols:.2f} years&quot;)
+print(f&quot;ridge α=1:     train MAE {train_r:.2f}, test MAE {test_r:.2f} years&quot;)
+assert train_ols &lt; 0.05, &quot;150 photos, 256 pixels: least squares fits the training photos (almost) exactly&quot;
+assert test_r &lt; test_ols, &quot;Ridge generalises better&quot;
+assert np.abs(wr).max() &lt; np.abs(w).max(), &quot;Ridge weights are smaller&quot;
+# the 2-photo puzzle from the lesson (no centring needed to check min-norm idea)
+A = np.array([[1.0, 0, 1], [0, 1, 1]]); t = np.array([20.0, 40.0])
+assert np.allclose(np.linalg.pinv(A) @ t, [0, 20, 20])
+print(&quot;✅ j3 passed&quot;)
+</textarea>
+ <div class="btns"><button class="btn pri run">Run tests</button><button class="btn reset">Reset</button><button class="btn copy" data-l="Copy code">Copy code</button><span class="status" aria-live="polite"></span></div>
+ <pre class="out" aria-live="polite"></pre>
+ <details><summary>Show solution (try for 20 minutes first)</summary>
+  <div class="btns"><button class="btn copysol" data-l="Copy solution">Copy solution</button></div>
+  <pre class="sol"><code>import numpy as np
+
+import numpy as np
+
+def make_face(age, skin, rng, size=32, person=None):
+    &quot;&quot;&quot;A 32x32 grayscale cartoon face (0-255 uint8) whose look changes with age.&quot;&quot;&quot;
+    yy, xx = np.mgrid[0:size, 0:size] / (size - 1) * 2 - 1          # -1..1
+    P = person or {&quot;rx&quot;: 0.0, &quot;ry&quot;: 0.0, &quot;eye&quot;: 0.28, &quot;glasses&quot;: False, &quot;bang&quot;: 0.0}
+    dx, dy = rng.normal(0, 0.07, 2)
+    x, y = xx - dx, yy - dy
+    kid = np.clip((18 - age) / 18, 0, 1)                             # 1 for babies, 0 for adults
+    old = np.clip((age - 30) / 50, 0, 1)                             # 0 under 30, 1 at 80
+    rx, ry = 0.62 + 0.1 * kid + P[&quot;rx&quot;], 0.78 - 0.12 * kid + P[&quot;ry&quot;]                     # kids: rounder faces
+    face = (x / rx) ** 2 + (y / ry) ** 2 &lt;= 1
+    img = np.full((size, size), 40.0)
+    img[face] = 120 + 25 * skin
+    hair = (~face) &amp; (y &lt; -0.2) &amp; ((x / (rx + 0.15)) ** 2 + ((y + 0.05) / (ry + 0.15)) ** 2 &lt;= 1)
+    img[hair] = 30 + 170 * old ** 1.5
+    img[face &amp; (y &lt; -0.6 + P[&quot;bang&quot;])] = 30 + 170 * old ** 1.5                                 # hair greys with age
+    eye_y = -0.05 + 0.15 * kid                                       # kids: eyes lower on the face
+    for ex in (-P[&quot;eye&quot;], P[&quot;eye&quot;]):
+        img[((x - ex) / (0.11 + 0.04 * kid)) ** 2 + ((y - eye_y) / 0.08) ** 2 &lt;= 1] = 25
+    if P[&quot;glasses&quot;]:
+        img[face &amp; (np.abs(y - eye_y) &lt; 0.02) &amp; (np.abs(x) &lt; P[&quot;eye&quot;] + 0.18)] = 15
+    mouth = (np.abs(y - (0.42 + 0.05 * kid)) &lt; 0.035) &amp; (np.abs(x) &lt; 0.22)
+    img[mouth] = 70
+    for k in range(3):                                               # forehead wrinkles
+        band = face &amp; (np.abs(y - (-0.5 + 0.1 * k)) &lt; 0.025) &amp; (np.abs(x) &lt; 0.35)
+        img[band] -= 55 * old
+    sag = face &amp; (np.abs(y - 0.25) &lt; 0.03) &amp; (np.abs(np.abs(x) - 0.35) &lt; 0.08)
+    img[sag] -= 45 * old
+    img = img * rng.uniform(0.75, 1.25) + rng.normal(0, 1) * 35 * xx + rng.normal(0, 1) * 20 * yy + rng.normal(0, 15)   # contrast + lighting
+    img += rng.normal(0, 10, img.shape)                              # sensor noise
+    return np.clip(img, 0, 255).astype(np.uint8)
+
+def make_dataset(n_people=120, per_person=3, seed=0, size=32):
+    rng = np.random.default_rng(seed)
+    X, ages, groups, gender, names = [], [], [], [], []
+    for p in range(n_people):
+        age = int(rng.integers(1, 81)); skin = rng.normal(0, 1); g = int(rng.integers(2)); race = int(rng.integers(5))
+        person = {&quot;rx&quot;: rng.normal(0, 0.05), &quot;ry&quot;: rng.normal(0, 0.05), &quot;eye&quot;: rng.uniform(0.22, 0.34), &quot;glasses&quot;: rng.random() &lt; 0.3, &quot;bang&quot;: rng.uniform(0, 0.35)}
+        for k in range(per_person):
+            a = int(np.clip(age + rng.integers(-1, 2), 1, 90))
+            X.append(make_face(a, skin, rng, size, person).ravel()); ages.append(a); groups.append(p); gender.append(g)
+            names.append(f&quot;{a}_{g}_{race}_2017{p:04d}{k:02d}.jpg.chip.jpg&quot;)
+    return np.array(X, np.uint8), np.array(ages), np.array(groups), np.array(gender), names
+
+def _centre(X, y):
+    X, y = np.asarray(X, float), np.asarray(y, float)
+    return X - X.mean(0), y - y.mean(), X.mean(0), y.mean()
+
+def fit_min_norm(X, y):
+    Xc, yc, mx, my = _centre(X, y)
+    w = np.linalg.pinv(Xc) @ yc
+    return w, float(my - mx @ w)
+
+def fit_ridge(X, y, alpha):
+    Xc, yc, mx, my = _centre(X, y)
+    w = np.linalg.solve(Xc.T @ Xc + alpha * np.eye(Xc.shape[1]), Xc.T @ yc)
+    return w, float(my - mx @ w)
+
+def mae(X, y, w, b):
+    return float(np.abs(np.asarray(X, float) @ w + b - np.asarray(y, float)).mean())</code></pre>
+ </details>
+</div>
+ 
+<div class="lab" data-id="j4">
+ <h4>Exercise j4 · Eigenfaces with SVD <span class="tag stretch">STRETCH</span> <span class="mins">about 40 min</span></h4>
+ <ol>
+<li><code>pca_fit(X, k)</code>: return <code>(mean, comps, ratio)</code>: the column means, the top-k right singular vectors of the centred data (k × p array, rows = patterns), and the explained-variance ratio of each (S² ÷ sum of all S²).</li>
+<li><code>pca_transform(X, mean, comps)</code> → n × k scores; <code>pca_inverse(Z, mean, comps)</code> → reconstructed images (n × p).</li>
+<li><code>n_for_variance(ratio_all, target)</code>: the smallest number of components whose cumulative ratio reaches <code>target</code> (ratio_all = ratios for all components).</li>
+</ol>
+ <textarea class="ed" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Code editor for exercise j4">import numpy as np
+
+import numpy as np
+
+def make_face(age, skin, rng, size=32, person=None):
+    &quot;&quot;&quot;A 32x32 grayscale cartoon face (0-255 uint8) whose look changes with age.&quot;&quot;&quot;
+    yy, xx = np.mgrid[0:size, 0:size] / (size - 1) * 2 - 1          # -1..1
+    P = person or {&quot;rx&quot;: 0.0, &quot;ry&quot;: 0.0, &quot;eye&quot;: 0.28, &quot;glasses&quot;: False, &quot;bang&quot;: 0.0}
+    dx, dy = rng.normal(0, 0.07, 2)
+    x, y = xx - dx, yy - dy
+    kid = np.clip((18 - age) / 18, 0, 1)                             # 1 for babies, 0 for adults
+    old = np.clip((age - 30) / 50, 0, 1)                             # 0 under 30, 1 at 80
+    rx, ry = 0.62 + 0.1 * kid + P[&quot;rx&quot;], 0.78 - 0.12 * kid + P[&quot;ry&quot;]                     # kids: rounder faces
+    face = (x / rx) ** 2 + (y / ry) ** 2 &lt;= 1
+    img = np.full((size, size), 40.0)
+    img[face] = 120 + 25 * skin
+    hair = (~face) &amp; (y &lt; -0.2) &amp; ((x / (rx + 0.15)) ** 2 + ((y + 0.05) / (ry + 0.15)) ** 2 &lt;= 1)
+    img[hair] = 30 + 170 * old ** 1.5
+    img[face &amp; (y &lt; -0.6 + P[&quot;bang&quot;])] = 30 + 170 * old ** 1.5                                 # hair greys with age
+    eye_y = -0.05 + 0.15 * kid                                       # kids: eyes lower on the face
+    for ex in (-P[&quot;eye&quot;], P[&quot;eye&quot;]):
+        img[((x - ex) / (0.11 + 0.04 * kid)) ** 2 + ((y - eye_y) / 0.08) ** 2 &lt;= 1] = 25
+    if P[&quot;glasses&quot;]:
+        img[face &amp; (np.abs(y - eye_y) &lt; 0.02) &amp; (np.abs(x) &lt; P[&quot;eye&quot;] + 0.18)] = 15
+    mouth = (np.abs(y - (0.42 + 0.05 * kid)) &lt; 0.035) &amp; (np.abs(x) &lt; 0.22)
+    img[mouth] = 70
+    for k in range(3):                                               # forehead wrinkles
+        band = face &amp; (np.abs(y - (-0.5 + 0.1 * k)) &lt; 0.025) &amp; (np.abs(x) &lt; 0.35)
+        img[band] -= 55 * old
+    sag = face &amp; (np.abs(y - 0.25) &lt; 0.03) &amp; (np.abs(np.abs(x) - 0.35) &lt; 0.08)
+    img[sag] -= 45 * old
+    img = img * rng.uniform(0.75, 1.25) + rng.normal(0, 1) * 35 * xx + rng.normal(0, 1) * 20 * yy + rng.normal(0, 15)   # contrast + lighting
+    img += rng.normal(0, 10, img.shape)                              # sensor noise
+    return np.clip(img, 0, 255).astype(np.uint8)
+
+def make_dataset(n_people=120, per_person=3, seed=0, size=32):
+    rng = np.random.default_rng(seed)
+    X, ages, groups, gender, names = [], [], [], [], []
+    for p in range(n_people):
+        age = int(rng.integers(1, 81)); skin = rng.normal(0, 1); g = int(rng.integers(2)); race = int(rng.integers(5))
+        person = {&quot;rx&quot;: rng.normal(0, 0.05), &quot;ry&quot;: rng.normal(0, 0.05), &quot;eye&quot;: rng.uniform(0.22, 0.34), &quot;glasses&quot;: rng.random() &lt; 0.3, &quot;bang&quot;: rng.uniform(0, 0.35)}
+        for k in range(per_person):
+            a = int(np.clip(age + rng.integers(-1, 2), 1, 90))
+            X.append(make_face(a, skin, rng, size, person).ravel()); ages.append(a); groups.append(p); gender.append(g)
+            names.append(f&quot;{a}_{g}_{race}_2017{p:04d}{k:02d}.jpg.chip.jpg&quot;)
+    return np.array(X, np.uint8), np.array(ages), np.array(groups), np.array(gender), names
+
+def pca_fit(X, k):
+    X = np.asarray(X, float)
+    return X.mean(0), np.zeros((k, X.shape[1])), np.zeros(k)
+
+def pca_transform(X, mean, comps):
+    return np.zeros((len(X), len(comps)))
+
+def pca_inverse(Z, mean, comps):
+    return np.zeros((len(Z), len(mean)))
+
+def n_for_variance(ratio_all, target):
+    return 0
+
+# ---------- tests: leave these below, press Run ----------
+import numpy as np
+from sklearn.decomposition import PCA
+X, y, g, _, _ = make_dataset(n_people=80, per_person=3, seed=4, size=16)
+X = X / 255.0
+mean, comps, ratio = pca_fit(X, 20)
+sk = PCA(20).fit(X)
+assert np.allclose(ratio, sk.explained_variance_ratio_, atol=1e-8)
+assert np.allclose(np.abs(comps), np.abs(sk.components_), atol=1e-6), &quot;same patterns (signs may flip)&quot;
+Z = pca_transform(X, mean, comps)
+assert Z.shape == (240, 20)
+R = pca_inverse(Z, mean, comps)
+assert np.allclose(R, sk.inverse_transform(sk.transform(X)), atol=1e-8), &quot;reconstruction doesn&#x27;t depend on signs&quot;
+err20 = float(((X - R) ** 2).mean())
+_, c5, _ = pca_fit(X, 5)
+err5 = float(((X - pca_inverse(pca_transform(X, mean, c5), mean, c5)) ** 2).mean())
+assert err20 &lt; err5
+_, _, all_r = pca_fit(X, 256)
+k90 = n_for_variance(all_r, 0.90)
+assert np.cumsum(all_r)[k90 - 1] &gt;= 0.9 - 1e-12 and (k90 == 1 or np.cumsum(all_r)[k90 - 2] &lt; 0.9)
+assert n_for_variance(np.array([0.5, 0.3, 0.2]), 0.8) == 2 and n_for_variance(np.array([0.5, 0.3, 0.2]), 0.81) == 3
+print(f&quot;first component explains {ratio[0]:.1%}; 20 explain {ratio.sum():.1%}; {k90} components reach 90%&quot;)
+print(&quot;✅ j4 passed&quot;)
+</textarea>
+ <div class="btns"><button class="btn pri run">Run tests</button><button class="btn reset">Reset</button><button class="btn copy" data-l="Copy code">Copy code</button><span class="status" aria-live="polite"></span></div>
+ <pre class="out" aria-live="polite"></pre>
+ <details><summary>Show solution (try for 20 minutes first)</summary>
+  <div class="btns"><button class="btn copysol" data-l="Copy solution">Copy solution</button></div>
+  <pre class="sol"><code>import numpy as np
+
+import numpy as np
+
+def make_face(age, skin, rng, size=32, person=None):
+    &quot;&quot;&quot;A 32x32 grayscale cartoon face (0-255 uint8) whose look changes with age.&quot;&quot;&quot;
+    yy, xx = np.mgrid[0:size, 0:size] / (size - 1) * 2 - 1          # -1..1
+    P = person or {&quot;rx&quot;: 0.0, &quot;ry&quot;: 0.0, &quot;eye&quot;: 0.28, &quot;glasses&quot;: False, &quot;bang&quot;: 0.0}
+    dx, dy = rng.normal(0, 0.07, 2)
+    x, y = xx - dx, yy - dy
+    kid = np.clip((18 - age) / 18, 0, 1)                             # 1 for babies, 0 for adults
+    old = np.clip((age - 30) / 50, 0, 1)                             # 0 under 30, 1 at 80
+    rx, ry = 0.62 + 0.1 * kid + P[&quot;rx&quot;], 0.78 - 0.12 * kid + P[&quot;ry&quot;]                     # kids: rounder faces
+    face = (x / rx) ** 2 + (y / ry) ** 2 &lt;= 1
+    img = np.full((size, size), 40.0)
+    img[face] = 120 + 25 * skin
+    hair = (~face) &amp; (y &lt; -0.2) &amp; ((x / (rx + 0.15)) ** 2 + ((y + 0.05) / (ry + 0.15)) ** 2 &lt;= 1)
+    img[hair] = 30 + 170 * old ** 1.5
+    img[face &amp; (y &lt; -0.6 + P[&quot;bang&quot;])] = 30 + 170 * old ** 1.5                                 # hair greys with age
+    eye_y = -0.05 + 0.15 * kid                                       # kids: eyes lower on the face
+    for ex in (-P[&quot;eye&quot;], P[&quot;eye&quot;]):
+        img[((x - ex) / (0.11 + 0.04 * kid)) ** 2 + ((y - eye_y) / 0.08) ** 2 &lt;= 1] = 25
+    if P[&quot;glasses&quot;]:
+        img[face &amp; (np.abs(y - eye_y) &lt; 0.02) &amp; (np.abs(x) &lt; P[&quot;eye&quot;] + 0.18)] = 15
+    mouth = (np.abs(y - (0.42 + 0.05 * kid)) &lt; 0.035) &amp; (np.abs(x) &lt; 0.22)
+    img[mouth] = 70
+    for k in range(3):                                               # forehead wrinkles
+        band = face &amp; (np.abs(y - (-0.5 + 0.1 * k)) &lt; 0.025) &amp; (np.abs(x) &lt; 0.35)
+        img[band] -= 55 * old
+    sag = face &amp; (np.abs(y - 0.25) &lt; 0.03) &amp; (np.abs(np.abs(x) - 0.35) &lt; 0.08)
+    img[sag] -= 45 * old
+    img = img * rng.uniform(0.75, 1.25) + rng.normal(0, 1) * 35 * xx + rng.normal(0, 1) * 20 * yy + rng.normal(0, 15)   # contrast + lighting
+    img += rng.normal(0, 10, img.shape)                              # sensor noise
+    return np.clip(img, 0, 255).astype(np.uint8)
+
+def make_dataset(n_people=120, per_person=3, seed=0, size=32):
+    rng = np.random.default_rng(seed)
+    X, ages, groups, gender, names = [], [], [], [], []
+    for p in range(n_people):
+        age = int(rng.integers(1, 81)); skin = rng.normal(0, 1); g = int(rng.integers(2)); race = int(rng.integers(5))
+        person = {&quot;rx&quot;: rng.normal(0, 0.05), &quot;ry&quot;: rng.normal(0, 0.05), &quot;eye&quot;: rng.uniform(0.22, 0.34), &quot;glasses&quot;: rng.random() &lt; 0.3, &quot;bang&quot;: rng.uniform(0, 0.35)}
+        for k in range(per_person):
+            a = int(np.clip(age + rng.integers(-1, 2), 1, 90))
+            X.append(make_face(a, skin, rng, size, person).ravel()); ages.append(a); groups.append(p); gender.append(g)
+            names.append(f&quot;{a}_{g}_{race}_2017{p:04d}{k:02d}.jpg.chip.jpg&quot;)
+    return np.array(X, np.uint8), np.array(ages), np.array(groups), np.array(gender), names
+
+def pca_fit(X, k):
+    X = np.asarray(X, float)
+    mean = X.mean(0)
+    U, S, Vt = np.linalg.svd(X - mean, full_matrices=False)
+    ratio = S ** 2 / (S ** 2).sum()
+    return mean, Vt[:k], ratio[:k]
+
+def pca_transform(X, mean, comps):
+    return (np.asarray(X, float) - mean) @ comps.T
+
+def pca_inverse(Z, mean, comps):
+    return Z @ comps + mean
+
+def n_for_variance(ratio_all, target):
+    c = np.cumsum(ratio_all)
+    return int(np.searchsorted(c, target - 1e-12) + 1)</code></pre>
+ </details>
+</div>
+ 
+<div class="lab" data-id="j5">
+ <h4>Exercise j5 · A fair, honestly evaluated age model <span class="tag boss">BOSS</span> <span class="mins">about 60 min</span></h4>
+ <p>Generated faces from 150 people, 4 photos each, 16×16, scaled to 0–1.</p>
+<ol>
+<li><code>cv_mae(model, X, y, cv, groups=None)</code>: mean MAE over the folds of <code>cv</code> (pass <code>groups</code> to <code>cv.split</code>), fitting a fresh <code>clone(model)</code> each time.</li>
+<li><code>best_alpha(X, y, groups)</code>: <code>GridSearchCV(Ridge(), {"alpha": [0.01, 0.1, 1, 10, 100]}, cv=GroupKFold(5), scoring="neg_mean_absolute_error")</code> fitted with the groups; return the best alpha.</li>
+<li><code>group_mae(y, pred, labels)</code>: dict label → MAE rounded to 2, for each distinct label.</li>
+<li><code>bucket_report(y_true, y_pred)</code>: bucket both with <code>age_group</code> boundaries (0–12, 13–19, 20–39, 40–59, 60+); return <code>(accuracy, within_one)</code> rounded to 3, where within_one counts predictions at most one bucket away.</li>
+</ol>
+ <textarea class="ed" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Code editor for exercise j5">import numpy as np
+from sklearn.base import clone
+from sklearn.linear_model import Ridge
+from sklearn.model_selection import GroupKFold, KFold, GridSearchCV
+
+import numpy as np
+
+def make_face(age, skin, rng, size=32, person=None):
+    &quot;&quot;&quot;A 32x32 grayscale cartoon face (0-255 uint8) whose look changes with age.&quot;&quot;&quot;
+    yy, xx = np.mgrid[0:size, 0:size] / (size - 1) * 2 - 1          # -1..1
+    P = person or {&quot;rx&quot;: 0.0, &quot;ry&quot;: 0.0, &quot;eye&quot;: 0.28, &quot;glasses&quot;: False, &quot;bang&quot;: 0.0}
+    dx, dy = rng.normal(0, 0.07, 2)
+    x, y = xx - dx, yy - dy
+    kid = np.clip((18 - age) / 18, 0, 1)                             # 1 for babies, 0 for adults
+    old = np.clip((age - 30) / 50, 0, 1)                             # 0 under 30, 1 at 80
+    rx, ry = 0.62 + 0.1 * kid + P[&quot;rx&quot;], 0.78 - 0.12 * kid + P[&quot;ry&quot;]                     # kids: rounder faces
+    face = (x / rx) ** 2 + (y / ry) ** 2 &lt;= 1
+    img = np.full((size, size), 40.0)
+    img[face] = 120 + 25 * skin
+    hair = (~face) &amp; (y &lt; -0.2) &amp; ((x / (rx + 0.15)) ** 2 + ((y + 0.05) / (ry + 0.15)) ** 2 &lt;= 1)
+    img[hair] = 30 + 170 * old ** 1.5
+    img[face &amp; (y &lt; -0.6 + P[&quot;bang&quot;])] = 30 + 170 * old ** 1.5                                 # hair greys with age
+    eye_y = -0.05 + 0.15 * kid                                       # kids: eyes lower on the face
+    for ex in (-P[&quot;eye&quot;], P[&quot;eye&quot;]):
+        img[((x - ex) / (0.11 + 0.04 * kid)) ** 2 + ((y - eye_y) / 0.08) ** 2 &lt;= 1] = 25
+    if P[&quot;glasses&quot;]:
+        img[face &amp; (np.abs(y - eye_y) &lt; 0.02) &amp; (np.abs(x) &lt; P[&quot;eye&quot;] + 0.18)] = 15
+    mouth = (np.abs(y - (0.42 + 0.05 * kid)) &lt; 0.035) &amp; (np.abs(x) &lt; 0.22)
+    img[mouth] = 70
+    for k in range(3):                                               # forehead wrinkles
+        band = face &amp; (np.abs(y - (-0.5 + 0.1 * k)) &lt; 0.025) &amp; (np.abs(x) &lt; 0.35)
+        img[band] -= 55 * old
+    sag = face &amp; (np.abs(y - 0.25) &lt; 0.03) &amp; (np.abs(np.abs(x) - 0.35) &lt; 0.08)
+    img[sag] -= 45 * old
+    img = img * rng.uniform(0.75, 1.25) + rng.normal(0, 1) * 35 * xx + rng.normal(0, 1) * 20 * yy + rng.normal(0, 15)   # contrast + lighting
+    img += rng.normal(0, 10, img.shape)                              # sensor noise
+    return np.clip(img, 0, 255).astype(np.uint8)
+
+def make_dataset(n_people=120, per_person=3, seed=0, size=32):
+    rng = np.random.default_rng(seed)
+    X, ages, groups, gender, names = [], [], [], [], []
+    for p in range(n_people):
+        age = int(rng.integers(1, 81)); skin = rng.normal(0, 1); g = int(rng.integers(2)); race = int(rng.integers(5))
+        person = {&quot;rx&quot;: rng.normal(0, 0.05), &quot;ry&quot;: rng.normal(0, 0.05), &quot;eye&quot;: rng.uniform(0.22, 0.34), &quot;glasses&quot;: rng.random() &lt; 0.3, &quot;bang&quot;: rng.uniform(0, 0.35)}
+        for k in range(per_person):
+            a = int(np.clip(age + rng.integers(-1, 2), 1, 90))
+            X.append(make_face(a, skin, rng, size, person).ravel()); ages.append(a); groups.append(p); gender.append(g)
+            names.append(f&quot;{a}_{g}_{race}_2017{p:04d}{k:02d}.jpg.chip.jpg&quot;)
+    return np.array(X, np.uint8), np.array(ages), np.array(groups), np.array(gender), names
+
+def cv_mae(model, X, y, cv, groups=None):
+    return 0.0
+
+def best_alpha(X, y, groups):
+    return 1.0
+
+def group_mae(y, pred, labels):
+    return {}
+
+def bucket_report(y_true, y_pred):
+    return 0.0, 0.0
+
+# ---------- tests: leave these below, press Run ----------
+import numpy as np
+X, y, g, gender, _ = make_dataset(n_people=150, per_person=4, seed=5, size=16)
+X = X / 255.0
+leaky = cv_mae(Ridge(alpha=1), X, y, KFold(5, shuffle=True, random_state=0))
+honest = cv_mae(Ridge(alpha=1), X, y, GroupKFold(5), groups=g)
+print(f&quot;KFold by photo: {leaky:.2f} years · GroupKFold by person: {honest:.2f} years&quot;)
+assert honest &gt; leaky, &quot;splitting by photo lets the model recognise people: optimistic&quot;
+a = best_alpha(X, y, g)
+print(&quot;best alpha:&quot;, a)
+assert a in [0.01, 0.1, 1, 10, 100]
+assert cv_mae(Ridge(alpha=a), X, y, GroupKFold(5), groups=g) &lt;= cv_mae(Ridge(alpha=100), X, y, GroupKFold(5), groups=g) + 1e-9
+assert group_mae([10, 20, 30, 40], [12, 18, 30, 50], [&quot;f&quot;, &quot;m&quot;, &quot;f&quot;, &quot;m&quot;]) == {&quot;f&quot;: 1.0, &quot;m&quot;: 6.0}
+assert bucket_report([5, 15, 25, 45, 70], [5, 25, 25, 70, 10]) == (0.4, 0.8)
+assert bucket_report([12, 13], [12.6, 12.4]) == (0.0, 1.0), &quot;12.6 rounds into the teen bucket&quot;
+from sklearn.model_selection import cross_val_predict
+pred = cross_val_predict(Ridge(alpha=a), X, y, cv=GroupKFold(5), groups=g)
+bands = np.digitize(y, [12.5, 19.5, 39.5, 59.5])
+print(&quot;MAE by age band:&quot;, group_mae(y, pred, bands))
+print(&quot;MAE by gender code:&quot;, group_mae(y, pred, gender))
+print(&quot;buckets (accuracy, within one):&quot;, bucket_report(y, pred))
+print(&quot;✅ j5 passed&quot;)
+</textarea>
+ <div class="btns"><button class="btn pri run">Run tests</button><button class="btn reset">Reset</button><button class="btn copy" data-l="Copy code">Copy code</button><span class="status" aria-live="polite"></span></div>
+ <pre class="out" aria-live="polite"></pre>
+ <details><summary>Show solution (try for 20 minutes first)</summary>
+  <div class="btns"><button class="btn copysol" data-l="Copy solution">Copy solution</button></div>
+  <pre class="sol"><code>import numpy as np
+from sklearn.base import clone
+from sklearn.linear_model import Ridge
+from sklearn.model_selection import GroupKFold, KFold, GridSearchCV
+
+import numpy as np
+
+def make_face(age, skin, rng, size=32, person=None):
+    &quot;&quot;&quot;A 32x32 grayscale cartoon face (0-255 uint8) whose look changes with age.&quot;&quot;&quot;
+    yy, xx = np.mgrid[0:size, 0:size] / (size - 1) * 2 - 1          # -1..1
+    P = person or {&quot;rx&quot;: 0.0, &quot;ry&quot;: 0.0, &quot;eye&quot;: 0.28, &quot;glasses&quot;: False, &quot;bang&quot;: 0.0}
+    dx, dy = rng.normal(0, 0.07, 2)
+    x, y = xx - dx, yy - dy
+    kid = np.clip((18 - age) / 18, 0, 1)                             # 1 for babies, 0 for adults
+    old = np.clip((age - 30) / 50, 0, 1)                             # 0 under 30, 1 at 80
+    rx, ry = 0.62 + 0.1 * kid + P[&quot;rx&quot;], 0.78 - 0.12 * kid + P[&quot;ry&quot;]                     # kids: rounder faces
+    face = (x / rx) ** 2 + (y / ry) ** 2 &lt;= 1
+    img = np.full((size, size), 40.0)
+    img[face] = 120 + 25 * skin
+    hair = (~face) &amp; (y &lt; -0.2) &amp; ((x / (rx + 0.15)) ** 2 + ((y + 0.05) / (ry + 0.15)) ** 2 &lt;= 1)
+    img[hair] = 30 + 170 * old ** 1.5
+    img[face &amp; (y &lt; -0.6 + P[&quot;bang&quot;])] = 30 + 170 * old ** 1.5                                 # hair greys with age
+    eye_y = -0.05 + 0.15 * kid                                       # kids: eyes lower on the face
+    for ex in (-P[&quot;eye&quot;], P[&quot;eye&quot;]):
+        img[((x - ex) / (0.11 + 0.04 * kid)) ** 2 + ((y - eye_y) / 0.08) ** 2 &lt;= 1] = 25
+    if P[&quot;glasses&quot;]:
+        img[face &amp; (np.abs(y - eye_y) &lt; 0.02) &amp; (np.abs(x) &lt; P[&quot;eye&quot;] + 0.18)] = 15
+    mouth = (np.abs(y - (0.42 + 0.05 * kid)) &lt; 0.035) &amp; (np.abs(x) &lt; 0.22)
+    img[mouth] = 70
+    for k in range(3):                                               # forehead wrinkles
+        band = face &amp; (np.abs(y - (-0.5 + 0.1 * k)) &lt; 0.025) &amp; (np.abs(x) &lt; 0.35)
+        img[band] -= 55 * old
+    sag = face &amp; (np.abs(y - 0.25) &lt; 0.03) &amp; (np.abs(np.abs(x) - 0.35) &lt; 0.08)
+    img[sag] -= 45 * old
+    img = img * rng.uniform(0.75, 1.25) + rng.normal(0, 1) * 35 * xx + rng.normal(0, 1) * 20 * yy + rng.normal(0, 15)   # contrast + lighting
+    img += rng.normal(0, 10, img.shape)                              # sensor noise
+    return np.clip(img, 0, 255).astype(np.uint8)
+
+def make_dataset(n_people=120, per_person=3, seed=0, size=32):
+    rng = np.random.default_rng(seed)
+    X, ages, groups, gender, names = [], [], [], [], []
+    for p in range(n_people):
+        age = int(rng.integers(1, 81)); skin = rng.normal(0, 1); g = int(rng.integers(2)); race = int(rng.integers(5))
+        person = {&quot;rx&quot;: rng.normal(0, 0.05), &quot;ry&quot;: rng.normal(0, 0.05), &quot;eye&quot;: rng.uniform(0.22, 0.34), &quot;glasses&quot;: rng.random() &lt; 0.3, &quot;bang&quot;: rng.uniform(0, 0.35)}
+        for k in range(per_person):
+            a = int(np.clip(age + rng.integers(-1, 2), 1, 90))
+            X.append(make_face(a, skin, rng, size, person).ravel()); ages.append(a); groups.append(p); gender.append(g)
+            names.append(f&quot;{a}_{g}_{race}_2017{p:04d}{k:02d}.jpg.chip.jpg&quot;)
+    return np.array(X, np.uint8), np.array(ages), np.array(groups), np.array(gender), names
+
+def cv_mae(model, X, y, cv, groups=None):
+    X, y = np.asarray(X), np.asarray(y, float)
+    res = []
+    for tr, va in cv.split(X, y, groups):
+        m = clone(model).fit(X[tr], y[tr])
+        res.append(np.abs(m.predict(X[va]) - y[va]).mean())
+    return float(np.mean(res))
+
+def best_alpha(X, y, groups):
+    gs = GridSearchCV(Ridge(), {&quot;alpha&quot;: [0.01, 0.1, 1, 10, 100]}, cv=GroupKFold(5), scoring=&quot;neg_mean_absolute_error&quot;)
+    gs.fit(X, y, groups=groups)
+    return gs.best_params_[&quot;alpha&quot;]
+
+def group_mae(y, pred, labels):
+    y, pred, labels = np.asarray(y, float), np.asarray(pred, float), np.asarray(labels)
+    return {l.item() if hasattr(l, &quot;item&quot;) else l: round(float(np.abs(y[labels == l] - pred[labels == l]).mean()), 2) for l in np.unique(labels)}
+
+def _bucket(a):
+    return np.digitize(np.asarray(a, float), [12.5, 19.5, 39.5, 59.5])
+
+def bucket_report(y_true, y_pred):
+    bt, bp = _bucket(y_true), _bucket(y_pred)
+    return round(float((bt == bp).mean()), 3), round(float((np.abs(bt - bp) &lt;= 1).mean()), 3)</code></pre>
+ </details>
+</div>
+ <h3>Homework</h3>
+ <ol>
+  <li>Download UTKFace (research use only), load 2,000 photos at 32 × 32 with your j1/j2 code, and reproduce the double-descent spike with plain LinearRegression.</li>
+  <li>Plot the first 8 PCA components as 32 × 32 images. Describe each in words.</li>
+  <li>On Colab, take a pre-trained image model's embeddings (for example a CLIP image encoder), fit Ridge, and compare MAE with your best pixel model. Publish the per-group error table.</li>
+ </ol>
+ <div class="foot">git commit -m "sml ch10: UTKFace-style filename labels, grayscale/resize/flatten in NumPy, p≫n least squares vs ridge, PCA eigenfaces from SVD, GroupKFold age model with per-group MAE"</div>
+ <div class="chnav"><a class="btn" href="/supervised-ml/ch09/">← Project: predict book prices</a><a class="btn pri" href="/supervised-ml/">Back to all chapters</a></div>
+</div></section>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const KEYPREFIX = "sml-ch10-";
+/* Face-to-vector explorer + p vs n learning curves (real precomputed results) */
+const PV = {"32":{"30":{"ols":[0.0,9.17],"ridge":[2.92,10.29],"pca":[3.15,9.9]},"60":{"ols":[0.0,8.71],"ridge":[4.25,8.8],"pca":[5.17,8.39]},"120":{"ols":[0.0,9.41],"ridge":[5.02,8.57],"pca":[6.9,8.46]},"240":{"ols":[0.0,10.01],"ridge":[5.06,8.38],"pca":[7.06,8.37]},"480":{"ols":[0.0,10.32],"ridge":[5.24,7.94],"pca":[7.45,8.14]},"1050":{"ols":[0.94,46.38],"ridge":[5.72,7.47],"pca":[8.02,8.04]}},"16":{"30":{"ols":[0.0,8.49],"ridge":[6.66,11.56],"pca":[2.29,9.1]},"60":{"ols":[0.0,9.89],"ridge":[7.14,9.66],"pca":[5.65,8.6]},"120":{"ols":[0.0,12.21],"ridge":[7.38,9.32],"pca":[7.02,8.45]},"240":{"ols":[0.0,28.88],"ridge":[7.19,8.71],"pca":[7.07,8.19]},"480":{"ols":[4.31,10.24],"ridge":[7.13,8.04],"pca":[7.42,8.01]},"1050":{"ols":[5.93,8.23],"ridge":[7.26,7.55],"pca":[7.91,8.01]}},"8":{"30":{"ols":[0.0,8.91],"ridge":[13.1,15.15],"pca":[2.27,8.69]},"60":{"ols":[0.0,31.14],"ridge":[11.04,12.21],"pca":[5.21,8.42]},"120":{"ols":[5.42,10.77],"ridge":[9.21,11.3],"pca":[6.89,8.49]},"240":{"ols":[5.9,8.96],"ridge":[8.36,10.31],"pca":[6.93,8.07]},"480":{"ols":[6.9,8.14],"ridge":[8.07,9.07],"pca":[7.29,7.76]},"1050":{"ols":[7.27,7.81],"ridge":[8.27,8.33],"pca":[7.81,7.63]}},"baseline":20.7,"coef":{"ols":[-2.8,-3.6,-0.2,-4.6,-4.9,3.7,-3.8,-0.2,-3.3,-2.9,-3.9,-6.8,3.8,-4.3,-1.6,3.5,-1.5,5.0,0.6,2.3,0.5,-2.5,2.5,-3.2,5.6,-3.0,-3.1,-6.5,1.7,-5.8,-5.2,-4.9,4.9,8.5,1.1,8.7,1.7,-3.4,-3.1,-6.6,4.0,9.8,2.6,4.8,-2.9,-0.3,5.3,2.1,-10.6,-0.4,2.8,-3.1,-5.7,-2.0,1.1,-4.8,3.4,-1.3,1.9,1.2,-3.9,-7.3,-6.2,0.5,1.8,3.6,-2.8,-1.9,0.1,1.6,2.6,-0.1,-7.6,1.4,-7.3,-3.4,10.3,-4.0,1.3,-5.4,4.6,0.5,-7.1,5.6,-5.5,-2.4,15.5,-7.9,6.6,1.8,5.5,2.8,-0.3,1.8,4.7,4.0,1.8,0.2,-10.5,1.5,-5.3,-3.5,-3.3,-1.6,2.6,-5.0,-3.5,-0.2,-6.8,-1.3,10.1,-2.4,-6.9,3.8,-7.3,-1.7,-2.7,-3.8,5.4,-2.7,-3.2,-7.4,3.8,-2.9,-3.4,-8.4,5.8,5.0,-0.3,-6.2,-7.8,-0.3,-2.2,1.2,-7.5,-3.3,4.5,-3.0,-1.0,4.8,-7.0,0.4,18.2,5.2,-2.2,10.1,2.0,4.4,-7.4,-0.3,-3.6,6.1,-3.8,4.0,-0.4,-1.7,1.1,4.7,2.0,-0.5,-0.6,4.1,5.3,0.6,1.8,5.3,0.2,-0.7,-0.5,-0.0,6.4,12.4,7.7,4.8,1.9,9.7,2.4,-3.7,13.5,-0.4,9.1,5.1,8.3,7.6,3.3,3.8,-2.7,7.1,-6.6,-1.2,-4.7,-2.7,-2.2,-2.6,-4.4,-3.6,-3.8,8.5,-3.4,-0.5,7.0,-2.5,-0.0,-2.2,3.4,-1.2,3.9,-3.0,-7.2,8.1,3.6,-0.6,0.9,7.6,-5.5,-4.6,-2.1,-2.0,5.3,4.7,1.2,0.0,3.7,-9.1,-0.4,6.4,2.6,1.9,3.2,9.9,4.4,3.0,4.6,-6.2,4.8,-2.0,1.1,0.8,0.4,-9.2,-7.4,-6.4,5.0,-3.0,-0.8,0.6,6.3,-5.0,0.7,-2.0,1.9,2.9,-0.4,-6.5,1.8,-2.5,-4.3,-0.2,2.0,3.0,1.2,-3.7,-5.0,4.9,-0.6,6.0,-1.6,-3.5,-4.5,2.2,-8.3,4.8,-12.0,-2.2,1.0,7.1,3.4,9.9,0.7,-6.6,-6.1,8.9,2.6,-3.6,5.5,-6.8,-2.9,-7.3,2.3,-3.3,1.4,3.1,-7.5,-2.7,10.1,0.9,1.1,1.9,-10.9,12.0,-1.1,5.4,-2.6,-0.6,-9.4,3.5,-6.9,1.3,0.9,-0.3,1.3,3.0,2.5,5.5,-3.0,-3.2,1.0,-4.8,-9.9,-0.7,9.3,7.4,1.5,4.0,-0.6,0.5,-4.7,6.9,3.1,-3.1,-1.8,3.6,-3.2,-6.3,0.8,4.9,-0.2,-5.3,-2.2,2.5,4.0,0.3,4.5,5.4,0.5,4.1,4.0,-5.9,-6.7,10.4,-1.5,-2.9,-3.5,3.7,-1.0,-5.5,2.9,-2.1,-0.7,-5.0,2.3,0.4,0.2,0.8,4.1,-2.0,-1.2,-1.7,-1.2,5.8,7.8,-1.7,-6.9,1.1,0.3,-6.2,-8.5,-2.7,1.9,3.0,-5.2,-0.2,2.6,5.4,0.2,6.5,3.2,2.3,3.5,6.9,-2.9,-0.6,-0.1,-2.8,-1.6,-7.9,9.7,-4.5,6.4,0.9,7.3,9.4,-1.4,-5.7,-2.5,-3.5,-0.7,3.2,0.5,3.4,-11.3,3.1,0.8,-0.6,-1.5,1.5,4.5,-1.2,-4.1,3.7,1.7,-7.2,3.5,-0.8,-3.3,2.4,4.9,-8.7,1.6,-5.5,-0.5,2.4,-3.1,-2.6,-7.6,3.2,0.4,2.2,-1.2,-1.5,4.9,2.5,1.2,-6.5,0.9,6.1,2.0,2.6,-0.9,-1.7,6.0,-0.8,6.4,-6.9,-5.2,-1.1,1.1,1.2,-5.3,4.9,-1.5,0.1,3.2,-3.5,0.0,-2.1,-3.5,-3.8,-0.3,-7.5,3.7,-4.2,1.0,-0.6,4.8,-1.4,2.6,-4.2,-0.1,2.8,-6.1,2.6,4.2,-1.6,-2.5,-3.1,-4.0,6.6,-4.2,-0.3,-7.8,2.4,-2.8,-3.4,4.8,-3.3,-0.3,-1.2,2.5,4.6,0.7,-1.8,-0.1,4.3,4.2,-2.2,-5.6,-1.7,3.0,-2.2,-3.5,-1.3,4.5,-0.8,0.7,-6.8,-7.0,-3.9,-1.2,-6.2,6.5,1.3,3.0,0.8,4.9,-2.0,-1.1,-8.0,0.6,-1.2,-5.3,0.3,4.1,1.7,1.2,1.5,-0.9,4.2,1.3,1.9,-3.0,0.2,-3.3,-2.7,6.4,3.0,-5.5,-1.7,3.9,1.2,0.1,0.5,-5.4,-0.4,-0.9,1.7,4.2,-6.3,-4.1,-1.3,3.2,-3.6,2.3,5.5,11.4,-3.2,6.5,-5.6,4.9,2.2,-0.6,-3.3,-4.6,8.6,5.4,-0.7,-7.0,4.1,-2.5,6.3,-1.1,9.6,2.1,-4.5,-8.5,1.0,0.1,-0.5,13.7,3.4,3.1,-8.7,-8.4,-5.8,-0.8,-0.3,3.8,3.9,-2.0,-0.0,-3.8,-5.8,-3.3,2.3,1.9,6.4,0.4,-7.9,0.3,3.4,8.9,-3.5,0.7,-0.4,4.4,1.6,-2.0,-4.8,-2.1,5.5,3.6,5.6,3.5,2.2,-3.2,1.5,8.7,1.1,8.2,0.7,-0.7,-8.1,-11.0,12.3,2.9,0.8,-3.8,0.2,-5.9,3.8,-0.3,2.7,3.6,-4.4,1.6,-6.9,-1.3,-3.9,1.4,-3.2,-4.3,-9.0,0.5,-1.7,2.9,-0.4,1.0,4.6,1.4,-0.8,4.9,0.3,-0.2,2.9,-1.5,-8.7,-6.6,-0.9,4.7,1.5,-2.4,8.7,-0.2,-1.2,1.3,-7.8,3.8,-11.2,8.4,-2.0,10.4,-6.2,-6.1,2.4,1.2,2.5,3.9,-4.5,0.7,2.0,-1.4,5.2,-4.3,-7.2,-3.6,-1.5,-8.3,2.8,4.3,6.0,-4.4,-1.5,-7.2,9.9,5.1,1.5,-2.2,1.2,-3.7,1.3,0.4,0.8,6.3,-1.1,0.3,-1.4,0.7,-6.9,-3.0,1.2,-0.8,2.9,4.2,1.9,8.6,-4.4,3.7,-2.6,4.8,3.4,-4.1,5.7,-4.8,-3.2,-9.6,-0.7,4.3,3.2,1.2,-7.7,-2.8,-7.4,10.3,-2.8,3.2,0.7,9.8,2.5,-7.9,3.5,-1.3,-3.0,-6.3,-4.1,2.9,-0.8,1.8,7.6,9.0,-1.1,1.9,-4.0,5.3,-2.5,-0.3,2.4,4.3,-7.2,1.1,-7.1,0.9,3.2,-1.6,-4.8,0.7,-6.5,-0.7,3.3,2.0,-0.2,4.5,-2.3,-7.4,-6.4,-6.9,2.5,-3.6,-11.6,0.2,-2.0,8.4,-3.8,6.5,-5.7,2.8,1.4,-0.4,-5.4,-1.5,0.7,4.1,-0.2,-6.1,-8.1,-3.0,-0.3,6.0,4.7,-3.2,-3.2,-1.6,-1.9,0.0,10.2,-3.1,4.0,-6.4,2.7,-0.9,-0.9,3.0,6.7,4.0,-3.7,2.4,-1.5,0.1,0.5,5.4,-5.1,1.4,1.9,-7.5,-1.5,-4.0,0.4,-4.4,0.2,-3.2,1.8,-2.4,2.3,-1.5,-0.0,3.3,4.1,-0.6,-0.5,6.7,-2.0,-2.3,-9.3,2.5,3.5,-5.7,2.7,-9.6,-0.1,-2.2,7.5,-4.0,3.6,0.7,1.9,1.4,1.7,1.9,-2.3,-6.0,-1.8,-5.8,-1.2,-3.5,-1.1,5.6,-2.3,0.2,0.5,1.1,3.4,-9.4,3.3,2.3,-2.6,-2.0,1.4,-2.5,13.4,0.1,-1.1,10.4,4.0,-4.1,-0.5,-3.5,6.9,11.7,3.2,1.1,3.9,-3.7,-3.9,3.9,-2.7,4.6,-2.0,-2.4,4.9,-2.0,3.0,-6.2,-5.7,7.7,1.3,-2.3,9.8,3.8,2.2,3.9,12.0,3.6,-4.2,-0.6,-2.3,-0.5,6.8,0.7,-2.1,3.4,2.4,-1.8,3.2,6.6,-0.9,1.1,2.7,-11.3,4.8,1.4,-0.9,2.8,-5.5,4.8,3.8,-0.1,-6.5,-5.8,1.5,0.1,-4.1,-9.5,-7.0,2.5,-8.0,11.3,6.5,-0.6,-3.7,0.4,-4.6,-1.6,-4.0,-0.4,-3.2,9.4,-7.1,-7.2,-0.8,-3.0,5.4,-2.4,3.7,-2.1,4.4,1.1,4.4,0.3,-0.8,-7.2,2.4,-1.9,-5.7,-4.7,5.9,-2.9,-8.3,-4.2,0.4,5.3,-5.5,-3.0,4.1,-3.8,-2.9,-11.4,1.5,4.9,4.4,-2.0,7.2,1.6,-6.8,-0.7,6.0,-8.3,-6.4,1.3,1.5,-8.7,0.8,-1.2,5.1,7.7,2.0,1.6,-5.0,-0.4,-0.3,-1.9,0.9,6.2,3.5,-0.6,4.9],"ridge":[-0.5,-0.6,-0.8,-0.8,-0.6,-0.3,-0.4,-0.7,-1.4,-0.7,-0.2,-1.5,0.4,0.0,-0.8,1.2,-0.0,0.5,0.2,-0.3,-0.0,-1.0,-0.7,-0.8,-0.1,-1.3,-2.0,-1.4,-0.9,-1.2,-0.8,-1.4,-0.1,0.7,-0.0,0.7,-0.1,-1.4,-1.3,-1.3,0.1,0.8,-0.2,1.0,-0.5,-0.1,-0.1,-0.0,-1.5,-0.2,0.3,-0.1,-1.3,-0.3,-0.2,0.0,-0.4,-0.6,-0.4,-1.7,-1.1,-1.3,-1.2,-0.8,-0.1,0.3,-0.8,-1.0,-0.9,-0.1,-0.6,-0.3,-1.4,-0.1,-1.1,-1.3,1.0,-0.5,0.2,-0.8,-0.0,-0.4,-1.5,0.1,-0.1,0.0,1.3,-0.7,0.6,0.0,-0.4,0.0,-0.9,-0.9,-0.7,-0.2,-0.1,-0.1,-0.8,-0.5,-0.8,-0.5,0.2,0.3,0.7,-1.5,0.2,0.1,0.6,0.8,2.0,0.7,0.5,1.7,-0.2,-0.8,-0.9,-0.6,0.6,0.5,-1.2,-0.5,0.3,-0.7,-1.5,-1.1,-0.3,0.1,-0.6,-0.9,-0.9,-0.8,-0.7,0.0,-1.0,0.2,0.2,0.2,0.6,2.0,1.1,1.7,3.8,2.9,2.7,4.0,2.8,1.3,0.9,0.2,0.6,0.4,0.4,0.4,-0.1,-0.1,-0.6,-0.5,-0.1,-0.2,-0.5,0.3,0.4,-0.0,0.1,0.3,1.1,-0.2,0.2,0.9,2.2,3.4,3.5,3.5,3.3,2.3,3.4,2.3,3.3,2.5,2.9,2.1,1.7,1.3,0.4,0.2,-0.8,1.1,-1.1,-0.6,-0.8,-0.5,-0.1,-0.4,-0.6,-0.1,-1.2,0.5,0.2,0.3,0.8,0.6,1.0,0.7,1.6,0.6,1.0,1.1,-0.1,1.4,1.5,0.4,0.9,2.2,1.0,1.1,0.3,0.6,0.7,0.3,-0.4,-0.8,0.4,-0.8,-0.0,0.1,-0.1,0.2,0.6,2.4,1.4,0.3,1.3,-0.2,0.3,-0.5,-0.6,-0.4,-0.3,-1.2,-1.7,-1.1,-0.4,-0.9,-0.9,-0.4,0.1,-0.2,0.5,1.2,0.1,1.0,0.2,-0.7,-0.3,-0.5,-0.7,0.2,0.0,0.5,-0.1,1.1,-0.7,1.4,1.6,1.0,-0.5,-0.1,-0.8,-0.0,-0.9,0.1,-1.0,-0.3,-0.2,0.6,-0.3,0.8,0.5,-0.3,0.2,1.1,0.4,0.8,1.2,-0.3,-0.4,-1.1,-0.1,-0.5,1.0,0.5,0.1,0.4,1.9,0.8,1.6,0.5,-0.3,0.1,-0.8,0.6,-0.4,0.2,-1.1,-0.2,-0.5,-0.2,0.3,0.3,0.3,1.5,0.3,2.3,-0.1,0.6,1.3,-1.4,-0.8,-0.5,0.6,0.8,0.2,1.1,1.6,1.1,0.8,0.8,1.4,0.6,0.4,0.2,-0.9,-1.0,-0.4,0.2,0.2,-0.5,0.1,-0.3,0.9,0.1,0.9,2.1,-0.4,0.9,-0.2,-0.7,-0.3,1.5,-0.3,-0.6,-1.0,0.7,-0.1,0.1,1.3,0.5,-0.5,0.3,1.1,0.7,-0.0,-0.1,0.4,-0.9,0.1,0.2,-0.0,0.1,1.1,-0.7,-0.5,0.4,0.1,-0.8,-2.1,-0.7,0.6,0.8,-0.8,0.1,0.2,-0.2,0.0,0.5,0.0,-0.0,-0.0,1.8,-0.3,0.7,-0.5,-1.5,-0.1,-1.1,0.4,-0.4,1.2,0.7,1.3,1.2,0.6,-0.6,-1.0,-0.8,0.1,0.7,-0.1,0.7,-2.2,0.1,-0.5,-0.5,-0.7,-0.1,-0.0,-0.8,-1.2,0.6,0.8,-1.3,-0.0,1.0,-1.3,-0.7,1.2,-2.4,-0.9,-1.8,-0.7,-0.3,-1.0,-0.9,-1.0,0.0,-2.0,-0.0,0.6,-0.6,0.2,0.7,0.2,-1.1,-0.2,0.9,0.4,-0.0,0.3,-0.4,0.8,-0.1,1.9,-1.5,-0.6,-0.2,-0.2,-0.2,-3.3,-0.2,-0.6,-0.4,0.2,0.1,-0.1,-1.0,-1.4,-1.2,-1.5,-2.1,1.2,-1.7,0.6,-0.1,0.5,-0.4,0.0,-0.8,-0.4,-0.1,-0.6,0.5,0.7,-0.5,0.3,-1.6,-1.6,-0.5,-2.0,0.3,-2.8,0.3,-1.8,-0.4,-0.4,0.8,0.6,-0.1,0.1,0.9,-0.3,-0.3,-0.2,0.5,0.2,-0.3,-1.5,-0.7,-0.3,-0.4,-0.4,-0.8,0.3,-0.0,-0.3,-0.7,-1.0,-1.5,-0.8,-1.1,-0.4,0.5,1.3,0.5,2.5,-0.7,-0.4,-2.3,-0.4,-0.6,-0.6,1.0,1.4,0.6,0.8,0.5,0.3,0.4,-0.5,-0.7,-1.2,0.0,-0.4,-0.5,0.7,0.2,-0.7,-0.8,-0.3,-0.7,-0.9,-1.2,-1.7,0.1,0.3,1.5,1.3,-0.9,-0.7,-0.4,-0.7,-0.4,0.8,1.5,3.2,-1.3,1.2,0.2,-0.3,-0.1,-1.2,-0.9,-0.8,-0.1,0.5,-0.7,-0.7,0.1,-0.5,0.6,-0.4,-0.1,-0.3,-0.8,-1.1,-0.7,0.3,1.7,3.7,1.1,0.1,-0.7,-0.8,0.1,0.9,1.1,1.7,1.4,-0.7,-0.2,-1.5,-1.0,-1.3,0.1,-0.8,0.3,0.1,-0.5,0.4,-0.2,0.5,-0.6,-0.2,-0.2,-0.1,0.0,-0.9,-0.7,0.6,1.2,1.1,1.0,-0.1,-0.2,-0.8,-0.2,1.3,1.3,1.3,-0.0,-0.1,-0.7,-1.8,1.2,-0.9,-0.9,-0.9,0.4,-0.8,0.5,-0.2,0.0,-0.3,-0.6,-0.5,-1.7,-0.4,-0.8,-0.6,-1.3,-0.9,-2.2,-0.6,-0.4,-0.3,-1.0,-0.4,0.3,0.0,0.0,0.7,-0.3,-1.2,-0.4,-0.6,-1.5,-0.8,-0.2,-0.5,0.0,0.2,0.5,-0.1,0.2,0.5,-0.9,-0.1,-1.5,1.7,0.1,1.6,-1.8,-1.8,-1.1,0.1,0.8,0.4,-0.2,0.3,0.0,-0.0,-0.2,-1.7,-1.4,-1.1,-1.0,-1.3,0.1,0.4,-0.3,-0.2,-0.8,-0.8,0.9,0.2,0.3,-0.3,-0.4,-0.6,0.1,0.3,-0.6,1.3,-0.1,-1.0,-0.3,-0.1,-0.7,-0.4,-0.2,0.0,0.5,0.7,0.5,-0.0,-1.1,-0.2,-0.7,1.2,-0.5,-0.2,0.5,-0.2,-0.2,-0.3,-0.1,0.2,0.1,-0.4,-1.3,-0.8,-0.5,1.3,-0.6,0.6,0.1,1.7,-0.2,-1.0,0.5,-0.4,-0.8,-1.1,-1.1,-0.0,0.3,-0.5,0.8,1.4,0.5,-0.1,0.8,-0.1,-0.7,-0.0,0.1,0.5,-0.0,-0.2,-0.8,-0.2,0.0,-0.5,-0.7,0.6,-0.4,-0.2,1.5,0.5,0.1,0.0,-2.5,-1.8,-1.5,-2.4,-1.3,-1.8,-2.4,0.8,0.2,2.3,0.8,2.2,-0.3,0.4,-0.2,-0.2,-0.0,-0.3,0.7,0.0,0.0,-0.9,-1.2,-0.9,-0.3,0.2,1.3,-0.5,0.1,0.2,0.2,1.4,2.8,0.5,0.9,-0.0,2.0,2.3,1.0,0.4,0.5,1.9,0.1,0.7,-0.2,0.2,0.4,0.5,-0.3,-0.2,0.4,-1.1,-0.4,-0.5,0.7,-0.8,-0.5,-1.1,0.1,0.2,0.6,0.5,0.4,0.7,2.4,1.1,1.2,1.7,-0.5,-0.1,-1.3,0.8,0.8,-0.3,0.8,-0.7,-0.2,-0.7,0.4,-0.4,0.5,-0.1,0.5,0.3,-0.5,0.1,-0.3,-1.2,-0.0,-1.1,-0.6,-0.2,0.2,1.0,-0.7,1.0,-0.3,0.9,1.3,0.0,1.9,1.9,1.1,0.7,0.5,0.7,1.3,0.0,-0.9,1.3,0.4,-0.1,0.1,0.1,1.0,0.5,-0.2,0.3,0.6,-0.1,-0.1,-0.1,-0.6,0.1,0.0,0.4,0.3,0.1,1.2,-1.2,-0.3,2.0,0.6,-0.8,0.9,-0.3,0.9,-0.3,0.5,0.2,-0.1,0.1,0.8,0.6,0.3,0.1,-0.1,-0.0,0.1,-0.4,0.4,0.7,0.1,-0.4,-0.4,-1.4,0.5,-0.3,0.3,-0.1,-0.4,0.8,0.6,-0.0,0.0,0.1,0.5,-0.3,-0.6,-0.8,-0.8,-0.1,-0.6,0.6,0.4,-0.0,-0.2,0.2,-0.0,-0.2,-0.5,-0.5,-0.1,0.1,-1.0,-0.7,0.0,-0.4,0.3,-0.2,0.3,0.1,0.0,0.2,-0.4,-0.9,-0.2,-0.5,0.6,-0.9,-1.3,-0.6,0.1,-0.7,-0.6,0.2,0.2,0.6,-0.3,0.2,1.0,-0.1,0.5,-0.7,-0.1,-0.1,0.1,-0.0,0.6,-0.5,-0.9,-0.0,0.3,-0.8,-0.9,-0.4,-0.2,-1.0,-0.4,-0.2,0.2,0.3,0.3,-0.3,-0.5,0.4,0.7,0.5,0.4,0.6,0.1,-0.3,1.1],"pca":[-0.5,-0.5,-0.4,-0.4,-0.4,-0.5,-0.5,-0.4,-0.5,-0.5,-0.4,-0.3,-0.1,-0.1,-0.1,0.1,0.1,-0.1,-0.1,-0.2,-0.3,-0.4,-0.4,-0.4,-0.5,-0.3,-0.5,-0.4,-0.4,-0.5,-0.5,-0.4,-0.4,-0.4,-0.4,-0.5,-0.5,-0.4,-0.4,-0.4,-0.4,-0.3,-0.3,-0.1,0.1,0.3,0.5,0.4,0.4,0.4,0.2,0.2,0.1,-0.1,-0.3,-0.4,-0.4,-0.4,-0.4,-0.4,-0.4,-0.4,-0.4,-0.4,-0.5,-0.4,-0.5,-0.4,-0.4,-0.4,-0.4,-0.4,-0.3,-0.1,0.1,0.6,0.7,0.8,0.9,0.9,0.9,0.8,0.7,0.5,0.3,0.1,0.1,-0.1,-0.3,-0.4,-0.3,-0.4,-0.4,-0.4,-0.4,-0.4,-0.5,-0.5,-0.5,-0.4,-0.4,-0.4,-0.4,-0.3,-0.2,0.4,0.7,0.9,1.0,1.1,1.2,1.1,1.1,1.0,1.0,0.8,0.7,0.4,0.2,0.2,-0.1,-0.3,-0.4,-0.4,-0.4,-0.3,-0.4,-0.4,-0.4,-0.4,-0.4,-0.5,-0.4,-0.4,-0.4,-0.0,0.5,0.9,1.0,1.1,1.2,1.2,1.1,1.1,1.2,1.2,1.2,1.1,1.0,0.7,0.4,0.3,0.2,-0.1,-0.3,-0.4,-0.4,-0.3,-0.3,-0.4,-0.4,-0.4,-0.4,-0.4,-0.4,-0.3,-0.0,0.3,0.9,1.0,1.2,1.2,1.2,1.2,1.2,1.2,1.1,1.2,1.1,1.2,1.2,1.1,0.7,0.4,0.2,0.2,-0.1,-0.3,-0.3,-0.4,-0.4,-0.3,-0.5,-0.4,-0.4,-0.4,-0.3,-0.2,0.1,0.8,1.0,1.0,1.1,1.1,1.2,1.2,1.2,1.1,1.1,1.2,1.2,1.2,1.1,1.1,1.0,0.7,0.3,0.3,0.0,-0.1,-0.4,-0.4,-0.3,-0.4,-0.4,-0.4,-0.3,-0.4,-0.2,-0.0,0.6,1.0,1.0,0.9,0.8,0.8,0.6,0.7,0.6,0.7,0.6,0.6,0.7,0.7,0.7,0.8,0.8,0.6,0.5,0.4,0.3,0.1,-0.3,-0.3,-0.4,-0.3,-0.4,-0.3,-0.4,-0.2,-0.2,0.2,0.9,1.1,0.7,0.5,0.4,0.2,0.2,0.2,0.2,0.2,0.2,0.2,0.1,0.1,0.2,0.2,0.3,0.5,0.4,0.4,0.4,0.2,-0.0,-0.3,-0.3,-0.3,-0.4,-0.4,-0.4,-0.2,0.1,0.6,1.1,0.6,0.1,-0.1,-0.2,-0.4,-0.5,-0.5,-0.5,-0.5,-0.5,-0.4,-0.5,-0.4,-0.4,-0.3,-0.2,0.3,0.2,0.3,0.3,0.3,0.0,-0.2,-0.3,-0.3,-0.4,-0.4,-0.3,-0.1,0.2,0.8,1.0,0.6,0.3,0.3,0.3,0.2,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.3,0.3,0.4,0.3,0.2,0.3,0.5,0.2,-0.2,-0.3,-0.3,-0.4,-0.4,-0.2,0.1,0.3,1.0,0.8,0.4,0.2,0.3,0.3,0.2,0.1,0.1,0.2,0.2,0.3,0.2,0.2,0.3,0.3,0.2,0.4,0.5,0.2,0.2,0.4,0.4,0.3,-0.1,-0.2,-0.3,-0.4,-0.3,-0.3,0.0,0.0,0.4,0.2,-0.2,-0.2,0.0,-0.0,0.2,0.1,0.0,-0.1,-0.3,-0.2,-0.2,-0.1,0.1,0.1,0.2,-0.1,0.0,-0.0,-0.1,0.0,-0.1,0.1,-0.0,-0.2,-0.2,-0.3,-0.3,-0.1,0.0,0.2,0.0,-0.3,-0.5,-0.3,-0.4,-0.5,-0.6,-0.6,-0.6,-0.4,-0.4,-0.4,-0.5,-0.6,-0.5,-0.6,-0.6,-0.6,-0.4,-0.4,-0.3,-0.1,-0.2,-0.1,-0.2,-0.2,-0.2,-0.3,-0.3,-0.3,-0.2,-0.2,-0.4,-0.7,-0.6,-0.5,-0.9,-1.3,-1.4,-1.4,-1.3,-1.0,-0.9,-0.9,-1.0,-1.0,-1.2,-1.5,-1.5,-1.2,-0.9,-0.5,-0.9,-0.5,-0.4,-0.3,-0.2,-0.2,-0.3,-0.3,-0.4,-0.3,-0.3,-0.3,-0.6,-0.9,-0.5,-0.2,-0.4,0.1,-0.1,-0.2,-0.0,0.2,0.2,0.2,0.2,0.1,0.1,-0.2,-0.3,-0.3,-0.3,-0.4,-0.9,-0.5,-0.5,-0.3,-0.2,-0.1,-0.2,-0.3,-0.3,-0.3,-0.3,-0.3,-0.6,-0.8,-0.5,-0.4,-0.0,0.6,0.7,0.8,0.3,0.2,-0.0,-0.2,0.1,0.1,0.2,0.7,0.4,0.3,-0.3,-0.5,-0.7,-0.5,-0.7,-0.3,-0.1,-0.1,-0.2,-0.3,-0.3,-0.4,-0.2,-0.2,-0.6,-0.7,-0.4,-0.2,-0.2,0.1,0.4,0.3,0.0,-0.3,-0.3,-0.3,-0.2,-0.1,-0.2,0.2,-0.1,0.1,-0.3,-0.5,-0.7,-0.5,-0.5,-0.3,-0.2,-0.2,-0.2,-0.3,-0.3,-0.3,-0.2,-0.1,-0.4,-0.6,-0.5,0.0,-0.2,-0.1,-0.1,0.0,-0.1,-0.1,-0.2,-0.2,-0.2,-0.1,-0.2,-0.0,0.0,-0.2,-0.6,-0.6,-0.5,-0.4,-0.4,-0.3,-0.2,-0.2,-0.2,-0.3,-0.4,-0.3,-0.3,-0.1,-0.3,-0.5,-0.3,-0.0,-0.2,-0.3,-0.3,-0.3,-0.1,-0.1,-0.1,-0.1,-0.0,-0.2,-0.1,-0.2,-0.4,-0.5,-0.6,-0.5,-0.4,-0.3,-0.3,-0.2,-0.2,-0.2,-0.2,-0.3,-0.3,-0.3,-0.2,-0.2,-0.1,-0.4,-0.4,-0.0,-0.0,-0.2,-0.1,-0.2,-0.0,-0.1,-0.1,-0.0,-0.1,-0.0,-0.1,-0.2,-0.2,-0.5,-0.4,-0.4,-0.2,-0.2,-0.3,-0.2,-0.1,-0.1,-0.2,-0.3,-0.3,-0.2,-0.2,-0.2,-0.0,-0.3,-0.4,-0.1,-0.1,-0.3,-0.4,-0.5,-0.6,-0.8,-0.7,-0.8,-0.7,-0.7,-0.5,-0.4,-0.4,-0.4,-0.3,-0.1,-0.1,-0.2,-0.1,-0.1,-0.2,-0.1,-0.2,-0.2,-0.2,-0.2,-0.2,-0.1,-0.0,0.1,-0.1,-0.0,0.1,0.1,-0.0,0.0,-0.0,-0.1,0.0,-0.1,-0.1,-0.2,-0.3,-0.2,-0.3,-0.2,-0.2,-0.0,-0.2,-0.2,-0.2,-0.1,-0.2,-0.2,-0.2,-0.3,-0.2,-0.2,-0.2,-0.2,-0.1,0.0,0.1,0.2,0.3,0.2,0.1,-0.0,0.1,0.1,0.2,0.2,0.3,0.3,0.1,-0.1,0.0,0.3,0.3,0.1,-0.2,-0.1,-0.1,-0.1,-0.1,-0.1,-0.2,-0.2,-0.1,-0.2,-0.2,-0.2,-0.1,0.1,0.2,0.3,0.4,0.4,0.3,0.1,-0.1,-0.3,-0.3,-0.4,-0.3,-0.2,-0.0,0.2,0.4,0.5,0.3,-0.0,-0.1,-0.1,-0.0,-0.1,-0.1,-0.1,-0.1,-0.2,-0.2,-0.2,-0.2,-0.2,-0.1,-0.1,0.1,0.2,0.5,1.0,0.9,0.7,0.6,0.3,0.2,0.3,0.5,0.6,0.6,0.7,0.6,0.4,0.1,-0.0,-0.0,-0.1,-0.1,0.0,-0.1,-0.1,-0.1,-0.2,-0.2,-0.2,-0.1,-0.3,-0.2,-0.1,0.1,0.1,0.4,0.6,1.1,1.3,1.3,1.2,1.0,1.1,1.0,1.0,0.9,0.9,0.6,0.3,0.0,-0.1,-0.1,0.0,-0.1,-0.1,-0.1,-0.0,-0.1,-0.2,-0.2,-0.2,-0.2,-0.2,-0.1,-0.1,-0.1,0.1,0.1,0.3,0.5,0.8,1.4,1.3,1.6,1.4,1.3,1.0,0.8,0.5,0.3,-0.0,-0.0,-0.1,-0.0,-0.1,-0.1,-0.0,-0.0,-0.1,-0.1,-0.2,-0.2,-0.1,-0.2,-0.1,-0.1,-0.1,-0.1,0.0,0.1,0.0,0.2,0.4,0.6,0.9,0.9,0.8,0.8,0.7,0.3,0.2,0.0,-0.1,0.0,-0.0,-0.1,0.0,-0.0,0.0,-0.1,0.0,-0.0,-0.2,-0.1,-0.1,-0.1,-0.1,-0.1,-0.1,-0.1,-0.1,-0.1,-0.0,0.1,0.1,0.2,0.4,0.3,0.3,0.2,0.1,0.1,0.1,0.0,-0.0,-0.0,-0.0,-0.1,-0.1,-0.0,-0.0,0.0,-0.1,-0.0,-0.2,-0.1,-0.1,-0.1,-0.1,-0.1,-0.0,-0.1,-0.1,-0.0,-0.1,-0.0,0.0,0.1,0.1,0.1,0.1,0.0,0.0,0.0,-0.0,0.1,-0.0,-0.0,0.0,-0.0,0.0,0.0,-0.0,-0.0,0.0,0.0,-0.1,-0.1,-0.2,-0.1,-0.1,-0.1,-0.1,-0.0,-0.1,-0.0,0.0,-0.1,-0.0,0.0,-0.0,0.0,0.0,-0.0,-0.1,0.0,0.0,0.0,0.0,0.0,-0.0,-0.1,0.1,0.1,0.1,-0.0,-0.1,-0.0]}};
+const fRng = seed => { let s = seed | 0; const u = () => { s = s + 0x6D2B79F5 | 0; let r = Math.imul(s ^ s >>> 15, 1 | s); r = r + Math.imul(r ^ r >>> 7, 61 | r) ^ r; return ((r ^ r >>> 14) >>> 0) / 4294967296; }; return { u, n: () => Math.sqrt(-2 * Math.log(u() + 1e-12)) * Math.cos(2 * Math.PI * u()) }; };
+const PEOPLE = [{ rx: 0, ry: 0, eye: 0.28, glasses: false, bang: 0.05, skin: 0.3 }, { rx: 0.04, ry: -0.03, eye: 0.24, glasses: true, bang: 0.3, skin: -0.6 }, { rx: -0.05, ry: 0.04, eye: 0.32, glasses: false, bang: 0.15, skin: 1.1 }];
+function makeFace(age, P, seed, light) {
+  const S = 32, r = fRng(seed), img = new Float64Array(S * S);
+  const dx = light ? r.n() * 0.07 : 0, dy = light ? r.n() * 0.07 : 0;
+  const kid = Math.min(1, Math.max(0, (18 - age) / 18)), old = Math.min(1, Math.max(0, (age - 30) / 50));
+  const rx = 0.62 + 0.1 * kid + P.rx, ry = 0.78 - 0.12 * kid + P.ry, eyeY = -0.05 + 0.15 * kid, hairV = 30 + 170 * Math.pow(old, 1.5);
+  const con = light ? 0.75 + 0.5 * r.u() : 1, lx = light ? r.n() * 35 : 0, ly = light ? r.n() * 20 : 0, l0 = light ? r.n() * 15 : 0;
+  for (let i = 0; i < S; i++) for (let j = 0; j < S; j++) {
+    const xx = j / (S - 1) * 2 - 1, yy = i / (S - 1) * 2 - 1, x = xx - dx, y = yy - dy;
+    const face = (x / rx) ** 2 + (y / ry) ** 2 <= 1;
+    let v = face ? 120 + 25 * P.skin : 40;
+    if (!face && y < -0.2 && (x / (rx + 0.15)) ** 2 + ((y + 0.05) / (ry + 0.15)) ** 2 <= 1) v = hairV;
+    if (face && y < -0.6 + P.bang) v = hairV;
+    for (const ex of [-P.eye, P.eye]) if (((x - ex) / (0.11 + 0.04 * kid)) ** 2 + ((y - eyeY) / 0.08) ** 2 <= 1) v = 25;
+    if (P.glasses && face && Math.abs(y - eyeY) < 0.02 && Math.abs(x) < P.eye + 0.18) v = 15;
+    if (Math.abs(y - (0.42 + 0.05 * kid)) < 0.035 && Math.abs(x) < 0.22) v = 70;
+    for (let k = 0; k < 3; k++) if (face && Math.abs(y - (-0.5 + 0.1 * k)) < 0.025 && Math.abs(x) < 0.35) v -= 55 * old;
+    if (face && Math.abs(y - 0.25) < 0.03 && Math.abs(Math.abs(x) - 0.35) < 0.08) v -= 45 * old;
+    v = v * con + lx * xx + ly * yy + l0 + (light ? r.n() * 10 : 0);
+    img[i * S + j] = Math.max(0, Math.min(255, v));
+  }
+  return img;
+}
+function down(img, res) { const S = 32, f = S / res, o = new Float64Array(res * res); for (let i = 0; i < res; i++) for (let j = 0; j < res; j++) { let s = 0; for (let a = 0; a < f; a++) for (let b = 0; b < f; b++) s += img[(i * f + a) * S + j * f + b]; o[i * res + j] = s / (f * f); } return o; }
+const gray = v => { const c = Math.round(v); return `rgb(${c},${c},${c})`; };
+const div = (w, m) => { const t = Math.max(-1, Math.min(1, w / m)); return t >= 0 ? `rgb(${Math.round(255 - 200 * t)},${Math.round(255 - 140 * t)},255)` : `rgb(255,${Math.round(255 + 160 * t)},${Math.round(255 + 200 * t)})`; };
+(() => {
+  function draw() {
+    const age = +$("fvA").value, res = +$("fvR").value, who = +$("fvP").value, photo = +$("fvL").value, view = $("fvV").value;
+    $("fvAv").textContent = age; $("fvLv").textContent = photo === 0 ? "studio (no lighting change)" : "photo " + photo;
+    const img = down(makeFace(age, PEOPLE[who], 1000 * who + photo, photo > 0), res), n = res * res, cell = 256 / res;
+    let s = `<svg viewBox="0 0 640 300" role="img" aria-label="Face pixels and the flattened vector">`;
+    if (view === "pix") {
+      for (let i = 0; i < n; i++) s += `<rect x="${10 + (i % res) * cell}" y="${20 + Math.floor(i / res) * cell}" width="${cell + .3}" height="${cell + .3}" fill="${gray(img[i])}"/>`;
+      s += `<text x="10" y="13" font-size="11">the photo: ${res} × ${res} grayscale pixels</text>`;
+    } else {
+      const w = PV.coef[view], m = Math.max(...w.map(Math.abs)) * 0.6;
+      for (let i = 0; i < 1024; i++) s += `<rect x="${10 + (i % 32) * 8}" y="${20 + Math.floor(i / 32) * 8}" width="8.3" height="8.3" fill="${div(w[i], m)}"/>`;
+      s += `<text x="10" y="13" font-size="11">${{ ols: "plain least squares", ridge: "Ridge (alpha 10)", pca: "PCA (20) + linear" }[view]} weights (32 × 32)</text><text x="10" y="294" font-size="10" fill="var(--mut)">blue: brighter here → older · red: brighter here → younger</text>`;
+    }
+    const per = Math.max(16, n / 8), cw = 340 / per, rows = Math.ceil(n / per), ch = Math.min(12, 250 / rows);
+    s += `<text x="290" y="13" font-size="11">as one row of ${n.toLocaleString()} numbers (wrapped every ${per})</text>`;
+    for (let i = 0; i < n; i++) s += `<rect x="${290 + (i % per) * cw}" y="${20 + Math.floor(i / per) * ch}" width="${cw + .2}" height="${ch - .6}" fill="${gray(img[i])}"/>`;
+    $("fvSvg").innerHTML = s + "</svg>";
+    const first = [...img.slice(0, 6)].map(v => Math.round(v));
+    const mean = img.reduce((a, b) => a + b, 0) / n;
+    $("fvOut").innerHTML =
+      `<div><b>${n.toLocaleString()}</b><small>features (columns) per photo</small></div>` +
+      `<div><b>[${first.join(", ")}, …]</b><small>first pixels, raw 0–255</small></div>` +
+      `<div><b>[${first.map(v => (v / 255).toFixed(2)).join(", ")}, …]</b><small>same pixels ÷ 255 (MinMax)</small></div>` +
+      `<div><b>${mean.toFixed(0)}</b><small>average brightness: lighting moves this a lot, age barely</small></div>`;
+    $("fvRead").innerHTML = view === "pix"
+      ? `Age ${age}: ${age < 18 ? "rounder face, eyes lower and bigger, dark hair." : age < 30 ? "adult proportions, dark hair, smooth forehead." : "forehead lines and cheek folds darken and the hair turns grey as age rises."} A linear model sees none of this as "eyes" or "wrinkles": it only sees that pixel #${Math.round(n * 0.27)} is a bit darker. Change the photo number: the same person at the same age gets a different vector, because lighting and a 2-pixel shift move every number.`
+      : view === "ols" ? "Plain least squares with 480 photos and 1,024 pixels: more unknowns than equations, so it fits the training photos perfectly (training error 0) with a speckled, noisy weight map. Each speck is memorised noise, which is why the test error is high."
+      : view === "ridge" ? "Ridge shrinks the weights, so the map becomes much calmer and readable: the band at the top of the forehead (where grey hair and fringes make the image brighter with age) lights up blue, and the eye, cheek and mouth areas (where the face changes shape between child and adult) show structure. Those are the places the generator ages. Some speckle remains: 480 photos is still not many for 1,024 weights."
+      : "PCA first squeezes 1,024 pixels into 20 'eigenface' patterns, then fits 20 weights. The map is the smoothest of all, because it can only use those 20 broad patterns.";
+  }
+  ["fvA", "fvR", "fvP", "fvL", "fvV"].forEach(id => $(id).addEventListener("input", draw));
+  draw();
+})();
+(() => {
+  const NS = [30, 60, 120, 240, 480, 1050], COL = { ols: "var(--bad)", ridge: "var(--blue)", pca: "var(--ok)" }, LAB = { ols: "least squares", ridge: "Ridge (alpha 10)", pca: "PCA 20 + linear" };
+  function draw() {
+    const res = $("pnR").value, D = PV[res], p = res * res, W = 640, H = 270, L = 46, R = 130, T = 14, B = 34, mx = 30;
+    const X = n => L + (W - L - R) * Math.log(n / 30) / Math.log(1050 / 30), Y = v => T + (H - T - B) * (1 - Math.min(v, mx) / mx);
+    let s = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Test error against number of training photos">`;
+    [0, 10, 20, 30].forEach(v => s += `<line x1="${L}" x2="${W - R}" y1="${Y(v)}" y2="${Y(v)}" class="grid"/><text x="${L - 6}" y="${Y(v) + 4}" font-size="10" text-anchor="end">${v}</text>`);
+    NS.forEach(n => s += `<text x="${X(n)}" y="${H - B + 14}" font-size="10" text-anchor="middle">${n}</text>`);
+    s += `<text x="${(L + W - R) / 2}" y="${H - 4}" font-size="10" text-anchor="middle">training photos (log scale)</text><text x="12" y="${T + 120}" font-size="10" transform="rotate(-90 12 ${T + 120})" text-anchor="middle">MAE in years</text>`;
+    if (p >= 30 && p <= 1050) s += `<line x1="${X(p)}" x2="${X(p)}" y1="${T}" y2="${H - B}" stroke="var(--ink)" stroke-dasharray="4 3"/><text x="${X(p) + 4}" y="${T + 10}" font-size="10">photos = pixels (${p})</text>`;
+    s += `<line x1="${L}" x2="${W - R}" y1="${Y(PV.baseline)}" y2="${Y(PV.baseline)}" stroke="var(--mut)" stroke-dasharray="2 3"/><text x="${W - R + 4}" y="${Y(PV.baseline) + 4}" font-size="10" fill="var(--mut)">guess the mean: ${PV.baseline}</text>`;
+    const show = [...document.querySelectorAll(".pnM:checked")].map(e => e.value);
+    show.forEach(m => {
+      ["te", "tr"].forEach((k, ki) => {
+        const pts = NS.map(n => `${X(n).toFixed(1)},${Y(D[n][m][ki === 0 ? 1 : 0]).toFixed(1)}`).join(" ");
+        s += `<polyline points="${pts}" fill="none" stroke="${COL[m]}" stroke-width="${ki ? 1.5 : 2.5}" ${ki ? 'stroke-dasharray="5 4"' : ""}/>`;
+      });
+    });
+    const labs = show.map(m => ({ m, y: Y(D[1050][m][1]) + 4 })).sort((a, b) => a.y - b.y);
+    for (let i = 1; i < labs.length; i++) labs[i].y = Math.max(labs[i].y, labs[i - 1].y + 12);
+    labs.forEach(({ m, y }) => s += `<text x="${W - R + 4}" y="${y}" font-size="10" fill="${COL[m]}">${LAB[m]}</text>`);
+    $("pnSvg").innerHTML = s + "</svg>";
+    const peak = NS.reduce((a, n) => D[n].ols[1] > D[a].ols[1] ? n : a, NS[0]);
+    $("pnRead").innerHTML = `<b>${res} × ${res} = ${p.toLocaleString()} features.</b> Solid lines are test error, dashed are training error. Least squares has training error 0 whenever photos ≤ pixels (it can memorise every photo), and its test error <b>spikes to ${D[peak].ols[1]} years at ${peak} photos</b>, right where the number of photos is closest to the number of pixels. That spike is called the <i>interpolation threshold</i> (part of "double descent"). Ridge and PCA never spike. With all 1,050 photos: least squares ${D[1050].ols[1]}, Ridge ${D[1050].ridge[1]}, PCA ${D[1050].pca[1]} years.`;
+  }
+  ["pnR"].forEach(id => $(id).addEventListener("input", draw));
+  document.querySelectorAll(".pnM").forEach(e => e.addEventListener("input", draw));
+  draw();
+})();
+
+/* ---------- exercises: editor + Pyodide runner ---------- */
+const store = {
+  get(k){ try { return localStorage.getItem(k); } catch { return null; } },
+  set(k, v){ try { localStorage.setItem(k, v); } catch {} },
+  del(k){ try { localStorage.removeItem(k); } catch {} }
+};
+let pyPromise = null;
+function loadPy(){
+  if (!pyPromise) pyPromise = new Promise((res, rej) => {
+    const base = "https://cdn.jsdelivr.net/pyodide/v0.26.4/full/";
+    const s = document.createElement("script");
+    s.src = base + "pyodide.js";
+    s.onload = () => loadPyodide({ indexURL: base }).then(res, rej);
+    s.onerror = () => rej(new Error("Could not download Python. Run the code on your machine instead (copy it into a .py file)."));
+    document.head.appendChild(s);
+  }).catch(e => { pyPromise = null; throw e; });
+  return pyPromise;
+}
+let busy = false;
+async function runLab(lab){
+  if (busy) return;
+  const ed = lab.querySelector(".ed"), out = lab.querySelector(".out"), st = lab.querySelector(".status");
+  busy = true; out.className = "out show"; out.textContent = "";
+  st.textContent = pyPromise ? "running…" : "loading Python (about 10 MB, first time only)…";
+  let text = "", images = [];
+  let figs = lab.querySelector(".figs");
+  if (!figs) { figs = document.createElement("div"); figs.className = "figs"; out.after(figs); }
+  figs.innerHTML = "";
+  try {
+    const py = await loadPy();
+    st.textContent = "running…";
+    await new Promise(r => setTimeout(r, 20));
+    py.setStdout({ batched: s => { text += s + "\n"; } });
+    py.setStderr({ batched: s => { text += s + "\n"; } });
+    let code = ed.value;
+    const usesAsync = /asyncio\.run\(/.test(code);
+    if (usesAsync) code = code.replace(/^asyncio\.run\(/gm, "await (");
+    if (/^\s*(from|import)\s+(numpy|pandas|pydantic|matplotlib|scipy|sklearn)/m.test(code)) { st.textContent = "loading libraries (first time only)…"; await py.loadPackagesFromImports(code); st.textContent = "running…"; }
+    py.runPython("import warnings; warnings.filterwarnings('ignore', category=DeprecationWarning)");
+    const ns = py.globals.get("dict")();
+    py.runPython(`import os, sys
+os.environ.setdefault("MPLBACKEND", "Agg")
+if "matplotlib.pyplot" in sys.modules:
+    sys.modules["matplotlib.pyplot"].close("all")
+__images__ = []
+def show(fig):
+    import io, base64
+    buf = io.BytesIO()
+    fig.savefig(buf, format="png", dpi=100)
+    __images__.append(base64.b64encode(buf.getvalue()).decode())
+`, { globals: ns });
+    try {
+      if (usesAsync) await py.runPythonAsync(code, { globals: ns }); else py.runPython(code, { globals: ns });
+      out.classList.add(text.includes("✅") ? "ok" : "show");
+    } catch (e) {
+      const lines = String(e.message).split("\n").filter(l => !l.includes("/lib/python3") || l.includes("<exec>"));
+      const tb = lines.filter(l => !/_pyodide|pyodide\/|^\s+\^+$|\.run\(globals|coroutine = eval/.test(l)).slice(-14).join("\n");
+      text += "\n" + tb.replace(/File "<exec>"/g, "your code");
+      out.classList.add("err");
+    } finally {
+      const im = ns.get("__images__");
+      if (im) { images = im.toJs(); im.destroy(); }
+      ns.destroy();
+    }
+    st.textContent = out.classList.contains("err") ? "not yet: read the last line of the error" : (text.includes("✅") ? "passed" : "ran");
+  } catch (e) {
+    text = e.message; st.textContent = ""; out.classList.add("err");
+  }
+  out.textContent = text.trim() || "(no output)";
+  for (const b64 of images) { const img = new Image(); img.src = "data:image/png;base64," + b64; img.alt = "Figure drawn by your code"; figs.appendChild(img); }
+  busy = false;
+}
+async function copyText(btn, txt){
+  try { await navigator.clipboard.writeText(txt); btn.textContent = "Copied"; }
+  catch { btn.textContent = "Select and copy manually"; }
+  setTimeout(() => btn.textContent = btn.dataset.l, 1500);
+}
+for (const lab of document.querySelectorAll(".lab[data-id]")) {
+  const id = lab.dataset.id, ed = lab.querySelector(".ed"), key = KEYPREFIX + id;
+  const orig = ed.value;
+  const saved = store.get(key); if (saved) ed.value = saved;
+  const fit = () => { ed.style.height = "auto"; ed.style.height = Math.min(ed.scrollHeight + 4, 640) + "px"; };
+  fit();
+  ed.addEventListener("input", () => { store.set(key, ed.value); fit(); });
+  ed.addEventListener("keydown", e => {
+    if (e.key === "Tab" && !e.shiftKey) { e.preventDefault(); ed.setRangeText("    ", ed.selectionStart, ed.selectionEnd, "end"); store.set(key, ed.value); }
+    if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); runLab(lab); }
+  });
+  lab.querySelector(".run").addEventListener("click", () => runLab(lab));
+  lab.querySelector(".reset").addEventListener("click", () => { ed.value = orig; store.del(key); fit(); lab.querySelector(".out").className = "out"; lab.querySelector(".status").textContent = ""; });
+  const cb = lab.querySelector(".copy"); cb.addEventListener("click", () => copyText(cb, ed.value));
+  const sb = lab.querySelector(".copysol"); sb.addEventListener("click", () => copyText(sb, lab.querySelector(".sol code").textContent));
+}
+
+}
+</script>
+</body></html>

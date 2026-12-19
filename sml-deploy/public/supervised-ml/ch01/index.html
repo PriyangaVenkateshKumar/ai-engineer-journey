@@ -1,0 +1,1058 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Supervised ML · 1 · Supervised learning: learning from solved examples</title>
+<meta name="claude:search" content="Chapter 1 of a beginner course on supervised machine learning for AI engineers: labelled data, features and target, dependent and independent variables, regression versus classification, the fit and predict contract in scikit-learn, loss and learning by reducing error, generalization, train and test sets, the machine learning workflow, baselines and when not to use machine learning. Learn-from-examples explorer and Python exercises.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* VOICE patient teacher, workbook density; simple words, deep content
+   IDEA a lab notebook: every idea is a drawing you can poke, then code you can run
+   PICTURE one live mechanism per chapter (imputer, outlier fences, encoder, line fitter, metric meter, k-fold strips)
+   COLOUR white ground, black ink, safety-yellow "you are here" accents, same as Python for AI
+   TYPE Hanken Grotesk + JetBrains Mono
+   LAYOUT nav strip, hero with the live picture, sticky section links, alternating bands */
+
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#1a1a19);--ink:light-dark(#141414,#ecebe6);--mut:light-dark(#5b5b57,#a9a8a1);--pl:light-dark(#d8d8d4,#2c2c2a);--pl2:light-dark(#efefec,#232321);--y:#ffe600;--yi:#141414;--ok:light-dark(#1e7a3c,#6ad08a);--bad:light-dark(#b3261e,#ff8a80);--line:light-dark(#c9c9c4,#3a3a37);--blue:light-dark(#1d4ed8,#8ab4ff)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Hanken Grotesk",system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(28px,4vw,56px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1100px;margin:0 auto}
+.alt{background:var(--pl2)}
+h1{font-size:clamp(34px,5vw,50px);line-height:1.05;letter-spacing:-.02em;margin:.1em 0 .2em;font-weight:700;text-wrap:balance}
+h2{font-size:clamp(24px,3vw,30px);line-height:1.15;letter-spacing:-.01em;margin:0 0 .5em;font-weight:700}
+h3{font-size:19px;margin:1.4em 0 .3em}
+p{margin:.5em 0;max-width:75ch}
+.meta{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;color:var(--mut);font-size:15px}
+code,pre,.mono{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:14px}
+pre{overflow-x:auto;background:var(--pl2);border:1px solid var(--line);border-radius:6px;padding:14px;line-height:1.5;margin:10px 0}
+.alt pre{background:var(--bg)}
+:not(pre)>code{background:var(--pl);padding:1px 5px;border-radius:3px;font-size:.9em;overflow-wrap:anywhere}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(320px,100%),1fr));gap:18px 36px}
+.jb{border-left:4px solid var(--y);background:var(--pl2);padding:10px 14px;margin:12px 0;border-radius:0 6px 6px 0}
+.alt .jb{background:var(--bg)}
+.trap{border-left:4px solid var(--bad);background:var(--pl2);padding:10px 14px;margin:12px 0;border-radius:0 6px 6px 0}
+.alt .trap{background:var(--bg)}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:700}
+td code{white-space:nowrap}
+a{color:inherit;text-decoration-thickness:1px;text-underline-offset:3px}
+ol,ul{padding-left:1.3em}li{margin:.3em 0}
+details{border:1px solid var(--line);border-radius:6px;padding:10px 14px;margin:8px 0;background:var(--bg)}
+summary{cursor:pointer;font-weight:500}
+.why{color:var(--mut);font-size:15px}
+.links{display:flex;flex-wrap:wrap;gap:10px;margin:14px 0}
+.links a{display:inline-block;padding:8px 14px;border:1px solid var(--ink);border-radius:6px;text-decoration:none;font-weight:500;min-height:44px;line-height:26px}
+.tocwrap{background:var(--bg);border-bottom:1px solid var(--line)}
+.toc{display:flex;gap:8px;overflow-x:auto;padding:8px max(5vw,16px)}.toc a{flex:none;padding:6px 12px;border:1px solid var(--line);border-radius:16px;text-decoration:none;font-size:14px}
+@media(min-width:900px){.tocwrap{position:sticky;top:0;z-index:5}}
+.tag{display:inline-block;font-size:12px;font-weight:700;padding:2px 8px;border-radius:10px;margin-left:6px;vertical-align:middle}
+.core{background:#141414;color:#ffe600}.stretch{background:#ffe600;color:#141414}.boss{background:#b3261e;color:#fff}
+:root[data-theme=dark] .core,.x{outline:1px solid #555}
+.lab{border:2px solid var(--ink);border-radius:8px;padding:14px 16px;margin:18px 0;background:var(--bg)}
+.lab h4{margin:0 0 6px;font-size:17px}
+.lab .mins{color:var(--mut);font-size:14px;font-weight:400}
+.ed{width:100%;min-height:220px;font:14px/1.5 "JetBrains Mono",monospace;padding:12px;border:1px solid var(--line);border-radius:6px;background:var(--pl2);color:var(--ink);tab-size:4;resize:vertical;white-space:pre;overflow:auto}
+.btns{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
+.btn{font:500 15px "Hanken Grotesk",sans-serif;padding:8px 14px;border:1px solid var(--ink);border-radius:6px;background:var(--bg);color:var(--ink);cursor:pointer;min-height:44px}
+.btn.pri{background:var(--ink);color:var(--bg)}
+.btn:focus-visible,.ed:focus-visible,a:focus-visible{outline:3px solid var(--y);outline-offset:2px}
+.out{margin:6px 0 0;min-height:0;white-space:pre-wrap;display:none}
+.out.show{display:block}.out.ok{border-color:var(--ok)}.out.err{border-color:var(--bad)}
+.fig{position:relative;border:1px solid var(--line);border-radius:8px;background:var(--bg);margin:14px 0;overflow:hidden}
+.alt .fig{background:var(--bg)}
+.fig svg{display:block;width:100%;height:auto}
+.fig svg text{font-family:"Hanken Grotesk",system-ui,sans-serif;fill:var(--ink)}
+.fig svg .mono{font-family:"JetBrains Mono",monospace}
+.cap{padding:8px 14px;border-top:1px solid var(--line);font-size:15px;color:var(--mut)}
+.stepper{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);gap:0}
+@media(max-width:700px){.stepper{grid-template-columns:1fr}}
+.codecol{padding:14px;border-right:1px solid var(--line);font:14px/1.9 "JetBrains Mono",monospace}
+.codecol div{padding:0 8px;border-radius:4px}
+.codecol div.now{background:var(--y);color:var(--yi)}
+.codecol div.done{color:var(--mut)}
+.ruler{display:flex;flex-wrap:wrap;gap:4px;margin:10px 0}
+.cell{width:44px;text-align:center;border:1px solid var(--line);border-radius:6px;padding:4px 0;font:14px "JetBrains Mono",monospace}
+.cell b{display:block;font-size:20px;line-height:1.4}
+.cell small{display:block;color:var(--mut);font-size:12px}
+.cell.on{background:var(--y);color:var(--yi);border-color:var(--yi)}
+.cell.on small{color:var(--yi)}
+.ctl{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin:10px 0}
+label{font-weight:500;display:block;margin-bottom:4px;font-size:15px}
+input[type=text]{width:100%;font:16px "JetBrains Mono",monospace;padding:10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink)}
+input[type=range]{width:100%;accent-color:var(--ink);height:28px}
+.res{font:18px "JetBrains Mono",monospace;padding:10px 14px;background:var(--ink);color:var(--bg);border-radius:6px;overflow-wrap:anywhere}
+.pace{display:grid;gap:6px;margin:14px 0}
+.pace div{display:grid;grid-template-columns:minmax(0,13em) minmax(0,1fr) 5.5em;gap:10px;align-items:center;font-size:15px}
+.pace i{display:block;height:14px;background:var(--ink);border-radius:3px}
+.pace i.s{background:var(--y);border:1px solid var(--yi)}
+.pace span:last-child{text-align:right;white-space:nowrap;color:var(--mut)}
+@media(max-width:600px){.pace div{grid-template-columns:minmax(0,1fr) 4.5em}.pace div i{grid-column:1/-1;grid-row:2}table{font-size:13px}th,td{padding:6px 4px}}
+.cmp{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.cmp pre{margin:0}
+.cmp h5{margin:0 0 4px;font-size:14px;color:var(--mut)}
+@media(max-width:600px){.cmp{grid-template-columns:1fr}}
+.c1{color:#c2410c}.c2{color:var(--blue)}.c3{color:#15803d}.c4{color:#9333ea}
+:root[data-theme=dark] .c1{color:#fb923c}:root[data-theme=dark] .c3{color:#4ade80}:root[data-theme=dark] .c4{color:#c084fc}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .c1{color:#fb923c}:root:not([data-theme=light]) .c3{color:#4ade80}:root:not([data-theme=light]) .c4{color:#c084fc}}
+.anat{font:clamp(15px,2.6vw,22px)/1.6 "JetBrains Mono",monospace;padding:16px;overflow-x:auto;white-space:nowrap}
+.pipe{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:10px 0}
+.stage{border:1px solid var(--line);border-radius:8px;padding:10px;min-height:96px;background:var(--pl2)}
+.stage b{display:block;font-size:14px}
+.stage .slot{font:13px "JetBrains Mono",monospace;margin-top:8px;min-height:22px;padding:2px 6px;border-radius:4px;transition:background .2s}
+.stage .slot.hot{background:var(--y);color:var(--yi)}
+.memrow{display:grid;grid-template-columns:8em minmax(0,1fr) 6em;gap:10px;align-items:center;font-size:15px;margin:4px 0}
+.memrow i{display:block;height:16px;border-radius:3px;background:var(--ink);transition:width .3s}
+.memrow span:last-child{text-align:right;white-space:nowrap}
+@media(max-width:600px){.pipe{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+.foot{font-family:"JetBrains Mono",monospace;font-size:15px;background:var(--ink);color:var(--bg);padding:12px 14px;border-radius:6px;overflow-wrap:anywhere}
+.status{font-size:14px;color:var(--mut);margin-left:4px;align-self:center}
+select.sel{width:100%;font:16px "Hanken Grotesk",sans-serif;padding:10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);min-height:44px}
+.gantt{display:grid;gap:6px;margin:12px 0}
+.grow{display:grid;grid-template-columns:4.5em minmax(0,1fr);gap:8px;align-items:center;font:13px "JetBrains Mono",monospace}
+.gtrack{position:relative;height:22px;background:var(--pl2);border-radius:4px}
+.gbar{position:absolute;top:2px;bottom:2px;background:var(--ink);border-radius:3px;transition:left .4s,width .4s}
+.gbar.q{background:transparent;border:1px dashed var(--mut)}
+.nums{display:grid;grid-template-columns:repeat(auto-fit,minmax(10em,1fr));gap:10px}
+.nums div{border:1px solid var(--line);border-radius:6px;padding:8px 12px}
+.nums b{display:block;font-size:clamp(22px,3vw,30px);line-height:1.1;white-space:nowrap}
+.nums span{color:var(--mut);font-size:14px}
+
+.bcrow{display:flex;flex-wrap:wrap;gap:18px;align-items:center;margin:14px 0}
+.bgrid{display:grid;gap:3px}
+.bgrid i{width:26px;height:26px;border-radius:4px;background:var(--ink);display:block}
+.bgrid i.v{background:transparent;border:2px dashed var(--mut)}
+.bgrid i.r{background:var(--y);border:1px solid var(--yi)}
+.bop{font:700 22px "JetBrains Mono",monospace}
+.blab{font:13px "JetBrains Mono",monospace;color:var(--mut);text-align:center;margin-top:4px}
+.axisdemo{padding:14px;display:flex;flex-wrap:wrap;gap:24px;align-items:center;font:15px "JetBrains Mono",monospace}
+.axisdemo table{width:auto;border-collapse:separate;border-spacing:4px}
+.axisdemo td{border:1px solid var(--line);border-radius:4px;text-align:center;min-width:36px;padding:6px}
+.axisdemo td.hl{background:var(--y);color:var(--yi)}
+.bars{display:grid;gap:5px;margin-top:12px}
+.bar{display:grid;grid-template-columns:7em minmax(0,1fr) 4.5em;gap:8px;align-items:center;font-size:15px}
+.bar i{display:block;height:18px;background:var(--ink);border-radius:3px;transition:width .2s}
+.bar.off i{background:var(--pl)}.bar.off{color:var(--mut)}
+.bar span:last-child{text-align:right;font-family:"JetBrains Mono",monospace;font-size:13px}
+.attgrid{display:grid;grid-template-columns:5.5em repeat(6,minmax(0,1fr));gap:3px;font-size:13px;max-width:560px}
+.attgrid div{aspect-ratio:1/1;border-radius:3px;display:flex;align-items:center;justify-content:center;font:11px "JetBrains Mono",monospace}
+.attgrid .lab2{aspect-ratio:auto;justify-content:flex-start;font:13px "Hanken Grotesk",sans-serif}
+.attgrid .top{aspect-ratio:auto;font:12px "Hanken Grotesk",sans-serif;overflow:hidden}
+
+.sac{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1.3fr) minmax(0,1fr);gap:12px;margin-top:12px}
+@media(max-width:700px){.sac{grid-template-columns:1fr}}
+.sac h5{margin:0 0 6px;font-size:14px;color:var(--mut)}
+.sac .col{border:1px solid var(--line);border-radius:8px;padding:8px;min-height:120px;background:var(--bg)}
+.rowc{display:grid;grid-template-columns:3em 1fr 4.5em;gap:6px;font:13px "JetBrains Mono",monospace;padding:3px 6px;border-radius:4px;margin:2px 0;transition:opacity .3s}
+.rowc span:last-child{text-align:right}
+.k-luna{background:color-mix(in srgb,var(--y) 70%,transparent)}.k-pro{background:color-mix(in srgb,var(--blue) 25%,transparent)}.k-mini{background:color-mix(in srgb,var(--ok) 25%,transparent)}
+.grp{border:1px dashed var(--line);border-radius:6px;padding:4px;margin:6px 0}
+.dim{opacity:.25}
+.jt table{font:13px "JetBrains Mono",monospace}.jt td,.jt th{padding:4px 8px}
+.jt tr.keep td{background:color-mix(in srgb,var(--y) 55%,transparent)}
+.jt td.na{color:var(--mut)}
+
+.fig svg .pb{fill:var(--ink);opacity:.75}
+.fig svg .mb{fill:var(--y);stroke:var(--yi);stroke-width:.5}
+.fig svg .pick{stroke:var(--bad);stroke-width:2}
+.fig svg .mu,.fig svg .truth{stroke:var(--bad);stroke-width:2}
+.fig svg .grid{stroke:var(--line);stroke-width:1}
+.fig svg .ciOk{stroke:var(--ink);stroke-width:2.2}.fig svg .ciBad{stroke:var(--bad);stroke-width:3}
+.fig svg .dotOk{fill:var(--ink)}.fig svg .dotBad{fill:var(--bad)}
+.rd{font-size:15px;padding:10px 14px;border-top:1px solid var(--line)}
+.bygrid{display:grid;grid-template-columns:repeat(40,1fr);gap:2px;padding:12px 14px}
+.bygrid i{display:block;aspect-ratio:1/1;border-radius:1px}
+.tp{background:var(--y);outline:1px solid var(--yi)}.fn{background:transparent;outline:2px solid var(--yi);outline-offset:-2px}
+.fp{background:var(--bad)}.tn{background:var(--pl)}
+:root[data-theme=dark] .fn{outline-color:var(--y)}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .fn{outline-color:var(--y)}}
+.kf{display:inline-block;width:12px;height:12px;vertical-align:-1px;border-radius:2px}
+.chips{display:flex;flex-wrap:wrap;gap:4px;padding:12px 14px 0}
+.chip{font:13px "JetBrains Mono",monospace;padding:3px 7px;border-radius:12px;border:1px solid var(--line)}
+.chip.A{background:var(--pl2)}.chip.B{background:var(--y);color:var(--yi);border-color:var(--yi)}
+.figs img{display:block;max-width:100%;height:auto;margin:8px 0;border:1px solid var(--line);border-radius:6px;background:#fff}
+.anat2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0}
+@media(max-width:700px){.anat2{grid-template-columns:1fr}}
+
+.fig svg .lvl{fill:none;stroke:var(--line);stroke-width:1.2}
+.fig svg .minpt{fill:var(--ok)}
+.fig svg .gdpath{fill:none;stroke:var(--bad);stroke-width:2}
+.fig svg .ball{fill:var(--y);stroke:var(--yi);stroke-width:2}
+.fig svg .startpt{fill:var(--ink)}
+.fig svg .grid0{stroke:var(--pl);stroke-width:1}
+.fig svg .tgrid{stroke:var(--blue);stroke-width:1;opacity:.45}
+.fig svg .usq{fill:color-mix(in srgb,var(--y) 60%,transparent);stroke:var(--yi);stroke-width:1}
+.fig svg .vu{stroke:#c2410c;stroke-width:3}.fig svg .vv{stroke:var(--blue);stroke-width:3}
+.fig svg .fu{fill:#c2410c}.fig svg .fv{fill:var(--blue)}
+.fig svg .hdl{fill:transparent;stroke:var(--mut);stroke-dasharray:3 3;cursor:grab;touch-action:none}
+.fig svg .proj{stroke:var(--ink);stroke-width:6;opacity:.5}.fig svg .projl{stroke:var(--mut);stroke-dasharray:4 4}
+.fig svg .curve{fill:none;stroke:var(--ink);stroke-width:2.5}
+.fig svg .tang{stroke:var(--ok);stroke-width:2.5}.fig svg .sec{stroke:var(--bad);stroke-width:2;stroke-dasharray:6 4}
+#gdSvg,#vecSvg{cursor:crosshair;touch-action:none}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0;align-items:start}
+@media(max-width:700px){.two{grid-template-columns:1fr}}
+.two .side{padding:14px;font-size:15px;border-left:1px solid var(--line)}
+@media(max-width:700px){.two .side{border-left:0;border-top:1px solid var(--line)}}
+.mut{color:var(--mut)}.cu{color:#c2410c;font-weight:700}.cv{color:var(--blue);font-weight:700}
+.pres{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.pres .btn{min-height:40px;padding:6px 10px}
+#cgSvg .nd rect{fill:var(--pl2);stroke:var(--ink);stroke-width:1.5}
+#cgSvg .nd.now rect{fill:var(--y);stroke:var(--yi)}
+#cgSvg .nd.now text{fill:var(--yi)}
+#cgSvg .gr{fill:var(--bad);font-weight:700}
+#cgSvg .hid{opacity:.12}
+#cgSvg .gr.hid{opacity:0}
+#cgSvg .edge{stroke:var(--mut);stroke-width:1.5;fill:none}
+.topnav{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between;padding:10px max(5vw,16px);border-bottom:1px solid var(--line);font-size:15px}
+.topnav a{text-decoration:none}.topnav a:hover{text-decoration:underline}
+.kid{border-left:4px solid var(--blue);background:var(--pl2);padding:10px 14px;margin:12px 0;border-radius:0 6px 6px 0}
+.net{border-left:4px solid #9333ea;background:var(--pl2);padding:10px 14px;margin:12px 0;border-radius:0 6px 6px 0}
+.prod{border-left:4px solid var(--ok);background:var(--pl2);padding:10px 14px;margin:12px 0;border-radius:0 6px 6px 0}
+.alt .kid,.alt .net,.alt .prod,.alt .recap,.alt .worked{background:var(--bg)}
+.kid>b:first-child,.net>b:first-child,.prod>b:first-child,.jb>b:first-child,.trap>b:first-child{display:block;font-size:14px;margin-bottom:2px}
+.worked{border:1px solid var(--line);border-radius:8px;padding:12px 16px;margin:14px 0;background:var(--pl2)}
+.worked h4{margin:0 0 6px;font-size:16px}
+.recap{border:2px solid var(--ink);border-radius:8px;padding:10px 16px;margin:20px 0 6px;background:var(--pl2)}
+.recap h4{margin:0 0 4px;font-size:15px}
+.recap ul{margin:4px 0}
+.src{font-size:14px;color:var(--mut);margin:6px 0 14px}
+.src b{color:var(--ink)}
+.vids li{margin:.5em 0}
+.quiz details summary{font-weight:500}
+.quiz details>div{padding-top:6px}
+.pillrow{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
+.pill{font:13px "JetBrains Mono",monospace;padding:4px 9px;border-radius:14px;border:1px solid var(--line);background:var(--bg)}
+.pill.on{background:var(--y);color:var(--yi);border-color:var(--yi)}
+.tok{display:inline-block;font:14px "JetBrains Mono",monospace;padding:2px 6px;margin:2px;border-radius:4px;border:1px solid var(--line);cursor:pointer;background:var(--bg)}
+.tok.sel{outline:3px solid var(--y)}
+.chunkview{font:14px/1.9 "JetBrains Mono",monospace;padding:12px 14px;white-space:pre-wrap;overflow-wrap:anywhere}
+.chunkview span{border-radius:3px;padding:1px 0}
+.k0{background:color-mix(in srgb,#2f6fde 25%,transparent)}.k1{background:color-mix(in srgb,#ffe600 55%,transparent)}.k2{background:color-mix(in srgb,#15803d 25%,transparent)}.k3{background:color-mix(in srgb,#c2410c 25%,transparent)}
+.ov{text-decoration:underline wavy var(--bad);text-underline-offset:4px}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(260px,100%),1fr));gap:12px;margin:14px 0}
+.cards>div{border:1px solid var(--line);border-radius:8px;padding:12px 14px;background:var(--bg)}
+.cards h5{margin:0 0 4px;font-size:15px}
+.cards p{font-size:15px;margin:.3em 0}
+textarea.box{width:100%;min-height:110px;font:15px/1.5 "JetBrains Mono",monospace;padding:10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink)}
+.meter{display:grid;grid-template-columns:minmax(0,11em) minmax(0,1fr) 4.5em;gap:8px;align-items:center;font-size:15px;margin:4px 0}
+.meter i{display:block;height:16px;background:var(--ink);border-radius:3px;transition:width .2s}
+.meter i.hot{background:var(--bad)}
+.meter span:last-child{text-align:right;font-family:"JetBrains Mono",monospace;font-size:13px}
+.chnav{display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between;margin-top:18px}
+.trace{font:14px/1.6 "JetBrains Mono",monospace;padding:12px 14px;max-height:360px;overflow:auto}
+.trace div{padding:3px 8px;border-radius:4px;margin:2px 0;border-left:4px solid var(--line);white-space:pre-wrap;overflow-wrap:anywhere}
+.trace .t-th{border-left-color:var(--blue)}.trace .t-act{border-left-color:#9333ea}.trace .t-obs{border-left-color:var(--ok)}.trace .t-ans{border-left-color:var(--ink);font-weight:700}.trace .t-err{border-left-color:var(--bad);color:var(--bad)}.trace .t-sys{border-left-color:var(--y)}
+.trace div.now{background:var(--y);color:var(--yi)}
+.kv{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;padding:10px 14px}
+.kv div{border:1px solid var(--line);border-radius:6px;padding:8px 10px;background:var(--pl2)}
+.kv b{display:block;font:700 20px "JetBrains Mono",monospace}
+.kv small{color:var(--mut);font-size:13px}
+.kv .bad b{color:var(--bad)}.kv .good b{color:var(--ok)}
+.flow{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:12px 14px}
+.flow span{font:13px "JetBrains Mono",monospace;padding:6px 10px;border:1px solid var(--line);border-radius:6px;background:var(--pl2)}
+.flow span.hot{background:var(--y);color:var(--yi);border-color:var(--yi)}
+.flow span.dead{opacity:.45;text-decoration:line-through}
+.flow i{font-style:normal;color:var(--mut)}
+.btnrow{display:flex;flex-wrap:wrap;gap:8px;padding:10px 14px}
+
+</style>
+</head>
+<body>
+<nav class="topnav"><a href="/supervised-ml/">Supervised ML: from raw data to linear regression · all chapters</a><span>Chapter 1 of 10 · <a href="/supervised-ml/ch02/">Ch 2 →</a></span></nav>
+<section class="band">
+ <div class="wrap">
+  <div class="meta"><span>Supervised ML · Chapter 1 of 10</span><span>core path about 2.5 hours · everything about 5 hours</span><span>5 tested exercises</span></div>
+  <h1>Supervised learning: learning from solved examples</h1>
+  <p>You already write functions every day: <code>decimal PriceOf(House h)</code>. You know the rule, so you type it in. Supervised learning is for the days when <b>nobody can write the rule down</b>, but you have thousands of solved examples: houses with their real sale prices, loans with "repaid" or "defaulted", emails marked "spam" or "not spam". The computer studies the examples and <b>writes the function for you</b>. This chapter explains that idea from zero, with every number worked out, and sets up the vocabulary (features, target, regression, classification, loss, training set, test set) that the other nine chapters use on every page.</p>
+  <p class="src">Built from <b>Applied Supervised Learning, Session 1</b>: the introduction (the Zomato spend and HDFC loan questions), the real-world problem-framing table, the industry analogy of resumes and hiring, and §8.1.1.1 dependent vs independent variables. Extra material added: the learning loop with real numbers, memorising vs generalising, the full ML workflow, the scikit-learn fit/predict contract next to ML.NET, baselines and when not to use ML.</p>
+  <div class="fig" aria-label="Learn from examples explorer">
+   <div style="padding:14px 14px 0"><div class="ctl">
+    <div><label for="lxN">Solved examples the model has seen: <span id="lxNv"></span></label><input type="range" id="lxN" min="2" max="40" step="1" value="6"></div>
+    <div><label for="lxMode">How the model answers</label><select id="lxMode" class="sel"><option value="line">Learn a rule (fit a straight line)</option><option value="memo">Memorise (copy the nearest example)</option><option value="mean">Guess the average price (baseline)</option></select></div>
+    <div><label for="lxNoise">How noisy the market is: <span id="lxNoiseV"></span></label><input type="range" id="lxNoise" min="0" max="3" step="1" value="1"></div>
+   </div></div>
+   <div id="lxSvg"></div>
+   <div class="kv" id="lxOut"></div>
+   <div class="rd" id="lxRead"></div>
+   <div class="cap">Flats in one city: size (square feet) on the x axis, sale price (₹ lakh) on the y axis. Black dots are the solved examples the model trains on. Hollow red dots are 20 flats it has <b>never seen</b> (the test set). The error numbers are average misses in ₹ lakh. Try: 3 examples vs 40, "memorise" vs "learn a rule", and a noisy market.</div>
+  </div>
+ </div>
+</section>
+<div class="tocwrap"><nav class="toc" aria-label="Sections"><a href="#p1">1 · The idea</a><a href="#p2">2 · X and y</a><a href="#p3">3 · Regression vs classification</a><a href="#p4">4 · How a model learns</a><a href="#p5">5 · Train and test</a><a href="#p6">6 · The workflow</a><a href="#p7">7 · fit and predict</a><a href="#p8">8 · When not to use ML</a><a href="#vids">Videos</a><a href="#quiz">Quick check</a><a href="#lab">Lab</a></nav></div>
+
+<section class="band alt" id="p1"><div class="wrap">
+ <h2>1 · The idea: a student who learns from solved examples</h2>
+ <p>Picture a maths student before an exam. The teacher hands over 500 solved problems: question on the left, correct answer on the right. The student works through them, notices patterns ("when the question says <i>per cent of</i>, I multiply"), and on exam day answers problems they have <b>never seen</b>. Supervised learning is exactly that:</p>
+<pre>  SOLVED EXAMPLES (training data)                    NEW QUESTION (no answer)
+  ┌──────────────────────────────┬───────────┐       ┌──────────────────────────────┐
+  │ question: the inputs         │ answer    │       │ size 1,200 sq ft, 2 BHK,     │
+  │ size 800, 2 BHK, Andheri     │ ₹ 62 lakh │  ──►  │ Andheri, 5 yrs old           │ ──► model ──► ₹ 93.7 lakh?
+  │ size 500, 1 BHK, Thane       │ ₹ 40 lakh │ learn └──────────────────────────────┘
+  │ …500 more rows…              │ …         │
+  └──────────────────────────────┴───────────┘</pre>
+ <p>The word <b>supervised</b> means every training example comes with the right answer attached, as if a supervisor marked it. The right answer is called the <b>label</b>. Data with answers attached is <b>labelled data</b>.</p>
+ <div class="kid"><b>Like you're ten</b>You show a friend 20 photos of dogs and 20 of cats and say which is which each time. Then you show a new photo and ask "dog or cat?". Your friend never got a rulebook ("pointy ears = cat"), only examples with answers. That's supervised learning. If you had given them 40 photos with <i>no</i> answers and asked "sort these into groups", that would be <b>unsupervised</b> learning (clustering, which the repository covers in folder 7).</div>
+ <p>The notebook opens with two real questions an Indian data scientist actually gets:</p>
+ <ul>
+  <li><b>Zomato:</b> "Can you predict how much a customer will spend on food delivery next month, based on their previous orders?" The answer is an amount of money.</li>
+  <li><b>HDFC Bank risk team:</b> "Can you tell whether a new loan applicant is likely to default?" The answer is yes or no.</li>
+ </ul>
+ <p>Both are supervised, because the company has history: last year's customers and what they actually spent, past borrowers and whether they actually defaulted. The history <i>is</i> the teacher.</p>
+ <h3>Why not just write the rule?</h3>
+ <p>Sometimes you should (Section 8). But try writing the loan rule by hand: income above ₹50,000? Unless they already have three loans. Unless they've been at the job ten years. Unless… Real rules have hundreds of interacting conditions and they drift every year. A model finds those patterns from 2 million past loans in minutes, and you can re-train it next quarter when the economy changes.</p>
+ <div class="net"><b>.NET bridge</b>Normal code: you write <code>Func&lt;Applicant, bool&gt; WillDefault = a =&gt; a.Income &lt; 50000 &amp;&amp; …;</code>. Supervised learning: you give the computer a <code>List&lt;(Applicant input, bool answer)&gt;</code> and it <b>returns</b> a <code>Func&lt;Applicant, bool&gt;</code>. Training is a function that produces a function. Microsoft's own library for this is <b>ML.NET</b>; you'll see its <code>Fit</code>/<code>Transform</code> names are almost identical to Python's scikit-learn (Section 7).</div>
+ <div class="jb"><b>Jargon buster</b><b>Supervised learning</b>: learning a mapping from inputs to outputs using examples where the right output is known. <b>Label</b>: the known right answer for one example. <b>Model</b>: the learned function. <b>Training</b> (or fitting): the process of learning it from data. <b>Inference</b> (or prediction): using the trained model on new inputs.</div>
+ <div class="recap"><h4>Recap</h4><ul><li>Supervised = learn from examples that come with answers.</li><li>The output is a function you didn't have to write.</li><li>Use it when the rule is too complex or changes too often to hand-code.</li></ul></div>
+</div></section>
+
+<section class="band" id="p2"><div class="wrap">
+ <h2>2 · X and y: features and the target</h2>
+ <p>Every supervised dataset is a table. Each <b>row</b> is one example (one customer, one flat, one loan). The columns split into two groups:</p>
+ <ul>
+  <li><b>Features</b> (also: inputs, predictors, independent variables, written <b>X</b>): the facts you know <i>at the moment you need a prediction</i>. Size, age, city, income.</li>
+  <li><b>Target</b> (also: label, output, dependent variable, written <b>y</b>): the thing you want to predict. Price, spend, default yes/no.</li>
+ </ul>
+ <p>The notebook's words are "dependent" and "independent": the target <b>depends</b> on the features. Here is the framing table from the notebook, expanded with the shape of the data and what each row is:</p>
+ <div class="scroll"><table class="stack"><thead><tr><th>Use case</th><th>One row is…</th><th>Features X</th><th>Target y</th><th>Type</th></tr></thead><tbody>
+  <tr><td>Predict food spend on Zomato</td><td>one customer-month</td><td>orders last month, favourite cuisine, day of week they order, city</td><td>next month's spend in ₹</td><td>Regression</td></tr>
+  <tr><td>Classify loan risk at a bank</td><td>one loan application</td><td>income, age, credit score, number of past loans</td><td>default / no default</td><td>Classification</td></tr>
+  <tr><td>Predict insurance premium</td><td>one policy quote</td><td>age, car type, accident history</td><td>premium in ₹</td><td>Regression</td></tr>
+  <tr><td>Detect spam email</td><td>one email</td><td>words used, sender domain, number of links</td><td>spam / not spam</td><td>Classification</td></tr>
+  <tr><td>Predict a book's price (Chapter 9)</td><td>one book listing</td><td>author, genre, rating, number of reviews, synopsis text</td><td>price in ₹</td><td>Regression</td></tr>
+  <tr><td>Guess a person's age from a photo (Chapter 10)</td><td>one face image</td><td>4,096 pixel brightness values</td><td>age in years</td><td>Regression</td></tr>
+ </tbody></table></div>
+ <h3>Shapes: the two objects every library wants</h3>
+<pre>X  = a table with n rows and p columns          y = a column with n values
+     shape (n, p)                                     shape (n,)
+
+        size  bhk  age_yrs                                price_lakh
+row 0 [  500,   1,     12 ]                         row 0 [ 40 ]
+row 1 [  800,   2,      5 ]                         row 1 [ 62 ]
+row 2 [ 1000,   2,      3 ]                         row 2 [ 78 ]
+         n = 3 rows, p = 3 features                       n = 3 answers</pre>
+ <p>Row <i>i</i> of X always lines up with value <i>i</i> of y. Shuffle one without the other and every answer is attached to the wrong question: the model will learn nonsense and nothing will crash. (Exercise a1 makes you write the split so that can't happen.)</p>
+ <div class="trap"><b>The most expensive mistake in ML: a feature you won't have at prediction time</b>
+ <p>A bank trains a default model with the column <code>days_overdue</code>. Accuracy is 99%. In production it is useless: when a <i>new</i> applicant applies, they have no loan yet, so <code>days_overdue</code> doesn't exist. The column was secretly <i>part of the answer</i>. This is called <b>target leakage</b>. The test for every feature: <b>"Would I know this value at the exact moment I need the prediction?"</b> If not, delete it. We meet leakage again in Chapters 2, 4, 8 and 9 because it causes more failed ML projects than any algorithm choice.</p></div>
+ <div class="worked"><h4>Worked example: framing the notebook's resume analogy</h4>
+ <p>The notebook describes HR showing the computer many resumes plus "was this person hired and did they perform well". Let's frame it properly, step by step.</p>
+ <ol>
+  <li><b>What is one row?</b> One past candidate.</li>
+  <li><b>What is y?</b> We must choose. "Hired" (yes/no) would teach the model to copy past recruiters, including their biases. "Rated a strong performer after one year" (yes/no) is closer to what the business wants. Both are classification.</li>
+  <li><b>What is X?</b> Years of experience, skills, education level, previous job titles. Not name, photo, gender or age: legally risky and the source of famous biased hiring models.</li>
+  <li><b>Leak check:</b> "number of promotions at our company" is only known <i>after</i> hiring, so it must go.</li>
+  <li><b>Data quality:</b> the notebook warns that some resumes miss work experience and job titles are inconsistent ("Sr. Dev", "Senior Developer", "SDE-2"). Chapter 2 fixes missing values; Chapter 4 turns messy categories into numbers.</li>
+ </ol></div>
+ <div class="net"><b>.NET bridge</b>X is a <code>List&lt;FlatFeatures&gt;</code> where <code>record FlatFeatures(double Size, int Bhk, int AgeYears)</code>; y is a <code>List&lt;double&gt;</code> of the same length. In NumPy, X is a 2-D array (like <code>double[,]</code>) and y is a 1-D array (<code>double[]</code>). In pandas, X is a DataFrame (a typed table, like an EF Core result set) and y is a Series (one column).</div>
+ <div class="recap"><h4>Recap</h4><ul><li>X = features (n rows × p columns), y = target (n values), aligned row by row.</li><li>Choose y carefully: it defines what the model will optimise.</li><li>Every feature must be known at prediction time, or it's leakage.</li></ul></div>
+</div></section>
+
+<section class="band alt" id="p3"><div class="wrap">
+ <h2>3 · Regression vs classification: what kind of answer?</h2>
+ <p>Supervised problems come in two families, decided only by <b>the type of y</b>:</p>
+ <div class="scroll"><table class="stack"><thead><tr><th></th><th>Regression</th><th>Classification</th></tr></thead><tbody>
+  <tr><td>y is…</td><td>a number on a scale (₹, kg, minutes, years)</td><td>one of a fixed set of categories (yes/no; cat/dog/bird)</td></tr>
+  <tr><td>Question it answers</td><td>"How much? How many? How long?"</td><td>"Which one? Yes or no?"</td></tr>
+  <tr><td>A "close" wrong answer</td><td>exists: predicting ₹61L for a ₹62L flat is nearly right</td><td>doesn't: "spam" for a real email is simply wrong</td></tr>
+  <tr><td>Typical error measure</td><td>average size of the miss (MAE, RMSE, Ch 6)</td><td>share of correct answers, precision, recall</td></tr>
+  <tr><td>First algorithm to learn</td><td>linear regression (Ch 5)</td><td>logistic regression (folder 11 of the repository)</td></tr>
+ </tbody></table></div>
+ <p>The same business question can often be framed either way, and the choice matters:</p>
+ <div class="worked"><h4>Worked example: one problem, three framings</h4>
+ <p>A food-delivery company wants to know about late deliveries.</p>
+ <ol>
+  <li><b>Regression:</b> y = delivery time in minutes. The model says "this order will take 38 minutes". Useful for the ETA shown in the app.</li>
+  <li><b>Binary classification:</b> y = late (over 45 minutes) or on time. The model says "late: yes". Useful for deciding whether to send a coupon in advance.</li>
+  <li><b>Multi-class classification:</b> y = under 30 / 30–45 / over 45 minutes. Useful for a traffic-light badge.</li>
+ </ol>
+ <p>You can turn the regression into the others by cutting the number at thresholds (38 &lt; 45, so "on time"). You can't go back the other way: a "late: yes" label loses whether it was 46 minutes or 2 hours. <b>If you have the number, keep the number</b> and decide thresholds later.</p></div>
+ <div class="trap"><b>Numbers that are really categories</b>
+ <p>Postcodes (400053), product IDs (7781) and star ratings stored as 1–5 look numeric, but "400053 is bigger than 400001" means nothing. A target of <i>product category ID</i> is classification even though it's an integer. Exercise a1 builds a little detector, and Chapter 4 shows how to encode such columns as features.</p></div>
+ <div class="jb"><b>Jargon buster</b><b>Continuous</b>: can take any value in a range (price, weight). <b>Discrete</b>: separate values (number of children). <b>Binary classification</b>: two classes. <b>Multi-class</b>: three or more, one per example. <b>Multi-label</b>: several labels can be true at once (a movie can be "comedy" and "romance").</div>
+ <div class="recap"><h4>Recap</h4><ul><li>Type of y decides regression (number) vs classification (category).</li><li>Keep the number when you have it; thresholds can come later.</li><li>Numeric-looking IDs are categories.</li></ul></div>
+</div></section>
+
+<section class="band" id="p4"><div class="wrap">
+ <h2>4 · How a model actually learns: guess, measure, adjust</h2>
+ <p>"Learning" sounds magical. It is really a loop you could do with a calculator:</p>
+<pre>  1. pick a rule with knobs       price = m × size            (m is the knob, called a parameter)
+  2. guess a knob value          m = 0.07
+  3. measure how wrong it is     compare predictions with the real answers → one "error" number
+  4. turn the knob to reduce it  try m = 0.08, 0.075 … keep the best
+  5. repeat until it stops improving</pre>
+ <p>The single number that says "how wrong" is called the <b>loss</b> (or cost). Learning = searching for the knob values with the lowest loss.</p>
+ <div class="worked"><h4>Worked example: learning the price per square foot by hand</h4>
+ <p>Three solved flats: 500 sq ft → ₹40 lakh, 800 → ₹62 lakh, 1,000 → ₹78 lakh. Our rule is <code>price = m × size</code>, with m in lakh per sq ft. Error = real − predicted.</p>
+ <div class="scroll"><table class="stack"><thead><tr><th>Guess m</th><th>Predictions (lakh)</th><th>Errors</th><th>Mean absolute error</th><th>Mean squared error</th></tr></thead><tbody>
+  <tr><td>0.070</td><td>35.0, 56.0, 70.0</td><td>+5.0, +6.0, +8.0</td><td>(5 + 6 + 8) ÷ 3 = <b>6.33</b></td><td>(25 + 36 + 64) ÷ 3 = <b>41.67</b></td></tr>
+  <tr><td>0.080</td><td>40.0, 64.0, 80.0</td><td>0.0, −2.0, −2.0</td><td>(0 + 2 + 2) ÷ 3 = <b>1.33</b></td><td>(0 + 4 + 4) ÷ 3 = <b>2.67</b></td></tr>
+  <tr><td>0.075</td><td>37.5, 60.0, 75.0</td><td>+2.5, +2.0, +3.0</td><td>7.5 ÷ 3 = <b>2.50</b></td><td>(6.25 + 4 + 9) ÷ 3 = <b>6.42</b></td></tr>
+  <tr><td>0.0781 (best)</td><td>39.05, 62.48, 78.10</td><td>+0.95, −0.48, −0.10</td><td><b>0.51</b></td><td><b>0.38</b></td></tr>
+ </tbody></table></div>
+ <ol>
+  <li>0.07 is too low: every error is positive (we under-predict everything).</li>
+  <li>0.08 is slightly too high: the errors turn negative.</li>
+  <li>The best value sits between. For this simple rule there's a formula: <code>m = Σ(x·y) ÷ Σ(x²)</code>. Σ(x·y) = 500×40 + 800×62 + 1000×78 = 20,000 + 49,600 + 78,000 = 147,600. Σ(x²) = 250,000 + 640,000 + 1,000,000 = 1,890,000. m = 147,600 ÷ 1,890,000 = <b>0.0781</b> lakh per sq ft, i.e. about ₹7,810 per sq ft.</li>
+  <li>Prediction for a new 1,200 sq ft flat: 0.0781 × 1,200 = <b>₹93.7 lakh</b>.</li>
+ </ol>
+ <p>Chapter 5 derives where that formula comes from and extends it to a line with an intercept, many features (the normal equation) and the general method used by neural networks (gradient descent). Same loop, bigger knobs.</p></div>
+ <div class="kid"><b>Like you're ten</b>Tuning a guitar string. Pluck (predict), listen how far off it sounds (loss), turn the peg a little (adjust), pluck again. You stop when it sounds right. A model with a million knobs is a guitar with a million pegs, and the computer is very patient.</div>
+ <h3>Why squared error is the default</h3>
+ <p>Look at the m = 0.07 row: errors 5, 6, 8. Absolute values give 6.33; squares give 41.67. Squaring makes big misses count much more (8² = 64 vs 5² = 25) and is smooth, which makes the maths (Chapter 5) and gradient descent easy. The price: one crazy outlier can dominate the loss. Chapter 3 deals with outliers and Chapter 6 compares every error measure.</p>
+ <div class="recap"><h4>Recap</h4><ul><li>Model = rule with knobs (parameters).</li><li>Loss = one number for "how wrong".</li><li>Learning = searching for parameters with the lowest loss on the training data.</li></ul></div>
+</div></section>
+
+<section class="band alt" id="p5"><div class="wrap">
+ <h2>5 · Train and test: memorising is not learning</h2>
+ <p>A student who memorises the answer key scores 100% on the practice sheet and fails the exam. A model can do the same. So we always keep some solved examples <b>hidden</b> from training and use them only to grade the model:</p>
+<pre>  all labelled rows (shuffled)
+  ┌──────────────────────────────────────────────┬────────────────┐
+  │ TRAINING SET  ~80%                           │ TEST SET ~20%  │
+  │ the model studies these                      │ locked away    │
+  └──────────────────────────────────────────────┴────────────────┘
+        fit here ───► model ───► predict on the test set ───► test error = honest estimate</pre>
+ <p>The ability to do well on <b>new</b> data is called <b>generalisation</b>. Training error tells you how well the model fits what it has seen; <b>test error</b> estimates how it will do in production.</p>
+ <div class="worked"><h4>Worked example: the memoriser vs the rule</h4>
+ <p>Play with the hero figure, set "Memorise", 6 examples. The memoriser answers every question with the price of the most similar training flat. On the training flats it's perfect: train error <b>0</b>, because each training flat's nearest neighbour is itself. On the 20 unseen flats it misses badly, because between examples it just repeats the neighbour's price. Switch to "Learn a rule": the line misses the training dots a little (train error above 0) but its test error is much lower. A small training error says almost nothing; the gap between train and test error is what to watch. Chapter 8 calls a big gap <b>overfitting</b> and a model that's bad on both <b>underfitting</b>.</p></div>
+ <div class="worked"><h4>Worked example: the baseline</h4>
+ <p>Before celebrating any model, compute the dumbest reasonable answer. For regression that's "always predict the training average". For the three flats, the average price is (40 + 62 + 78) ÷ 3 = ₹60 lakh. Errors: −20, +2, +18; mean absolute error (20 + 2 + 18) ÷ 3 = <b>13.33</b>. Our m = 0.0781 rule scored 0.51. That's 26 times better than the baseline, so the size feature carries real information. If a fancy model only beats the baseline by 2%, the features probably don't predict much, and no algorithm will fix that.</p></div>
+ <div class="trap"><b>Three ways the test set stops being honest</b>
+ <ol>
+  <li><b>Peeking:</b> trying 50 models and keeping whichever scores best on the test set. You have now trained on the test set by hand. Use a separate validation set or cross-validation for choosing (Chapter 8) and touch the test set once.</li>
+  <li><b>Preparing before splitting:</b> computing the average income over <i>all</i> rows to fill missing values, then splitting. The test rows leaked into the training preparation (Chapter 2).</li>
+  <li><b>Duplicates and time:</b> the same customer in both sets, or training on 2025 and testing on 2023. Production only ever sees the future.</li>
+ </ol></div>
+ <div class="recap"><h4>Recap</h4><ul><li>Hold out a test set; train on the rest.</li><li>Train error ≈ 0 can mean memorising; compare with test error.</li><li>Always compare against a baseline like "predict the mean".</li></ul></div>
+</div></section>
+
+<section class="band" id="p6"><div class="wrap">
+ <h2>6 · The end-to-end workflow (and where each chapter fits)</h2>
+ <p>The notebook's main message is that "the real power lies in understanding the data before modelling". In real projects the algorithm is maybe 10% of the work. Here is the whole pipeline a professional runs:</p>
+ <div class="flow"><span>1 Frame: X, y, metric</span><i>→</i><span>2 Collect + label</span><i>→</i><span>3 Understand (EDA)</span><i>→</i><span>4 Split train/test</span><i>→</i><span>5 Clean: missing, outliers</span><i>→</i><span>6 Transform: scale, encode</span><i>→</i><span>7 Baseline</span><i>→</i><span class="hot">8 Train model</span><i>→</i><span>9 Validate + tune</span><i>→</i><span>10 Test once</span><i>→</i><span>11 Deploy</span><i>→</i><span>12 Monitor + retrain</span></div>
+ <div class="scroll"><table class="stack"><thead><tr><th>Step</th><th>Question you answer</th><th>Chapter</th></tr></thead><tbody>
+  <tr><td>Frame</td><td>What is a row? What is y? How will we judge success in ₹ or minutes?</td><td>1, 6</td></tr>
+  <tr><td>Understand</td><td>Types, ranges, missing values, weird values, distributions</td><td>2, 3</td></tr>
+  <tr><td>Clean</td><td>Fill or drop missing values; handle outliers</td><td>2, 3</td></tr>
+  <tr><td>Transform</td><td>Scale numbers; turn categories and text into numbers</td><td>4, 9</td></tr>
+  <tr><td>Train</td><td>Fit linear regression (by hand, then scikit-learn)</td><td>5</td></tr>
+  <tr><td>Evaluate</td><td>MAE, RMSE, R², residual plots; are the assumptions OK?</td><td>6, 7</td></tr>
+  <tr><td>Validate and tune</td><td>Cross-validation, regularisation strength, leakage checks</td><td>7, 8</td></tr>
+  <tr><td>Projects</td><td>All steps on messy text data and on images</td><td>9, 10</td></tr>
+ </tbody></table></div>
+ <div class="prod"><b>Production lens: what happens after "model.fit"</b>
+ <ul>
+  <li><b>Serving:</b> a linear model is just p multiplications and additions. It answers in microseconds on a CPU, costs nearly nothing and can be explained line by line to a regulator. That's why banks still love it.</li>
+  <li><b>Drift:</b> the world changes. A spend model trained before a price hike under-predicts after it. Monitor the input distributions and the live error, and retrain on a schedule.</li>
+  <li><b>The same preparation, everywhere:</b> the exact cleaning and encoding done at training time must run at prediction time. Chapter 4 packs them into one <code>Pipeline</code> object so you can't forget a step.</li>
+  <li><b>Fairness and privacy:</b> features like gender, age or postcode can create unfair or illegal decisions in lending and hiring; customer data is PII. Use synthetic or anonymised data in experiments (this course does).</li>
+ </ul></div>
+ <div class="recap"><h4>Recap</h4><ul><li>Twelve steps; the algorithm is one of them.</li><li>Understanding and preparing the data decides most of the result.</li><li>Deployment means same preprocessing, monitoring and retraining.</li></ul></div>
+</div></section>
+
+<section class="band alt" id="p7"><div class="wrap">
+ <h2>7 · The scikit-learn contract: fit, predict, transform</h2>
+ <p>scikit-learn is the standard Python library for classic ML. Every model in it, from linear regression to random forests, has the same two methods, so once you learn the contract you can swap algorithms by changing one line:</p>
+<pre>from sklearn.linear_model import LinearRegression
+
+model = LinearRegression()     # 1. create (choose the algorithm and its settings)
+model.fit(X_train, y_train)    # 2. learn the parameters from solved examples
+y_pred = model.predict(X_test) # 3. answer new questions
+print(model.coef_, model.intercept_)   # learned knobs end with an underscore</pre>
+ <p>Data-preparation steps (scalers, encoders, imputers) follow a sibling contract: <code>fit</code> learns something from the training data (for example the average income) and <code>transform</code> applies it. <code>fit_transform</code> does both on the training data; on test data you call <b>only</b> <code>transform</code>, so the test set never teaches anything.</p>
+ <div class="net"><b>.NET bridge: ML.NET uses the same words</b>
+<pre>// C# with ML.NET
+var pipeline = ml.Transforms.Concatenate("Features", "Size", "Bhk")
+                 .Append(ml.Regression.Trainers.Sdca());
+ITransformer model = pipeline.Fit(trainData);          // ≈ model.fit(X, y)
+IDataView preds = model.Transform(testData);           // ≈ model.predict(X_test)</pre>
+ Think of a scikit-learn estimator as a class implementing <code>interface IEstimator { IEstimator Fit(X, y); double[] Predict(X); }</code>. Learned state lives in fields ending in <code>_</code>, like a private field set during <code>Fit</code>. Calling <code>Predict</code> before <code>Fit</code> throws <code>NotFittedError</code>, the same way you'd throw <code>InvalidOperationException</code>. Exercise a4 makes you write a tiny estimator that honours this contract.</div>
+ <div class="trap"><b>Shape gotcha</b><code>model.fit(df["size"], y)</code> fails with "Expected 2D array, got 1D array". X must be a table even with one feature: use <code>df[["size"]]</code> (double brackets → a one-column DataFrame) or <code>x.reshape(-1, 1)</code>. y stays 1-D.</div>
+ <div class="recap"><h4>Recap</h4><ul><li>Estimators: <code>fit(X, y)</code> then <code>predict(X)</code>.</li><li>Transformers: <code>fit</code> on train, <code>transform</code> train and test.</li><li>Learned values end in <code>_</code>; X is always 2-D.</li></ul></div>
+</div></section>
+
+<section class="band" id="p8"><div class="wrap">
+ <h2>8 · When NOT to use machine learning</h2>
+ <p>Senior engineers are paid partly to say "we don't need a model". Use plain code when:</p>
+ <ul>
+  <li><b>The rule is known and stable.</b> GST at 18% is a formula, not a prediction problem.</li>
+  <li><b>You have no labels</b>, or only 40 of them. Collect data first, or start with rules and log outcomes so you can train later.</li>
+  <li><b>Every error is unacceptable</b> and must be explained exactly (a legal eligibility rule). A model is right most of the time, never always.</li>
+  <li><b>The baseline is already good enough.</b> If "last month's spend" predicts next month within ₹50, a model that gets ₹45 may not be worth the pipeline, monitoring and retraining it needs.</li>
+  <li><b>The features don't carry the signal.</b> No algorithm predicts tomorrow's coin flip from today's weather.</li>
+ </ul>
+ <div class="worked"><h4>Worked example: is it worth it?</h4>
+ <p>A delivery app shows ETAs. Today's rule (distance ÷ average speed) misses by 9 minutes on average. A model gets it to 6 minutes. Each minute of over-estimation loses roughly 0.5% of orders on a ₹40 crore monthly GMV, so 3 minutes ≈ 1.5% ≈ ₹60 lakh a month. Running the model costs a few thousand rupees of compute plus an engineer's time. Worth it. The same 3-minute gain on a hobby app with 200 orders a month is not.</p></div>
+ <div class="recap"><h4>Recap</h4><ul><li>Known rule, no labels, zero tolerance, good-enough baseline, or no signal: don't use ML.</li><li>Put a rupee value on the error before building.</li></ul></div>
+</div></section>
+
+<section class="band alt" id="vids"><div class="wrap">
+ <h2>Videos and reading</h2>
+ <ul class="vids">
+  <li><a href="http://www.r2d3.us/visual-intro-to-machine-learning-part-1/">R2D3 · A visual introduction to machine learning</a>: a famous scrolling animation that classifies homes in New York vs San Francisco. 10 minutes, no maths.</li>
+  <li><a href="https://www.youtube.com/watch?v=Gv9_4yMHFhI">StatQuest · A gentle introduction to machine learning</a>: Josh Starmer's 12-minute intro to training, testing and why simple models often win.</li>
+  <li><a href="https://www.coursera.org/specializations/machine-learning-introduction">Andrew Ng · Machine Learning Specialization, Course 1, Week 1</a>: supervised vs unsupervised, regression vs classification (free to audit).</li>
+  <li><a href="https://developers.google.com/machine-learning/crash-course/framing/video-lecture">Google ML Crash Course · Framing</a>: labels, features, examples and models, with short quizzes.</li>
+  <li><a href="https://scikit-learn.org/stable/getting_started.html">scikit-learn · Getting started</a>: the fit/predict contract, pipelines and model evaluation in one page.</li>
+  <li><a href="https://learn.microsoft.com/dotnet/machine-learning/how-does-mldotnet-work">Microsoft Learn · What is ML.NET and how does it work?</a>: the same ideas from the .NET side.</li>
+ </ul>
+</div></section>
+
+<section class="band" id="quiz"><div class="wrap quiz">
+ <h2>Quick check</h2>
+ <details><summary>1. A model predicts the number of minutes until a cab arrives. Regression or classification?</summary><div>Regression: y is a number on a scale, and "7 minutes" for an 8-minute arrival is nearly right.</div></details>
+ <details><summary>2. Your y column contains store IDs 101, 102, 205. Which family?</summary><div>Classification. The numbers are names; 205 isn't "twice" 102.</div></details>
+ <details><summary>3. Rule price = m × size. Flats (400 sq ft, ₹30L) and (600, ₹48L). Compute the best m.</summary><div>Σxy = 400×30 + 600×48 = 12,000 + 28,800 = 40,800. Σx² = 160,000 + 360,000 = 520,000. m = 40,800 ÷ 520,000 ≈ 0.0785 lakh per sq ft.</div></details>
+ <details><summary>4. With m = 0.08 on those two flats, what are the MAE and MSE?</summary><div>Predictions 32 and 48. Errors −2 and 0. MAE = (2 + 0) ÷ 2 = 1.0. MSE = (4 + 0) ÷ 2 = 2.0.</div></details>
+ <details><summary>5. A model has train error 0.0 and test error 14. Baseline test error is 15. Good model?</summary><div>No. It memorised the training data (train 0) and barely beats "predict the mean" on new data. Classic overfitting.</div></details>
+ <details><summary>6. A churn model uses "number of support calls in the 30 days after the cancellation date". Problem?</summary><div>Target leakage: that value only exists after the thing you're predicting. Delete the feature.</div></details>
+ <details><summary>7. Why call only transform (not fit_transform) on the test set?</summary><div>fit learns statistics (means, categories). Fitting on test data lets test rows influence the preparation, so the test score is no longer an honest estimate of unseen data.</div></details>
+ <details><summary>8. Name two cases where you shouldn't train a model.</summary><div>Any two of: the rule is known and stable; no or very few labels; zero tolerance for error; baseline already good enough; features carry no signal.</div></details>
+</div></section>
+
+<section class="band alt" id="lab"><div class="wrap">
+ <h2>Lab: framing, baselines, splits, an estimator class and learning by search</h2>
+ <p>Each exercise runs real Python in this page. Write your code above the tests line and press <b>Run tests</b>. CORE exercises are the main path; STRETCH and BOSS go deeper. Exercise a5 loads scikit-learn the first time (about 20 seconds).</p>
+ 
+<div class="lab" data-id="a1">
+ <h4>Exercise a1 · Frame the problem: split X from y and name the task <span class="tag core">CORE</span> <span class="mins">about 25 min</span></h4>
+ <p>Datasets arrive as a list of rows (dicts). Before any learning you must separate the features from the target and decide which family the problem belongs to.</p>
+<ol>
+<li><code>split_xy(rows, target)</code>: return <code>(X, y)</code> where X is a list of dicts <b>without</b> the target key (don't modify the input rows) and y is the list of target values, in the same order. Raise <code>KeyError</code> if any row lacks the target.</li>
+<li><code>task_type(y)</code>: return <code>"classification"</code> if any value is a string or a bool, or if every value is a whole number (int, or a float like 3.0) and there are at most 10 distinct values; otherwise <code>"regression"</code>.</li>
+<li><code>leaky(features, known_at_prediction)</code>: return the sorted list of feature names that are <b>not</b> in the set of things known when the prediction is made.</li>
+</ol>
+ <textarea class="ed" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Code editor for exercise a1">def split_xy(rows, target):
+    return rows, []
+
+def task_type(y):
+    return &quot;regression&quot;
+
+def leaky(features, known_at_prediction):
+    return []
+
+# ---------- tests: leave these below, press Run ----------
+rows = [{&quot;size&quot;: 500, &quot;bhk&quot;: 1, &quot;price&quot;: 40.0}, {&quot;size&quot;: 800, &quot;bhk&quot;: 2, &quot;price&quot;: 62.0}, {&quot;size&quot;: 1000, &quot;bhk&quot;: 2, &quot;price&quot;: 78.5}]
+X, y = split_xy(rows, &quot;price&quot;)
+assert X == [{&quot;size&quot;: 500, &quot;bhk&quot;: 1}, {&quot;size&quot;: 800, &quot;bhk&quot;: 2}, {&quot;size&quot;: 1000, &quot;bhk&quot;: 2}]
+assert y == [40.0, 62.0, 78.5]
+assert &quot;price&quot; in rows[0], &quot;don&#x27;t modify the input rows&quot;
+try:
+    split_xy([{&quot;size&quot;: 1}], &quot;price&quot;); raise AssertionError(&quot;missing target must raise KeyError&quot;)
+except KeyError:
+    pass
+assert task_type([40.0, 62.0, 78.5]) == &quot;regression&quot;
+assert task_type([&quot;spam&quot;, &quot;ham&quot;, &quot;spam&quot;]) == &quot;classification&quot;
+assert task_type([0, 1, 1, 0, 1]) == &quot;classification&quot;, &quot;0/1 labels are classes&quot;
+assert task_type([True, False]) == &quot;classification&quot;
+assert task_type([101, 102, 205]) == &quot;classification&quot;, &quot;few whole numbers: IDs or classes&quot;
+assert task_type(list(range(50))) == &quot;regression&quot;, &quot;many distinct whole numbers: a count or amount&quot;
+assert task_type([3.0, 4.0, 3.0]) == &quot;classification&quot;
+assert leaky([&quot;income&quot;, &quot;days_overdue&quot;, &quot;age&quot;], {&quot;income&quot;, &quot;age&quot;}) == [&quot;days_overdue&quot;]
+print(&quot;✅ a1 passed&quot;)
+</textarea>
+ <div class="btns"><button class="btn pri run">Run tests</button><button class="btn reset">Reset</button><button class="btn copy" data-l="Copy code">Copy code</button><span class="status" aria-live="polite"></span></div>
+ <pre class="out" aria-live="polite"></pre>
+ <details><summary>Show solution (try for 20 minutes first)</summary>
+  <div class="btns"><button class="btn copysol" data-l="Copy solution">Copy solution</button></div>
+  <pre class="sol"><code>def split_xy(rows, target):
+    X, y = [], []
+    for r in rows:
+        if target not in r:
+            raise KeyError(target)
+        y.append(r[target])
+        X.append({k: v for k, v in r.items() if k != target})
+    return X, y
+
+def task_type(y):
+    if any(isinstance(v, (str, bool)) for v in y):
+        return &quot;classification&quot;
+    whole = all(float(v).is_integer() for v in y)
+    if whole and len(set(y)) &lt;= 10:
+        return &quot;classification&quot;
+    return &quot;regression&quot;
+
+def leaky(features, known_at_prediction):
+    return sorted(f for f in features if f not in known_at_prediction)</code></pre>
+ </details>
+</div>
+ 
+<div class="lab" data-id="a2">
+ <h4>Exercise a2 · Loss, the best slope and the mean baseline <span class="tag core">CORE</span> <span class="mins">about 30 min</span></h4>
+ <p>Reproduce the worked example from Section 4. All functions take plain Python lists.</p>
+<ol>
+<li><code>mae(y, yhat)</code> and <code>mse(y, yhat)</code>: mean absolute and mean squared error.</li>
+<li><code>best_slope(x, y)</code>: the m that minimises squared error for the rule <code>y = m·x</code> (no intercept): Σ(x·y) ÷ Σ(x²).</li>
+<li><code>baseline_mae(y_train, y_test)</code>: the MAE on the test values when you always predict the <b>training</b> mean.</li>
+<li><code>skill(model_mae, base_mae)</code>: how many times better than the baseline the model is (base ÷ model), rounded to 2. If the model's MAE is 0 return <code>float("inf")</code>.</li>
+</ol>
+ <textarea class="ed" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Code editor for exercise a2">def mae(y, yhat):
+    return 0.0
+
+def mse(y, yhat):
+    return 0.0
+
+def best_slope(x, y):
+    return 1.0
+
+def baseline_mae(y_train, y_test):
+    return 0.0
+
+def skill(model_mae, base_mae):
+    return 1.0
+
+# ---------- tests: leave these below, press Run ----------
+x, y = [500, 800, 1000], [40, 62, 78]
+assert abs(mae(y, [35, 56, 70]) - 6.3333) &lt; 1e-3 and abs(mse(y, [35, 56, 70]) - 41.6667) &lt; 1e-3
+assert mae(y, [40, 64, 80]) == 4 / 3 and abs(mse(y, [40, 64, 80]) - 8 / 3) &lt; 1e-9
+m = best_slope(x, y)
+assert abs(m - 0.0780952) &lt; 1e-6, m
+pred = [m * v for v in x]
+assert abs(mse(y, pred) - 0.381) &lt; 1e-3
+for other in (0.07, 0.075, 0.08, 0.0785):
+    assert mse(y, [other * v for v in x]) &gt; mse(y, pred), &quot;best_slope must beat every other slope&quot;
+assert abs(baseline_mae(y, y) - 13.3333) &lt; 1e-3
+assert baseline_mae([10, 20], [15, 25]) == 5.0, &quot;baseline uses the TRAINING mean (15)&quot;
+assert skill(0.508, 13.333) == 26.25 and skill(0, 5) == float(&quot;inf&quot;)
+print(f&quot;best m = {m:.4f} lakh per sq ft, 1,200 sq ft → ₹{m*1200:.1f} lakh&quot;)
+print(&quot;✅ a2 passed&quot;)
+</textarea>
+ <div class="btns"><button class="btn pri run">Run tests</button><button class="btn reset">Reset</button><button class="btn copy" data-l="Copy code">Copy code</button><span class="status" aria-live="polite"></span></div>
+ <pre class="out" aria-live="polite"></pre>
+ <details><summary>Show solution (try for 20 minutes first)</summary>
+  <div class="btns"><button class="btn copysol" data-l="Copy solution">Copy solution</button></div>
+  <pre class="sol"><code>def mae(y, yhat):
+    return sum(abs(a - b) for a, b in zip(y, yhat)) / len(y)
+
+def mse(y, yhat):
+    return sum((a - b) ** 2 for a, b in zip(y, yhat)) / len(y)
+
+def best_slope(x, y):
+    return sum(a * b for a, b in zip(x, y)) / sum(a * a for a in x)
+
+def baseline_mae(y_train, y_test):
+    m = sum(y_train) / len(y_train)
+    return mae(y_test, [m] * len(y_test))
+
+def skill(model_mae, base_mae):
+    if model_mae == 0:
+        return float(&quot;inf&quot;)
+    return round(base_mae / model_mae, 2)</code></pre>
+ </details>
+</div>
+ 
+<div class="lab" data-id="a3">
+ <h4>Exercise a3 · An honest train/test split and the memoriser <span class="tag core">CORE</span> <span class="mins">about 35 min</span></h4>
+ <p>Build the split from Section 5 yourself, then measure why memorising fails.</p>
+<ol>
+<li><code>train_test_split(X, y, test_frac=0.2, seed=0)</code>: shuffle the row <b>indices</b> with <code>random.Random(seed).shuffle</code>, put the first <code>round(n * test_frac)</code> shuffled indices in the test set and the rest in train. Return <code>X_train, X_test, y_train, y_test</code> as lists, keeping every x paired with its own y. Same seed → same split.</li>
+<li><code>nearest_predict(x_train, y_train, x)</code>: the memoriser. Return the y of the training x closest to <code>x</code> (absolute difference; on a tie use the first one).</li>
+<li><code>line_fit(x, y)</code>: least squares with an intercept: m = Σ(x−x̄)(y−ȳ) ÷ Σ(x−x̄)², c = ȳ − m·x̄. Return <code>(m, c)</code>.</li>
+</ol>
+<p>The tests build 60 noisy flats, split them, and check that the memoriser has zero training error but a worse test error than the line.</p>
+ <textarea class="ed" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Code editor for exercise a3">import random
+
+def train_test_split(X, y, test_frac=0.2, seed=0):
+    return X, [], y, []
+
+def nearest_predict(x_train, y_train, x):
+    return y_train[0]
+
+def line_fit(x, y):
+    return 0.0, 0.0
+
+# ---------- tests: leave these below, press Run ----------
+import random
+rng = random.Random(42)
+sizes = [rng.uniform(350, 1600) for _ in range(60)]
+prices = [0.072 * s + 6 + rng.gauss(0, 9) for s in sizes]
+Xtr, Xte, ytr, yte = train_test_split(sizes, prices, 0.25, seed=7)
+assert len(Xte) == 15 and len(Xtr) == 45
+assert sorted(Xtr + Xte) == sorted(sizes), &quot;every row lands in exactly one set&quot;
+pairs = dict(zip(sizes, prices))
+assert all(pairs[a] == b for a, b in zip(Xtr + Xte, ytr + yte)), &quot;x and y must stay paired&quot;
+assert train_test_split(sizes, prices, 0.25, seed=7)[1] == Xte, &quot;same seed, same split&quot;
+assert train_test_split(sizes, prices, 0.25, seed=8)[1] != Xte
+assert nearest_predict([1, 5, 9], [10, 50, 90], 6) == 50 and nearest_predict([1, 3], [7, 8], 2) == 7
+m, c = line_fit([500, 800, 1000], [40, 62, 78])
+assert abs(m - 0.0757895) &lt; 1e-6 and abs(c - 1.8947) &lt; 1e-3, (m, c)
+mae = lambda a, b: sum(abs(p - q) for p, q in zip(a, b)) / len(a)
+memo_train = mae(ytr, [nearest_predict(Xtr, ytr, v) for v in Xtr])
+memo_test = mae(yte, [nearest_predict(Xtr, ytr, v) for v in Xte])
+m, c = line_fit(Xtr, ytr)
+line_test = mae(yte, [m * v + c for v in Xte])
+print(f&quot;memoriser: train {memo_train:.2f}  test {memo_test:.2f}   line: test {line_test:.2f}&quot;)
+assert memo_train == 0 and memo_test &gt; line_test
+print(&quot;✅ a3 passed&quot;)
+</textarea>
+ <div class="btns"><button class="btn pri run">Run tests</button><button class="btn reset">Reset</button><button class="btn copy" data-l="Copy code">Copy code</button><span class="status" aria-live="polite"></span></div>
+ <pre class="out" aria-live="polite"></pre>
+ <details><summary>Show solution (try for 20 minutes first)</summary>
+  <div class="btns"><button class="btn copysol" data-l="Copy solution">Copy solution</button></div>
+  <pre class="sol"><code>import random
+
+def train_test_split(X, y, test_frac=0.2, seed=0):
+    idx = list(range(len(X)))
+    random.Random(seed).shuffle(idx)
+    k = round(len(X) * test_frac)
+    te, tr = idx[:k], idx[k:]
+    return [X[i] for i in tr], [X[i] for i in te], [y[i] for i in tr], [y[i] for i in te]
+
+def nearest_predict(x_train, y_train, x):
+    best = 0
+    for i, v in enumerate(x_train):
+        if abs(v - x) &lt; abs(x_train[best] - x):
+            best = i
+    return y_train[best]
+
+def line_fit(x, y):
+    n = len(x)
+    mx, my = sum(x) / n, sum(y) / n
+    sxy = sum((a - mx) * (b - my) for a, b in zip(x, y))
+    sxx = sum((a - mx) ** 2 for a in x)
+    m = sxy / sxx
+    return m, my - m * mx</code></pre>
+ </details>
+</div>
+ 
+<div class="lab" data-id="a4">
+ <h4>Exercise a4 · Write an estimator that honours the scikit-learn contract <span class="tag stretch">STRETCH</span> <span class="mins">about 40 min</span></h4>
+ <p>Build two tiny estimators with the exact contract from Section 7, so they could be dropped into scikit-learn code.</p>
+<ul>
+<li><code>MeanRegressor</code>: <code>fit(X, y)</code> stores the mean of y in <code>self.mean_</code> and <b>returns self</b>. <code>predict(X)</code> returns a list with that mean for every row of X.</li>
+<li><code>LineRegressor</code>: X is a list of one-element rows like <code>[[500], [800]]</code> (2-D, like scikit-learn). <code>fit</code> learns <code>self.coef_</code> (slope) and <code>self.intercept_</code> with least squares and returns self; <code>predict</code> returns a list.</li>
+<li>Both raise <code>NotFittedError</code> (defined for you) if <code>predict</code> is called before <code>fit</code>, and raise <code>ValueError</code> if X is 1-D (a row is a number instead of a list) or if X and y have different lengths.</li>
+<li><code>score(X, y)</code> on both: return the MAE of its predictions, rounded to 4.</li>
+</ul>
+<p>Tip: put the shared checks in a base class, the way scikit-learn's <code>BaseEstimator</code> does.</p>
+ <textarea class="ed" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Code editor for exercise a4">class NotFittedError(Exception):
+    pass
+
+class MeanRegressor:
+    def fit(self, X, y):
+        pass
+
+    def predict(self, X):
+        return []
+
+class LineRegressor:
+    def fit(self, X, y):
+        pass
+
+    def predict(self, X):
+        return []
+
+# ---------- tests: leave these below, press Run ----------
+X, y = [[500], [800], [1000]], [40, 62, 78]
+mr = MeanRegressor()
+assert mr.fit(X, y) is mr, &quot;fit must return self&quot;
+assert mr.mean_ == 60 and mr.predict([[1], [2]]) == [60, 60]
+assert abs(mr.score(X, y) - 13.3333) &lt; 1e-4
+lr = LineRegressor().fit(X, y)
+assert abs(lr.coef_ - 0.0757895) &lt; 1e-6 and abs(lr.intercept_ - 1.8947) &lt; 1e-3
+assert abs(lr.predict([[1200]])[0] - 92.8421) &lt; 1e-3
+assert lr.score(X, y) &lt; 1.0
+for est in (MeanRegressor(), LineRegressor()):
+    try:
+        est.predict([[1]]); raise AssertionError(&quot;predict before fit must raise NotFittedError&quot;)
+    except NotFittedError:
+        pass
+try:
+    LineRegressor().fit([500, 800], [1, 2]); raise AssertionError(&quot;1-D X must raise ValueError&quot;)
+except ValueError as e:
+    print(&quot;good error:&quot;, e)
+try:
+    MeanRegressor().fit([[1], [2]], [1]); raise AssertionError(&quot;length mismatch must raise ValueError&quot;)
+except ValueError:
+    pass
+print(&quot;✅ a4 passed&quot;)
+</textarea>
+ <div class="btns"><button class="btn pri run">Run tests</button><button class="btn reset">Reset</button><button class="btn copy" data-l="Copy code">Copy code</button><span class="status" aria-live="polite"></span></div>
+ <pre class="out" aria-live="polite"></pre>
+ <details><summary>Show solution (try for 20 minutes first)</summary>
+  <div class="btns"><button class="btn copysol" data-l="Copy solution">Copy solution</button></div>
+  <pre class="sol"><code>class NotFittedError(Exception):
+    pass
+
+class Base:
+    def _check(self, X, y=None):
+        if any(not isinstance(r, (list, tuple)) for r in X):
+            raise ValueError(&quot;Expected 2D input: wrap each row in a list, e.g. [[500], [800]]&quot;)
+        if y is not None and len(X) != len(y):
+            raise ValueError(f&quot;X has {len(X)} rows but y has {len(y)}&quot;)
+
+    def _fitted(self):
+        if not hasattr(self, &quot;_is_fitted&quot;):
+            raise NotFittedError(f&quot;{type(self).__name__} is not fitted yet; call fit first&quot;)
+
+    def score(self, X, y):
+        p = self.predict(X)
+        return round(sum(abs(a - b) for a, b in zip(y, p)) / len(y), 4)
+
+class MeanRegressor(Base):
+    def fit(self, X, y):
+        self._check(X, y)
+        self.mean_ = sum(y) / len(y)
+        self._is_fitted = True
+        return self
+
+    def predict(self, X):
+        self._fitted(); self._check(X)
+        return [self.mean_] * len(X)
+
+class LineRegressor(Base):
+    def fit(self, X, y):
+        self._check(X, y)
+        x = [r[0] for r in X]
+        n = len(x)
+        mx, my = sum(x) / n, sum(y) / n
+        sxx = sum((a - mx) ** 2 for a in x)
+        self.coef_ = sum((a - mx) * (b - my) for a, b in zip(x, y)) / sxx
+        self.intercept_ = my - self.coef_ * mx
+        self._is_fitted = True
+        return self
+
+    def predict(self, X):
+        self._fitted(); self._check(X)
+        return [self.coef_ * r[0] + self.intercept_ for r in X]</code></pre>
+ </details>
+</div>
+ 
+<div class="lab" data-id="a5">
+ <h4>Exercise a5 · Learning is search: grid search vs scikit-learn <span class="tag boss">BOSS</span> <span class="mins">about 45 min</span></h4>
+ <p>Prove that "training" is just searching for the knobs with the lowest loss, then check your answer against scikit-learn.</p>
+<ol>
+<li><code>grid_search_line(x, y, ms, cs)</code>: try every slope in <code>ms</code> and every intercept in <code>cs</code>; return <code>(best_m, best_c, best_mse)</code> for the pair with the lowest MSE on (x, y). Use NumPy arrays for speed (no Python loop over the data points).</li>
+<li><code>sklearn_line(x, y)</code>: fit <code>sklearn.linear_model.LinearRegression</code> on x (reshape to 2-D!) and return <code>(coef, intercept)</code> as Python floats.</li>
+<li><code>evaluations(ms, cs)</code>: how many (m, c) pairs the grid search scored. Then think: with 10 knobs and 100 values each, how many pairs would that be? (That's why real training uses calculus instead, in Chapter 5.)</li>
+</ol>
+ <textarea class="ed" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Code editor for exercise a5">import numpy as np
+
+def grid_search_line(x, y, ms, cs):
+    return 0.0, 0.0, float(&quot;inf&quot;)
+
+def sklearn_line(x, y):
+    return 0.0, 0.0
+
+def evaluations(ms, cs):
+    return 0
+
+# ---------- tests: leave these below, press Run ----------
+import numpy as np
+rng = np.random.default_rng(0)
+x = rng.uniform(350, 1600, 80)
+y = 0.072 * x + 6 + rng.normal(0, 5, 80)
+ms = np.round(np.arange(0.060, 0.0850, 0.0005), 4)
+cs = np.round(np.arange(-5, 20.01, 0.25), 2)
+m, c, loss = grid_search_line(x, y, ms, cs)
+km, kc = sklearn_line(x, y)
+print(f&quot;grid search: m={m:.4f} c={c:.2f} mse={loss:.2f}   scikit-learn: m={km:.4f} c={kc:.2f}&quot;)
+assert isinstance(km, float) and isinstance(kc, float)
+assert abs(m - km) &lt; 0.002 and abs(c - kc) &lt; 2.0, &quot;grid search should land near the exact answer&quot;
+sk_loss = float(((km * x + kc - y) ** 2).mean())
+assert sk_loss &lt;= loss + 1e-9, &quot;scikit-learn&#x27;s exact answer can&#x27;t be worse than the grid&quot;
+assert loss - sk_loss &lt; 1.0
+assert evaluations(ms, cs) == len(ms) * len(cs) == 51 * 101
+print(&quot;10 knobs × 100 values each would need&quot;, f&quot;{100**10:,}&quot;, &quot;evaluations&quot;)
+print(&quot;✅ a5 passed&quot;)
+</textarea>
+ <div class="btns"><button class="btn pri run">Run tests</button><button class="btn reset">Reset</button><button class="btn copy" data-l="Copy code">Copy code</button><span class="status" aria-live="polite"></span></div>
+ <pre class="out" aria-live="polite"></pre>
+ <details><summary>Show solution (try for 20 minutes first)</summary>
+  <div class="btns"><button class="btn copysol" data-l="Copy solution">Copy solution</button></div>
+  <pre class="sol"><code>import numpy as np
+from sklearn.linear_model import LinearRegression
+
+def grid_search_line(x, y, ms, cs):
+    x, y = np.asarray(x, float), np.asarray(y, float)
+    best = (None, None, float(&quot;inf&quot;))
+    for m in ms:
+        pred = m * x[None, :] + np.asarray(cs, float)[:, None]
+        losses = ((pred - y[None, :]) ** 2).mean(axis=1)
+        j = int(losses.argmin())
+        if losses[j] &lt; best[2]:
+            best = (float(m), float(cs[j]), float(losses[j]))
+    return best
+
+def sklearn_line(x, y):
+    model = LinearRegression().fit(np.asarray(x, float).reshape(-1, 1), y)
+    return float(model.coef_[0]), float(model.intercept_)
+
+def evaluations(ms, cs):
+    return len(ms) * len(cs)</code></pre>
+ </details>
+</div>
+ <h3>Homework</h3>
+ <ol>
+  <li>Pick three problems from your own work (a .NET app, a dashboard, a report). For each, write: one row is…, X, y, regression or classification, the metric in ₹ or minutes, and one feature that would leak.</li>
+  <li>Open the Kaggle "House Prices" or the Indian "Mumbai house price" dataset in Colab. Print <code>df.shape</code>, the column types, and choose X and y. Compute the mean-price baseline MAE on a 80/20 split.</li>
+  <li>Install scikit-learn locally (<code>pip install scikit-learn</code>) and run your a4 estimator side by side with <code>LinearRegression</code> on the same split.</li>
+ </ol>
+ <div class="foot">git commit -m "sml ch01: framing X and y, regression vs classification, baselines, honest train/test split, a fit/predict estimator and learning by grid search"</div>
+ <div class="chnav"><span></span><a class="btn pri" href="/supervised-ml/ch02/">Next: Know your data and fix missing values →</a></div>
+</div></section>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const KEYPREFIX = "sml-ch01-";
+/* Learn-from-examples explorer */
+(() => {
+  const mk = seed => () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let r = Math.imul(seed ^ seed >>> 15, 1 | seed); r = r + Math.imul(r ^ r >>> 7, 61 | r) ^ r; return ((r ^ r >>> 14) >>> 0) / 4294967296; };
+  const gauss = rnd => { const u = Math.max(1e-12, rnd()), v = rnd(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); };
+  const NOISE = [0, 4, 9, 16], NAMES = ["none", "calm", "normal", "wild"];
+  const truth = s => 0.072 * s + 6;
+  function data(level) {
+    const r = mk(11), r2 = mk(99);
+    const pool = [], test = [];
+    for (let i = 0; i < 40; i++) { const s = 350 + r() * 1250; pool.push([s, truth(s) + NOISE[level] * gauss(r2)]); }
+    const r3 = mk(5), r4 = mk(77);
+    for (let i = 0; i < 20; i++) { const s = 350 + r3() * 1250; test.push([s, truth(s) + NOISE[level] * gauss(r4)]); }
+    return { pool, test };
+  }
+  function fit(train, mode) {
+    const n = train.length, my = train.reduce((a, p) => a + p[1], 0) / n;
+    if (mode === "mean") return s => my;
+    if (mode === "memo") return s => { let b = train[0]; for (const p of train) if (Math.abs(p[0] - s) < Math.abs(b[0] - s)) b = p; return b[1]; };
+    const mx = train.reduce((a, p) => a + p[0], 0) / n;
+    let sxy = 0, sxx = 0; for (const [x, y] of train) { sxy += (x - mx) * (y - my); sxx += (x - mx) ** 2; }
+    const m = sxx ? sxy / sxx : 0, c = my - m * mx;
+    const f = s => m * s + c; f.m = m; f.c = c; return f;
+  }
+  const mae = (f, pts) => pts.reduce((a, p) => a + Math.abs(p[1] - f(p[0])), 0) / pts.length;
+  function draw() {
+    const n = +$("lxN").value, mode = $("lxMode").value, lv = +$("lxNoise").value;
+    $("lxNv").textContent = n; $("lxNoiseV").textContent = NAMES[lv];
+    const { pool, test } = data(lv), train = pool.slice(0, n), f = fit(train, mode), base = fit(train, "mean");
+    const W = 640, H = 300, L = 48, R = 14, T = 12, B = 36;
+    const X = s => L + (W - L - R) * (s - 300) / 1350, Y = p => T + (H - T - B) * (1 - (p - 10) / 120);
+    let s = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Scatter of flat size against price with the model's answer drawn as a line">`;
+    for (let p = 20; p <= 130; p += 20) s += `<line class="grid" x1="${L}" x2="${W - R}" y1="${Y(p)}" y2="${Y(p)}"/><text x="${L - 6}" y="${Y(p) + 4}" font-size="11" text-anchor="end">${p}</text>`;
+    for (let q = 400; q <= 1600; q += 200) s += `<text x="${X(q)}" y="${H - 18}" font-size="11" text-anchor="middle">${q}</text>`;
+    s += `<text x="${(L + W) / 2}" y="${H - 3}" font-size="11" text-anchor="middle">size (sq ft)</text><text x="12" y="${T + 8}" font-size="11">₹ lakh</text>`;
+    let d = "";
+    for (let q = 300; q <= 1650; q += 2.5) d += (d ? "L" : "M") + X(q).toFixed(1) + " " + Y(Math.max(5, Math.min(135, f(q)))).toFixed(1);
+    s += `<path d="${d}" fill="none" stroke="var(--blue)" stroke-width="2.5"/>`;
+    for (const [x, y] of test) s += `<circle cx="${X(x)}" cy="${Y(y)}" r="4.5" fill="none" stroke="var(--bad)" stroke-width="1.8"/>`;
+    for (const [x, y] of train) s += `<circle cx="${X(x)}" cy="${Y(y)}" r="4.5" fill="var(--ink)"/>`;
+    const p12 = f(1200);
+    s += `<line x1="${X(1200)}" x2="${X(1200)}" y1="${T}" y2="${H - B}" stroke="var(--yi)" stroke-dasharray="4 4"/><circle cx="${X(1200)}" cy="${Y(p12)}" r="6" fill="var(--y)" stroke="var(--yi)" stroke-width="2"/>`;
+    $("lxSvg").innerHTML = s + "</svg>";
+    const tr = mae(f, train), te = mae(f, test), bt = mae(base, test);
+    $("lxOut").innerHTML =
+      `<div class="${tr < 0.01 && mode === "memo" ? "bad" : ""}"><b>${tr.toFixed(2)}</b><small>train error (avg miss on the black dots)</small></div>` +
+      `<div class="${te < bt * 0.6 ? "good" : "bad"}"><b>${te.toFixed(2)}</b><small>test error (avg miss on the 20 unseen flats)</small></div>` +
+      `<div><b>${bt.toFixed(2)}</b><small>baseline test error (always guess the average)</small></div>` +
+      `<div><b>₹${p12.toFixed(1)}L</b><small>answer for a new 1,200 sq ft flat${f.m !== undefined ? ` · rule: ${(f.m * 1e5).toFixed(0)} ₹/sq ft + ₹${f.c.toFixed(1)}L` : ""}</small></div>`;
+    let msg;
+    if (mode === "memo") msg = `The memoriser scores <b>${tr.toFixed(2)}</b> on what it has seen (each dot's nearest neighbour is itself) but <b>${te.toFixed(2)}</b> on new flats. Its answer is a staircase: between examples it just repeats a neighbour's price. Zero training error is a warning sign, not a trophy.`;
+    else if (mode === "mean") msg = `The baseline ignores size completely. Every model must beat <b>${bt.toFixed(2)}</b> on the test set or it has learned nothing useful.`;
+    else if (n <= 3) msg = `With only ${n} examples the line depends heavily on which flats you happened to see. Slide up and watch the line settle down and the test error drop.`;
+    else msg = `The line misses the training dots a little (train ${tr.toFixed(2)}) but does well on unseen flats (test ${te.toFixed(2)}, about ${(bt / te).toFixed(1)}× better than the baseline). ${lv >= 2 ? "In a noisy market even the perfect rule misses: that leftover error can't be learned away." : "That gap between train and test error is small, which is what generalising looks like."}`;
+    $("lxRead").innerHTML = msg;
+  }
+  ["lxN", "lxMode", "lxNoise"].forEach(id => $(id).addEventListener("input", draw));
+  draw();
+})();
+
+/* ---------- exercises: editor + Pyodide runner ---------- */
+const store = {
+  get(k){ try { return localStorage.getItem(k); } catch { return null; } },
+  set(k, v){ try { localStorage.setItem(k, v); } catch {} },
+  del(k){ try { localStorage.removeItem(k); } catch {} }
+};
+let pyPromise = null;
+function loadPy(){
+  if (!pyPromise) pyPromise = new Promise((res, rej) => {
+    const base = "https://cdn.jsdelivr.net/pyodide/v0.26.4/full/";
+    const s = document.createElement("script");
+    s.src = base + "pyodide.js";
+    s.onload = () => loadPyodide({ indexURL: base }).then(res, rej);
+    s.onerror = () => rej(new Error("Could not download Python. Run the code on your machine instead (copy it into a .py file)."));
+    document.head.appendChild(s);
+  }).catch(e => { pyPromise = null; throw e; });
+  return pyPromise;
+}
+let busy = false;
+async function runLab(lab){
+  if (busy) return;
+  const ed = lab.querySelector(".ed"), out = lab.querySelector(".out"), st = lab.querySelector(".status");
+  busy = true; out.className = "out show"; out.textContent = "";
+  st.textContent = pyPromise ? "running…" : "loading Python (about 10 MB, first time only)…";
+  let text = "", images = [];
+  let figs = lab.querySelector(".figs");
+  if (!figs) { figs = document.createElement("div"); figs.className = "figs"; out.after(figs); }
+  figs.innerHTML = "";
+  try {
+    const py = await loadPy();
+    st.textContent = "running…";
+    await new Promise(r => setTimeout(r, 20));
+    py.setStdout({ batched: s => { text += s + "\n"; } });
+    py.setStderr({ batched: s => { text += s + "\n"; } });
+    let code = ed.value;
+    const usesAsync = /asyncio\.run\(/.test(code);
+    if (usesAsync) code = code.replace(/^asyncio\.run\(/gm, "await (");
+    if (/^\s*(from|import)\s+(numpy|pandas|pydantic|matplotlib|scipy|sklearn)/m.test(code)) { st.textContent = "loading libraries (first time only)…"; await py.loadPackagesFromImports(code); st.textContent = "running…"; }
+    py.runPython("import warnings; warnings.filterwarnings('ignore', category=DeprecationWarning)");
+    const ns = py.globals.get("dict")();
+    py.runPython(`import os, sys
+os.environ.setdefault("MPLBACKEND", "Agg")
+if "matplotlib.pyplot" in sys.modules:
+    sys.modules["matplotlib.pyplot"].close("all")
+__images__ = []
+def show(fig):
+    import io, base64
+    buf = io.BytesIO()
+    fig.savefig(buf, format="png", dpi=100)
+    __images__.append(base64.b64encode(buf.getvalue()).decode())
+`, { globals: ns });
+    try {
+      if (usesAsync) await py.runPythonAsync(code, { globals: ns }); else py.runPython(code, { globals: ns });
+      out.classList.add(text.includes("✅") ? "ok" : "show");
+    } catch (e) {
+      const lines = String(e.message).split("\n").filter(l => !l.includes("/lib/python3") || l.includes("<exec>"));
+      const tb = lines.filter(l => !/_pyodide|pyodide\/|^\s+\^+$|\.run\(globals|coroutine = eval/.test(l)).slice(-14).join("\n");
+      text += "\n" + tb.replace(/File "<exec>"/g, "your code");
+      out.classList.add("err");
+    } finally {
+      const im = ns.get("__images__");
+      if (im) { images = im.toJs(); im.destroy(); }
+      ns.destroy();
+    }
+    st.textContent = out.classList.contains("err") ? "not yet: read the last line of the error" : (text.includes("✅") ? "passed" : "ran");
+  } catch (e) {
+    text = e.message; st.textContent = ""; out.classList.add("err");
+  }
+  out.textContent = text.trim() || "(no output)";
+  for (const b64 of images) { const img = new Image(); img.src = "data:image/png;base64," + b64; img.alt = "Figure drawn by your code"; figs.appendChild(img); }
+  busy = false;
+}
+async function copyText(btn, txt){
+  try { await navigator.clipboard.writeText(txt); btn.textContent = "Copied"; }
+  catch { btn.textContent = "Select and copy manually"; }
+  setTimeout(() => btn.textContent = btn.dataset.l, 1500);
+}
+for (const lab of document.querySelectorAll(".lab[data-id]")) {
+  const id = lab.dataset.id, ed = lab.querySelector(".ed"), key = KEYPREFIX + id;
+  const orig = ed.value;
+  const saved = store.get(key); if (saved) ed.value = saved;
+  const fit = () => { ed.style.height = "auto"; ed.style.height = Math.min(ed.scrollHeight + 4, 640) + "px"; };
+  fit();
+  ed.addEventListener("input", () => { store.set(key, ed.value); fit(); });
+  ed.addEventListener("keydown", e => {
+    if (e.key === "Tab" && !e.shiftKey) { e.preventDefault(); ed.setRangeText("    ", ed.selectionStart, ed.selectionEnd, "end"); store.set(key, ed.value); }
+    if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); runLab(lab); }
+  });
+  lab.querySelector(".run").addEventListener("click", () => runLab(lab));
+  lab.querySelector(".reset").addEventListener("click", () => { ed.value = orig; store.del(key); fit(); lab.querySelector(".out").className = "out"; lab.querySelector(".status").textContent = ""; });
+  const cb = lab.querySelector(".copy"); cb.addEventListener("click", () => copyText(cb, ed.value));
+  const sb = lab.querySelector(".copysol"); sb.addEventListener("click", () => copyText(sb, lab.querySelector(".sol code").textContent));
+}
+
+}
+</script>
+</body></html>

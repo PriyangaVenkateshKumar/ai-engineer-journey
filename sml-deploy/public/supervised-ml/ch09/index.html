@@ -1,0 +1,1257 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Supervised ML · 9 · Project: predicting book prices from text</title>
+<meta name="claude:search" content="Chapter 9 of a beginner course on supervised machine learning: an end to end book price prediction project, feature engineering from text, regular expressions to extract ratings and review counts, string length features, interaction features, VADER sentiment, frequency encoding, target encoding leakage, TF-IDF from scratch, one hot genre, log transformed price, scikit-learn Pipeline and ColumnTransformer, error analysis. Feature ablation explorer and Python exercises.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* VOICE patient teacher, workbook density; simple words, deep content
+   IDEA a lab notebook: every idea is a drawing you can poke, then code you can run
+   PICTURE one live mechanism per chapter (imputer, outlier fences, encoder, line fitter, metric meter, k-fold strips)
+   COLOUR white ground, black ink, safety-yellow "you are here" accents, same as Python for AI
+   TYPE Hanken Grotesk + JetBrains Mono
+   LAYOUT nav strip, hero with the live picture, sticky section links, alternating bands */
+
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#1a1a19);--ink:light-dark(#141414,#ecebe6);--mut:light-dark(#5b5b57,#a9a8a1);--pl:light-dark(#d8d8d4,#2c2c2a);--pl2:light-dark(#efefec,#232321);--y:#ffe600;--yi:#141414;--ok:light-dark(#1e7a3c,#6ad08a);--bad:light-dark(#b3261e,#ff8a80);--line:light-dark(#c9c9c4,#3a3a37);--blue:light-dark(#1d4ed8,#8ab4ff)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Hanken Grotesk",system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(28px,4vw,56px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1100px;margin:0 auto}
+.alt{background:var(--pl2)}
+h1{font-size:clamp(34px,5vw,50px);line-height:1.05;letter-spacing:-.02em;margin:.1em 0 .2em;font-weight:700;text-wrap:balance}
+h2{font-size:clamp(24px,3vw,30px);line-height:1.15;letter-spacing:-.01em;margin:0 0 .5em;font-weight:700}
+h3{font-size:19px;margin:1.4em 0 .3em}
+p{margin:.5em 0;max-width:75ch}
+.meta{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;color:var(--mut);font-size:15px}
+code,pre,.mono{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:14px}
+pre{overflow-x:auto;background:var(--pl2);border:1px solid var(--line);border-radius:6px;padding:14px;line-height:1.5;margin:10px 0}
+.alt pre{background:var(--bg)}
+:not(pre)>code{background:var(--pl);padding:1px 5px;border-radius:3px;font-size:.9em;overflow-wrap:anywhere}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(320px,100%),1fr));gap:18px 36px}
+.jb{border-left:4px solid var(--y);background:var(--pl2);padding:10px 14px;margin:12px 0;border-radius:0 6px 6px 0}
+.alt .jb{background:var(--bg)}
+.trap{border-left:4px solid var(--bad);background:var(--pl2);padding:10px 14px;margin:12px 0;border-radius:0 6px 6px 0}
+.alt .trap{background:var(--bg)}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:700}
+td code{white-space:nowrap}
+a{color:inherit;text-decoration-thickness:1px;text-underline-offset:3px}
+ol,ul{padding-left:1.3em}li{margin:.3em 0}
+details{border:1px solid var(--line);border-radius:6px;padding:10px 14px;margin:8px 0;background:var(--bg)}
+summary{cursor:pointer;font-weight:500}
+.why{color:var(--mut);font-size:15px}
+.links{display:flex;flex-wrap:wrap;gap:10px;margin:14px 0}
+.links a{display:inline-block;padding:8px 14px;border:1px solid var(--ink);border-radius:6px;text-decoration:none;font-weight:500;min-height:44px;line-height:26px}
+.tocwrap{background:var(--bg);border-bottom:1px solid var(--line)}
+.toc{display:flex;gap:8px;overflow-x:auto;padding:8px max(5vw,16px)}.toc a{flex:none;padding:6px 12px;border:1px solid var(--line);border-radius:16px;text-decoration:none;font-size:14px}
+@media(min-width:900px){.tocwrap{position:sticky;top:0;z-index:5}}
+.tag{display:inline-block;font-size:12px;font-weight:700;padding:2px 8px;border-radius:10px;margin-left:6px;vertical-align:middle}
+.core{background:#141414;color:#ffe600}.stretch{background:#ffe600;color:#141414}.boss{background:#b3261e;color:#fff}
+:root[data-theme=dark] .core,.x{outline:1px solid #555}
+.lab{border:2px solid var(--ink);border-radius:8px;padding:14px 16px;margin:18px 0;background:var(--bg)}
+.lab h4{margin:0 0 6px;font-size:17px}
+.lab .mins{color:var(--mut);font-size:14px;font-weight:400}
+.ed{width:100%;min-height:220px;font:14px/1.5 "JetBrains Mono",monospace;padding:12px;border:1px solid var(--line);border-radius:6px;background:var(--pl2);color:var(--ink);tab-size:4;resize:vertical;white-space:pre;overflow:auto}
+.btns{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
+.btn{font:500 15px "Hanken Grotesk",sans-serif;padding:8px 14px;border:1px solid var(--ink);border-radius:6px;background:var(--bg);color:var(--ink);cursor:pointer;min-height:44px}
+.btn.pri{background:var(--ink);color:var(--bg)}
+.btn:focus-visible,.ed:focus-visible,a:focus-visible{outline:3px solid var(--y);outline-offset:2px}
+.out{margin:6px 0 0;min-height:0;white-space:pre-wrap;display:none}
+.out.show{display:block}.out.ok{border-color:var(--ok)}.out.err{border-color:var(--bad)}
+.fig{position:relative;border:1px solid var(--line);border-radius:8px;background:var(--bg);margin:14px 0;overflow:hidden}
+.alt .fig{background:var(--bg)}
+.fig svg{display:block;width:100%;height:auto}
+.fig svg text{font-family:"Hanken Grotesk",system-ui,sans-serif;fill:var(--ink)}
+.fig svg .mono{font-family:"JetBrains Mono",monospace}
+.cap{padding:8px 14px;border-top:1px solid var(--line);font-size:15px;color:var(--mut)}
+.stepper{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);gap:0}
+@media(max-width:700px){.stepper{grid-template-columns:1fr}}
+.codecol{padding:14px;border-right:1px solid var(--line);font:14px/1.9 "JetBrains Mono",monospace}
+.codecol div{padding:0 8px;border-radius:4px}
+.codecol div.now{background:var(--y);color:var(--yi)}
+.codecol div.done{color:var(--mut)}
+.ruler{display:flex;flex-wrap:wrap;gap:4px;margin:10px 0}
+.cell{width:44px;text-align:center;border:1px solid var(--line);border-radius:6px;padding:4px 0;font:14px "JetBrains Mono",monospace}
+.cell b{display:block;font-size:20px;line-height:1.4}
+.cell small{display:block;color:var(--mut);font-size:12px}
+.cell.on{background:var(--y);color:var(--yi);border-color:var(--yi)}
+.cell.on small{color:var(--yi)}
+.ctl{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin:10px 0}
+label{font-weight:500;display:block;margin-bottom:4px;font-size:15px}
+input[type=text]{width:100%;font:16px "JetBrains Mono",monospace;padding:10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink)}
+input[type=range]{width:100%;accent-color:var(--ink);height:28px}
+.res{font:18px "JetBrains Mono",monospace;padding:10px 14px;background:var(--ink);color:var(--bg);border-radius:6px;overflow-wrap:anywhere}
+.pace{display:grid;gap:6px;margin:14px 0}
+.pace div{display:grid;grid-template-columns:minmax(0,13em) minmax(0,1fr) 5.5em;gap:10px;align-items:center;font-size:15px}
+.pace i{display:block;height:14px;background:var(--ink);border-radius:3px}
+.pace i.s{background:var(--y);border:1px solid var(--yi)}
+.pace span:last-child{text-align:right;white-space:nowrap;color:var(--mut)}
+@media(max-width:600px){.pace div{grid-template-columns:minmax(0,1fr) 4.5em}.pace div i{grid-column:1/-1;grid-row:2}table{font-size:13px}th,td{padding:6px 4px}}
+.cmp{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.cmp pre{margin:0}
+.cmp h5{margin:0 0 4px;font-size:14px;color:var(--mut)}
+@media(max-width:600px){.cmp{grid-template-columns:1fr}}
+.c1{color:#c2410c}.c2{color:var(--blue)}.c3{color:#15803d}.c4{color:#9333ea}
+:root[data-theme=dark] .c1{color:#fb923c}:root[data-theme=dark] .c3{color:#4ade80}:root[data-theme=dark] .c4{color:#c084fc}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .c1{color:#fb923c}:root:not([data-theme=light]) .c3{color:#4ade80}:root:not([data-theme=light]) .c4{color:#c084fc}}
+.anat{font:clamp(15px,2.6vw,22px)/1.6 "JetBrains Mono",monospace;padding:16px;overflow-x:auto;white-space:nowrap}
+.pipe{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:10px 0}
+.stage{border:1px solid var(--line);border-radius:8px;padding:10px;min-height:96px;background:var(--pl2)}
+.stage b{display:block;font-size:14px}
+.stage .slot{font:13px "JetBrains Mono",monospace;margin-top:8px;min-height:22px;padding:2px 6px;border-radius:4px;transition:background .2s}
+.stage .slot.hot{background:var(--y);color:var(--yi)}
+.memrow{display:grid;grid-template-columns:8em minmax(0,1fr) 6em;gap:10px;align-items:center;font-size:15px;margin:4px 0}
+.memrow i{display:block;height:16px;border-radius:3px;background:var(--ink);transition:width .3s}
+.memrow span:last-child{text-align:right;white-space:nowrap}
+@media(max-width:600px){.pipe{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+.foot{font-family:"JetBrains Mono",monospace;font-size:15px;background:var(--ink);color:var(--bg);padding:12px 14px;border-radius:6px;overflow-wrap:anywhere}
+.status{font-size:14px;color:var(--mut);margin-left:4px;align-self:center}
+select.sel{width:100%;font:16px "Hanken Grotesk",sans-serif;padding:10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);min-height:44px}
+.gantt{display:grid;gap:6px;margin:12px 0}
+.grow{display:grid;grid-template-columns:4.5em minmax(0,1fr);gap:8px;align-items:center;font:13px "JetBrains Mono",monospace}
+.gtrack{position:relative;height:22px;background:var(--pl2);border-radius:4px}
+.gbar{position:absolute;top:2px;bottom:2px;background:var(--ink);border-radius:3px;transition:left .4s,width .4s}
+.gbar.q{background:transparent;border:1px dashed var(--mut)}
+.nums{display:grid;grid-template-columns:repeat(auto-fit,minmax(10em,1fr));gap:10px}
+.nums div{border:1px solid var(--line);border-radius:6px;padding:8px 12px}
+.nums b{display:block;font-size:clamp(22px,3vw,30px);line-height:1.1;white-space:nowrap}
+.nums span{color:var(--mut);font-size:14px}
+
+.bcrow{display:flex;flex-wrap:wrap;gap:18px;align-items:center;margin:14px 0}
+.bgrid{display:grid;gap:3px}
+.bgrid i{width:26px;height:26px;border-radius:4px;background:var(--ink);display:block}
+.bgrid i.v{background:transparent;border:2px dashed var(--mut)}
+.bgrid i.r{background:var(--y);border:1px solid var(--yi)}
+.bop{font:700 22px "JetBrains Mono",monospace}
+.blab{font:13px "JetBrains Mono",monospace;color:var(--mut);text-align:center;margin-top:4px}
+.axisdemo{padding:14px;display:flex;flex-wrap:wrap;gap:24px;align-items:center;font:15px "JetBrains Mono",monospace}
+.axisdemo table{width:auto;border-collapse:separate;border-spacing:4px}
+.axisdemo td{border:1px solid var(--line);border-radius:4px;text-align:center;min-width:36px;padding:6px}
+.axisdemo td.hl{background:var(--y);color:var(--yi)}
+.bars{display:grid;gap:5px;margin-top:12px}
+.bar{display:grid;grid-template-columns:7em minmax(0,1fr) 4.5em;gap:8px;align-items:center;font-size:15px}
+.bar i{display:block;height:18px;background:var(--ink);border-radius:3px;transition:width .2s}
+.bar.off i{background:var(--pl)}.bar.off{color:var(--mut)}
+.bar span:last-child{text-align:right;font-family:"JetBrains Mono",monospace;font-size:13px}
+.attgrid{display:grid;grid-template-columns:5.5em repeat(6,minmax(0,1fr));gap:3px;font-size:13px;max-width:560px}
+.attgrid div{aspect-ratio:1/1;border-radius:3px;display:flex;align-items:center;justify-content:center;font:11px "JetBrains Mono",monospace}
+.attgrid .lab2{aspect-ratio:auto;justify-content:flex-start;font:13px "Hanken Grotesk",sans-serif}
+.attgrid .top{aspect-ratio:auto;font:12px "Hanken Grotesk",sans-serif;overflow:hidden}
+
+.sac{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1.3fr) minmax(0,1fr);gap:12px;margin-top:12px}
+@media(max-width:700px){.sac{grid-template-columns:1fr}}
+.sac h5{margin:0 0 6px;font-size:14px;color:var(--mut)}
+.sac .col{border:1px solid var(--line);border-radius:8px;padding:8px;min-height:120px;background:var(--bg)}
+.rowc{display:grid;grid-template-columns:3em 1fr 4.5em;gap:6px;font:13px "JetBrains Mono",monospace;padding:3px 6px;border-radius:4px;margin:2px 0;transition:opacity .3s}
+.rowc span:last-child{text-align:right}
+.k-luna{background:color-mix(in srgb,var(--y) 70%,transparent)}.k-pro{background:color-mix(in srgb,var(--blue) 25%,transparent)}.k-mini{background:color-mix(in srgb,var(--ok) 25%,transparent)}
+.grp{border:1px dashed var(--line);border-radius:6px;padding:4px;margin:6px 0}
+.dim{opacity:.25}
+.jt table{font:13px "JetBrains Mono",monospace}.jt td,.jt th{padding:4px 8px}
+.jt tr.keep td{background:color-mix(in srgb,var(--y) 55%,transparent)}
+.jt td.na{color:var(--mut)}
+
+.fig svg .pb{fill:var(--ink);opacity:.75}
+.fig svg .mb{fill:var(--y);stroke:var(--yi);stroke-width:.5}
+.fig svg .pick{stroke:var(--bad);stroke-width:2}
+.fig svg .mu,.fig svg .truth{stroke:var(--bad);stroke-width:2}
+.fig svg .grid{stroke:var(--line);stroke-width:1}
+.fig svg .ciOk{stroke:var(--ink);stroke-width:2.2}.fig svg .ciBad{stroke:var(--bad);stroke-width:3}
+.fig svg .dotOk{fill:var(--ink)}.fig svg .dotBad{fill:var(--bad)}
+.rd{font-size:15px;padding:10px 14px;border-top:1px solid var(--line)}
+.bygrid{display:grid;grid-template-columns:repeat(40,1fr);gap:2px;padding:12px 14px}
+.bygrid i{display:block;aspect-ratio:1/1;border-radius:1px}
+.tp{background:var(--y);outline:1px solid var(--yi)}.fn{background:transparent;outline:2px solid var(--yi);outline-offset:-2px}
+.fp{background:var(--bad)}.tn{background:var(--pl)}
+:root[data-theme=dark] .fn{outline-color:var(--y)}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .fn{outline-color:var(--y)}}
+.kf{display:inline-block;width:12px;height:12px;vertical-align:-1px;border-radius:2px}
+.chips{display:flex;flex-wrap:wrap;gap:4px;padding:12px 14px 0}
+.chip{font:13px "JetBrains Mono",monospace;padding:3px 7px;border-radius:12px;border:1px solid var(--line)}
+.chip.A{background:var(--pl2)}.chip.B{background:var(--y);color:var(--yi);border-color:var(--yi)}
+.figs img{display:block;max-width:100%;height:auto;margin:8px 0;border:1px solid var(--line);border-radius:6px;background:#fff}
+.anat2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0}
+@media(max-width:700px){.anat2{grid-template-columns:1fr}}
+
+.fig svg .lvl{fill:none;stroke:var(--line);stroke-width:1.2}
+.fig svg .minpt{fill:var(--ok)}
+.fig svg .gdpath{fill:none;stroke:var(--bad);stroke-width:2}
+.fig svg .ball{fill:var(--y);stroke:var(--yi);stroke-width:2}
+.fig svg .startpt{fill:var(--ink)}
+.fig svg .grid0{stroke:var(--pl);stroke-width:1}
+.fig svg .tgrid{stroke:var(--blue);stroke-width:1;opacity:.45}
+.fig svg .usq{fill:color-mix(in srgb,var(--y) 60%,transparent);stroke:var(--yi);stroke-width:1}
+.fig svg .vu{stroke:#c2410c;stroke-width:3}.fig svg .vv{stroke:var(--blue);stroke-width:3}
+.fig svg .fu{fill:#c2410c}.fig svg .fv{fill:var(--blue)}
+.fig svg .hdl{fill:transparent;stroke:var(--mut);stroke-dasharray:3 3;cursor:grab;touch-action:none}
+.fig svg .proj{stroke:var(--ink);stroke-width:6;opacity:.5}.fig svg .projl{stroke:var(--mut);stroke-dasharray:4 4}
+.fig svg .curve{fill:none;stroke:var(--ink);stroke-width:2.5}
+.fig svg .tang{stroke:var(--ok);stroke-width:2.5}.fig svg .sec{stroke:var(--bad);stroke-width:2;stroke-dasharray:6 4}
+#gdSvg,#vecSvg{cursor:crosshair;touch-action:none}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0;align-items:start}
+@media(max-width:700px){.two{grid-template-columns:1fr}}
+.two .side{padding:14px;font-size:15px;border-left:1px solid var(--line)}
+@media(max-width:700px){.two .side{border-left:0;border-top:1px solid var(--line)}}
+.mut{color:var(--mut)}.cu{color:#c2410c;font-weight:700}.cv{color:var(--blue);font-weight:700}
+.pres{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.pres .btn{min-height:40px;padding:6px 10px}
+#cgSvg .nd rect{fill:var(--pl2);stroke:var(--ink);stroke-width:1.5}
+#cgSvg .nd.now rect{fill:var(--y);stroke:var(--yi)}
+#cgSvg .nd.now text{fill:var(--yi)}
+#cgSvg .gr{fill:var(--bad);font-weight:700}
+#cgSvg .hid{opacity:.12}
+#cgSvg .gr.hid{opacity:0}
+#cgSvg .edge{stroke:var(--mut);stroke-width:1.5;fill:none}
+.topnav{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between;padding:10px max(5vw,16px);border-bottom:1px solid var(--line);font-size:15px}
+.topnav a{text-decoration:none}.topnav a:hover{text-decoration:underline}
+.kid{border-left:4px solid var(--blue);background:var(--pl2);padding:10px 14px;margin:12px 0;border-radius:0 6px 6px 0}
+.net{border-left:4px solid #9333ea;background:var(--pl2);padding:10px 14px;margin:12px 0;border-radius:0 6px 6px 0}
+.prod{border-left:4px solid var(--ok);background:var(--pl2);padding:10px 14px;margin:12px 0;border-radius:0 6px 6px 0}
+.alt .kid,.alt .net,.alt .prod,.alt .recap,.alt .worked{background:var(--bg)}
+.kid>b:first-child,.net>b:first-child,.prod>b:first-child,.jb>b:first-child,.trap>b:first-child{display:block;font-size:14px;margin-bottom:2px}
+.worked{border:1px solid var(--line);border-radius:8px;padding:12px 16px;margin:14px 0;background:var(--pl2)}
+.worked h4{margin:0 0 6px;font-size:16px}
+.recap{border:2px solid var(--ink);border-radius:8px;padding:10px 16px;margin:20px 0 6px;background:var(--pl2)}
+.recap h4{margin:0 0 4px;font-size:15px}
+.recap ul{margin:4px 0}
+.src{font-size:14px;color:var(--mut);margin:6px 0 14px}
+.src b{color:var(--ink)}
+.vids li{margin:.5em 0}
+.quiz details summary{font-weight:500}
+.quiz details>div{padding-top:6px}
+.pillrow{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
+.pill{font:13px "JetBrains Mono",monospace;padding:4px 9px;border-radius:14px;border:1px solid var(--line);background:var(--bg)}
+.pill.on{background:var(--y);color:var(--yi);border-color:var(--yi)}
+.tok{display:inline-block;font:14px "JetBrains Mono",monospace;padding:2px 6px;margin:2px;border-radius:4px;border:1px solid var(--line);cursor:pointer;background:var(--bg)}
+.tok.sel{outline:3px solid var(--y)}
+.chunkview{font:14px/1.9 "JetBrains Mono",monospace;padding:12px 14px;white-space:pre-wrap;overflow-wrap:anywhere}
+.chunkview span{border-radius:3px;padding:1px 0}
+.k0{background:color-mix(in srgb,#2f6fde 25%,transparent)}.k1{background:color-mix(in srgb,#ffe600 55%,transparent)}.k2{background:color-mix(in srgb,#15803d 25%,transparent)}.k3{background:color-mix(in srgb,#c2410c 25%,transparent)}
+.ov{text-decoration:underline wavy var(--bad);text-underline-offset:4px}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(260px,100%),1fr));gap:12px;margin:14px 0}
+.cards>div{border:1px solid var(--line);border-radius:8px;padding:12px 14px;background:var(--bg)}
+.cards h5{margin:0 0 4px;font-size:15px}
+.cards p{font-size:15px;margin:.3em 0}
+textarea.box{width:100%;min-height:110px;font:15px/1.5 "JetBrains Mono",monospace;padding:10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink)}
+.meter{display:grid;grid-template-columns:minmax(0,11em) minmax(0,1fr) 4.5em;gap:8px;align-items:center;font-size:15px;margin:4px 0}
+.meter i{display:block;height:16px;background:var(--ink);border-radius:3px;transition:width .2s}
+.meter i.hot{background:var(--bad)}
+.meter span:last-child{text-align:right;font-family:"JetBrains Mono",monospace;font-size:13px}
+.chnav{display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between;margin-top:18px}
+.trace{font:14px/1.6 "JetBrains Mono",monospace;padding:12px 14px;max-height:360px;overflow:auto}
+.trace div{padding:3px 8px;border-radius:4px;margin:2px 0;border-left:4px solid var(--line);white-space:pre-wrap;overflow-wrap:anywhere}
+.trace .t-th{border-left-color:var(--blue)}.trace .t-act{border-left-color:#9333ea}.trace .t-obs{border-left-color:var(--ok)}.trace .t-ans{border-left-color:var(--ink);font-weight:700}.trace .t-err{border-left-color:var(--bad);color:var(--bad)}.trace .t-sys{border-left-color:var(--y)}
+.trace div.now{background:var(--y);color:var(--yi)}
+.kv{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;padding:10px 14px}
+.kv div{border:1px solid var(--line);border-radius:6px;padding:8px 10px;background:var(--pl2)}
+.kv b{display:block;font:700 20px "JetBrains Mono",monospace}
+.kv small{color:var(--mut);font-size:13px}
+.kv .bad b{color:var(--bad)}.kv .good b{color:var(--ok)}
+.flow{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:12px 14px}
+.flow span{font:13px "JetBrains Mono",monospace;padding:6px 10px;border:1px solid var(--line);border-radius:6px;background:var(--pl2)}
+.flow span.hot{background:var(--y);color:var(--yi);border-color:var(--yi)}
+.flow span.dead{opacity:.45;text-decoration:line-through}
+.flow i{font-style:normal;color:var(--mut)}
+.btnrow{display:flex;flex-wrap:wrap;gap:8px;padding:10px 14px}
+
+</style>
+</head>
+<body>
+<nav class="topnav"><a href="/supervised-ml/">Supervised ML: from raw data to linear regression · all chapters</a><span><a href="/supervised-ml/ch08/">← Ch 8</a> · Chapter 9 of 10 · <a href="/supervised-ml/ch10/">Ch 10 →</a></span></nav>
+<section class="band">
+ <div class="wrap">
+  <div class="meta"><span>Supervised ML · Chapter 9 of 10</span><span>core path about 3.5 hours · everything about 7 hours</span><span>5 tested exercises</span></div>
+  <h1>Project: predicting book prices from text</h1>
+  <p>A bookshop wants to price 6,000 books it has never sold. It has a title, an author, an edition line, a star rating, a review count, a genre and a paragraph of synopsis. No column is a ready-made number. This is what most real regression work looks like: <b>80% turning messy text into honest numbers, 20% fitting the model</b>. In this chapter you rebuild the notebook's project end to end, fix four real bugs in it, and finish with a leak-free scikit-learn pipeline you'd be happy to defend in a code review.</p>
+  <p class="src">Built from <b>Linear_V2</b> (MachineHack book price prediction, 6,237 books, price ₹25 to ₹14,100): regex extraction of ratings and review counts, title length features, a "Rating Review score", VADER sentiment on the synopsis, author frequency and target encoding, genre frequency, TF-IDF with 300 features, one-hot genre, LinearRegression, RMSE 314.44 and R² 0.770, and an actual-vs-predicted table. Corrections and extra material: the swapped column names, the regex that drops decimals and thousands separators, the duplicated length column, the target-encoding leak, prices that are rupees not dollars, a log-price target, out-of-fold smoothed target encoding, TF-IDF from scratch, a ColumnTransformer pipeline, error analysis by segment, and a ship-or-not decision.</p>
+  <div class="fig" aria-label="Feature ablation explorer">
+   <div style="padding:14px 14px 0"><div class="ctl">
+    <div><label><input type="checkbox" id="abP" checked> Parsed numbers (rating, reviews, year, format)</label><br><label><input type="checkbox" id="abL" checked> Lengths (title and synopsis words)</label><br><label><input type="checkbox" id="abS" checked> Sentiment of the synopsis</label></div>
+    <div><label><input type="checkbox" id="abT" checked> TF-IDF of the synopsis (300 words)</label><br><label><input type="checkbox" id="abG" checked> Genre one-hot</label></div>
+    <div><label for="abA">Author column</label><select id="abA" class="sel"><option value="n">not used</option><option value="f">frequency encoding</option><option value="l">target mean on ALL rows (leaky)</option><option value="o" selected>target mean out-of-fold (honest)</option></select>
+    <label for="abY">Target</label><select id="abY" class="sel"><option value="0">raw price in ₹</option><option value="1" selected>log of price</option></select></div>
+   </div></div>
+   <div id="abSvg"></div>
+   <div class="kv" id="abOut"></div>
+   <div class="rd" id="abRead"></div>
+   <div class="cap">Every number here is real: 1,200 synthetic books shaped like the notebook's data (fictional authors, prices ₹53 to ₹11,343, median ₹589), split 80/20 with seed 0, Ridge regression refitted for each of the 256 combinations of switches. Toggle feature groups and watch the test error. Try the leaky author encoding and notice it looks <i>better</i>: that's exactly why leaks are dangerous.</div>
+  </div>
+ </div>
+</section>
+<div class="tocwrap"><nav class="toc" aria-label="Sections"><a href="#p1">1 · The data</a><a href="#p2">2 · Regex parsing</a><a href="#p3">3 · Length features</a><a href="#p4">4 · Sentiment</a><a href="#p5">5 · Author encoding</a><a href="#p6">6 · TF-IDF</a><a href="#p7">7 · Log target</a><a href="#p8">8 · Pipeline and errors</a><a href="#p9">9 · Production</a><a href="#vids">Videos</a><a href="#quiz">Quick check</a><a href="#lab">Lab</a></nav></div>
+
+<section class="band alt" id="p1"><div class="wrap">
+ <h2>1 · Meet the data (and its traps)</h2>
+ <p>The notebook loads <code>Data_Train.xlsx</code>: 6,237 rows and 9 columns. Here is one row, the way it arrives:</p>
+ <div class="scroll"><table class="stack"><thead><tr><th>Column</th><th>Example value</th><th>What it really is</th></tr></thead><tbody>
+  <tr><td>Title</td><td>The Prisoner's Gold (The Hunters 3)</td><td>free text</td></tr>
+  <tr><td>Author</td><td>Chris Kuzneski</td><td>category with thousands of levels</td></tr>
+  <tr><td>Edition</td><td>Paperback,– 10 Mar 2016</td><td>two facts glued together: format and date</td></tr>
+  <tr><td><b>Reviews</b></td><td>4.0 out of 5 stars</td><td>the <b>star rating</b> (despite the name)</td></tr>
+  <tr><td><b>Ratings</b></td><td>8 customer reviews</td><td>the <b>number of reviews</b> (despite the name)</td></tr>
+  <tr><td>Synopsis</td><td>THE HUNTERS return in their third brilliant novel…</td><td>a paragraph of text</td></tr>
+  <tr><td>Genre</td><td>Action &amp; Adventure (Books)</td><td>category, about 345 levels</td></tr>
+  <tr><td>BookCategory</td><td>Action &amp; Adventure</td><td>coarser category, 11 levels</td></tr>
+  <tr><td>Price</td><td>220.00</td><td>the target, in <b>rupees</b></td></tr>
+ </tbody></table></div>
+ <div class="trap"><b>Trap 1: the column names are swapped</b><p>"Reviews" holds the star rating and "Ratings" holds the review count. The notebook keeps the names, so later code says <code>Reviews</code> when it means stars. Rename on day one: <code>df = df.rename(columns={"Reviews": "stars_text", "Ratings": "n_reviews_text"})</code>. Future-you will thank you.</p></div>
+ <div class="worked"><h4>Worked example: why the target needs care</h4>
+ <ol>
+  <li>Price runs from ₹25 to ₹14,100. Median ₹373, mean ₹561.</li>
+  <li>Mean bigger than median means a long right tail (Chapter 3): a few expensive box sets and textbooks pull the mean up by ₹561 − ₹373 = ₹188.</li>
+  <li>Ratio max ÷ min = 14,100 ÷ 25 = 564. A model that minimises squared rupee errors will obsess over the few ₹5,000+ books: one ₹3,000 miss on a ₹10,000 book counts as much, in squared error, as a ₹300 miss on each of 100 cheap books.</li>
+  <li>So: the notebook's results table says "$" but these are rupees, and the target screams "use the log" (Section 7).</li>
+ </ol></div>
+ <div class="kid"><b>Like you're ten</b>Before cooking, you wash the vegetables and read the labels. Here half the labels are on the wrong jars. Swap them first, then cook.</div>
+ <div class="recap"><h4>Recap</h4><ul><li>Every column is text; your job is to turn it into numbers honestly.</li><li>Rename swapped columns; prices are ₹ and right-skewed.</li></ul></div>
+</div></section>
+
+<section class="band" id="p2"><div class="wrap">
+ <h2>2 · Pulling numbers out of strings with regex</h2>
+ <p>A <b>regular expression</b> (regex) is a tiny pattern language for finding text. <code>\d</code> means "one digit", <code>+</code> means "one or more", parentheses mean "give me this part". The notebook extracts numbers with <code>str.extract(r'(\d+)')</code>: "the first run of digits".</p>
+ <div class="worked"><h4>Worked example: where <code>(\d+)</code> goes wrong</h4>
+ <ol>
+  <li><code>"4.0 out of 5 stars"</code> → first run of digits is <code>4</code>. Correct by luck.</li>
+  <li><code>"4.5 out of 5 stars"</code> → first run is still <code>4</code>: the <code>.</code> stops the match. Every 4.5-star book becomes 4. Information silently lost.</li>
+  <li><code>"1,234 customer reviews"</code> → first run is <code>1</code>: the comma stops it. A hugely popular book now looks like it has one review. Popularity is exactly what predicts price, and it's destroyed for every book with 1,000+ reviews.</li>
+  <li>Fix: <code>r'(\d[\d,]*(?:\.\d+)?)'</code> = a digit, then digits or commas, then optionally a dot and digits. Then remove commas and convert: <code>"1,234"</code> → <code>1234.0</code>; <code>"4.5"</code> → <code>4.5</code>.</li>
+ </ol></div>
+<pre>import re
+NUM = re.compile(r"(\d[\d,]*(?:\.\d+)?)")
+def first_number(s):
+    m = NUM.search(str(s))
+    return float(m.group(1).replace(",", "")) if m else float("nan")
+first_number("4.5 out of 5 stars")      # 4.5
+first_number("1,234 customer reviews")  # 1234.0
+first_number("Import")                  # nan → handle as missing, not as 0</pre>
+ <p><b>Edition</b> glues format and date: <code>"Paperback,– 10 Mar 2016"</code>. Split at the first comma for the format (Paperback, Hardcover, Mass Market Paperback, Import…), and pull a four-digit year with <code>r'(\d{4})'</code>. The notebook simply drops Edition, throwing away two useful signals: hardcovers cost more, and newer books cost more.</p>
+ <div class="trap"><b>Trap 2: "no match" is not zero</b><p>If a string has no number (<code>"Import"</code> with no date), the honest value is "missing" (NaN). Filling 0 claims the book was published in year 0. Use Chapter 2: fill with the median year, and add a flag column <code>year_missing</code> so the model can learn whether missing-ness itself means something.</p></div>
+ <div class="net"><b>.NET bridge</b>Same engine idea as <code>System.Text.RegularExpressions.Regex</code>: <code>Regex.Match(s, @"(\d[\d,]*(?:\.\d+)?)")</code>, then <code>double.Parse(m.Groups[1].Value.Replace(",", ""), CultureInfo.InvariantCulture)</code>. pandas' <code>str.extract</code> is that applied to a whole column, like a LINQ <code>Select</code>.</div>
+ <div class="recap"><h4>Recap</h4><ul><li><code>(\d+)</code> loses decimals and thousands; allow commas and an optional decimal part.</li><li>Edition → format + year; no match → NaN + flag, never 0.</li></ul></div>
+</div></section>
+
+<section class="band alt" id="p3"><div class="wrap">
+ <h2>3 · Length features and interaction features</h2>
+ <p>The notebook adds <code>Title len</code> (words) and <code>Title Char length</code> (characters). Long titles often mean series names or subtitles ("… (The Hunters 3)"), textbooks have long descriptive titles, children's board books have short ones. So length carries weak signal about the kind of book.</p>
+ <div class="worked"><h4>Worked example: two length columns that say the same thing</h4>
+ <ol>
+  <li>"The Prisoner's Gold (The Hunters 3)": 6 words, 35 characters.</li>
+  <li>Across titles, words and characters move together: about 5.5 to 6 characters per word. Their correlation is usually above 0.9.</li>
+  <li>Two almost-identical columns don't add information; they make coefficients unstable (Chapter 7: multicollinearity). With plain LinearRegression one can get +40 and the other −38, and both flip sign on a new sample.</li>
+  <li>The notebook's code also writes the same quantity twice under two names in one step. Keep one, or keep both only with Ridge.</li>
+ </ol></div>
+ <p>The notebook's <b>"Rating Review score"</b> multiplies star rating by review count. That's an <b>interaction feature</b>: "a 4.8-star book matters more if 2,000 people agree than if 2 do". A better-behaved version uses the log of the count, because the 2,000th review matters much less than the 2nd:</p>
+<pre>df["stars"] = df["stars_text"].map(first_number)
+df["n_reviews"] = df["n_reviews_text"].map(first_number).fillna(0)
+df["log_reviews"] = np.log1p(df["n_reviews"])          # log(1 + n): 0 → 0, 9 → 2.30, 999 → 6.91
+df["stars_x_logrev"] = df["stars"] * df["log_reviews"]  # interaction</pre>
+ <div class="worked"><h4>Worked example: raw vs log interaction</h4>
+ <ol>
+  <li>Book A: 4.5 stars, 2 reviews. Raw product 9. Log version 4.5 × ln(3) = 4.5 × 1.099 = 4.94.</li>
+  <li>Book B: 4.5 stars, 2,000 reviews. Raw 9,000. Log version 4.5 × ln(2,001) = 4.5 × 7.60 = 34.2.</li>
+  <li>Raw: B is 1,000× A, so B dominates any linear fit. Log: B is about 7× A, a sensible "much more trusted, not a thousand times more".</li>
+ </ol></div>
+ <div class="recap"><h4>Recap</h4><ul><li>Length is weak but cheap signal; drop near-duplicate columns.</li><li>Interactions capture "this matters more when that is high"; log the counts first.</li></ul></div>
+</div></section>
+
+<section class="band" id="p4"><div class="wrap">
+ <h2>4 · Sentiment: how VADER scores a sentence</h2>
+ <p>The notebook runs <b>VADER</b> (Valence Aware Dictionary and sEntiment Reasoner) on each synopsis and keeps the "compound" score between −1 and +1. VADER is not machine learning. It's a hand-built dictionary of about 7,500 words, each with a score from −4 to +4, plus rules. Understanding it takes ten minutes, so let's open it up.</p>
+ <div class="worked"><h4>Worked example: scoring three phrases by hand</h4>
+ <ol>
+  <li>"a <b>brilliant</b> novel": brilliant has valence +2.6 (in our toy lexicon). Sum = 2.6.</li>
+  <li>VADER squashes the sum into (−1, 1) with <code>compound = s ÷ √(s² + 15)</code>. So 2.6 ÷ √(6.76 + 15) = 2.6 ÷ √21.76 = 2.6 ÷ 4.665 = <b>0.557</b>.</li>
+  <li>"<b>not</b> brilliant": a negation word within the 3 words before flips and shrinks the score: 2.6 × (−0.74) = −1.924. Compound = −1.924 ÷ √(3.70 + 15) = −1.924 ÷ 4.325 = <b>−0.445</b>.</li>
+  <li>"brilliant and gripping": 2.6 + 2.2 = 4.8 → 4.8 ÷ √(23.04 + 15) = 4.8 ÷ 6.168 = <b>0.778</b>. Note it's not 0.557 + something linear: the squash means each extra positive word adds less.</li>
+ </ol></div>
+ <p>Real VADER adds more rules: "VERY good" (capitals) boosts, "!!!" boosts, "but" makes the second half count more, "kind of" dampens. Exercise i2 builds the core (lexicon sum, negation, squash) in 20 lines.</p>
+ <div class="trap"><b>Trap 3: measure before you believe</b><p>Does a happy synopsis predict a higher price? Publishers write glowing blurbs for every book, so sentiment barely varies. In the hero, turn sentiment on and off: on our data it's worth almost nothing. A feature isn't useful because it's clever; it's useful if the validation error drops. Ablation (switching feature groups off one at a time) is how you find out.</p></div>
+ <div class="kid"><b>Like you're ten</b>VADER is a word list with points: "awesome" +3, "boring" −2. Add the points, and if someone says "not", flip them. Then squish the total so it fits between −1 and +1.</div>
+ <div class="recap"><h4>Recap</h4><ul><li>VADER = lexicon sum + rules + squash <code>s/√(s²+15)</code>.</li><li>Keep a feature only if ablation shows it helps.</li></ul></div>
+</div></section>
+
+<section class="band alt" id="p5"><div class="wrap">
+ <h2>5 · Authors: frequency encoding, target encoding and the leak</h2>
+ <p>Author has thousands of values. One-hot would create thousands of columns, most with a single 1. The notebook tries two compact encodings.</p>
+ <p><b>Frequency encoding:</b> replace the author with how many books they have in the data. Prolific authors (Agatha Christie, exam-guide publishers) behave differently from one-book authors. It uses no prices, so it can't leak the target. (Compute the counts on the training rows only, then map; unseen authors get 0.)</p>
+ <p><b>Target encoding:</b> replace the author with the average price of their books. Very powerful, very dangerous.</p>
+ <div class="worked"><h4>Worked example: how the notebook's target encoding cheats</h4>
+ <ol>
+  <li>Author "R. Iyer" has exactly one book, priced ₹2,450.</li>
+  <li>Target encoding on all rows: R. Iyer → mean of {2,450} = <b>₹2,450</b>. The feature <i>is</i> the answer.</li>
+  <li>The model learns "price ≈ author feature" and scores beautifully on that row, whether it lands in train or test, because the test row's own price was used to build its feature.</li>
+  <li>In production, a new R. Iyer book arrives with no price. The feature would need its price to exist. The impressive score can't be reproduced. That's <b>target leakage</b>.</li>
+ </ol></div>
+ <p>The fix has two parts:</p>
+ <ul>
+  <li><b>Out-of-fold (OOF) encoding:</b> split the training rows into 5 folds. Encode each fold's rows using the mean computed on the <i>other</i> 4 folds. A row never sees its own price. The test set is encoded with means from all training rows.</li>
+  <li><b>Smoothing:</b> blend each author's mean with the global mean, trusting authors with more books: <code>enc = (n × author_mean + m × global_mean) ÷ (n + m)</code>.</li>
+ </ul>
+ <div class="worked"><h4>Worked example: smoothing with m = 10</h4>
+ <ol>
+  <li>Global mean price ₹500.</li>
+  <li>Author X: 2 books, mean ₹1,100. enc = (2 × 1,100 + 10 × 500) ÷ (2 + 10) = (2,200 + 5,000) ÷ 12 = 7,200 ÷ 12 = <b>₹600</b>. Two books aren't much evidence, so we only move ₹100 from the global mean.</li>
+  <li>Author Y: 40 books, mean ₹900. enc = (36,000 + 5,000) ÷ 50 = <b>₹820</b>. Plenty of evidence, so we're close to their own mean.</li>
+  <li>New author Z (0 books): enc = (0 + 5,000) ÷ 10 = <b>₹500</b>, the global mean. Unseen categories are handled for free.</li>
+ </ol></div>
+<pre>from sklearn.preprocessing import TargetEncoder      # scikit-learn ≥ 1.3
+te = TargetEncoder(target_type="continuous", smooth="auto", cv=5)
+X_author_train = te.fit_transform(train[["Author"]], y_train)   # OOF inside fit_transform
+X_author_test  = te.transform(test[["Author"]])                  # full-train means</pre>
+ <div class="trap"><b>fit_transform ≠ fit().transform() here</b><p>For <code>TargetEncoder</code>, <code>fit_transform</code> returns cross-fitted (OOF) values, while <code>fit(X, y).transform(X)</code> returns in-sample values that leak. Inside a <code>Pipeline</code> scikit-learn calls <code>fit_transform</code> on training data, so it's safe there.</p></div>
+ <p>In the hero, compare "target mean on ALL rows" with "out-of-fold": the leaky version shows a bigger train–test gap and a test score it hasn't earned.</p>
+ <div class="net"><b>.NET bridge</b>Target encoding is a <code>GroupBy(b =&gt; b.Author).ToDictionary(g =&gt; g.Key, g =&gt; g.Average(b =&gt; b.Price))</code>. The leak is building that dictionary from a query that includes the rows you're about to score, like a unit test that asserts against values computed from the expected output.</div>
+ <div class="recap"><h4>Recap</h4><ul><li>Frequency encoding: safe, compact.</li><li>Target encoding: powerful; must be out-of-fold and smoothed, or it leaks.</li></ul></div>
+</div></section>
+
+<section class="band" id="p6"><div class="wrap">
+ <h2>6 · TF-IDF: turning a synopsis into 300 numbers</h2>
+ <p>The notebook runs <code>TfidfVectorizer(max_features=300)</code> on the synopsis. TF-IDF gives each word a weight in each document: high if the word appears in <b>this</b> document (term frequency) but is <b>rare across documents</b> (inverse document frequency). "the" appears everywhere, so it's near-worthless; "illustrated" or "solved papers" says a lot.</p>
+ <div class="fig" aria-label="TF-IDF calculator">
+  <div style="padding:14px 14px 0"><div class="ctl">
+   <div><label for="tfA">Document 1</label><textarea id="tfA" rows="2" style="width:100%">python data code</textarea></div>
+   <div><label for="tfB">Document 2</label><textarea id="tfB" rows="2" style="width:100%">python exam guide</textarea></div>
+   <div><label for="tfC">Document 3</label><textarea id="tfC" rows="2" style="width:100%">dragon bedtime story</textarea></div>
+  </div></div>
+  <div class="scroll" id="tfOut" style="padding:0 14px"></div>
+  <div class="rd" id="tfRead"></div>
+  <div class="cap">Exactly scikit-learn's defaults: lowercase, words of 2+ letters, smooth idf = ln((1 + n) ÷ (1 + df)) + 1, raw counts × idf, then each document's vector scaled to length 1. Edit the text and watch the weights move.</div>
+ </div>
+ <div class="worked"><h4>Worked example: the three default documents</h4>
+ <ol>
+  <li>n = 3 documents. "python" is in 2 of them: idf = ln(4 ÷ 3) + 1 = 0.2877 + 1 = <b>1.2877</b>. "data" is in 1: idf = ln(4 ÷ 2) + 1 = 0.6931 + 1 = <b>1.6931</b>.</li>
+  <li>Document 1 raw weights (each word once): python 1.2877, data 1.6931, code 1.6931.</li>
+  <li>Length = √(1.2877² + 1.6931² + 1.6931²) = √(1.6582 + 2.8667 + 2.8667) = √7.3916 = 2.7188.</li>
+  <li>Divide: python 1.2877 ÷ 2.7188 = <b>0.4736</b>; data and code 1.6931 ÷ 2.7188 = <b>0.6228</b>. The shared word gets less weight than the distinctive ones. These match <code>TfidfVectorizer().fit_transform(docs)</code> to 4 decimals (exercise i4 checks this).</li>
+ </ol></div>
+ <p><code>max_features=300</code> keeps the 300 most frequent words across the corpus (by total count, not by TF-IDF). Two notebook issues: the vectorizer is fit on all rows before splitting (a mild leak: the vocabulary and idf saw the test synopses), and 300 might drop rare-but-telling words. Inside a Pipeline the vectorizer fits on the training fold only. Useful knobs: <code>ngram_range=(1, 2)</code> to catch "box set", <code>min_df=3</code> to drop typos, <code>sublinear_tf=True</code> to stop one repeated word dominating.</p>
+ <div class="kid"><b>Like you're ten</b>If every book says "the", "the" tells you nothing. If only one book says "dragon", "dragon" tells you a lot about that book. TF-IDF gives big points to words that are special to a book.</div>
+ <div class="recap"><h4>Recap</h4><ul><li>TF-IDF = count × rarity, then normalised to length 1.</li><li>Fit it on training text only; try bigrams and min_df.</li></ul></div>
+</div></section>
+
+<section class="band alt" id="p7"><div class="wrap">
+ <h2>7 · Predict the log of the price</h2>
+ <p>The notebook fits LinearRegression on raw price and reports RMSE 314.44 and R² 0.770. A model of raw rupees treats a ₹50 miss on a ₹100 book (50% wrong) the same as a ₹50 miss on a ₹5,000 book (1% wrong). Customers and the business care about the percentage.</p>
+ <div class="worked"><h4>Worked example: log errors are percentage errors</h4>
+ <ol>
+  <li>True ₹100, predicted ₹150. Raw error 50. Log error ln(150) − ln(100) = ln(1.5) = <b>0.405</b>.</li>
+  <li>True ₹5,000, predicted ₹5,050. Raw error 50, the same. Log error ln(1.01) = <b>0.00995</b>, about 40 times smaller.</li>
+  <li>For small errors, a log error of 0.10 ≈ 10% off. <b>RMSLE</b> (root mean squared log error) is RMSE computed on log values; it's what the original MachineHack competition scored.</li>
+ </ol></div>
+<pre>from sklearn.compose import TransformedTargetRegressor
+model = TransformedTargetRegressor(regressor=Ridge(alpha=1.0), func=np.log1p, inverse_func=np.expm1)
+model.fit(X_train, y_train)          # trains on log1p(price), predicts back in rupees</pre>
+ <div class="trap"><b>Back-transforming predicts the median, not the mean</b><p>exp(average of logs) is the geometric mean, which is below the arithmetic mean for skewed data. Three books at ₹100, ₹200, ₹1,600: arithmetic mean ₹633, geometric mean ∛(100 × 200 × 1,600) = ∛32,000,000 = ₹317. If finance needs the total revenue right, multiply predictions by a correction factor (the mean of exp(residuals) on validation, "Duan's smearing") or check the total on validation.</p></div>
+ <p>In the hero, switch the target between raw and log with everything else fixed: RMSLE drops and MAE in rupees usually drops too, even though RMSE (which loves the expensive books) may barely move. Pick the metric the business uses, then pick the target that optimises it.</p>
+ <div class="recap"><h4>Recap</h4><ul><li>Log target ↔ percentage errors; report RMSLE plus MAE in ₹.</li><li>Back-transform gives a median-like prediction; correct if totals matter.</li></ul></div>
+</div></section>
+
+<section class="band" id="p8"><div class="wrap">
+ <h2>8 · One leak-free pipeline, then error analysis</h2>
+ <p>The notebook prepares every column with separate pandas steps on the full dataset, then splits. Each step that learns something (counts, means, vocabulary, scaling) peeked at the test rows. A <code>ColumnTransformer</code> inside a <code>Pipeline</code> puts all learning inside <code>fit</code>, so cross-validation and the test set stay clean.</p>
+<pre>from sklearn.pipeline import make_pipeline
+from sklearn.compose import ColumnTransformer, TransformedTargetRegressor
+from sklearn.preprocessing import OneHotEncoder, StandardScaler, TargetEncoder
+from sklearn.feature_extraction.text import TfidfVectorizer
+from sklearn.linear_model import Ridge
+
+prep = ColumnTransformer([
+    ("num",    StandardScaler(), ["stars", "log_reviews", "year", "title_words", "syn_words"]),
+    ("fmt",    OneHotEncoder(handle_unknown="ignore"), ["format", "Genre"]),
+    ("author", TargetEncoder(target_type="continuous"), ["Author"]),
+    ("syn",    TfidfVectorizer(max_features=300, ngram_range=(1, 2), min_df=3), "Synopsis"),  # a string, not a list: text column
+])
+model = TransformedTargetRegressor(make_pipeline(prep, Ridge(alpha=1.0)), func=np.log1p, inverse_func=np.expm1)
+scores = cross_val_score(model, train_df, train_df["Price"], cv=KFold(5, shuffle=True, random_state=0),
+                         scoring="neg_root_mean_squared_log_error")</pre>
+ <div class="trap"><b>Text column = string, other columns = list</b><p><code>TfidfVectorizer</code> needs a 1-D column, so pass <code>"Synopsis"</code>. Passing <code>["Synopsis"]</code> hands it a 2-D frame and it vectorises the column name instead of the text. This is the most common ColumnTransformer bug.</p></div>
+ <h3>Error analysis: where does the model miss?</h3>
+ <p>One overall score hides everything interesting. Group validation errors by segment and look at the worst rows.</p>
+ <div class="worked"><h4>Worked example: a segment table (illustration)</h4>
+ <div class="scroll"><table class="stack"><thead><tr><th>Segment</th><th>Books</th><th>Median price</th><th>MAE</th><th>MAE as % of median</th></tr></thead><tbody>
+  <tr><td>Children, paperback</td><td>210</td><td>₹180</td><td>₹45</td><td>25%</td></tr>
+  <tr><td>Fiction, paperback</td><td>640</td><td>₹320</td><td>₹95</td><td>30%</td></tr>
+  <tr><td>Computing, any</td><td>150</td><td>₹1,100</td><td>₹520</td><td>47%</td></tr>
+  <tr><td>Comics, hardcover</td><td>40</td><td>₹2,400</td><td>₹1,450</td><td>60%</td></tr>
+ </tbody></table></div>
+ <ol>
+  <li>Read the last column, not the MAE: comics hardcovers are missed by 60% of a typical price.</li>
+  <li>Look at the worst 20 rows: probably box sets and collectors' editions. Is there a word for that? "omnibus", "boxed set", "deluxe". Add bigrams, or a flag feature.</li>
+  <li>Only 40 rows in that segment: maybe the honest answer is "route to a human" rather than "add features".</li>
+ </ol></div>
+ <h3>Ship or not?</h3>
+ <p>A pricing model isn't judged by R². Ask: on held-out books, how often is the price within ±20%? What does a 20% under-price cost compared to a 20% over-price (lost margin vs unsold stock)? Is it better than the shop's current rule ("genre median × format multiplier")? If the model beats that rule by a clear margin on a time-ordered test (newest books), ship it with a human check for anything predicted above ₹3,000.</p>
+ <div class="recap"><h4>Recap</h4><ul><li>All learned preprocessing goes inside a Pipeline.</li><li>Break errors down by segment; compare against the current business rule.</li></ul></div>
+</div></section>
+
+<section class="band alt" id="p9"><div class="wrap">
+ <h2>9 · Production lens</h2>
+ <div class="prod"><b>What a senior engineer checks</b><ul>
+  <li><b>Schema contract:</b> the edition string will change ("Paperback – Import, 2021"). Validate with a schema (pandera, or Pydantic per row) and count parse failures per day; alert when the NaN rate jumps.</li>
+  <li><b>Unseen categories:</b> new authors and genres every week. <code>handle_unknown="ignore"</code> for one-hot, smoothing for target encoding.</li>
+  <li><b>Retraining:</b> prices drift with inflation. Track MAE on the last month's sold books; retrain monthly.</li>
+  <li><b>Guardrails:</b> clip predictions to [₹49, ₹15,000]; route predictions far from the genre median to a human.</li>
+  <li><b>Explainability:</b> for a linear model you can show "base ₹320, hardcover +₹180, Computing +₹450, 'illustrated' +₹90". Store that breakdown with each price.</li>
+  <li><b>Cost:</b> TF-IDF + Ridge on 6,000 books trains in under a second on a laptop and serves in microseconds. Try an LLM embedding only if error analysis shows the synopsis meaning (not keywords) is the missing signal.</li>
+ </ul></div>
+ <div class="jb"><b>Jargon buster</b><ul>
+  <li><b>Regex</b>: a pattern for finding text, like <code>\d+</code> = digits.</li>
+  <li><b>Interaction feature</b>: a product of two features, for "this matters more when that is high".</li>
+  <li><b>Lexicon</b>: a dictionary of words with scores.</li>
+  <li><b>Frequency encoding</b>: replace a category with its count.</li>
+  <li><b>Target encoding</b>: replace a category with its average target; must be out-of-fold.</li>
+  <li><b>TF-IDF</b>: word weight = how often here × how rare elsewhere.</li>
+  <li><b>RMSLE</b>: RMSE on log values ≈ typical percentage error.</li>
+  <li><b>Ablation</b>: removing one feature group to see what it was worth.</li>
+ </ul></div>
+</div></section>
+
+<section class="band" id="vids"><div class="wrap">
+ <h2>Videos and reading</h2>
+ <ul class="vids">
+  <li><a href="https://www.youtube.com/results?search_query=corey+schafer+python+regular+expressions">Corey Schafer · Python regular expressions (search)</a>: the regex you need for parsing columns, in one sitting.</li>
+  <li><a href="https://www.youtube.com/results?search_query=tf-idf+explained">TF-IDF explained (YouTube search)</a>: the formula with pictures.</li>
+  <li><a href="https://scikit-learn.org/stable/modules/feature_extraction.html#tfidf-term-weighting">scikit-learn user guide · TF-IDF term weighting</a>: the exact smooth-idf formula used above.</li>
+  <li><a href="https://scikit-learn.org/stable/auto_examples/preprocessing/plot_target_encoder_cross_val.html">scikit-learn example · Target encoder's internal cross fitting</a>: the leak, measured.</li>
+  <li><a href="https://scikit-learn.org/stable/auto_examples/compose/plot_column_transformer_mixed_types.html">scikit-learn example · ColumnTransformer with mixed types</a>.</li>
+  <li><a href="https://github.com/cjhutto/vaderSentiment">vaderSentiment on GitHub</a>: read <code>vaderSentiment.py</code>; the negation constant −0.74 and the α = 15 squash are near the top.</li>
+ </ul>
+</div></section>
+
+<section class="band alt" id="quiz"><div class="wrap quiz">
+ <h2>Quick check</h2>
+ <details><summary>1. What does <code>str.extract(r'(\d+)')</code> return for "2,315 customer reviews"?</summary><div>"2": the comma stops the match. Use <code>(\d[\d,]*(?:\.\d+)?)</code> and remove commas.</div></details>
+ <details><summary>2. VADER sum s = 3. Compound score?</summary><div>3 ÷ √(9 + 15) = 3 ÷ 4.899 = 0.612.</div></details>
+ <details><summary>3. Global mean ₹400, author with 5 books averaging ₹1,000, m = 5. Smoothed encoding?</summary><div>(5 × 1,000 + 5 × 400) ÷ 10 = ₹700.</div></details>
+ <details><summary>4. 4 documents; a word appears in 1. Smooth idf?</summary><div>ln(5 ÷ 2) + 1 = 0.916 + 1 = 1.916.</div></details>
+ <details><summary>5. Why does target encoding on all rows make a one-book author's feature equal to its price?</summary><div>The mean of a single value is that value, so the feature is the answer: target leakage.</div></details>
+ <details><summary>6. True ₹400, predicted ₹500. Log error?</summary><div>ln(500 ÷ 400) = ln(1.25) = 0.223, about 22% too high.</div></details>
+ <details><summary>7. A new author appears in production. What does a smoothed target encoder output?</summary><div>The global training mean.</div></details>
+ <details><summary>8. Removing sentiment changes validation RMSLE from 0.456 to 0.456. Keep it?</summary><div>No: it costs code, compute and a dependency and adds nothing. Drop it (or keep it out until it proves itself).</div></details>
+</div></section>
+
+<section class="band" id="lab"><div class="wrap">
+ <h2>Lab: parse, score sentiment, encode authors honestly, TF-IDF from scratch, ship a pipeline</h2>
+ 
+<div class="lab" data-id="i1">
+ <h4>Exercise i1 · Parse the messy columns properly <span class="tag core">CORE</span> <span class="mins">about 30 min</span></h4>
+ <p>Fix the notebook's parsing.</p>
+<ol>
+<li><code>first_number(s)</code>: the first number in the string as a float, allowing thousands commas and a decimal part (<code>"1,234 customer reviews"</code> → 1234.0, <code>"4.5 out of 5 stars"</code> → 4.5). No number → <code>float("nan")</code>.</li>
+<li><code>count_damaged(strings)</code>: how many strings the notebook's <code>r'(\d+)'</code> (first run of digits) reads differently from <code>first_number</code>. Strings with no number at all don't count.</li>
+<li><code>parse_edition(s)</code>: return <code>(format, year)</code>. Format = text before the first comma, stripped (the whole string, stripped, if there's no comma). Year = the last 4-digit number starting with 19 or 20 as an int, or <code>None</code>.</li>
+<li><code>clean(df)</code>: return a new DataFrame with the swapped columns renamed (<code>Reviews</code> → <code>stars_text</code>, <code>Ratings</code> → <code>n_reviews_text</code>) and new columns <code>stars</code>, <code>n_reviews</code> (missing → 0), <code>log_reviews</code> = log1p(n_reviews), <code>format</code>, <code>year</code> (missing → median of the known years) and <code>year_missing</code> (1/0 int).</li>
+</ol>
+ <textarea class="ed" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Code editor for exercise i1">import re, math
+import numpy as np
+import pandas as pd
+
+def first_number(s):
+    return float(&quot;nan&quot;)
+
+def count_damaged(strings):
+    return 0
+
+def parse_edition(s):
+    return &quot;&quot;, None
+
+def clean(df):
+    return df.copy()
+
+# ---------- tests: leave these below, press Run ----------
+import math
+import pandas as pd
+assert first_number(&quot;4.5 out of 5 stars&quot;) == 4.5
+assert first_number(&quot;1,234 customer reviews&quot;) == 1234.0
+assert first_number(&quot;8 customer reviews&quot;) == 8.0
+assert math.isnan(first_number(&quot;Import&quot;))
+S = [&quot;4.0 out of 5 stars&quot;, &quot;4.5 out of 5 stars&quot;, &quot;1,234 customer reviews&quot;, &quot;12 customer reviews&quot;, &quot;Import&quot;, &quot;3.5 out of 5 stars&quot;]
+assert count_damaged(S) == 3, count_damaged(S)
+assert parse_edition(&quot;Paperback,– 10 Mar 2016&quot;) == (&quot;Paperback&quot;, 2016)
+assert parse_edition(&quot;Mass Market Paperback,– 1 Jan 1999&quot;) == (&quot;Mass Market Paperback&quot;, 1999)
+assert parse_edition(&quot;Import&quot;) == (&quot;Import&quot;, None)
+assert parse_edition(&quot;Hardcover, Illustrated,– 2018&quot;) == (&quot;Hardcover&quot;, 2018)
+df = pd.DataFrame({&quot;Title&quot;: [&quot;A&quot;, &quot;B&quot;, &quot;C&quot;], &quot;Edition&quot;: [&quot;Paperback,– 10 Mar 2016&quot;, &quot;Import&quot;, &quot;Hardcover,– 1 Jan 2010&quot;],
+                   &quot;Reviews&quot;: [&quot;4.5 out of 5 stars&quot;, &quot;3.0 out of 5 stars&quot;, &quot;5.0 out of 5 stars&quot;],
+                   &quot;Ratings&quot;: [&quot;1,234 customer reviews&quot;, &quot;No reviews&quot;, &quot;1 customer review&quot;], &quot;Price&quot;: [300.0, 900.0, 1200.0]})
+c = clean(df)
+assert &quot;Reviews&quot; in df.columns, &quot;don&#x27;t modify the input&quot;
+assert {&quot;stars_text&quot;, &quot;n_reviews_text&quot;} &lt;= set(c.columns) and &quot;Reviews&quot; not in c.columns
+assert c[&quot;stars&quot;].tolist() == [4.5, 3.0, 5.0]
+assert c[&quot;n_reviews&quot;].tolist() == [1234.0, 0.0, 1.0]
+assert abs(c[&quot;log_reviews&quot;][0] - math.log(1235)) &lt; 1e-9
+assert c[&quot;format&quot;].tolist() == [&quot;Paperback&quot;, &quot;Import&quot;, &quot;Hardcover&quot;]
+assert c[&quot;year&quot;].tolist() == [2016.0, 2013.0, 2010.0], c[&quot;year&quot;].tolist()
+assert c[&quot;year_missing&quot;].tolist() == [0, 1, 0]
+print(c[[&quot;stars&quot;, &quot;n_reviews&quot;, &quot;format&quot;, &quot;year&quot;, &quot;year_missing&quot;]])
+print(&quot;✅ i1 passed&quot;)
+</textarea>
+ <div class="btns"><button class="btn pri run">Run tests</button><button class="btn reset">Reset</button><button class="btn copy" data-l="Copy code">Copy code</button><span class="status" aria-live="polite"></span></div>
+ <pre class="out" aria-live="polite"></pre>
+ <details><summary>Show solution (try for 20 minutes first)</summary>
+  <div class="btns"><button class="btn copysol" data-l="Copy solution">Copy solution</button></div>
+  <pre class="sol"><code>import re, math
+import numpy as np
+import pandas as pd
+
+NUM = re.compile(r&quot;(\d[\d,]*(?:\.\d+)?)&quot;)
+
+def first_number(s):
+    m = NUM.search(str(s))
+    return float(m.group(1).replace(&quot;,&quot;, &quot;&quot;)) if m else float(&quot;nan&quot;)
+
+def count_damaged(strings):
+    n = 0
+    for s in strings:
+        good = first_number(s)
+        if math.isnan(good):
+            continue
+        bad = float(re.search(r&quot;(\d+)&quot;, str(s)).group(1))
+        n += bad != good
+    return n
+
+def parse_edition(s):
+    s = str(s)
+    fmt = s.split(&quot;,&quot;, 1)[0].strip()
+    years = re.findall(r&quot;\b((?:19|20)\d{2})\b&quot;, s)
+    return fmt, (int(years[-1]) if years else None)
+
+def clean(df):
+    out = df.rename(columns={&quot;Reviews&quot;: &quot;stars_text&quot;, &quot;Ratings&quot;: &quot;n_reviews_text&quot;}).copy()
+    out[&quot;stars&quot;] = out[&quot;stars_text&quot;].map(first_number)
+    out[&quot;n_reviews&quot;] = out[&quot;n_reviews_text&quot;].map(first_number).fillna(0)
+    out[&quot;log_reviews&quot;] = np.log1p(out[&quot;n_reviews&quot;])
+    ed = out[&quot;Edition&quot;].map(parse_edition)
+    out[&quot;format&quot;] = ed.map(lambda t: t[0])
+    year = ed.map(lambda t: t[1]).astype(float)
+    out[&quot;year_missing&quot;] = year.isna().astype(int)
+    out[&quot;year&quot;] = year.fillna(year.median())
+    return out</code></pre>
+ </details>
+</div>
+ 
+<div class="lab" data-id="i2">
+ <h4>Exercise i2 · VADER&#x27;s core in 20 lines <span class="tag core">CORE</span> <span class="mins">about 25 min</span></h4>
+ <p>Build the heart of VADER.</p>
+<ol>
+<li><code>squash(s, alpha=15)</code>: <code>s / sqrt(s² + alpha)</code>.</li>
+<li><code>sentiment(text, lexicon)</code>: lowercase the text, take tokens with <code>re.findall(r"[a-z']+", text)</code>. For each token in the lexicon take its valence; if any of the <b>3 tokens before it</b> is in <code>NEGATIONS</code>, multiply that valence by −0.74. Sum, squash, round to 4 decimals. No lexicon words → 0.0.</li>
+<li><code>score_column(texts, lexicon)</code>: a NumPy array of <code>sentiment</code> for each text.</li>
+</ol>
+ <textarea class="ed" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Code editor for exercise i2">import re, math
+import numpy as np
+
+NEGATIONS = {&quot;not&quot;, &quot;no&quot;, &quot;never&quot;, &quot;isn&#x27;t&quot;, &quot;don&#x27;t&quot;, &quot;without&quot;, &quot;nothing&quot;}
+LEX = {&quot;brilliant&quot;: 2.6, &quot;gripping&quot;: 2.2, &quot;beautiful&quot;: 2.9, &quot;classic&quot;: 1.5, &quot;dull&quot;: -1.9, &quot;outdated&quot;: -1.6, &quot;confusing&quot;: -1.3}
+
+def squash(s, alpha=15):
+    return 0.0
+
+def sentiment(text, lexicon):
+    return 0.0
+
+def score_column(texts, lexicon):
+    return np.zeros(len(texts))
+
+# ---------- tests: leave these below, press Run ----------
+assert abs(squash(2.6) - 0.5574) &lt; 1e-4
+assert squash(0) == 0
+assert sentiment(&quot;A brilliant novel&quot;, LEX) == 0.5574
+assert sentiment(&quot;Not brilliant at all&quot;, LEX) == -0.4449, sentiment(&quot;Not brilliant at all&quot;, LEX)
+assert sentiment(&quot;brilliant and gripping&quot;, LEX) == 0.7783
+assert sentiment(&quot;never was it so very brilliant&quot;, LEX) == 0.5574, &quot;negation only counts within the 3 previous tokens&quot;
+assert sentiment(&quot;a guide to python&quot;, LEX) == 0.0
+assert sentiment(&quot;DULL, outdated and confusing&quot;, LEX) == -0.7783, &quot;capitals are lowercased; three negative words add up&quot;
+s = score_column([&quot;brilliant&quot;, &quot;dull&quot;, &quot;plain&quot;], LEX)
+assert s.shape == (3,) and s[0] &gt; 0 &gt; s[1] and s[2] == 0
+for k in range(1, 40):
+    assert -1 &lt; squash(k) &lt; 1
+print(&quot;compound scores:&quot;, s)
+print(&quot;✅ i2 passed&quot;)
+</textarea>
+ <div class="btns"><button class="btn pri run">Run tests</button><button class="btn reset">Reset</button><button class="btn copy" data-l="Copy code">Copy code</button><span class="status" aria-live="polite"></span></div>
+ <pre class="out" aria-live="polite"></pre>
+ <details><summary>Show solution (try for 20 minutes first)</summary>
+  <div class="btns"><button class="btn copysol" data-l="Copy solution">Copy solution</button></div>
+  <pre class="sol"><code>import re, math
+import numpy as np
+
+NEGATIONS = {&quot;not&quot;, &quot;no&quot;, &quot;never&quot;, &quot;isn&#x27;t&quot;, &quot;don&#x27;t&quot;, &quot;without&quot;, &quot;nothing&quot;}
+LEX = {&quot;brilliant&quot;: 2.6, &quot;gripping&quot;: 2.2, &quot;beautiful&quot;: 2.9, &quot;classic&quot;: 1.5, &quot;dull&quot;: -1.9, &quot;outdated&quot;: -1.6, &quot;confusing&quot;: -1.3}
+
+def squash(s, alpha=15):
+    return s / math.sqrt(s * s + alpha)
+
+def sentiment(text, lexicon):
+    toks = re.findall(r&quot;[a-z&#x27;]+&quot;, text.lower())
+    total = 0.0
+    for i, t in enumerate(toks):
+        if t in lexicon:
+            v = lexicon[t]
+            if any(p in NEGATIONS for p in toks[max(0, i - 3):i]):
+                v *= -0.74
+            total += v
+    return round(squash(total), 4)
+
+def score_column(texts, lexicon):
+    return np.array([sentiment(t, lexicon) for t in texts])</code></pre>
+ </details>
+</div>
+ 
+<div class="lab" data-id="i3">
+ <h4>Exercise i3 · Encode authors without leaking <span class="tag stretch">STRETCH</span> <span class="mins">about 40 min</span></h4>
+ <ol>
+<li><code>freq_encode(train_cats, apply_cats)</code>: counts of each category in <code>train_cats</code>, mapped onto <code>apply_cats</code> (unseen → 0). Return a float NumPy array.</li>
+<li><code>smoothed(total, count, global_mean, m)</code>: <code>(total + m × global_mean) / (count + m)</code> (total = sum of the targets).</li>
+<li><code>target_encode(train_cats, y, apply_cats, m=10)</code>: smoothed means learned from the training rows, global mean = mean of y; unseen → global mean.</li>
+<li><code>oof_target_encode(cats, y, k=5, m=10, seed=0)</code>: out-of-fold encoding using <code>KFold(k, shuffle=True, random_state=seed)</code>: each fold is encoded with <code>target_encode</code> fitted on the other folds.</li>
+</ol>
+ <textarea class="ed" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Code editor for exercise i3">import numpy as np
+import pandas as pd
+from sklearn.model_selection import KFold
+
+def freq_encode(train_cats, apply_cats):
+    return np.zeros(len(apply_cats))
+
+def smoothed(total, count, global_mean, m):
+    return 0.0
+
+def target_encode(train_cats, y, apply_cats, m=10):
+    return np.zeros(len(apply_cats))
+
+def oof_target_encode(cats, y, k=5, m=10, seed=0):
+    return np.zeros(len(cats))
+
+# ---------- tests: leave these below, press Run ----------
+import numpy as np
+assert freq_encode([&quot;a&quot;, &quot;a&quot;, &quot;b&quot;], [&quot;a&quot;, &quot;b&quot;, &quot;z&quot;]).tolist() == [2.0, 1.0, 0.0]
+assert smoothed(2200, 2, 500, 10) == 600
+assert smoothed(36000, 40, 500, 10) == 820
+assert smoothed(0, 0, 500, 10) == 500
+cats = [&quot;x&quot;, &quot;x&quot;, &quot;y&quot;, &quot;z&quot;]; y = [1100, 1100, 200, 600]   # global mean 750
+e = target_encode(cats, y, [&quot;x&quot;, &quot;y&quot;, &quot;new&quot;], m=2)
+assert np.allclose(e, [(2200 + 1500) / 4, (200 + 1500) / 3, 750]), e
+# the leak: with m = 0, a one-book author&#x27;s feature IS its price
+rng = np.random.default_rng(0)
+authors = [f&quot;a{i}&quot; for i in range(300)]
+price = rng.lognormal(6, 0.6, 300)
+leak = target_encode(authors, price, authors, m=0)
+assert np.allclose(leak, price), &quot;in-sample encoding of unique authors equals the target&quot;
+oof = oof_target_encode(authors, price, k=5, m=0)
+assert np.corrcoef(oof, price)[0, 1] &lt; 0.2, &quot;out-of-fold: a unique author learns nothing about its own price&quot;
+# OOF matches a hand-built loop
+from sklearn.model_selection import KFold
+cats2 = list(&quot;aabbbcccdd&quot;) * 5; y2 = np.arange(50.0)
+ref = np.zeros(50)
+for tr, va in KFold(5, shuffle=True, random_state=3).split(cats2):
+    ref[va] = target_encode(np.array(cats2, dtype=object)[tr], y2[tr], np.array(cats2, dtype=object)[va], 4)
+assert np.allclose(oof_target_encode(cats2, y2, 5, 4, 3), ref)
+print(&quot;corr(in-sample encoding, price) =&quot;, round(float(np.corrcoef(leak, price)[0, 1]), 3), &quot;| corr(OOF, price) =&quot;, round(float(np.corrcoef(oof, price)[0, 1]), 3))
+print(&quot;✅ i3 passed&quot;)
+</textarea>
+ <div class="btns"><button class="btn pri run">Run tests</button><button class="btn reset">Reset</button><button class="btn copy" data-l="Copy code">Copy code</button><span class="status" aria-live="polite"></span></div>
+ <pre class="out" aria-live="polite"></pre>
+ <details><summary>Show solution (try for 20 minutes first)</summary>
+  <div class="btns"><button class="btn copysol" data-l="Copy solution">Copy solution</button></div>
+  <pre class="sol"><code>import numpy as np
+import pandas as pd
+from sklearn.model_selection import KFold
+
+def freq_encode(train_cats, apply_cats):
+    vc = pd.Series(list(train_cats)).value_counts()
+    return pd.Series(list(apply_cats)).map(vc).fillna(0).to_numpy(float)
+
+def smoothed(total, count, global_mean, m):
+    return (total + m * global_mean) / (count + m)
+
+def target_encode(train_cats, y, apply_cats, m=10):
+    y = np.asarray(y, float)
+    g = y.mean()
+    st = pd.DataFrame({&quot;c&quot;: list(train_cats), &quot;y&quot;: y}).groupby(&quot;c&quot;)[&quot;y&quot;].agg([&quot;sum&quot;, &quot;count&quot;])
+    enc = smoothed(st[&quot;sum&quot;], st[&quot;count&quot;], g, m)
+    return pd.Series(list(apply_cats)).map(enc).fillna(g).to_numpy(float)
+
+def oof_target_encode(cats, y, k=5, m=10, seed=0):
+    cats, y = np.asarray(list(cats), dtype=object), np.asarray(y, float)
+    out = np.zeros(len(y))
+    for tr, va in KFold(k, shuffle=True, random_state=seed).split(cats):
+        out[va] = target_encode(cats[tr], y[tr], cats[va], m)
+    return out</code></pre>
+ </details>
+</div>
+ 
+<div class="lab" data-id="i4">
+ <h4>Exercise i4 · TF-IDF from scratch, matching scikit-learn <span class="tag stretch">STRETCH</span> <span class="mins">about 40 min</span></h4>
+ <p>Rebuild <code>TfidfVectorizer()</code> with its defaults.</p>
+<ol>
+<li><code>tokenize(doc)</code>: lowercase, then <code>re.findall(r"(?u)\b\w\w+\b", doc)</code>.</li>
+<li><code>fit_idf(docs)</code>: return <code>(vocab, idf)</code>: the sorted list of all tokens, and a NumPy array with <code>idf = ln((1 + n) / (1 + df)) + 1</code>, where n = number of documents and df = documents containing the word.</li>
+<li><code>transform(docs, vocab, idf)</code>: a dense array (documents × vocab): count × idf, each row divided by its L2 length (rows of zeros stay zero). Words not in vocab are ignored.</li>
+<li><code>top_words(row, vocab, n=3)</code>: the n words with the largest weights, largest first (ties: alphabetical).</li>
+</ol>
+ <textarea class="ed" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Code editor for exercise i4">import re
+import numpy as np
+
+def tokenize(doc):
+    return []
+
+def fit_idf(docs):
+    return [], np.zeros(0)
+
+def transform(docs, vocab, idf):
+    return np.zeros((len(docs), len(vocab)))
+
+def top_words(row, vocab, n=3):
+    return []
+
+# ---------- tests: leave these below, press Run ----------
+import numpy as np
+from sklearn.feature_extraction.text import TfidfVectorizer
+docs = [&quot;python data code&quot;, &quot;python exam guide&quot;, &quot;dragon bedtime story&quot;]
+v, idf = fit_idf(docs)
+assert v == [&quot;bedtime&quot;, &quot;code&quot;, &quot;data&quot;, &quot;dragon&quot;, &quot;exam&quot;, &quot;guide&quot;, &quot;python&quot;, &quot;story&quot;]
+assert abs(idf[v.index(&quot;python&quot;)] - 1.2877) &lt; 1e-4 and abs(idf[v.index(&quot;data&quot;)] - 1.6931) &lt; 1e-4
+X = transform(docs, v, idf)
+assert abs(X[0, v.index(&quot;python&quot;)] - 0.4736) &lt; 1e-4 and abs(X[0, v.index(&quot;data&quot;)] - 0.6228) &lt; 1e-4
+corpus = [&quot;The Hunters return in a brilliant, gripping thriller!&quot;, &quot;Solved papers and practice questions for the exam.&quot;,
+          &quot;A beautiful illustrated bedtime story about a dragon.&quot;, &quot;Python for data analysis: pandas, NumPy and IPython.&quot;,
+          &quot;The exam guide: 50 solved papers, 2019 edition&quot;, &quot;dragon dragon dragon and a bunny&quot;, &quot;&quot;, &quot;I a&quot;]
+sk = TfidfVectorizer().fit(corpus)
+v, idf = fit_idf(corpus)
+assert v == list(sk.get_feature_names_out())
+assert np.allclose(idf, sk.idf_)
+assert np.allclose(transform(corpus, v, idf), sk.transform(corpus).toarray())
+new = [&quot;a dragon exam&quot;, &quot;completely unseen words&quot;]
+assert np.allclose(transform(new, v, idf), sk.transform(new).toarray())
+assert top_words(transform([&quot;dragon dragon story&quot;], v, idf)[0], v, 2) == [&quot;dragon&quot;, &quot;story&quot;]
+assert top_words(np.array([0.5, 0.5, 0.1]), [&quot;b&quot;, &quot;a&quot;, &quot;c&quot;], 2) == [&quot;a&quot;, &quot;b&quot;]
+print(&quot;vocabulary size:&quot;, len(v), &quot;· matches scikit-learn exactly&quot;)
+print(&quot;✅ i4 passed&quot;)
+</textarea>
+ <div class="btns"><button class="btn pri run">Run tests</button><button class="btn reset">Reset</button><button class="btn copy" data-l="Copy code">Copy code</button><span class="status" aria-live="polite"></span></div>
+ <pre class="out" aria-live="polite"></pre>
+ <details><summary>Show solution (try for 20 minutes first)</summary>
+  <div class="btns"><button class="btn copysol" data-l="Copy solution">Copy solution</button></div>
+  <pre class="sol"><code>import re
+import numpy as np
+
+def tokenize(doc):
+    return re.findall(r&quot;(?u)\b\w\w+\b&quot;, doc.lower())
+
+def fit_idf(docs):
+    toks = [set(tokenize(d)) for d in docs]
+    vocab = sorted(set().union(*toks)) if toks else []
+    n = len(docs)
+    df = np.array([sum(w in t for t in toks) for w in vocab], float)
+    return vocab, np.log((1 + n) / (1 + df)) + 1
+
+def transform(docs, vocab, idf):
+    pos = {w: j for j, w in enumerate(vocab)}
+    X = np.zeros((len(docs), len(vocab)))
+    for i, d in enumerate(docs):
+        for w in tokenize(d):
+            if w in pos:
+                X[i, pos[w]] += 1
+    X *= idf
+    norm = np.linalg.norm(X, axis=1, keepdims=True)
+    norm[norm == 0] = 1
+    return X / norm
+
+def top_words(row, vocab, n=3):
+    order = sorted(range(len(vocab)), key=lambda j: (-row[j], vocab[j]))
+    return [vocab[j] for j in order[:n]]</code></pre>
+ </details>
+</div>
+ 
+<div class="lab" data-id="i5">
+ <h4>Exercise i5 · A leak-free log-price pipeline with error analysis <span class="tag boss">BOSS</span> <span class="mins">about 60 min</span></h4>
+ <p>Ship the project on synthetic books (fictional authors, prices in ₹).</p>
+<ol>
+<li><code>add_features(df)</code>: new DataFrame with <code>stars</code> (from <code>Reviews</code>, the column with the stars), <code>log_reviews</code> (log1p of the count in <code>Ratings</code>, missing → 0), <code>format</code> (text before the first comma of Edition), <code>year</code> (4-digit year in Edition, missing → 2010), <code>title_words</code>, <code>syn_words</code>.</li>
+<li><code>build_model()</code>: a <code>TransformedTargetRegressor</code> (func <code>np.log1p</code>, inverse <code>np.expm1</code>) around <code>make_pipeline(ColumnTransformer, Ridge(alpha=1.0))</code>. The ColumnTransformer: StandardScaler on the 5 numeric columns, <code>OneHotEncoder(handle_unknown="ignore")</code> on <code>["format", "Genre"]</code>, <code>TargetEncoder(target_type="continuous", random_state=0)</code> on <code>["Author"]</code>, <code>TfidfVectorizer(max_features=300)</code> on <code>"Synopsis"</code> (a string, not a list!).</li>
+<li><code>cv_rmsle(model, df)</code>: mean RMSLE over <code>KFold(5, shuffle=True, random_state=0)</code>, computed by hand on the out-of-fold predictions of each fold: sqrt(mean((log1p(y) − log1p(pred))²)). Fit a fresh <code>sklearn.base.clone(model)</code> per fold. Round to 4.</li>
+<li><code>segment_table(df, pred)</code>: one row per Genre with columns <code>n</code>, <code>median_price</code>, <code>mae</code>, <code>pct</code> (= mae ÷ median_price, rounded to 3), sorted by <code>pct</code> descending.</li>
+</ol>
+ <textarea class="ed" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Code editor for exercise i5">import re
+import numpy as np
+import pandas as pd
+from sklearn.base import clone
+from sklearn.compose import ColumnTransformer, TransformedTargetRegressor
+from sklearn.preprocessing import OneHotEncoder, StandardScaler, TargetEncoder
+from sklearn.feature_extraction.text import TfidfVectorizer
+from sklearn.linear_model import Ridge
+from sklearn.pipeline import make_pipeline
+from sklearn.model_selection import KFold
+from sklearn.dummy import DummyRegressor
+
+NUMS = [&quot;stars&quot;, &quot;log_reviews&quot;, &quot;year&quot;, &quot;title_words&quot;, &quot;syn_words&quot;]
+
+import numpy as np, pandas as pd
+
+GENRES = [&quot;Fiction&quot;, &quot;Romance&quot;, &quot;Children&quot;, &quot;Comics&quot;, &quot;Computing&quot;, &quot;Exam prep&quot;]
+VOCAB = {
+    &quot;Fiction&quot;: &quot;murder secret village detective journey family war night river&quot;.split(),
+    &quot;Romance&quot;: &quot;love heart wedding summer letters kiss promise&quot;.split(),
+    &quot;Children&quot;: &quot;dragon bunny colouring puzzle bedtime animals stickers&quot;.split(),
+    &quot;Comics&quot;: &quot;hero villain universe volume issue omnibus artwork&quot;.split(),
+    &quot;Computing&quot;: &quot;python data cloud algorithms network security code&quot;.split(),
+    &quot;Exam prep&quot;: &quot;practice questions solved papers syllabus exam guide&quot;.split(),
+}
+BASE = {&quot;Fiction&quot;: 300, &quot;Romance&quot;: 220, &quot;Children&quot;: 260, &quot;Comics&quot;: 900, &quot;Computing&quot;: 1100, &quot;Exam prep&quot;: 420}
+PREMIUM = [&quot;illustrated&quot;, &quot;hardcover&quot;, &quot;boxed&quot;, &quot;collector&quot;, &quot;deluxe&quot;]
+POS = [&quot;brilliant&quot;, &quot;gripping&quot;, &quot;beautiful&quot;, &quot;classic&quot;, &quot;bestselling&quot;]
+NEG = [&quot;dull&quot;, &quot;outdated&quot;, &quot;confusing&quot;]
+FORMATS = {&quot;Paperback&quot;: 1.0, &quot;Hardcover&quot;: 1.8, &quot;Mass Market Paperback&quot;: 0.7, &quot;Import&quot;: 1.5}
+
+def make_books(n=600, seed=0):
+    rng = np.random.default_rng(seed)
+    authors = [f&quot;Author {i:03d}&quot; for i in range(220)]
+    fame = rng.lognormal(0, 0.35, len(authors))
+    pop = 1.0 / (np.arange(len(authors)) + 3.0) ** 1.1; pop /= pop.sum()
+    rows = []
+    for _ in range(n):
+        g = GENRES[rng.integers(len(GENRES))]
+        a = rng.choice(len(authors), p=pop)
+        fmt = rng.choice(list(FORMATS), p=[0.62, 0.2, 0.1, 0.08])
+        year = int(rng.integers(1995, 2020))
+        words = list(rng.choice(VOCAB[g], rng.integers(8, 30)))
+        prem = rng.random() &lt; 0.15
+        if prem: words.insert(rng.integers(len(words) + 1), rng.choice(PREMIUM))
+        tone = rng.random()
+        if tone &lt; 0.3: words.insert(0, rng.choice(POS))
+        elif tone &lt; 0.38: words.insert(0, rng.choice(NEG))
+        synopsis = &quot; &quot;.join(words)
+        rating = float(np.clip(np.round(rng.normal(4.1, 0.45) * 2) / 2, 1, 5))
+        nrev = int(rng.geometric(0.02))
+        title = &quot; &quot;.join(rng.choice(VOCAB[g] + [&quot;the&quot;, &quot;of&quot;, &quot;a&quot;], rng.integers(1, 9))).title()
+        price = BASE[g] * FORMATS[fmt] * fame[a] * (1.9 if prem else 1.0) * (1 + 0.004 * (year - 1995))
+        price *= np.exp(rng.normal(0, 0.35)) * (1 + 0.02 * len(title.split()))
+        price = float(np.clip(round(price), 25, 14100))
+        if fmt == &quot;Import&quot;: ed = &quot;Import, 2016&quot; if rng.random() &lt; 0.5 else &quot;Import&quot;
+        else: ed = f&quot;{fmt},– {rng.integers(1, 29)} {[&#x27;Jan&#x27;,&#x27;Mar&#x27;,&#x27;Jun&#x27;,&#x27;Sep&#x27;,&#x27;Dec&#x27;][rng.integers(5)]} {year}&quot;
+        rows.append({&quot;Title&quot;: title, &quot;Author&quot;: authors[a], &quot;Edition&quot;: ed,
+                     &quot;Reviews&quot;: f&quot;{rating} out of 5 stars&quot;,
+                     &quot;Ratings&quot;: f&quot;{nrev:,} customer review&quot; + (&quot;s&quot; if nrev != 1 else &quot;&quot;),
+                     &quot;Synopsis&quot;: synopsis, &quot;Genre&quot;: g, &quot;Price&quot;: price})
+    return pd.DataFrame(rows)
+
+def add_features(df):
+    return df.copy()
+
+def build_model():
+    return DummyRegressor(strategy=&quot;median&quot;)
+
+def cv_rmsle(model, df):
+    return 9.9
+
+def segment_table(df, pred):
+    return pd.DataFrame()
+
+# ---------- tests: leave these below, press Run ----------
+import numpy as np
+from sklearn.dummy import DummyRegressor
+books = add_features(make_books())
+assert {&quot;stars&quot;, &quot;log_reviews&quot;, &quot;format&quot;, &quot;year&quot;, &quot;title_words&quot;, &quot;syn_words&quot;} &lt;= set(books.columns)
+assert books[&quot;stars&quot;].between(1, 5).all(), &quot;stars come from the Reviews column (names are swapped)&quot;
+assert books[&quot;log_reviews&quot;].max() &gt; 4, &quot;review counts should keep thousands (allow commas)&quot;
+assert set(books[&quot;format&quot;]) &lt;= {&quot;Paperback&quot;, &quot;Hardcover&quot;, &quot;Mass Market Paperback&quot;, &quot;Import&quot;}
+model = build_model()
+assert isinstance(model, TransformedTargetRegressor)
+base = cv_rmsle(DummyRegressor(strategy=&quot;median&quot;), books)
+mine = cv_rmsle(model, books)
+print(f&quot;CV RMSLE · median baseline {base} · your pipeline {mine}&quot;)
+assert mine &lt; 0.75 * base, &quot;the pipeline should clearly beat guessing the median&quot;
+fitted = clone(model).fit(books, books[&quot;Price&quot;])
+ct = fitted.regressor_[0]
+assert ct.named_transformers_[&quot;syn&quot;].get_feature_names_out().size &gt; 30, &quot;TF-IDF should see words, not the column name&quot;
+pred = fitted.predict(books)
+t = segment_table(books, pred)
+assert list(t.columns) == [&quot;n&quot;, &quot;median_price&quot;, &quot;mae&quot;, &quot;pct&quot;]
+assert t[&quot;n&quot;].sum() == len(books) and t[&quot;pct&quot;].is_monotonic_decreasing
+print(t)
+print(&quot;✅ i5 passed&quot;)
+</textarea>
+ <div class="btns"><button class="btn pri run">Run tests</button><button class="btn reset">Reset</button><button class="btn copy" data-l="Copy code">Copy code</button><span class="status" aria-live="polite"></span></div>
+ <pre class="out" aria-live="polite"></pre>
+ <details><summary>Show solution (try for 20 minutes first)</summary>
+  <div class="btns"><button class="btn copysol" data-l="Copy solution">Copy solution</button></div>
+  <pre class="sol"><code>import re
+import numpy as np
+import pandas as pd
+from sklearn.base import clone
+from sklearn.compose import ColumnTransformer, TransformedTargetRegressor
+from sklearn.preprocessing import OneHotEncoder, StandardScaler, TargetEncoder
+from sklearn.feature_extraction.text import TfidfVectorizer
+from sklearn.linear_model import Ridge
+from sklearn.pipeline import make_pipeline
+from sklearn.model_selection import KFold
+from sklearn.dummy import DummyRegressor
+
+NUMS = [&quot;stars&quot;, &quot;log_reviews&quot;, &quot;year&quot;, &quot;title_words&quot;, &quot;syn_words&quot;]
+
+import numpy as np, pandas as pd
+
+GENRES = [&quot;Fiction&quot;, &quot;Romance&quot;, &quot;Children&quot;, &quot;Comics&quot;, &quot;Computing&quot;, &quot;Exam prep&quot;]
+VOCAB = {
+    &quot;Fiction&quot;: &quot;murder secret village detective journey family war night river&quot;.split(),
+    &quot;Romance&quot;: &quot;love heart wedding summer letters kiss promise&quot;.split(),
+    &quot;Children&quot;: &quot;dragon bunny colouring puzzle bedtime animals stickers&quot;.split(),
+    &quot;Comics&quot;: &quot;hero villain universe volume issue omnibus artwork&quot;.split(),
+    &quot;Computing&quot;: &quot;python data cloud algorithms network security code&quot;.split(),
+    &quot;Exam prep&quot;: &quot;practice questions solved papers syllabus exam guide&quot;.split(),
+}
+BASE = {&quot;Fiction&quot;: 300, &quot;Romance&quot;: 220, &quot;Children&quot;: 260, &quot;Comics&quot;: 900, &quot;Computing&quot;: 1100, &quot;Exam prep&quot;: 420}
+PREMIUM = [&quot;illustrated&quot;, &quot;hardcover&quot;, &quot;boxed&quot;, &quot;collector&quot;, &quot;deluxe&quot;]
+POS = [&quot;brilliant&quot;, &quot;gripping&quot;, &quot;beautiful&quot;, &quot;classic&quot;, &quot;bestselling&quot;]
+NEG = [&quot;dull&quot;, &quot;outdated&quot;, &quot;confusing&quot;]
+FORMATS = {&quot;Paperback&quot;: 1.0, &quot;Hardcover&quot;: 1.8, &quot;Mass Market Paperback&quot;: 0.7, &quot;Import&quot;: 1.5}
+
+def make_books(n=600, seed=0):
+    rng = np.random.default_rng(seed)
+    authors = [f&quot;Author {i:03d}&quot; for i in range(220)]
+    fame = rng.lognormal(0, 0.35, len(authors))
+    pop = 1.0 / (np.arange(len(authors)) + 3.0) ** 1.1; pop /= pop.sum()
+    rows = []
+    for _ in range(n):
+        g = GENRES[rng.integers(len(GENRES))]
+        a = rng.choice(len(authors), p=pop)
+        fmt = rng.choice(list(FORMATS), p=[0.62, 0.2, 0.1, 0.08])
+        year = int(rng.integers(1995, 2020))
+        words = list(rng.choice(VOCAB[g], rng.integers(8, 30)))
+        prem = rng.random() &lt; 0.15
+        if prem: words.insert(rng.integers(len(words) + 1), rng.choice(PREMIUM))
+        tone = rng.random()
+        if tone &lt; 0.3: words.insert(0, rng.choice(POS))
+        elif tone &lt; 0.38: words.insert(0, rng.choice(NEG))
+        synopsis = &quot; &quot;.join(words)
+        rating = float(np.clip(np.round(rng.normal(4.1, 0.45) * 2) / 2, 1, 5))
+        nrev = int(rng.geometric(0.02))
+        title = &quot; &quot;.join(rng.choice(VOCAB[g] + [&quot;the&quot;, &quot;of&quot;, &quot;a&quot;], rng.integers(1, 9))).title()
+        price = BASE[g] * FORMATS[fmt] * fame[a] * (1.9 if prem else 1.0) * (1 + 0.004 * (year - 1995))
+        price *= np.exp(rng.normal(0, 0.35)) * (1 + 0.02 * len(title.split()))
+        price = float(np.clip(round(price), 25, 14100))
+        if fmt == &quot;Import&quot;: ed = &quot;Import, 2016&quot; if rng.random() &lt; 0.5 else &quot;Import&quot;
+        else: ed = f&quot;{fmt},– {rng.integers(1, 29)} {[&#x27;Jan&#x27;,&#x27;Mar&#x27;,&#x27;Jun&#x27;,&#x27;Sep&#x27;,&#x27;Dec&#x27;][rng.integers(5)]} {year}&quot;
+        rows.append({&quot;Title&quot;: title, &quot;Author&quot;: authors[a], &quot;Edition&quot;: ed,
+                     &quot;Reviews&quot;: f&quot;{rating} out of 5 stars&quot;,
+                     &quot;Ratings&quot;: f&quot;{nrev:,} customer review&quot; + (&quot;s&quot; if nrev != 1 else &quot;&quot;),
+                     &quot;Synopsis&quot;: synopsis, &quot;Genre&quot;: g, &quot;Price&quot;: price})
+    return pd.DataFrame(rows)
+
+def _num(s):
+    m = re.search(r&quot;(\d[\d,]*(?:\.\d+)?)&quot;, str(s))
+    return float(m.group(1).replace(&quot;,&quot;, &quot;&quot;)) if m else np.nan
+
+def add_features(df):
+    out = df.copy()
+    out[&quot;stars&quot;] = out[&quot;Reviews&quot;].map(_num)
+    out[&quot;log_reviews&quot;] = np.log1p(out[&quot;Ratings&quot;].map(_num).fillna(0))
+    out[&quot;format&quot;] = out[&quot;Edition&quot;].str.split(&quot;,&quot;).str[0].str.strip()
+    out[&quot;year&quot;] = out[&quot;Edition&quot;].str.extract(r&quot;((?:19|20)\d{2})&quot;)[0].astype(float).fillna(2010)
+    out[&quot;title_words&quot;] = out[&quot;Title&quot;].str.split().str.len()
+    out[&quot;syn_words&quot;] = out[&quot;Synopsis&quot;].str.split().str.len()
+    return out
+
+def build_model():
+    prep = ColumnTransformer([
+        (&quot;num&quot;, StandardScaler(), NUMS),
+        (&quot;cat&quot;, OneHotEncoder(handle_unknown=&quot;ignore&quot;), [&quot;format&quot;, &quot;Genre&quot;]),
+        (&quot;author&quot;, TargetEncoder(target_type=&quot;continuous&quot;, random_state=0), [&quot;Author&quot;]),
+        (&quot;syn&quot;, TfidfVectorizer(max_features=300), &quot;Synopsis&quot;),
+    ])
+    return TransformedTargetRegressor(regressor=make_pipeline(prep, Ridge(alpha=1.0)), func=np.log1p, inverse_func=np.expm1)
+
+def cv_rmsle(model, df):
+    y = df[&quot;Price&quot;].to_numpy(float)
+    res = []
+    for tr, va in KFold(5, shuffle=True, random_state=0).split(df):
+        m = clone(model).fit(df.iloc[tr], y[tr])
+        p = np.maximum(m.predict(df.iloc[va]), 0)
+        res.append(np.sqrt(np.mean((np.log1p(y[va]) - np.log1p(p)) ** 2)))
+    return round(float(np.mean(res)), 4)
+
+def segment_table(df, pred):
+    t = pd.DataFrame({&quot;Genre&quot;: df[&quot;Genre&quot;].to_numpy(), &quot;price&quot;: df[&quot;Price&quot;].to_numpy(float), &quot;err&quot;: np.abs(df[&quot;Price&quot;].to_numpy(float) - np.asarray(pred, float))})
+    g = t.groupby(&quot;Genre&quot;).agg(n=(&quot;price&quot;, &quot;size&quot;), median_price=(&quot;price&quot;, &quot;median&quot;), mae=(&quot;err&quot;, &quot;mean&quot;))
+    g[&quot;pct&quot;] = (g[&quot;mae&quot;] / g[&quot;median_price&quot;]).round(3)
+    return g.sort_values(&quot;pct&quot;, ascending=False)</code></pre>
+ </details>
+</div>
+ <h3>Homework</h3>
+ <ol>
+  <li>Download the real MachineHack "Predict the price of books" data (or any book dataset on Kaggle). Run your i5 pipeline on it. Compare your RMSLE with the leaderboard's.</li>
+  <li>Add <code>ngram_range=(1, 2)</code> and <code>min_df=3</code>. Which bigrams get the biggest positive coefficients?</li>
+  <li>Write the segment error table for your model. Which segment would you route to a human?</li>
+ </ol>
+ <div class="foot">git commit -m "sml ch09: regex parsing with decimals and thousands, VADER-style sentiment, OOF smoothed target encoding, TF-IDF from scratch matching sklearn, leak-free log-price pipeline"</div>
+ <div class="chnav"><a class="btn" href="/supervised-ml/ch08/">← Validation and model selection</a><a class="btn pri" href="/supervised-ml/ch10/">Next: Project: age from face pixels →</a></div>
+</div></section>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const KEYPREFIX = "sml-ch09-";
+/* Feature ablation explorer (real precomputed results) + TF-IDF calculator */
+(() => {
+  const A = {"00000n0":[0.0,-0.007,1017,654,0.953],"00000n1":[-0.092,-0.115,1071,610,0.899],"00000f0":[0.001,-0.007,1017,655,0.954],"00000f1":[-0.092,-0.114,1070,610,0.899],"00000l0":[0.153,0.19,912,558,0.798],"00000l1":[0.096,0.127,948,509,0.75],"00000o0":[0.031,0.054,986,632,0.897],"00000o1":[-0.055,-0.055,1042,589,0.848],"00001n0":[0.399,0.359,812,467,0.658],"00001n1":[0.364,0.313,841,451,0.632],"00001f0":[0.399,0.359,812,467,0.656],"00001f1":[0.365,0.313,840,451,0.631],"00001l0":[0.463,0.446,755,417,0.737],"00001l1":[0.44,0.432,764,392,0.538],"00001o0":[0.427,0.406,781,436,0.646],"00001o1":[0.404,0.384,796,419,0.574],"00010n0":[0.467,0.358,813,449,0.635],"00010n1":[0.422,0.321,836,445,0.615],"00010f0":[0.467,0.358,813,448,0.633],"00010f1":[0.422,0.32,836,444,0.614],"00010l0":[0.525,0.439,759,412,0.794],"00010l1":[0.499,0.446,755,380,0.52],"00010o0":[0.489,0.407,781,425,0.66],"00010o1":[0.454,0.402,784,412,0.554],"00011n0":[0.482,0.361,811,452,0.636],"00011n1":[0.442,0.327,832,444,0.617],"00011f0":[0.482,0.361,811,451,0.634],"00011f1":[0.441,0.327,832,444,0.616],"00011l0":[0.538,0.44,759,417,0.745],"00011l1":[0.517,0.443,757,387,0.524],"00011o0":[0.504,0.411,778,426,0.65],"00011o1":[0.474,0.412,777,410,0.556],"00100n0":[0.0,-0.008,1018,655,0.953],"00100n1":[-0.092,-0.114,1071,610,0.899],"00100f0":[0.001,-0.008,1018,656,0.955],"00100f1":[-0.092,-0.114,1070,610,0.899],"00100l0":[0.154,0.186,915,560,0.801],"00100l1":[0.097,0.125,949,509,0.752],"00100o0":[0.031,0.051,988,633,0.898],"00100o1":[-0.055,-0.056,1042,588,0.848],"00101n0":[0.399,0.359,812,467,0.658],"00101n1":[0.364,0.315,839,450,0.632],"00101f0":[0.399,0.359,812,466,0.656],"00101f1":[0.365,0.316,839,449,0.631],"00101l0":[0.463,0.445,755,418,0.74],"00101l1":[0.44,0.432,765,392,0.538],"00101o0":[0.427,0.406,782,436,0.646],"00101o1":[0.404,0.383,796,419,0.574],"00110n0":[0.468,0.359,812,448,0.634],"00110n1":[0.422,0.322,835,445,0.615],"00110f0":[0.468,0.36,811,447,0.632],"00110f1":[0.422,0.322,835,444,0.613],"00110l0":[0.526,0.441,758,410,0.791],"00110l1":[0.499,0.447,754,379,0.52],"00110o0":[0.49,0.409,780,424,0.669],"00110o1":[0.454,0.403,784,412,0.554],"00111n0":[0.482,0.363,810,451,0.635],"00111n1":[0.442,0.329,831,444,0.617],"00111f0":[0.483,0.363,809,450,0.633],"00111f1":[0.442,0.329,831,443,0.615],"00111l0":[0.538,0.442,757,415,0.743],"00111l1":[0.518,0.445,755,386,0.523],"00111o0":[0.504,0.412,777,425,0.656],"00111o1":[0.474,0.413,777,410,0.556],"01000n0":[0.004,-0.02,1024,658,0.956],"01000n1":[-0.092,-0.116,1071,611,0.901],"01000f0":[0.005,-0.02,1024,659,0.958],"01000f1":[-0.091,-0.116,1071,611,0.901],"01000l0":[0.156,0.181,918,560,0.802],"01000l1":[0.095,0.129,946,508,0.749],"01000o0":[0.034,0.042,992,634,0.901],"01000o1":[-0.056,-0.056,1042,589,0.848],"01001n0":[0.401,0.354,815,467,0.66],"01001n1":[0.363,0.317,838,451,0.631],"01001f0":[0.401,0.354,815,467,0.658],"01001f1":[0.363,0.317,838,450,0.629],"01001l0":[0.466,0.441,758,420,0.716],"01001l1":[0.437,0.436,762,392,0.536],"01001o0":[0.429,0.402,784,437,0.65],"01001o1":[0.402,0.388,793,419,0.571],"01010n0":[0.468,0.351,817,450,0.641],"01010n1":[0.419,0.327,832,443,0.613],"01010f0":[0.468,0.351,817,450,0.639],"01010f1":[0.419,0.327,832,443,0.611],"01010l0":[0.526,0.433,763,417,0.782],"01010l1":[0.495,0.452,751,378,0.517],"01010o0":[0.49,0.402,784,427,0.678],"01010o1":[0.451,0.41,779,409,0.55],"01011n0":[0.483,0.353,816,454,0.641],"01011n1":[0.44,0.333,828,443,0.615],"01011f0":[0.483,0.354,815,453,0.639],"01011f1":[0.44,0.333,828,443,0.613],"01011l0":[0.539,0.434,763,420,0.764],"01011l1":[0.514,0.448,753,385,0.521],"01011o0":[0.505,0.404,783,429,0.661],"01011o1":[0.471,0.42,772,407,0.553],"01100n0":[0.004,-0.021,1025,658,0.957],"01100n1":[-0.092,-0.116,1071,611,0.901],"01100f0":[0.005,-0.021,1025,659,0.959],"01100f1":[-0.091,-0.116,1071,611,0.901],"01100l0":[0.157,0.176,920,563,0.805],"01100l1":[0.096,0.127,947,508,0.75],"01100o0":[0.034,0.04,994,635,0.902],"01100o1":[-0.055,-0.056,1042,588,0.849],"01101n0":[0.401,0.354,815,467,0.66],"01101n1":[0.362,0.318,837,450,0.631],"01101f0":[0.401,0.354,815,467,0.658],"01101f1":[0.363,0.319,837,449,0.629],"01101l0":[0.466,0.44,759,420,0.739],"01101l1":[0.437,0.435,762,393,0.536],"01101o0":[0.429,0.401,785,437,0.65],"01101o1":[0.402,0.388,793,419,0.571],"01110n0":[0.468,0.352,816,450,0.64],"01110n1":[0.419,0.329,831,443,0.612],"01110f0":[0.468,0.353,816,449,0.638],"01110f1":[0.419,0.329,831,442,0.611],"01110l0":[0.527,0.435,762,415,0.785],"01110l1":[0.495,0.454,750,377,0.516],"01110o0":[0.49,0.403,784,426,0.709],"01110o1":[0.451,0.411,778,408,0.55],"01111n0":[0.483,0.355,815,454,0.64],"01111n1":[0.44,0.335,827,442,0.615],"01111f0":[0.484,0.355,814,452,0.638],"01111f1":[0.44,0.335,827,442,0.613],"01111l0":[0.539,0.435,762,418,0.761],"01111l1":[0.514,0.45,752,384,0.52],"01111o0":[0.505,0.406,782,428,0.67],"01111o1":[0.472,0.421,772,406,0.553],"10000n0":[0.088,0.069,978,624,0.893],"10000n1":[0.009,-0.03,1029,589,0.851],"10000f0":[0.089,0.068,979,627,0.898],"10000f1":[0.01,-0.028,1028,589,0.852],"10000l0":[0.222,0.235,887,555,0.773],"10000l1":[0.181,0.184,916,516,0.717],"10000o0":[0.117,0.122,950,611,0.835],"10000o1":[0.046,0.033,997,578,0.803],"10001n0":[0.49,0.451,751,426,0.587],"10001n1":[0.499,0.433,764,400,0.549],"10001f0":[0.49,0.451,751,427,0.588],"10001f1":[0.497,0.433,763,399,0.547],"10001l0":[0.543,0.517,705,387,0.9],"10001l1":[0.547,0.502,715,345,0.466],"10001o0":[0.517,0.492,722,409,0.908],"10001o1":[0.519,0.5,717,357,0.489],"10010n0":[0.552,0.449,753,412,0.577],"10010n1":[0.561,0.44,759,383,0.522],"10010f0":[0.552,0.449,753,412,0.578],"10010f1":[0.56,0.44,759,383,0.521],"10010l0":[0.6,0.509,710,382,1.082],"10010l1":[0.611,0.527,698,331,0.44],"10010o0":[0.574,0.493,722,398,1.027],"10010o1":[0.578,0.524,699,340,0.46],"10011n0":[0.566,0.455,748,408,0.558],"10011n1":[0.583,0.454,749,381,0.522],"10011f0":[0.566,0.455,749,408,0.559],"10011f1":[0.582,0.454,749,381,0.521],"10011l0":[0.612,0.513,708,381,1.053],"10011l1":[0.631,0.529,696,334,0.441],"10011o0":[0.588,0.499,718,392,0.961],"10011o1":[0.602,0.536,690,333,0.46],"10100n0":[0.088,0.067,979,625,0.893],"10100n1":[0.009,-0.03,1029,589,0.851],"10100f0":[0.09,0.066,980,629,0.898],"10100f1":[0.011,-0.028,1028,589,0.852],"10100l0":[0.222,0.231,889,557,0.771],"10100l1":[0.182,0.181,918,518,0.719],"10100o0":[0.118,0.118,952,613,0.836],"10100o1":[0.046,0.032,998,578,0.803],"10101n0":[0.49,0.451,751,426,0.587],"10101n1":[0.498,0.433,764,400,0.549],"10101f0":[0.49,0.451,751,427,0.588],"10101f1":[0.497,0.434,763,399,0.547],"10101l0":[0.543,0.516,706,388,0.914],"10101l1":[0.548,0.501,716,345,0.466],"10101o0":[0.518,0.492,723,409,0.908],"10101o1":[0.52,0.5,717,357,0.489],"10110n0":[0.552,0.45,752,411,0.576],"10110n1":[0.561,0.441,758,383,0.522],"10110f0":[0.552,0.45,752,411,0.576],"10110f1":[0.56,0.441,758,382,0.521],"10110l0":[0.6,0.51,710,381,1.073],"10110l1":[0.611,0.527,698,331,0.44],"10110o0":[0.574,0.493,722,397,1.016],"10110o1":[0.578,0.524,699,340,0.46],"10111n0":[0.567,0.456,748,407,0.558],"10111n1":[0.583,0.455,749,381,0.522],"10111f0":[0.567,0.456,748,407,0.559],"10111f1":[0.582,0.455,749,380,0.521],"10111l0":[0.613,0.514,707,380,1.05],"10111l1":[0.631,0.53,695,334,0.441],"10111o0":[0.589,0.5,717,391,0.953],"10111o1":[0.602,0.536,690,333,0.46],"11000n0":[0.091,0.057,985,626,0.896],"11000n1":[0.008,-0.031,1030,590,0.852],"11000f0":[0.092,0.056,985,629,0.901],"11000f1":[0.01,-0.03,1029,590,0.853],"11000l0":[0.223,0.226,892,557,0.792],"11000l1":[0.179,0.186,915,516,0.716],"11000o0":[0.119,0.111,956,613,0.838],"11000o1":[0.044,0.033,997,579,0.803],"11001n0":[0.491,0.447,754,429,0.594],"11001n1":[0.494,0.436,762,401,0.548],"11001f0":[0.491,0.447,754,429,0.594],"11001f1":[0.493,0.436,761,400,0.547],"11001l0":[0.544,0.513,708,390,1.009],"11001l1":[0.54,0.504,714,345,0.464],"11001o0":[0.518,0.489,725,410,0.93],"11001o1":[0.513,0.503,715,356,0.487],"11010n0":[0.552,0.445,755,414,0.591],"11010n1":[0.556,0.447,754,382,0.519],"11010f0":[0.552,0.445,755,415,0.589],"11010f1":[0.554,0.447,754,381,0.518],"11010l0":[0.6,0.506,713,385,1.105],"11010l1":[0.602,0.531,695,327,0.436],"11010o0":[0.574,0.49,724,399,1.083],"11010o1":[0.572,0.531,695,337,0.456],"11011n0":[0.567,0.451,752,411,0.564],"11011n1":[0.579,0.461,745,379,0.52],"11011f0":[0.567,0.45,752,411,0.565],"11011f1":[0.577,0.461,745,379,0.518],"11011l0":[0.612,0.509,710,383,1.058],"11011l1":[0.623,0.533,693,332,0.438],"11011o0":[0.589,0.496,720,394,0.956],"11011o1":[0.596,0.543,686,329,0.456],"11100n0":[0.091,0.056,985,627,0.897],"11100n1":[0.008,-0.032,1030,590,0.852],"11100f0":[0.093,0.054,986,630,0.902],"11100f1":[0.01,-0.03,1029,590,0.853],"11100l0":[0.224,0.222,895,560,0.8],"11100l1":[0.18,0.183,916,517,0.717],"11100o0":[0.12,0.108,958,614,0.839],"11100o1":[0.045,0.032,998,578,0.803],"11101n0":[0.491,0.447,754,429,0.594],"11101n1":[0.493,0.436,762,401,0.548],"11101f0":[0.491,0.447,754,429,0.594],"11101f1":[0.492,0.437,761,399,0.547],"11101l0":[0.544,0.512,708,390,0.978],"11101l1":[0.54,0.502,715,345,0.465],"11101o0":[0.519,0.488,726,411,0.962],"11101o1":[0.514,0.503,715,356,0.488],"11110n0":[0.552,0.446,755,414,0.587],"11110n1":[0.556,0.448,754,382,0.519],"11110f0":[0.552,0.446,755,414,0.587],"11110f1":[0.554,0.447,754,381,0.518],"11110l0":[0.601,0.507,712,383,1.103],"11110l1":[0.602,0.531,694,327,0.436],"11110o0":[0.574,0.49,724,398,1.075],"11110o1":[0.572,0.531,695,337,0.456],"11111n0":[0.567,0.452,751,410,0.563],"11111n1":[0.579,0.462,744,379,0.52],"11111f0":[0.567,0.452,751,410,0.564],"11111f1":[0.577,0.462,744,378,0.518],"11111l0":[0.613,0.51,709,382,1.045],"11111l1":[0.623,0.534,692,331,0.438],"11111o0":[0.589,0.496,720,393,0.953],"11111o1":[0.596,0.543,686,329,0.456]};
+  const G = [["abP", "Parsed numbers (rating, review count, year, format)"], ["abL", "Lengths (title and synopsis words)"], ["abS", "Sentiment of the synopsis"], ["abT", "TF-IDF of the synopsis (300 words)"], ["abG", "Genre one-hot"]];
+  const key = (bits, a, y) => bits.join("") + a + y;
+  const AN = { n: "no author feature", f: "author frequency", l: "author target mean, computed on ALL rows (the notebook's way)", o: "author target mean, out-of-fold + smoothing" };
+  function draw() {
+    const bits = G.map(([id]) => $(id).checked ? 1 : 0), a = $("abA").value, y = $("abY").value;
+    const r = A[key(bits, a, y)], base = A["00000n0"], best = A["11111o1"];
+    const W = 640, H = 150, L = 190, R = 70, mx = 1.0;
+    const bars = [["Guess the mean price", base[4], "var(--mut)"], ["Your selection", r[4], a === "l" ? "var(--bad)" : "var(--blue)"], ["Best honest setup", best[4], "var(--ok)"]];
+    let s = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Test error comparison"><text x="${L}" y="14" font-size="11" fill="var(--mut)">test RMSLE (lower is better; 0.10 ≈ typical miss of about 10%)</text>`;
+    bars.forEach(([lab, v, c], i) => {
+      const yy = 28 + i * 38, w = (W - L - R) * Math.min(v, mx) / mx;
+      s += `<text x="${L - 8}" y="${yy + 17}" font-size="11" text-anchor="end">${lab}</text><rect x="${L}" y="${yy}" width="${w}" height="24" rx="3" fill="${c}"/><text x="${L + w + 6}" y="${yy + 17}" font-size="12" font-weight="700">${v.toFixed(3)}</text>`;
+    });
+    $("abSvg").innerHTML = s + "</svg>";
+    const gap = r[0] - r[1];
+    $("abOut").innerHTML =
+      `<div><b>₹${r[2].toLocaleString("en-IN")}</b><small>test RMSE (baseline ₹${base[2].toLocaleString("en-IN")})</small></div>` +
+      `<div><b>₹${r[3].toLocaleString("en-IN")}</b><small>test MAE: typical miss in rupees</small></div>` +
+      `<div><b>${r[0].toFixed(2)} → ${r[1].toFixed(2)}</b><small>R² on train → R² on test</small></div>` +
+      `<div class="${gap > 0.07 ? "bad" : "good"}"><b>${gap.toFixed(2)}</b><small>train − test gap in R² (big gap = memorising)</small></div>`;
+    // marginal value of each group from the current state
+    const marg = G.map(([id, lab], i) => {
+      const b2 = [...bits]; b2[i] = 1 - b2[i];
+      const other = A[key(b2, a, y)][4], d = bits[i] ? other - r[4] : r[4] - other;
+      return `<li><b>${lab.split(" (")[0]}</b>: ${bits[i] ? "removing it would change RMSLE by " : "adding it would change RMSLE by "}<b>${(bits[i] ? d : -d) >= 0 ? "+" : ""}${(bits[i] ? d : -d).toFixed(3)}</b>${Math.abs(d) < 0.003 ? " (worth nothing here)" : ""}</li>`;
+    }).join("");
+    let msg = "";
+    if (a === "l") msg += `<p><b>Leak!</b> The author column was replaced by the average price of that author's books <i>including the test books</i>. The test score now looks better than the honest version (RMSLE ${r[4].toFixed(3)} vs ${A[key(bits, "o", y)][4].toFixed(3)}), but only because the test answers were baked into a feature. A brand-new book has no price yet, so this number can never be reproduced in production. Switch to "out-of-fold".</p>`;
+    if (y === "0") msg += `<p><b>Raw-price target.</b> The model minimises squared rupees, so a ₹9,000 box set matters 100× more than a ₹90 paperback. A straight line in rupees can even predict <i>negative</i> prices for cheap books (with every switch on and the honest author encoding, 8 of the 240 test books come out below ₹1 and are clipped to ₹1), and RMSLE punishes those hard. Switch to log price: same features, RMSLE ${A[key(bits, a, "1")][4].toFixed(3)}.</p>`;
+    if (!bits.some(b => b) && a === "n") msg += `<p>No features: the model can only guess one number for every book. That's the baseline every real model must beat.</p>`;
+    $("abRead").innerHTML = msg + `<p style="margin:6px 0 2px">From where you are now, each group is worth (positive = removing it makes the error worse, so it helps):</p><ul style="margin:0">${marg}</ul><p style="margin:6px 0 0"><small>"Worth nothing" can mean the feature is useless (sentiment here) or that another group already carries the same information: with TF-IDF on, the synopsis words already reveal the genre. Turn TF-IDF off and genre suddenly matters.</small></p>`;
+  }
+  [...G.map(g => g[0]), "abA", "abY"].forEach(id => $(id).addEventListener("input", draw));
+  draw();
+})();
+(() => {
+  const tok = t => (t.toLowerCase().match(/\b\w\w+\b/g) || []);
+  function draw() {
+    const docs = ["tfA", "tfB", "tfC"].map(id => tok($(id).value)), n = docs.length;
+    const vocab = [...new Set(docs.flat())].sort();
+    const df = Object.fromEntries(vocab.map(w => [w, docs.filter(d => d.includes(w)).length]));
+    const idf = Object.fromEntries(vocab.map(w => [w, Math.log((1 + n) / (1 + df[w])) + 1]));
+    const raw = docs.map(d => vocab.map(w => d.filter(x => x === w).length * idf[w]));
+    const nv = raw.map(v => { const z = Math.sqrt(v.reduce((a, x) => a + x * x, 0)) || 1; return v.map(x => x / z); });
+    let h = `<table class="stack"><thead><tr><th>word</th><th>in how many docs (df)</th><th>idf = ln((1+3)/(1+df)) + 1</th><th>doc 1</th><th>doc 2</th><th>doc 3</th></tr></thead><tbody>`;
+    vocab.forEach((w, j) => {
+      const cells = nv.map((v, i) => { const c = docs[i].filter(x => x === w).length; return `<td>${c ? `<b>${v[j].toFixed(3)}</b> <small>(count ${c})</small>` : "·"}</td>`; }).join("");
+      h += `<tr><td><code>${esc(w)}</code></td><td>${df[w]}</td><td>${idf[w].toFixed(3)}</td>${cells}</tr>`;
+    });
+    $("tfOut").innerHTML = vocab.length ? h + "</tbody></table>" : "<p>Type some words.</p>";
+    const top = nv.map((v, i) => { let b = -1, bw = ""; v.forEach((x, j) => { if (x > b) { b = x; bw = vocab[j]; } }); return bw ? `doc ${i + 1}: <b>${esc(bw)}</b>` : `doc ${i + 1}: (empty)`; });
+    $("tfRead").innerHTML = `Most distinctive word per document → ${top.join(" · ")}. Words in all three documents get the smallest idf (1.000), so they barely count. Single-letter words are dropped, exactly like scikit-learn's default token pattern.`;
+  }
+  ["tfA", "tfB", "tfC"].forEach(id => $(id).addEventListener("input", draw));
+  draw();
+})();
+
+/* ---------- exercises: editor + Pyodide runner ---------- */
+const store = {
+  get(k){ try { return localStorage.getItem(k); } catch { return null; } },
+  set(k, v){ try { localStorage.setItem(k, v); } catch {} },
+  del(k){ try { localStorage.removeItem(k); } catch {} }
+};
+let pyPromise = null;
+function loadPy(){
+  if (!pyPromise) pyPromise = new Promise((res, rej) => {
+    const base = "https://cdn.jsdelivr.net/pyodide/v0.26.4/full/";
+    const s = document.createElement("script");
+    s.src = base + "pyodide.js";
+    s.onload = () => loadPyodide({ indexURL: base }).then(res, rej);
+    s.onerror = () => rej(new Error("Could not download Python. Run the code on your machine instead (copy it into a .py file)."));
+    document.head.appendChild(s);
+  }).catch(e => { pyPromise = null; throw e; });
+  return pyPromise;
+}
+let busy = false;
+async function runLab(lab){
+  if (busy) return;
+  const ed = lab.querySelector(".ed"), out = lab.querySelector(".out"), st = lab.querySelector(".status");
+  busy = true; out.className = "out show"; out.textContent = "";
+  st.textContent = pyPromise ? "running…" : "loading Python (about 10 MB, first time only)…";
+  let text = "", images = [];
+  let figs = lab.querySelector(".figs");
+  if (!figs) { figs = document.createElement("div"); figs.className = "figs"; out.after(figs); }
+  figs.innerHTML = "";
+  try {
+    const py = await loadPy();
+    st.textContent = "running…";
+    await new Promise(r => setTimeout(r, 20));
+    py.setStdout({ batched: s => { text += s + "\n"; } });
+    py.setStderr({ batched: s => { text += s + "\n"; } });
+    let code = ed.value;
+    const usesAsync = /asyncio\.run\(/.test(code);
+    if (usesAsync) code = code.replace(/^asyncio\.run\(/gm, "await (");
+    if (/^\s*(from|import)\s+(numpy|pandas|pydantic|matplotlib|scipy|sklearn)/m.test(code)) { st.textContent = "loading libraries (first time only)…"; await py.loadPackagesFromImports(code); st.textContent = "running…"; }
+    py.runPython("import warnings; warnings.filterwarnings('ignore', category=DeprecationWarning)");
+    const ns = py.globals.get("dict")();
+    py.runPython(`import os, sys
+os.environ.setdefault("MPLBACKEND", "Agg")
+if "matplotlib.pyplot" in sys.modules:
+    sys.modules["matplotlib.pyplot"].close("all")
+__images__ = []
+def show(fig):
+    import io, base64
+    buf = io.BytesIO()
+    fig.savefig(buf, format="png", dpi=100)
+    __images__.append(base64.b64encode(buf.getvalue()).decode())
+`, { globals: ns });
+    try {
+      if (usesAsync) await py.runPythonAsync(code, { globals: ns }); else py.runPython(code, { globals: ns });
+      out.classList.add(text.includes("✅") ? "ok" : "show");
+    } catch (e) {
+      const lines = String(e.message).split("\n").filter(l => !l.includes("/lib/python3") || l.includes("<exec>"));
+      const tb = lines.filter(l => !/_pyodide|pyodide\/|^\s+\^+$|\.run\(globals|coroutine = eval/.test(l)).slice(-14).join("\n");
+      text += "\n" + tb.replace(/File "<exec>"/g, "your code");
+      out.classList.add("err");
+    } finally {
+      const im = ns.get("__images__");
+      if (im) { images = im.toJs(); im.destroy(); }
+      ns.destroy();
+    }
+    st.textContent = out.classList.contains("err") ? "not yet: read the last line of the error" : (text.includes("✅") ? "passed" : "ran");
+  } catch (e) {
+    text = e.message; st.textContent = ""; out.classList.add("err");
+  }
+  out.textContent = text.trim() || "(no output)";
+  for (const b64 of images) { const img = new Image(); img.src = "data:image/png;base64," + b64; img.alt = "Figure drawn by your code"; figs.appendChild(img); }
+  busy = false;
+}
+async function copyText(btn, txt){
+  try { await navigator.clipboard.writeText(txt); btn.textContent = "Copied"; }
+  catch { btn.textContent = "Select and copy manually"; }
+  setTimeout(() => btn.textContent = btn.dataset.l, 1500);
+}
+for (const lab of document.querySelectorAll(".lab[data-id]")) {
+  const id = lab.dataset.id, ed = lab.querySelector(".ed"), key = KEYPREFIX + id;
+  const orig = ed.value;
+  const saved = store.get(key); if (saved) ed.value = saved;
+  const fit = () => { ed.style.height = "auto"; ed.style.height = Math.min(ed.scrollHeight + 4, 640) + "px"; };
+  fit();
+  ed.addEventListener("input", () => { store.set(key, ed.value); fit(); });
+  ed.addEventListener("keydown", e => {
+    if (e.key === "Tab" && !e.shiftKey) { e.preventDefault(); ed.setRangeText("    ", ed.selectionStart, ed.selectionEnd, "end"); store.set(key, ed.value); }
+    if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); runLab(lab); }
+  });
+  lab.querySelector(".run").addEventListener("click", () => runLab(lab));
+  lab.querySelector(".reset").addEventListener("click", () => { ed.value = orig; store.del(key); fit(); lab.querySelector(".out").className = "out"; lab.querySelector(".status").textContent = ""; });
+  const cb = lab.querySelector(".copy"); cb.addEventListener("click", () => copyText(cb, ed.value));
+  const sb = lab.querySelector(".copysol"); sb.addEventListener("click", () => copyText(sb, lab.querySelector(".sol code").textContent));
+}
+
+}
+</script>
+</body></html>

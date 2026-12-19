@@ -1,0 +1,1018 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Supervised ML · 7 · Assumptions, diagnostics and regularization</title>
+<meta name="claude:search" content="Chapter 7 of a beginner course on supervised machine learning: assumptions of linear regression, linearity, independence and autocorrelation, homoscedasticity and heteroscedasticity, normality of residuals, multicollinearity, correlation matrix and variance inflation factor, polynomial features, log transform of the target, Ridge L2, Lasso L1 and ElasticNet regularization. Assumption checker and scikit-learn exercises.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* VOICE patient teacher, workbook density; simple words, deep content
+   IDEA a lab notebook: every idea is a drawing you can poke, then code you can run
+   PICTURE one live mechanism per chapter (imputer, outlier fences, encoder, line fitter, metric meter, k-fold strips)
+   COLOUR white ground, black ink, safety-yellow "you are here" accents, same as Python for AI
+   TYPE Hanken Grotesk + JetBrains Mono
+   LAYOUT nav strip, hero with the live picture, sticky section links, alternating bands */
+
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#1a1a19);--ink:light-dark(#141414,#ecebe6);--mut:light-dark(#5b5b57,#a9a8a1);--pl:light-dark(#d8d8d4,#2c2c2a);--pl2:light-dark(#efefec,#232321);--y:#ffe600;--yi:#141414;--ok:light-dark(#1e7a3c,#6ad08a);--bad:light-dark(#b3261e,#ff8a80);--line:light-dark(#c9c9c4,#3a3a37);--blue:light-dark(#1d4ed8,#8ab4ff)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Hanken Grotesk",system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(28px,4vw,56px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1100px;margin:0 auto}
+.alt{background:var(--pl2)}
+h1{font-size:clamp(34px,5vw,50px);line-height:1.05;letter-spacing:-.02em;margin:.1em 0 .2em;font-weight:700;text-wrap:balance}
+h2{font-size:clamp(24px,3vw,30px);line-height:1.15;letter-spacing:-.01em;margin:0 0 .5em;font-weight:700}
+h3{font-size:19px;margin:1.4em 0 .3em}
+p{margin:.5em 0;max-width:75ch}
+.meta{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;color:var(--mut);font-size:15px}
+code,pre,.mono{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:14px}
+pre{overflow-x:auto;background:var(--pl2);border:1px solid var(--line);border-radius:6px;padding:14px;line-height:1.5;margin:10px 0}
+.alt pre{background:var(--bg)}
+:not(pre)>code{background:var(--pl);padding:1px 5px;border-radius:3px;font-size:.9em;overflow-wrap:anywhere}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(320px,100%),1fr));gap:18px 36px}
+.jb{border-left:4px solid var(--y);background:var(--pl2);padding:10px 14px;margin:12px 0;border-radius:0 6px 6px 0}
+.alt .jb{background:var(--bg)}
+.trap{border-left:4px solid var(--bad);background:var(--pl2);padding:10px 14px;margin:12px 0;border-radius:0 6px 6px 0}
+.alt .trap{background:var(--bg)}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:700}
+td code{white-space:nowrap}
+a{color:inherit;text-decoration-thickness:1px;text-underline-offset:3px}
+ol,ul{padding-left:1.3em}li{margin:.3em 0}
+details{border:1px solid var(--line);border-radius:6px;padding:10px 14px;margin:8px 0;background:var(--bg)}
+summary{cursor:pointer;font-weight:500}
+.why{color:var(--mut);font-size:15px}
+.links{display:flex;flex-wrap:wrap;gap:10px;margin:14px 0}
+.links a{display:inline-block;padding:8px 14px;border:1px solid var(--ink);border-radius:6px;text-decoration:none;font-weight:500;min-height:44px;line-height:26px}
+.tocwrap{background:var(--bg);border-bottom:1px solid var(--line)}
+.toc{display:flex;gap:8px;overflow-x:auto;padding:8px max(5vw,16px)}.toc a{flex:none;padding:6px 12px;border:1px solid var(--line);border-radius:16px;text-decoration:none;font-size:14px}
+@media(min-width:900px){.tocwrap{position:sticky;top:0;z-index:5}}
+.tag{display:inline-block;font-size:12px;font-weight:700;padding:2px 8px;border-radius:10px;margin-left:6px;vertical-align:middle}
+.core{background:#141414;color:#ffe600}.stretch{background:#ffe600;color:#141414}.boss{background:#b3261e;color:#fff}
+:root[data-theme=dark] .core,.x{outline:1px solid #555}
+.lab{border:2px solid var(--ink);border-radius:8px;padding:14px 16px;margin:18px 0;background:var(--bg)}
+.lab h4{margin:0 0 6px;font-size:17px}
+.lab .mins{color:var(--mut);font-size:14px;font-weight:400}
+.ed{width:100%;min-height:220px;font:14px/1.5 "JetBrains Mono",monospace;padding:12px;border:1px solid var(--line);border-radius:6px;background:var(--pl2);color:var(--ink);tab-size:4;resize:vertical;white-space:pre;overflow:auto}
+.btns{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
+.btn{font:500 15px "Hanken Grotesk",sans-serif;padding:8px 14px;border:1px solid var(--ink);border-radius:6px;background:var(--bg);color:var(--ink);cursor:pointer;min-height:44px}
+.btn.pri{background:var(--ink);color:var(--bg)}
+.btn:focus-visible,.ed:focus-visible,a:focus-visible{outline:3px solid var(--y);outline-offset:2px}
+.out{margin:6px 0 0;min-height:0;white-space:pre-wrap;display:none}
+.out.show{display:block}.out.ok{border-color:var(--ok)}.out.err{border-color:var(--bad)}
+.fig{position:relative;border:1px solid var(--line);border-radius:8px;background:var(--bg);margin:14px 0;overflow:hidden}
+.alt .fig{background:var(--bg)}
+.fig svg{display:block;width:100%;height:auto}
+.fig svg text{font-family:"Hanken Grotesk",system-ui,sans-serif;fill:var(--ink)}
+.fig svg .mono{font-family:"JetBrains Mono",monospace}
+.cap{padding:8px 14px;border-top:1px solid var(--line);font-size:15px;color:var(--mut)}
+.stepper{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);gap:0}
+@media(max-width:700px){.stepper{grid-template-columns:1fr}}
+.codecol{padding:14px;border-right:1px solid var(--line);font:14px/1.9 "JetBrains Mono",monospace}
+.codecol div{padding:0 8px;border-radius:4px}
+.codecol div.now{background:var(--y);color:var(--yi)}
+.codecol div.done{color:var(--mut)}
+.ruler{display:flex;flex-wrap:wrap;gap:4px;margin:10px 0}
+.cell{width:44px;text-align:center;border:1px solid var(--line);border-radius:6px;padding:4px 0;font:14px "JetBrains Mono",monospace}
+.cell b{display:block;font-size:20px;line-height:1.4}
+.cell small{display:block;color:var(--mut);font-size:12px}
+.cell.on{background:var(--y);color:var(--yi);border-color:var(--yi)}
+.cell.on small{color:var(--yi)}
+.ctl{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin:10px 0}
+label{font-weight:500;display:block;margin-bottom:4px;font-size:15px}
+input[type=text]{width:100%;font:16px "JetBrains Mono",monospace;padding:10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink)}
+input[type=range]{width:100%;accent-color:var(--ink);height:28px}
+.res{font:18px "JetBrains Mono",monospace;padding:10px 14px;background:var(--ink);color:var(--bg);border-radius:6px;overflow-wrap:anywhere}
+.pace{display:grid;gap:6px;margin:14px 0}
+.pace div{display:grid;grid-template-columns:minmax(0,13em) minmax(0,1fr) 5.5em;gap:10px;align-items:center;font-size:15px}
+.pace i{display:block;height:14px;background:var(--ink);border-radius:3px}
+.pace i.s{background:var(--y);border:1px solid var(--yi)}
+.pace span:last-child{text-align:right;white-space:nowrap;color:var(--mut)}
+@media(max-width:600px){.pace div{grid-template-columns:minmax(0,1fr) 4.5em}.pace div i{grid-column:1/-1;grid-row:2}table{font-size:13px}th,td{padding:6px 4px}}
+.cmp{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.cmp pre{margin:0}
+.cmp h5{margin:0 0 4px;font-size:14px;color:var(--mut)}
+@media(max-width:600px){.cmp{grid-template-columns:1fr}}
+.c1{color:#c2410c}.c2{color:var(--blue)}.c3{color:#15803d}.c4{color:#9333ea}
+:root[data-theme=dark] .c1{color:#fb923c}:root[data-theme=dark] .c3{color:#4ade80}:root[data-theme=dark] .c4{color:#c084fc}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .c1{color:#fb923c}:root:not([data-theme=light]) .c3{color:#4ade80}:root:not([data-theme=light]) .c4{color:#c084fc}}
+.anat{font:clamp(15px,2.6vw,22px)/1.6 "JetBrains Mono",monospace;padding:16px;overflow-x:auto;white-space:nowrap}
+.pipe{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:10px 0}
+.stage{border:1px solid var(--line);border-radius:8px;padding:10px;min-height:96px;background:var(--pl2)}
+.stage b{display:block;font-size:14px}
+.stage .slot{font:13px "JetBrains Mono",monospace;margin-top:8px;min-height:22px;padding:2px 6px;border-radius:4px;transition:background .2s}
+.stage .slot.hot{background:var(--y);color:var(--yi)}
+.memrow{display:grid;grid-template-columns:8em minmax(0,1fr) 6em;gap:10px;align-items:center;font-size:15px;margin:4px 0}
+.memrow i{display:block;height:16px;border-radius:3px;background:var(--ink);transition:width .3s}
+.memrow span:last-child{text-align:right;white-space:nowrap}
+@media(max-width:600px){.pipe{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+.foot{font-family:"JetBrains Mono",monospace;font-size:15px;background:var(--ink);color:var(--bg);padding:12px 14px;border-radius:6px;overflow-wrap:anywhere}
+.status{font-size:14px;color:var(--mut);margin-left:4px;align-self:center}
+select.sel{width:100%;font:16px "Hanken Grotesk",sans-serif;padding:10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);min-height:44px}
+.gantt{display:grid;gap:6px;margin:12px 0}
+.grow{display:grid;grid-template-columns:4.5em minmax(0,1fr);gap:8px;align-items:center;font:13px "JetBrains Mono",monospace}
+.gtrack{position:relative;height:22px;background:var(--pl2);border-radius:4px}
+.gbar{position:absolute;top:2px;bottom:2px;background:var(--ink);border-radius:3px;transition:left .4s,width .4s}
+.gbar.q{background:transparent;border:1px dashed var(--mut)}
+.nums{display:grid;grid-template-columns:repeat(auto-fit,minmax(10em,1fr));gap:10px}
+.nums div{border:1px solid var(--line);border-radius:6px;padding:8px 12px}
+.nums b{display:block;font-size:clamp(22px,3vw,30px);line-height:1.1;white-space:nowrap}
+.nums span{color:var(--mut);font-size:14px}
+
+.bcrow{display:flex;flex-wrap:wrap;gap:18px;align-items:center;margin:14px 0}
+.bgrid{display:grid;gap:3px}
+.bgrid i{width:26px;height:26px;border-radius:4px;background:var(--ink);display:block}
+.bgrid i.v{background:transparent;border:2px dashed var(--mut)}
+.bgrid i.r{background:var(--y);border:1px solid var(--yi)}
+.bop{font:700 22px "JetBrains Mono",monospace}
+.blab{font:13px "JetBrains Mono",monospace;color:var(--mut);text-align:center;margin-top:4px}
+.axisdemo{padding:14px;display:flex;flex-wrap:wrap;gap:24px;align-items:center;font:15px "JetBrains Mono",monospace}
+.axisdemo table{width:auto;border-collapse:separate;border-spacing:4px}
+.axisdemo td{border:1px solid var(--line);border-radius:4px;text-align:center;min-width:36px;padding:6px}
+.axisdemo td.hl{background:var(--y);color:var(--yi)}
+.bars{display:grid;gap:5px;margin-top:12px}
+.bar{display:grid;grid-template-columns:7em minmax(0,1fr) 4.5em;gap:8px;align-items:center;font-size:15px}
+.bar i{display:block;height:18px;background:var(--ink);border-radius:3px;transition:width .2s}
+.bar.off i{background:var(--pl)}.bar.off{color:var(--mut)}
+.bar span:last-child{text-align:right;font-family:"JetBrains Mono",monospace;font-size:13px}
+.attgrid{display:grid;grid-template-columns:5.5em repeat(6,minmax(0,1fr));gap:3px;font-size:13px;max-width:560px}
+.attgrid div{aspect-ratio:1/1;border-radius:3px;display:flex;align-items:center;justify-content:center;font:11px "JetBrains Mono",monospace}
+.attgrid .lab2{aspect-ratio:auto;justify-content:flex-start;font:13px "Hanken Grotesk",sans-serif}
+.attgrid .top{aspect-ratio:auto;font:12px "Hanken Grotesk",sans-serif;overflow:hidden}
+
+.sac{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1.3fr) minmax(0,1fr);gap:12px;margin-top:12px}
+@media(max-width:700px){.sac{grid-template-columns:1fr}}
+.sac h5{margin:0 0 6px;font-size:14px;color:var(--mut)}
+.sac .col{border:1px solid var(--line);border-radius:8px;padding:8px;min-height:120px;background:var(--bg)}
+.rowc{display:grid;grid-template-columns:3em 1fr 4.5em;gap:6px;font:13px "JetBrains Mono",monospace;padding:3px 6px;border-radius:4px;margin:2px 0;transition:opacity .3s}
+.rowc span:last-child{text-align:right}
+.k-luna{background:color-mix(in srgb,var(--y) 70%,transparent)}.k-pro{background:color-mix(in srgb,var(--blue) 25%,transparent)}.k-mini{background:color-mix(in srgb,var(--ok) 25%,transparent)}
+.grp{border:1px dashed var(--line);border-radius:6px;padding:4px;margin:6px 0}
+.dim{opacity:.25}
+.jt table{font:13px "JetBrains Mono",monospace}.jt td,.jt th{padding:4px 8px}
+.jt tr.keep td{background:color-mix(in srgb,var(--y) 55%,transparent)}
+.jt td.na{color:var(--mut)}
+
+.fig svg .pb{fill:var(--ink);opacity:.75}
+.fig svg .mb{fill:var(--y);stroke:var(--yi);stroke-width:.5}
+.fig svg .pick{stroke:var(--bad);stroke-width:2}
+.fig svg .mu,.fig svg .truth{stroke:var(--bad);stroke-width:2}
+.fig svg .grid{stroke:var(--line);stroke-width:1}
+.fig svg .ciOk{stroke:var(--ink);stroke-width:2.2}.fig svg .ciBad{stroke:var(--bad);stroke-width:3}
+.fig svg .dotOk{fill:var(--ink)}.fig svg .dotBad{fill:var(--bad)}
+.rd{font-size:15px;padding:10px 14px;border-top:1px solid var(--line)}
+.bygrid{display:grid;grid-template-columns:repeat(40,1fr);gap:2px;padding:12px 14px}
+.bygrid i{display:block;aspect-ratio:1/1;border-radius:1px}
+.tp{background:var(--y);outline:1px solid var(--yi)}.fn{background:transparent;outline:2px solid var(--yi);outline-offset:-2px}
+.fp{background:var(--bad)}.tn{background:var(--pl)}
+:root[data-theme=dark] .fn{outline-color:var(--y)}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .fn{outline-color:var(--y)}}
+.kf{display:inline-block;width:12px;height:12px;vertical-align:-1px;border-radius:2px}
+.chips{display:flex;flex-wrap:wrap;gap:4px;padding:12px 14px 0}
+.chip{font:13px "JetBrains Mono",monospace;padding:3px 7px;border-radius:12px;border:1px solid var(--line)}
+.chip.A{background:var(--pl2)}.chip.B{background:var(--y);color:var(--yi);border-color:var(--yi)}
+.figs img{display:block;max-width:100%;height:auto;margin:8px 0;border:1px solid var(--line);border-radius:6px;background:#fff}
+.anat2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0}
+@media(max-width:700px){.anat2{grid-template-columns:1fr}}
+
+.fig svg .lvl{fill:none;stroke:var(--line);stroke-width:1.2}
+.fig svg .minpt{fill:var(--ok)}
+.fig svg .gdpath{fill:none;stroke:var(--bad);stroke-width:2}
+.fig svg .ball{fill:var(--y);stroke:var(--yi);stroke-width:2}
+.fig svg .startpt{fill:var(--ink)}
+.fig svg .grid0{stroke:var(--pl);stroke-width:1}
+.fig svg .tgrid{stroke:var(--blue);stroke-width:1;opacity:.45}
+.fig svg .usq{fill:color-mix(in srgb,var(--y) 60%,transparent);stroke:var(--yi);stroke-width:1}
+.fig svg .vu{stroke:#c2410c;stroke-width:3}.fig svg .vv{stroke:var(--blue);stroke-width:3}
+.fig svg .fu{fill:#c2410c}.fig svg .fv{fill:var(--blue)}
+.fig svg .hdl{fill:transparent;stroke:var(--mut);stroke-dasharray:3 3;cursor:grab;touch-action:none}
+.fig svg .proj{stroke:var(--ink);stroke-width:6;opacity:.5}.fig svg .projl{stroke:var(--mut);stroke-dasharray:4 4}
+.fig svg .curve{fill:none;stroke:var(--ink);stroke-width:2.5}
+.fig svg .tang{stroke:var(--ok);stroke-width:2.5}.fig svg .sec{stroke:var(--bad);stroke-width:2;stroke-dasharray:6 4}
+#gdSvg,#vecSvg{cursor:crosshair;touch-action:none}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0;align-items:start}
+@media(max-width:700px){.two{grid-template-columns:1fr}}
+.two .side{padding:14px;font-size:15px;border-left:1px solid var(--line)}
+@media(max-width:700px){.two .side{border-left:0;border-top:1px solid var(--line)}}
+.mut{color:var(--mut)}.cu{color:#c2410c;font-weight:700}.cv{color:var(--blue);font-weight:700}
+.pres{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.pres .btn{min-height:40px;padding:6px 10px}
+#cgSvg .nd rect{fill:var(--pl2);stroke:var(--ink);stroke-width:1.5}
+#cgSvg .nd.now rect{fill:var(--y);stroke:var(--yi)}
+#cgSvg .nd.now text{fill:var(--yi)}
+#cgSvg .gr{fill:var(--bad);font-weight:700}
+#cgSvg .hid{opacity:.12}
+#cgSvg .gr.hid{opacity:0}
+#cgSvg .edge{stroke:var(--mut);stroke-width:1.5;fill:none}
+.topnav{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between;padding:10px max(5vw,16px);border-bottom:1px solid var(--line);font-size:15px}
+.topnav a{text-decoration:none}.topnav a:hover{text-decoration:underline}
+.kid{border-left:4px solid var(--blue);background:var(--pl2);padding:10px 14px;margin:12px 0;border-radius:0 6px 6px 0}
+.net{border-left:4px solid #9333ea;background:var(--pl2);padding:10px 14px;margin:12px 0;border-radius:0 6px 6px 0}
+.prod{border-left:4px solid var(--ok);background:var(--pl2);padding:10px 14px;margin:12px 0;border-radius:0 6px 6px 0}
+.alt .kid,.alt .net,.alt .prod,.alt .recap,.alt .worked{background:var(--bg)}
+.kid>b:first-child,.net>b:first-child,.prod>b:first-child,.jb>b:first-child,.trap>b:first-child{display:block;font-size:14px;margin-bottom:2px}
+.worked{border:1px solid var(--line);border-radius:8px;padding:12px 16px;margin:14px 0;background:var(--pl2)}
+.worked h4{margin:0 0 6px;font-size:16px}
+.recap{border:2px solid var(--ink);border-radius:8px;padding:10px 16px;margin:20px 0 6px;background:var(--pl2)}
+.recap h4{margin:0 0 4px;font-size:15px}
+.recap ul{margin:4px 0}
+.src{font-size:14px;color:var(--mut);margin:6px 0 14px}
+.src b{color:var(--ink)}
+.vids li{margin:.5em 0}
+.quiz details summary{font-weight:500}
+.quiz details>div{padding-top:6px}
+.pillrow{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
+.pill{font:13px "JetBrains Mono",monospace;padding:4px 9px;border-radius:14px;border:1px solid var(--line);background:var(--bg)}
+.pill.on{background:var(--y);color:var(--yi);border-color:var(--yi)}
+.tok{display:inline-block;font:14px "JetBrains Mono",monospace;padding:2px 6px;margin:2px;border-radius:4px;border:1px solid var(--line);cursor:pointer;background:var(--bg)}
+.tok.sel{outline:3px solid var(--y)}
+.chunkview{font:14px/1.9 "JetBrains Mono",monospace;padding:12px 14px;white-space:pre-wrap;overflow-wrap:anywhere}
+.chunkview span{border-radius:3px;padding:1px 0}
+.k0{background:color-mix(in srgb,#2f6fde 25%,transparent)}.k1{background:color-mix(in srgb,#ffe600 55%,transparent)}.k2{background:color-mix(in srgb,#15803d 25%,transparent)}.k3{background:color-mix(in srgb,#c2410c 25%,transparent)}
+.ov{text-decoration:underline wavy var(--bad);text-underline-offset:4px}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(260px,100%),1fr));gap:12px;margin:14px 0}
+.cards>div{border:1px solid var(--line);border-radius:8px;padding:12px 14px;background:var(--bg)}
+.cards h5{margin:0 0 4px;font-size:15px}
+.cards p{font-size:15px;margin:.3em 0}
+textarea.box{width:100%;min-height:110px;font:15px/1.5 "JetBrains Mono",monospace;padding:10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink)}
+.meter{display:grid;grid-template-columns:minmax(0,11em) minmax(0,1fr) 4.5em;gap:8px;align-items:center;font-size:15px;margin:4px 0}
+.meter i{display:block;height:16px;background:var(--ink);border-radius:3px;transition:width .2s}
+.meter i.hot{background:var(--bad)}
+.meter span:last-child{text-align:right;font-family:"JetBrains Mono",monospace;font-size:13px}
+.chnav{display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between;margin-top:18px}
+.trace{font:14px/1.6 "JetBrains Mono",monospace;padding:12px 14px;max-height:360px;overflow:auto}
+.trace div{padding:3px 8px;border-radius:4px;margin:2px 0;border-left:4px solid var(--line);white-space:pre-wrap;overflow-wrap:anywhere}
+.trace .t-th{border-left-color:var(--blue)}.trace .t-act{border-left-color:#9333ea}.trace .t-obs{border-left-color:var(--ok)}.trace .t-ans{border-left-color:var(--ink);font-weight:700}.trace .t-err{border-left-color:var(--bad);color:var(--bad)}.trace .t-sys{border-left-color:var(--y)}
+.trace div.now{background:var(--y);color:var(--yi)}
+.kv{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;padding:10px 14px}
+.kv div{border:1px solid var(--line);border-radius:6px;padding:8px 10px;background:var(--pl2)}
+.kv b{display:block;font:700 20px "JetBrains Mono",monospace}
+.kv small{color:var(--mut);font-size:13px}
+.kv .bad b{color:var(--bad)}.kv .good b{color:var(--ok)}
+.flow{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:12px 14px}
+.flow span{font:13px "JetBrains Mono",monospace;padding:6px 10px;border:1px solid var(--line);border-radius:6px;background:var(--pl2)}
+.flow span.hot{background:var(--y);color:var(--yi);border-color:var(--yi)}
+.flow span.dead{opacity:.45;text-decoration:line-through}
+.flow i{font-style:normal;color:var(--mut)}
+.btnrow{display:flex;flex-wrap:wrap;gap:8px;padding:10px 14px}
+
+</style>
+</head>
+<body>
+<nav class="topnav"><a href="/supervised-ml/">Supervised ML: from raw data to linear regression · all chapters</a><span><a href="/supervised-ml/ch06/">← Ch 6</a> · Chapter 7 of 10 · <a href="/supervised-ml/ch08/">Ch 8 →</a></span></nav>
+<section class="band">
+ <div class="wrap">
+  <div class="meta"><span>Supervised ML · Chapter 7 of 10</span><span>core path about 3.5 hours · everything about 6.5 hours</span><span>5 tested exercises</span></div>
+  <h1>Assumptions, diagnostics and regularization</h1>
+  <p>Linear regression always returns an answer, even when it shouldn't be trusted. The notebook lists five "rules" the data should follow: linearity, independence, constant variance, normal residuals and no multicollinearity. This chapter turns each rule into a <b>picture you can recognise</b>, a <b>number you can compute</b>, and a <b>fix you can apply</b>. It also separates the rules that matter for good predictions from the ones that only matter for p-values and confidence intervals, a distinction most tutorials skip. The last part introduces the most useful fix in practice: <b>regularization</b> (Ridge, Lasso, ElasticNet), which keeps coefficients sane when features overlap or outnumber the rows.</p>
+  <p class="src">Built from <b>Applied Supervised Learning, Session 1 · Assumptions of linear regression</b> (the five assumptions with real-estate, marketing, sales, healthcare and finance examples, and the "if the assumption fails" table) and the skewness check. Extra material added: residual-plot signatures, polynomial features, the Durbin–Watson statistic, log targets for funnels, Q–Q plots, correlation and VIF by hand, Linear_V2's duplicated title-length column, Ridge and Lasso derived in one dimension, coefficient paths and choosing alpha with cross-validation.</p>
+  <div class="fig" aria-label="Assumption checker">
+   <div style="padding:14px 14px 0"><div class="ctl">
+    <div><label for="asD">Dataset</label><select id="asD" class="sel"><option value="ok">healthy: straight line, even noise</option><option value="curve">curved: price grows faster than size</option><option value="funnel">funnel: errors grow with price</option><option value="time">time series: errors follow each other</option></select></div>
+    <div><label for="asF">Apply the fix?</label><select id="asF" class="sel"><option value="0">no, plain linear regression</option><option value="1">yes, apply the usual fix</option></select></div>
+   </div></div>
+   <div style="display:flex;flex-wrap:wrap;gap:10px;padding:0 14px"><div style="flex:1 1 300px" id="asFit"></div><div style="flex:1 1 300px" id="asRes"></div></div>
+   <div class="kv" id="asOut"></div>
+   <div class="rd" id="asRead"></div>
+   <div class="cap">Left: the data and the fitted line (or curve). Right: the residual plot (residual against prediction, or against time for the time series). A healthy residual plot is a shapeless band around zero. Switch datasets to see the four classic shapes, then apply each fix.</div>
+  </div>
+ </div>
+</section>
+<div class="tocwrap"><nav class="toc" aria-label="Sections"><a href="#p1">1 · Which rules matter</a><a href="#p2">2 · Linearity</a><a href="#p3">3 · Independence</a><a href="#p4">4 · Constant variance</a><a href="#p5">5 · Normal residuals</a><a href="#p6">6 · Multicollinearity</a><a href="#p7">7 · Regularization</a><a href="#p8">8 · Production</a><a href="#vids">Videos</a><a href="#quiz">Quick check</a><a href="#lab">Lab</a></nav></div>
+
+<section class="band alt" id="p1"><div class="wrap">
+ <h2>1 · The five rules, and which ones you actually need</h2>
+ <p>A handy mnemonic is <b>LINE + M</b>: <b>L</b>inearity, <b>I</b>ndependence, <b>N</b>ormality of residuals, <b>E</b>qual variance (homoscedasticity), and no <b>M</b>ulticollinearity. The notebook's summary table, extended with "does it hurt my predictions?":</p>
+ <div class="scroll"><table class="stack"><thead><tr><th>Assumption</th><th>Notebook example</th><th>If it fails…</th><th>Hurts predictions?</th><th>Hurts p-values / intervals?</th></tr></thead><tbody>
+  <tr><td><b>Linearity</b></td><td>house price vs size</td><td>systematic errors (biased predictions in some ranges)</td><td><b>Yes</b></td><td>Yes</td></tr>
+  <tr><td><b>Independence</b></td><td>customer survey responses</td><td>over-confident results; test scores look better than reality if related rows leak across the split</td><td>Indirectly (via leakage)</td><td><b>Yes</b></td></tr>
+  <tr><td><b>Equal variance</b></td><td>ad spend vs sales</td><td>unreliable error estimates at some ranges</td><td>Mildly (inefficient)</td><td><b>Yes</b></td></tr>
+  <tr><td><b>Normality</b></td><td>patient recovery times</td><td>wrong confidence intervals and tests</td><td>No (for large n)</td><td><b>Yes</b></td></tr>
+  <tr><td><b>No multicollinearity</b></td><td>interest rate vs inflation</td><td>unstable, uninterpretable coefficients</td><td>Rarely</td><td><b>Yes</b></td></tr>
+ </tbody></table></div>
+ <p>If your job is <b>prediction</b> (most ML work), linearity is the big one, independence matters for honest evaluation, and the rest mainly affect how much you can trust the <i>story</i> the coefficients tell. If your job is <b>inference</b> ("does this ad channel really raise sales, and by how much?"), all five matter.</p>
+ <div class="jb"><b>Jargon buster</b><b>Inference</b>: drawing conclusions about the world from coefficients (with intervals and p-values). <b>Prediction</b>: just getting ŷ right on new data. <b>Homoscedastic</b>: "same scatter" (Greek <i>homo</i> same, <i>skedasis</i> spread). <b>Heteroscedastic</b>: the spread changes.</div>
+ <div class="recap"><h4>Recap</h4><ul><li>LINE + M.</li><li>Prediction cares most about linearity and independent evaluation; inference cares about all five.</li></ul></div>
+</div></section>
+
+<section class="band" id="p2"><div class="wrap">
+ <h2>2 · Linearity: the curve the line can't see</h2>
+ <p><b>Picture:</b> a residual plot shaped like a U or an arch (hero: "curved"). <b>Number:</b> compare the test error of the line with a model that's allowed to bend. <b>Fix:</b> give the line new columns it can combine, such as x², log(x) or √x. The model stays "linear" because it's still a weighted sum of columns; only the columns are curved.</p>
+ <div class="worked"><h4>Worked example: a straight line through a parabola</h4>
+ <ol>
+  <li>Data: x = 0, 1, 2, 3, 4 and y = x² = 0, 1, 4, 9, 16.</li>
+  <li>Best line (Chapter 5 formula): x̄ = 2, ȳ = 6; Σ(x − x̄)(y − ȳ) = (−2)(−6) + (−1)(−5) + 0 + (1)(3) + (2)(10) = 12 + 5 + 3 + 20 = 40; Σ(x − x̄)² = 10; m = <b>4</b>, c = 6 − 8 = <b>−2</b>.</li>
+  <li>Residuals y − (4x − 2): 0 − (−2) = <b>+2</b>, 1 − 2 = <b>−1</b>, 4 − 6 = <b>−2</b>, 9 − 10 = <b>−1</b>, 16 − 14 = <b>+2</b>. Plus at the ends, minus in the middle: the U-shape. The residuals are not random; they contain the pattern the line missed.</li>
+  <li>Add a column x² = 0, 1, 4, 9, 16 and fit y = w₁x + w₂x² + b: the fit is perfect (w₂ = 1, w₁ = 0, b = 0) and the residuals vanish.</li>
+ </ol></div>
+<pre>from sklearn.preprocessing import PolynomialFeatures
+from sklearn.pipeline import make_pipeline
+model = make_pipeline(PolynomialFeatures(degree=2, include_bias=False), LinearRegression())</pre>
+ <div class="trap"><b>Don't keep raising the degree</b><p>Degree 2 or 3 fixes most bends. Degree 15 threads through every training point and swings wildly between them (overfitting, Chapter 8). With many features, degree 2 also creates p(p+1)/2 interaction columns: 100 features → 5,150 new columns. Use domain knowledge (a log for money, a square for area) before brute-force polynomials, and regularize (Section 7).</p></div>
+ <div class="recap"><h4>Recap</h4><ul><li>U-shaped residuals = missed curve.</li><li>Fix: transformed columns (x², log x), still a linear model.</li><li>Small degrees only; regularize.</li></ul></div>
+</div></section>
+
+<section class="band alt" id="p3"><div class="wrap">
+ <h2>3 · Independence: when one row predicts the next</h2>
+ <p>Each row should be a separate draw. It breaks when rows are linked: daily sales (today looks like yesterday), several rows per customer, repeated measurements of the same patient, or the notebook's survey where friends influence each other. <b>Picture:</b> residuals plotted in time order form slow waves instead of jumping randomly (hero: "time series").</p>
+ <div class="worked"><h4>Worked example: the Durbin–Watson statistic by hand</h4>
+ <p>DW = Σ(eₜ − eₜ₋₁)² ÷ Σeₜ². Around 2 means no correlation between neighbours; toward 0 means each residual looks like the previous one (positive autocorrelation); toward 4 means they flip sign every step.</p>
+ <ol>
+  <li>Residuals in time order: 2, 3, 1, −1, −2, −3, −1, 2.</li>
+  <li>Differences between neighbours: 1, −2, −2, −1, −1, 2, 3. Squares: 1 + 4 + 4 + 1 + 1 + 4 + 9 = <b>24</b>.</li>
+  <li>Σe² = 4 + 9 + 1 + 1 + 4 + 9 + 1 + 4 = <b>33</b>.</li>
+  <li>DW = 24 ÷ 33 = <b>0.73</b>, well below 2: strong positive autocorrelation. The model is missing something that persists over time (a trend, a season, last week's value).</li>
+ </ol></div>
+ <p><b>Fixes:</b> add lag features (yesterday's sales), trend and seasonality columns; for evaluation, split by time or by group so related rows never straddle train and test (Chapter 8's TimeSeriesSplit and GroupKFold). Otherwise the test score is optimistic: the model "predicts" a customer it already saw.</p>
+ <div class="recap"><h4>Recap</h4><ul><li>Linked rows break independence: time, groups, repeats.</li><li>DW ≈ 2 good; 0.73 = strong positive autocorrelation.</li><li>Fix with lag/trend features and time/group splits.</li></ul></div>
+</div></section>
+
+<section class="band" id="p4"><div class="wrap">
+ <h2>4 · Equal variance: the funnel</h2>
+ <p><b>Picture:</b> residuals fan out as predictions grow (hero: "funnel"). Very common with money: a ₹2 crore flat's price is uncertain by lakhs, a ₹30 lakh flat's by tens of thousands. The notebook's sales example: prediction misses should stay about the same at every spend level, not much bigger for big spenders.</p>
+ <p><b>Why it matters:</b> the line itself is still unbiased, but (1) it's dominated by the noisy expensive rows, (2) the reported uncertainty is wrong (too wide for cheap rows, too narrow for expensive ones), and (3) a single "± RMSE" band is misleading (Chapter 6).</p>
+ <p><b>Number:</b> split the rows by predicted value into low and high halves and compare residual spreads; a ratio well above 1 is a funnel (that's the idea behind the Goldfeld–Quandt test; Breusch–Pagan is the regression version). <b>Fixes:</b> log the target (multiplicative errors become additive and even, Chapter 3), model relative error, use <b>weighted least squares</b> (give noisy rows less weight via <code>sample_weight</code>), or report robust standard errors (statsmodels <code>cov_type="HC3"</code>).</p>
+ <div class="recap"><h4>Recap</h4><ul><li>Funnel = spread grows with ŷ.</li><li>Log target is the usual fix; weights or robust errors otherwise.</li></ul></div>
+</div></section>
+
+<section class="band alt" id="p5"><div class="wrap">
+ <h2>5 · Normality of residuals</h2>
+ <p>The notebook's healthcare example: errors in predicted recovery time should cluster around zero in a symmetric bell. <b>Picture:</b> a histogram of residuals, or better a <b>Q–Q plot</b>: sort the residuals and plot them against the values a perfect bell curve would give at the same positions. A straight diagonal means normal; an S-shape means heavy tails; a bend at one end means skew.</p>
+ <div class="kid"><b>Like you're ten</b>Line up 100 classmates by height and stand them next to 100 cardboard cut-outs lined up by the "perfect average class" heights. If every kid is about as tall as their cut-out, the class is "normal". If the tallest kids are much taller than their cut-outs, the class has a heavy tail.</div>
+ <p><b>How much it matters:</b> for predictions, not much: least squares gives the best linear unbiased fit without normality (the Gauss–Markov theorem), and with hundreds of rows the confidence intervals are fine anyway (central limit theorem). It matters for small samples, for prediction intervals ("this flat: ₹80–₹95 lakh with 95% confidence"), and as a <b>symptom</b>: skewed residuals usually mean a skewed target (log it) or outliers (Chapter 3).</p>
+ <div class="recap"><h4>Recap</h4><ul><li>Check with a Q–Q plot.</li><li>Matters for intervals and small samples; often a symptom of skew or outliers.</li></ul></div>
+</div></section>
+
+<section class="band" id="p6"><div class="wrap">
+ <h2>6 · Multicollinearity: features that copy each other</h2>
+ <p>The notebook's finance example: interest rates and inflation move together, so the model can't tell their individual effects apart. Predictions can be fine while the coefficients are nonsense: +₹9 lakh per room and −₹5 lakh per 100 sq ft, because rooms and size carry the same information and the model splits the credit arbitrarily.</p>
+ <div class="worked"><h4>Worked example: VIF by hand</h4>
+ <p>The <b>variance inflation factor</b> of a feature = 1 ÷ (1 − R²ⱼ), where R²ⱼ is how well the <i>other</i> features predict it. With two features, R²ⱼ is just their correlation squared.</p>
+ <ol>
+  <li>Size and rooms with correlation r = 0.9: R² = 0.81, VIF = 1 ÷ 0.19 = <b>5.3</b>. The variance of each coefficient is 5.3 times what it would be with unrelated features; its standard error is √5.3 = 2.3 times larger.</li>
+  <li>r = 0.95: VIF = 1 ÷ (1 − 0.9025) = <b>10.3</b>.</li>
+  <li>r = 0.99: VIF = 1 ÷ (1 − 0.9801) = <b>50.3</b>. Coefficients swing wildly between samples and can flip sign.</li>
+  <li>r = 1 (exact copy): VIF = ∞, XᵀX can't be inverted (Chapter 5).</li>
+ </ol>
+ <p>Rules of thumb: VIF above 5 deserves a look, above 10 is a problem for interpretation.</p></div>
+ <div class="trap"><b>Spotted in Linear_V2</b><p>The book notebook creates <code>Title len</code> = <code>df['Title'].str.len()</code> and, later, <code>Title Char length</code> = <code>df['Title'].str.len()</code>: the same column twice. That's perfect collinearity: the two coefficients are individually meaningless (only their sum is determined). It also creates an interaction <code>Rating Review score</code> = Ratings × Reviews, which is correlated with both parents. Chapter 9 cleans this up.</p></div>
+ <p><b>Fixes:</b> drop one of a near-duplicate pair; combine them (price per sq ft, total rooms); use PCA (Chapter 10); or use Ridge, which shares credit smoothly between correlated features (next section). If you only care about predictions and the test error is good, multicollinearity may need no fix at all.</p>
+ <div class="recap"><h4>Recap</h4><ul><li>VIF = 1 ÷ (1 − R²ⱼ); r = 0.9 → 5.3; r = 0.99 → 50.</li><li>Hurts interpretation more than prediction.</li><li>Drop, combine, PCA or Ridge.</li></ul></div>
+</div></section>
+
+<section class="band alt" id="p7"><div class="wrap">
+ <h2>7 · Regularization: Ridge, Lasso and ElasticNet</h2>
+ <p>Regularization adds a "keep the weights small" penalty to the loss. Least squares only cares about fitting; the penalty makes the model pay for every unit of weight, so it only uses big coefficients when the data really demands them.</p>
+<pre>OLS:         minimise  Σ(y − ŷ)²
+Ridge (L2):  minimise  Σ(y − ŷ)² + α·Σw²        shrinks all weights smoothly toward 0
+Lasso (L1):  minimise  Σ(y − ŷ)² + α·Σ|w|       shrinks, and sets some weights to exactly 0
+ElasticNet:  a mix of both                      groups of correlated features + sparsity</pre>
+ <p>(The intercept is never penalised. scikit-learn's Lasso divides the squared error by 2n, so its alpha is on a different scale from Ridge's; the ideas are identical.)</p>
+ <div class="worked"><h4>Worked example: Ridge and Lasso in one dimension</h4>
+ <p>Use Chapter 5's tiny data, centred: x = −1, 0, 1 and y = −1.667, 0.333, 1.333. Σxy = 1.667 + 0 + 1.333 = <b>3.0</b>, Σx² = <b>2</b>.</p>
+ <ol>
+  <li><b>OLS:</b> w = Σxy ÷ Σx² = 3 ÷ 2 = <b>1.5</b>.</li>
+  <li><b>Ridge:</b> the loss Σ(y − wx)² + αw² has derivative −2Σx(y − wx) + 2αw = 0, so w = Σxy ÷ (Σx² + α). α = 1: 3 ÷ 3 = <b>1.0</b>. α = 4: 3 ÷ 6 = <b>0.5</b>. α = 100: 0.03. It shrinks toward 0 but never reaches it.</li>
+  <li><b>Lasso:</b> the loss Σ(y − wx)² + α|w| gives w = (Σxy − α/2) ÷ Σx² while that's positive, else 0. α = 2: (3 − 1) ÷ 2 = <b>1.0</b>. α = 4: (3 − 2) ÷ 2 = <b>0.5</b>. α = 6: (3 − 3) ÷ 2 = <b>0</b>. Exactly zero: the feature is switched off. This "soft-thresholding" is why Lasso does automatic feature selection.</li>
+ </ol></div>
+ <div class="fig" aria-label="Regularization explorer">
+  <div style="padding:14px 14px 0"><div class="ctl">
+   <div><label for="rgA">Penalty strength α: <span id="rgAv"></span></label><input type="range" id="rgA" min="-2" max="2.7" step="0.05" value="1.4"></div>
+  </div></div>
+  <div id="rgSvg"></div>
+  <div class="rd" id="rgRead"></div>
+  <div class="cap">Eight standardised features predicting a flat's price. Truth: size, city and age matter; rooms is almost a copy of size; four are pure noise. Bars show coefficients from OLS (outline), Ridge (blue) and Lasso (yellow) at the chosen α (log scale). Slide right and watch Ridge shrink everything gently while Lasso zeroes the noise first.</div>
+ </div>
+ <div class="scroll"><table class="stack"><thead><tr><th></th><th>Ridge</th><th>Lasso</th><th>ElasticNet</th></tr></thead><tbody>
+  <tr><td>Penalty</td><td>α·Σw²</td><td>α·Σ|w|</td><td>α·(ρ·Σ|w| + (1 − ρ)/2·Σw²)</td></tr>
+  <tr><td>Zeros?</td><td>never exactly</td><td>yes, many</td><td>some</td></tr>
+  <tr><td>Correlated features</td><td>shares weight between them</td><td>picks one, somewhat arbitrarily</td><td>keeps the group together</td></tr>
+  <tr><td>Use when</td><td>many useful, overlapping features; p &gt; n</td><td>you suspect most features are useless; want a short list</td><td>both</td></tr>
+ </tbody></table></div>
+ <div class="trap"><b>Two rules for regularization</b>
+ <ol>
+  <li><b>Scale first.</b> The penalty treats all weights equally. A feature in rupees has a tiny weight that escapes the penalty; one in crores gets crushed. Put <code>StandardScaler</code> before Ridge/Lasso in the Pipeline.</li>
+  <li><b>Choose α by cross-validation</b>, never by test score: <code>RidgeCV(alphas=np.logspace(-3, 3, 13))</code> or <code>LassoCV()</code> try many values with k-fold CV (Chapter 8) and keep the best.</li>
+ </ol></div>
+ <div class="net"><b>.NET bridge</b>ML.NET's regression trainers expose the same knobs: <code>ml.Regression.Trainers.Sdca(l2Regularization: 0.1f, l1Regularization: 0.01f)</code> is ElasticNet-style regularized least squares solved by stochastic dual coordinate ascent; <code>OnlineGradientDescent</code> has <code>l2Regularization</code>.</div>
+ <div class="recap"><h4>Recap</h4><ul><li>Ridge: w = Σxy ÷ (Σx² + α); smooth shrinkage.</li><li>Lasso: soft-threshold; exact zeros at large α.</li><li>Scale first; pick α with CV.</li></ul></div>
+</div></section>
+
+<section class="band" id="p8"><div class="wrap">
+ <h2>8 · Production lens</h2>
+ <div class="prod"><b>Diagnostics as a habit</b>
+ <ul>
+  <li><b>Automate the residual report</b> after every retrain: residual-vs-predicted plot, residual histogram, DW for time-ordered data, the five largest VIFs, and MAE by segment. Save it with the model version.</li>
+  <li><b>Coefficient stability</b> is a cheap drift alarm: if the size coefficient jumps 40% between monthly retrains with no business reason, investigate before shipping.</li>
+  <li><b>Regulated models</b> (credit, insurance) are often required to have sensible signs ("more income must not raise default risk"). Multicollinearity is the usual cause of wrong-sign coefficients; Ridge or dropping a duplicate fixes it.</li>
+  <li><b>Lasso as a feature budget:</b> fewer non-zero features means fewer inputs to collect, validate and monitor in production.</li>
+ </ul></div>
+</div></section>
+
+<section class="band alt" id="vids"><div class="wrap">
+ <h2>Videos and reading</h2>
+ <ul class="vids">
+  <li><a href="https://www.youtube.com/watch?v=Q81RR3yKn30">StatQuest · Regularization part 1: Ridge (L2) regression</a> and <a href="https://www.youtube.com/watch?v=NGf0voTMlcs">part 2: Lasso (L1)</a>: the clearest visual explanation of shrinkage.</li>
+  <li><a href="https://www.statlearning.com/">James, Witten, Hastie, Tibshirani · An Introduction to Statistical Learning, Chapters 3 and 6</a>: linear regression diagnostics and regularization (free PDF, Python edition).</li>
+  <li><a href="https://scikit-learn.org/stable/auto_examples/linear_model/plot_ridge_path.html">scikit-learn example · Ridge coefficients as a function of the regularization</a> and <a href="https://scikit-learn.org/stable/auto_examples/linear_model/plot_lasso_lars_ic.html">Lasso model selection</a>.</li>
+  <li><a href="https://www.statsmodels.org/stable/examples/notebooks/generated/regression_diagnostics.html">statsmodels · Regression diagnostics</a>: Breusch–Pagan, Durbin–Watson, VIF and influence plots in code.</li>
+  <li><a href="https://www.youtube.com/watch?v=okjYjClSjOg">StatQuest · Quantile-quantile plots</a>: how to read a Q–Q plot.</li>
+ </ul>
+</div></section>
+
+<section class="band" id="quiz"><div class="wrap quiz">
+ <h2>Quick check</h2>
+ <details><summary>1. Residuals are positive at small and large ŷ and negative in the middle. Which assumption, and the fix?</summary><div>Linearity: a missed curve. Add x², a log or another transformed column (and regularize).</div></details>
+ <details><summary>2. Residuals in time order: 1, 1, 1, −1, −1, −1. Compute Durbin–Watson.</summary><div>Differences 0, 0, −2, 0, 0 → Σ = 4. Σe² = 6. DW = 0.67: strong positive autocorrelation.</div></details>
+ <details><summary>3. Two features have correlation 0.8. What is each one's VIF?</summary><div>R² = 0.64; VIF = 1 ÷ 0.36 ≈ 2.8. Acceptable.</div></details>
+ <details><summary>4. Your residuals form a funnel. Name two fixes.</summary><div>Log-transform the target; or weighted least squares / robust standard errors.</div></details>
+ <details><summary>5. Ridge, one centred feature: Σxy = 10, Σx² = 4, α = 1. Weight?</summary><div>10 ÷ (4 + 1) = 2.0 (OLS would give 2.5).</div></details>
+ <details><summary>6. Lasso, same data, α = 8 (loss Σ(y − wx)² + α|w|). Weight? And α = 20?</summary><div>(10 − 4) ÷ 4 = 1.5. At α = 20: 10 − 10 = 0, so exactly 0.</div></details>
+ <details><summary>7. Why must you standardise before Ridge but not before OLS?</summary><div>OLS predictions don't depend on units. The penalty does: a feature's weight size depends on its units, so unscaled features are penalised unequally.</div></details>
+ <details><summary>8. Residuals are skewed but you have 50,000 rows and only need point predictions. Worry?</summary><div>Not for the point predictions themselves. Check whether a log target improves test MAE, and be careful with prediction intervals.</div></details>
+</div></section>
+
+<section class="band alt" id="lab"><div class="wrap">
+ <h2>Lab: residual signatures, Durbin–Watson, VIF, Ridge and Lasso from scratch, and choosing alpha</h2>
+ 
+<div class="lab" data-id="g1">
+ <h4>Exercise g1 · Residual signatures: curvature and the polynomial fix <span class="tag core">CORE</span> <span class="mins">about 30 min</span></h4>
+ <ol>
+<li><code>line_residuals(x, y)</code>: fit a straight line with <code>np.polyfit(x, y, 1)</code> and return the residuals y − ŷ as a NumPy array.</li>
+<li><code>curvature_score(x, residuals)</code>: sort by x, cut into three equal thirds (use <code>np.array_split</code>), and return mean(middle third) − (mean(first) + mean(last)) ÷ 2. Strongly negative = U-shape (missed upward curve).</li>
+<li><code>poly_test_mae(x, y, degree, n_train)</code>: fit <code>make_pipeline(PolynomialFeatures(degree, include_bias=False), LinearRegression())</code> on the first <code>n_train</code> rows (x reshaped to 2-D) and return the MAE on the rest.</li>
+</ol>
+ <textarea class="ed" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Code editor for exercise g1">import numpy as np
+from sklearn.pipeline import make_pipeline
+from sklearn.preprocessing import PolynomialFeatures
+from sklearn.linear_model import LinearRegression
+
+def line_residuals(x, y):
+    return np.zeros(len(x))
+
+def curvature_score(x, residuals):
+    return 0.0
+
+def poly_test_mae(x, y, degree, n_train):
+    return 0.0
+
+# ---------- tests: leave these below, press Run ----------
+import numpy as np
+r = line_residuals([0, 1, 2, 3, 4], [0, 1, 4, 9, 16])
+assert np.allclose(r, [2, -1, -2, -1, 2]), r
+assert curvature_score([0, 1, 2, 3, 4, 5], [2, 1, -1, -2, 1, 2]) &lt; -2
+rng = np.random.default_rng(0)
+x = rng.uniform(1, 10, 300)
+y = 4 + 0.9 * x ** 2 + rng.normal(0, 3, 300)
+cs = curvature_score(x, line_residuals(x, y))
+print(f&quot;curvature score of a line through a parabola: {cs:.2f}&quot;)
+assert cs &lt; -3
+m1, m2, m12 = poly_test_mae(x, y, 1, 200), poly_test_mae(x, y, 2, 200), poly_test_mae(x, y, 12, 200)
+print(f&quot;test MAE: degree 1 = {m1:.2f}, degree 2 = {m2:.2f}, degree 12 = {m12:.2f}&quot;)
+assert m2 &lt; 0.5 * m1, &quot;degree 2 should fix the curve&quot;
+assert m2 &lt;= m12 + 0.05, &quot;degree 12 shouldn&#x27;t beat degree 2 here&quot;
+print(&quot;✅ g1 passed&quot;)
+</textarea>
+ <div class="btns"><button class="btn pri run">Run tests</button><button class="btn reset">Reset</button><button class="btn copy" data-l="Copy code">Copy code</button><span class="status" aria-live="polite"></span></div>
+ <pre class="out" aria-live="polite"></pre>
+ <details><summary>Show solution (try for 20 minutes first)</summary>
+  <div class="btns"><button class="btn copysol" data-l="Copy solution">Copy solution</button></div>
+  <pre class="sol"><code>import numpy as np
+from sklearn.pipeline import make_pipeline
+from sklearn.preprocessing import PolynomialFeatures
+from sklearn.linear_model import LinearRegression
+
+def line_residuals(x, y):
+    x, y = np.asarray(x, float), np.asarray(y, float)
+    m, c = np.polyfit(x, y, 1)
+    return y - (m * x + c)
+
+def curvature_score(x, residuals):
+    order = np.argsort(np.asarray(x, float))
+    a, b, c = np.array_split(np.asarray(residuals, float)[order], 3)
+    return float(b.mean() - (a.mean() + c.mean()) / 2)
+
+def poly_test_mae(x, y, degree, n_train):
+    x, y = np.asarray(x, float).reshape(-1, 1), np.asarray(y, float)
+    model = make_pipeline(PolynomialFeatures(degree, include_bias=False), LinearRegression())
+    model.fit(x[:n_train], y[:n_train])
+    return float(np.abs(model.predict(x[n_train:]) - y[n_train:]).mean())</code></pre>
+ </details>
+</div>
+ 
+<div class="lab" data-id="g2">
+ <h4>Exercise g2 · Durbin–Watson and the funnel ratio <span class="tag core">CORE</span> <span class="mins">about 30 min</span></h4>
+ <ol>
+<li><code>durbin_watson(e)</code>: Σ(eₜ − eₜ₋₁)² ÷ Σeₜ² for residuals already in time order.</li>
+<li><code>funnel_ratio(pred, e)</code>: sort rows by prediction, split into lower and upper halves (<code>np.array_split(..., 2)</code>), return mean |e| of the upper half ÷ mean |e| of the lower half.</li>
+<li><code>diagnose(pred, e)</code>: return a sorted list of problem names: include <code>"autocorrelation"</code> if DW &lt; 1.5 or &gt; 2.5, and <code>"funnel"</code> if the funnel ratio &gt; 1.8.</li>
+</ol>
+ <textarea class="ed" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Code editor for exercise g2">import numpy as np
+
+def durbin_watson(e):
+    return 2.0
+
+def funnel_ratio(pred, e):
+    return 1.0
+
+def diagnose(pred, e):
+    return []
+
+# ---------- tests: leave these below, press Run ----------
+import numpy as np
+assert round(durbin_watson([2, 3, 1, -1, -2, -3, -1, 2]), 2) == 0.73
+assert round(durbin_watson([1, 1, 1, -1, -1, -1]), 2) == 0.67
+assert durbin_watson([1, -1, 1, -1, 1, -1]) &gt; 3
+rng = np.random.default_rng(1)
+white = rng.normal(size=2000)
+assert 1.85 &lt; durbin_watson(white) &lt; 2.15
+walk = np.cumsum(rng.normal(size=500)) * 0.1 + rng.normal(0, 0.05, 500)
+assert durbin_watson(walk) &lt; 0.5
+pred = np.linspace(10, 100, 400)
+e_funnel = rng.normal(0, 1, 400) * pred / 10
+assert funnel_ratio(pred, e_funnel) &gt; 1.8 and funnel_ratio(pred, rng.normal(size=400)) &lt; 1.3
+assert diagnose(pred, rng.normal(size=400)) == []
+assert diagnose(pred, e_funnel) == [&quot;funnel&quot;]
+assert diagnose(np.arange(500), walk) == [&quot;autocorrelation&quot;]
+print(&quot;✅ g2 passed&quot;)
+</textarea>
+ <div class="btns"><button class="btn pri run">Run tests</button><button class="btn reset">Reset</button><button class="btn copy" data-l="Copy code">Copy code</button><span class="status" aria-live="polite"></span></div>
+ <pre class="out" aria-live="polite"></pre>
+ <details><summary>Show solution (try for 20 minutes first)</summary>
+  <div class="btns"><button class="btn copysol" data-l="Copy solution">Copy solution</button></div>
+  <pre class="sol"><code>import numpy as np
+
+def durbin_watson(e):
+    e = np.asarray(e, float)
+    return float((np.diff(e) ** 2).sum() / (e ** 2).sum())
+
+def funnel_ratio(pred, e):
+    order = np.argsort(np.asarray(pred, float))
+    lo, hi = np.array_split(np.abs(np.asarray(e, float))[order], 2)
+    return float(hi.mean() / lo.mean())
+
+def diagnose(pred, e):
+    out = []
+    dw = durbin_watson(e)
+    if dw &lt; 1.5 or dw &gt; 2.5:
+        out.append(&quot;autocorrelation&quot;)
+    if funnel_ratio(pred, e) &gt; 1.8:
+        out.append(&quot;funnel&quot;)
+    return sorted(out)</code></pre>
+ </details>
+</div>
+ 
+<div class="lab" data-id="g3">
+ <h4>Exercise g3 · Correlation and VIF from scratch <span class="tag core">CORE</span> <span class="mins">about 35 min</span></h4>
+ <ol>
+<li><code>vif_from_r(r)</code>: VIF for two features with correlation r: 1 ÷ (1 − r²). Return <code>float("inf")</code> when |r| = 1.</li>
+<li><code>vif(X)</code>: for each column j of the 2-D array X, regress it on all the other columns (with an intercept) using <code>LinearRegression</code>, take that R², and return the list of 1 ÷ (1 − R²) values.</li>
+<li><code>duplicate_columns(df)</code>: names of columns that are exact copies of an earlier column (the Linear_V2 <code>Title len</code> / <code>Title Char length</code> bug), in column order.</li>
+</ol>
+ <textarea class="ed" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Code editor for exercise g3">import numpy as np
+import pandas as pd
+from sklearn.linear_model import LinearRegression
+
+def vif_from_r(r):
+    return 1.0
+
+def vif(X):
+    return []
+
+def duplicate_columns(df):
+    return []
+
+# ---------- tests: leave these below, press Run ----------
+import numpy as np
+import pandas as pd
+assert round(vif_from_r(0.9), 2) == 5.26 and round(vif_from_r(0.99), 1) == 50.3 and vif_from_r(1.0) == float(&quot;inf&quot;)
+rng = np.random.default_rng(0)
+size = rng.normal(size=1000)
+rooms = 0.95 * size + 0.31 * rng.normal(size=1000)
+age = rng.normal(size=1000)
+v = vif(np.column_stack([size, rooms, age]))
+print(&quot;VIF size, rooms, age:&quot;, [round(x, 1) for x in v])
+assert v[0] &gt; 8 and v[1] &gt; 8 and v[2] &lt; 1.1
+r = np.corrcoef(size, rooms)[0, 1]
+assert abs(v[0] - vif_from_r(r)) &lt; 0.5, &quot;with two correlated features VIF ≈ 1/(1 − r²)&quot;
+books = pd.DataFrame({&quot;Title&quot;: [&quot;A&quot;, &quot;Bb&quot;, &quot;Ccc&quot;]})
+books[&quot;Title len&quot;] = books[&quot;Title&quot;].str.len()
+books[&quot;Price&quot;] = [100, 200, 150]
+books[&quot;Title Char length&quot;] = books[&quot;Title&quot;].str.len()
+assert duplicate_columns(books) == [&quot;Title Char length&quot;]
+print(&quot;✅ g3 passed&quot;)
+</textarea>
+ <div class="btns"><button class="btn pri run">Run tests</button><button class="btn reset">Reset</button><button class="btn copy" data-l="Copy code">Copy code</button><span class="status" aria-live="polite"></span></div>
+ <pre class="out" aria-live="polite"></pre>
+ <details><summary>Show solution (try for 20 minutes first)</summary>
+  <div class="btns"><button class="btn copysol" data-l="Copy solution">Copy solution</button></div>
+  <pre class="sol"><code>import numpy as np
+import pandas as pd
+from sklearn.linear_model import LinearRegression
+
+def vif_from_r(r):
+    if abs(r) &gt;= 1:
+        return float(&quot;inf&quot;)
+    return 1 / (1 - r * r)
+
+def vif(X):
+    X = np.asarray(X, float)
+    out = []
+    for j in range(X.shape[1]):
+        others = np.delete(X, j, axis=1)
+        r2 = LinearRegression().fit(others, X[:, j]).score(others, X[:, j])
+        out.append(float(&quot;inf&quot;) if r2 &gt;= 1 - 1e-12 else 1 / (1 - r2))
+    return out
+
+def duplicate_columns(df):
+    dups, seen = [], []
+    for c in df.columns:
+        if any(df[c].equals(df[s]) for s in seen):
+            dups.append(c)
+        else:
+            seen.append(c)
+    return dups</code></pre>
+ </details>
+</div>
+ 
+<div class="lab" data-id="g4">
+ <h4>Exercise g4 · Ridge in closed form and Lasso by coordinate descent <span class="tag stretch">STRETCH</span> <span class="mins">about 45 min</span></h4>
+ <p>Both work on a centred y and standardised X (no intercept), with the losses from Section 7: Ridge Σ(y − Xw)² + α‖w‖², Lasso Σ(y − Xw)² + α‖w‖₁.</p>
+<ol>
+<li><code>ridge(X, y, alpha)</code>: solve (XᵀX + αI)w = Xᵀy.</li>
+<li><code>soft_threshold(rho, t)</code>: rho − t if rho &gt; t, rho + t if rho &lt; −t, else 0.</li>
+<li><code>lasso(X, y, alpha, iters=500)</code>: start at w = 0; repeat <code>iters</code> sweeps over j: rho = X[:, j]·(y − Xw + X[:, j]·w[j]), then w[j] = soft_threshold(rho, alpha/2) ÷ (X[:, j]·X[:, j]).</li>
+</ol>
+<p>The tests check the one-dimensional numbers from the worked example and compare with scikit-learn (whose Lasso alpha is scaled by 2n).</p>
+ <textarea class="ed" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Code editor for exercise g4">import numpy as np
+
+def ridge(X, y, alpha):
+    return np.zeros(np.asarray(X).shape[1])
+
+def soft_threshold(rho, t):
+    return rho
+
+def lasso(X, y, alpha, iters=500):
+    return np.zeros(np.asarray(X).shape[1])
+
+# ---------- tests: leave these below, press Run ----------
+import numpy as np
+from sklearn.linear_model import Ridge, Lasso
+x = np.array([[-1.0], [0.0], [1.0]])
+y = np.array([2, 4, 5.0]); y = y - y.mean()
+assert np.allclose(ridge(x, y, 0), [1.5]) and np.allclose(ridge(x, y, 1), [1.0]) and np.allclose(ridge(x, y, 4), [0.5])
+assert np.allclose(lasso(x, y, 2), [1.0]) and np.allclose(lasso(x, y, 4), [0.5]) and lasso(x, y, 6)[0] == 0
+assert soft_threshold(5, 2) == 3 and soft_threshold(-5, 2) == -3 and soft_threshold(1, 2) == 0
+rng = np.random.default_rng(3)
+n = 200
+X = rng.normal(size=(n, 6)); X = (X - X.mean(0)) / X.std(0)
+yy = X @ np.array([3, 0, 2, -1.5, 0, 0]) + rng.normal(0, 1, n); yy -= yy.mean()
+assert np.allclose(ridge(X, yy, 10), Ridge(alpha=10, fit_intercept=False).fit(X, yy).coef_)
+a = 100.0
+mine = lasso(X, yy, a)
+sk = Lasso(alpha=a / (2 * n), fit_intercept=False, tol=1e-10, max_iter=100000).fit(X, yy).coef_
+assert np.allclose(mine, sk, atol=1e-6), (mine, sk)
+print(&quot;lasso at alpha 100:&quot;, np.round(mine, 3))
+assert (np.abs(lasso(X, yy, 400)) &lt; 1e-12).sum() &gt;= 3, &quot;a big alpha zeroes the useless features&quot;
+print(&quot;✅ g4 passed&quot;)
+</textarea>
+ <div class="btns"><button class="btn pri run">Run tests</button><button class="btn reset">Reset</button><button class="btn copy" data-l="Copy code">Copy code</button><span class="status" aria-live="polite"></span></div>
+ <pre class="out" aria-live="polite"></pre>
+ <details><summary>Show solution (try for 20 minutes first)</summary>
+  <div class="btns"><button class="btn copysol" data-l="Copy solution">Copy solution</button></div>
+  <pre class="sol"><code>import numpy as np
+
+def ridge(X, y, alpha):
+    X, y = np.asarray(X, float), np.asarray(y, float)
+    return np.linalg.solve(X.T @ X + alpha * np.eye(X.shape[1]), X.T @ y)
+
+def soft_threshold(rho, t):
+    if rho &gt; t:
+        return rho - t
+    if rho &lt; -t:
+        return rho + t
+    return 0.0
+
+def lasso(X, y, alpha, iters=500):
+    X, y = np.asarray(X, float), np.asarray(y, float)
+    w = np.zeros(X.shape[1])
+    z = (X ** 2).sum(0)
+    for _ in range(iters):
+        for j in range(X.shape[1]):
+            rho = X[:, j] @ (y - X @ w + X[:, j] * w[j])
+            w[j] = soft_threshold(rho, alpha / 2) / z[j]
+    return w</code></pre>
+ </details>
+</div>
+ 
+<div class="lab" data-id="g5">
+ <h4>Exercise g5 · Choose alpha honestly and fix wild coefficients <span class="tag boss">BOSS</span> <span class="mins">about 45 min</span></h4>
+ <p>Data: 40 rows, 30 features (two of them near-copies), only 4 real effects. OLS overfits and its coefficients go wild.</p>
+<ol>
+<li><code>fit_models(X, y)</code>: return a dict with three fitted Pipelines (each <code>StandardScaler</code> then the model): <code>"ols"</code> (LinearRegression), <code>"ridge"</code> (<code>RidgeCV(alphas=np.logspace(-3, 3, 25))</code>), <code>"lasso"</code> (<code>LassoCV(cv=5, random_state=0, max_iter=50000)</code>).</li>
+<li><code>test_mae(models, X_test, y_test)</code>: dict name → test MAE.</li>
+<li><code>coef_size(pipe)</code>: the largest absolute coefficient of the pipeline's last step.</li>
+</ol>
+ <textarea class="ed" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Code editor for exercise g5">import numpy as np
+from sklearn.pipeline import make_pipeline
+from sklearn.preprocessing import StandardScaler
+from sklearn.linear_model import LinearRegression, RidgeCV, LassoCV
+
+def make_data(n, seed):
+    rng = np.random.default_rng(seed)
+    X = rng.normal(size=(n, 30))
+    X[:, 1] = X[:, 0] + 0.05 * rng.normal(size=n)
+    y = 3 * X[:, 0] + 2 * X[:, 2] - 1.5 * X[:, 3] + 1 * X[:, 4] + rng.normal(0, 1.5, n)
+    return X, y
+
+def fit_models(X, y):
+    return {}
+
+def test_mae(models, X_test, y_test):
+    return {}
+
+def coef_size(pipe):
+    return 0.0
+
+# ---------- tests: leave these below, press Run ----------
+import numpy as np
+X, y = make_data(40, 0)
+Xt, yt = make_data(2000, 1)
+models = fit_models(X, y)
+assert set(models) == {&quot;ols&quot;, &quot;ridge&quot;, &quot;lasso&quot;}
+maes = test_mae(models, Xt, yt)
+print(&quot;test MAE:&quot;, {k: round(v, 2) for k, v in maes.items()})
+print(&quot;largest |coef|:&quot;, {k: round(coef_size(m), 1) for k, m in models.items()})
+assert maes[&quot;ridge&quot;] &lt; 0.8 * maes[&quot;ols&quot;] and maes[&quot;lasso&quot;] &lt; 0.6 * maes[&quot;ols&quot;]
+assert coef_size(models[&quot;ols&quot;]) &gt; 2 * coef_size(models[&quot;lasso&quot;]), &quot;OLS coefficients go wild&quot;
+nz = int((np.abs(models[&quot;lasso&quot;][-1].coef_) &gt; 1e-8).sum())
+print(&quot;lasso kept&quot;, nz, &quot;of 30 features; alpha chosen by CV =&quot;, round(models[&quot;lasso&quot;][-1].alpha_, 4))
+assert nz &lt; 20
+print(&quot;✅ g5 passed&quot;)
+</textarea>
+ <div class="btns"><button class="btn pri run">Run tests</button><button class="btn reset">Reset</button><button class="btn copy" data-l="Copy code">Copy code</button><span class="status" aria-live="polite"></span></div>
+ <pre class="out" aria-live="polite"></pre>
+ <details><summary>Show solution (try for 20 minutes first)</summary>
+  <div class="btns"><button class="btn copysol" data-l="Copy solution">Copy solution</button></div>
+  <pre class="sol"><code>import numpy as np
+from sklearn.pipeline import make_pipeline
+from sklearn.preprocessing import StandardScaler
+from sklearn.linear_model import LinearRegression, RidgeCV, LassoCV
+
+def make_data(n, seed):
+    rng = np.random.default_rng(seed)
+    X = rng.normal(size=(n, 30))
+    X[:, 1] = X[:, 0] + 0.05 * rng.normal(size=n)
+    y = 3 * X[:, 0] + 2 * X[:, 2] - 1.5 * X[:, 3] + 1 * X[:, 4] + rng.normal(0, 1.5, n)
+    return X, y
+
+def fit_models(X, y):
+    return {
+        &quot;ols&quot;: make_pipeline(StandardScaler(), LinearRegression()).fit(X, y),
+        &quot;ridge&quot;: make_pipeline(StandardScaler(), RidgeCV(alphas=np.logspace(-3, 3, 25))).fit(X, y),
+        &quot;lasso&quot;: make_pipeline(StandardScaler(), LassoCV(cv=5, random_state=0, max_iter=50000)).fit(X, y),
+    }
+
+def test_mae(models, X_test, y_test):
+    return {k: float(np.abs(m.predict(X_test) - y_test).mean()) for k, m in models.items()}
+
+def coef_size(pipe):
+    return float(np.abs(pipe[-1].coef_).max())</code></pre>
+ </details>
+</div>
+ <h3>Homework</h3>
+ <ol>
+  <li>On Kaggle "House Prices", fit LinearRegression on 10 numeric features, then print the VIF of each with <code>statsmodels.stats.outliers_influence.variance_inflation_factor</code>. Which pairs copy each other?</li>
+  <li>Plot residuals vs predicted for raw <code>SalePrice</code> and for <code>log1p(SalePrice)</code>. Which looks more like a band?</li>
+  <li>Use <code>LassoCV</code> in a Pipeline with StandardScaler on all numeric features. How many coefficients are exactly zero?</li>
+ </ol>
+ <div class="foot">git commit -m "sml ch07: residual signatures and polynomial fix, Durbin–Watson, funnel ratio, VIF from scratch, Ridge closed form and Lasso coordinate descent, alpha by cross-validation"</div>
+ <div class="chnav"><a class="btn" href="/supervised-ml/ch06/">← Measuring regression error</a><a class="btn pri" href="/supervised-ml/ch08/">Next: Validation and model selection →</a></div>
+</div></section>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const KEYPREFIX = "sml-ch07-";
+/* Assumption checker + regularization explorer */
+const rngMake = seed => () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let r = Math.imul(seed ^ seed >>> 15, 1 | seed); r = r + Math.imul(r ^ r >>> 7, 61 | r) ^ r; return ((r ^ r >>> 14) >>> 0) / 4294967296; };
+const gaussOf = rnd => () => { const u = Math.max(1e-12, rnd()), v = rnd(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); };
+function solve(A, b) {
+  const n = b.length, M = A.map((r, i) => [...r, b[i]]);
+  for (let c = 0; c < n; c++) {
+    let p = c; for (let r = c + 1; r < n; r++) if (Math.abs(M[r][c]) > Math.abs(M[p][c])) p = r;
+    [M[c], M[p]] = [M[p], M[c]];
+    for (let r = 0; r < n; r++) if (r !== c) { const f = M[r][c] / M[c][c]; for (let k = c; k <= n; k++) M[r][k] -= f * M[c][k]; }
+  }
+  return M.map((r, i) => r[n] / r[i]);
+}
+function ols(cols, y) {
+  const p = cols.length, n = y.length, A = [], b = [];
+  for (let i = 0; i < p; i++) { A.push([]); b.push(cols[i].reduce((s, v, k) => s + v * y[k], 0)); for (let j = 0; j < p; j++) A[i].push(cols[i].reduce((s, v, k) => s + v * cols[j][k], 0)); }
+  const w = solve(A, b); return Array.from({ length: n }, (_, k) => cols.reduce((s, c, i) => s + w[i] * c[k], 0));
+}
+(() => {
+  const N = 80;
+  function data(kind) {
+    const r = rngMake(kind.length * 31 + 7), g = gaussOf(r), x = [], y = [];
+    for (let i = 0; i < N; i++) {
+      if (kind === "time") { const t = i; x.push(t); y.push(50 + 0.4 * t + 9 * Math.sin(2 * Math.PI * t / 20) + 2 * g()); continue; }
+      const v = 1 + 9 * r(); x.push(v);
+      if (kind === "ok") y.push(5 + 4 * v + 3 * g());
+      if (kind === "curve") y.push(4 + 0.9 * v * v + 3 * g());
+      if (kind === "funnel") y.push(Math.exp(1.2 + 0.32 * v + 0.28 * g()));
+    }
+    return { x, y };
+  }
+  function draw() {
+    const kind = $("asD").value, fix = $("asF").value === "1";
+    const { x, y } = data(kind), ones = x.map(() => 1);
+    let yy = y, cols = [ones, x], label = "straight line";
+    if (fix && kind === "curve") { cols = [ones, x, x.map(v => v * v)]; label = "line on x and x²"; }
+    if (fix && kind === "funnel") { yy = y.map(Math.log); label = "line on log(price)"; }
+    if (fix && kind === "time") { cols = [ones, x, x.map(t => Math.sin(2 * Math.PI * t / 20)), x.map(t => Math.cos(2 * Math.PI * t / 20))]; label = "line + seasonal sin/cos columns"; }
+    const p = ols(cols, yy), e = yy.map((v, i) => v - p[i]);
+    const W = 320, H = 220, L = 34, R = 8, T = 10, B = 26;
+    const mk = (xs, ys, lines, xlab, ylab, zero) => {
+      const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys, ...(lines ? lines.map(l => l[1]) : [])), y1 = Math.max(...ys, ...(lines ? lines.map(l => l[1]) : []));
+      const pad = (y1 - y0) * 0.08 || 1, Y0 = y0 - pad, Y1 = y1 + pad;
+      const X = v => L + (W - L - R) * (v - x0) / (x1 - x0 || 1), Y = v => T + (H - T - B) * (1 - (v - Y0) / (Y1 - Y0));
+      let s = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${ylab} against ${xlab}">`;
+      s += `<line x1="${L}" x2="${L}" y1="${T}" y2="${H - B}" stroke="var(--line)"/><line x1="${L}" x2="${W - R}" y1="${H - B}" y2="${H - B}" stroke="var(--line)"/>`;
+      if (zero) s += `<line x1="${L}" x2="${W - R}" y1="${Y(0)}" y2="${Y(0)}" stroke="var(--ink)" stroke-dasharray="4 3"/>`;
+      xs.forEach((v, i) => s += `<circle cx="${X(v).toFixed(1)}" cy="${Y(ys[i]).toFixed(1)}" r="3" fill="${zero ? "var(--bad)" : "var(--ink)"}" opacity=".75"/>`);
+      if (lines) s += `<polyline points="${lines.map(l => `${X(l[0]).toFixed(1)},${Y(l[1]).toFixed(1)}`).join(" ")}" fill="none" stroke="var(--blue)" stroke-width="2.5"/>`;
+      s += `<text x="${(L + W) / 2}" y="${H - 6}" font-size="10" text-anchor="middle">${xlab}</text><text x="4" y="${T + 6}" font-size="10">${ylab}</text>`;
+      return s + "</svg>";
+    };
+    const order = x.map((v, i) => [v, p[i]]).sort((a, b) => a[0] - b[0]);
+    $("asFit").innerHTML = mk(x, yy, order, kind === "time" ? "day" : "size", fix && kind === "funnel" ? "log(price)" : "price");
+    $("asRes").innerHTML = kind === "time" ? mk(x, e, null, "day (time order)", "residual", true) : mk(p, e, null, "prediction ŷ", "residual", true);
+    const n = e.length, mae = e.reduce((a, v) => a + Math.abs(v), 0) / n;
+    let dw = 0; const te = x.map((v, i) => [v, e[i]]).sort((a, b) => a[0] - b[0]).map(q => q[1]);
+    for (let i = 1; i < n; i++) dw += (te[i] - te[i - 1]) ** 2; dw /= te.reduce((a, v) => a + v * v, 0);
+    const byP = p.map((v, i) => [v, Math.abs(e[i])]).sort((a, b) => a[0] - b[0]), half = Math.floor(n / 2);
+    const lo = byP.slice(0, half).reduce((a, q) => a + q[1], 0) / half, hi = byP.slice(half).reduce((a, q) => a + q[1], 0) / (n - half), fr = hi / lo;
+    const thirds = [0, 1, 2].map(k => { const seg = byP.slice(Math.floor(k * n / 3), Math.floor((k + 1) * n / 3)); return seg.reduce((a, q, j) => a + e[p.indexOf(q[0])], 0) / seg.length; });
+    const curve = Math.abs(thirds[1] - (thirds[0] + thirds[2]) / 2);
+    $("asOut").innerHTML =
+      `<div><b>${label}</b><small>model being fitted</small></div>` +
+      `<div class="${dw < 1.5 ? "bad" : "good"}"><b>${dw.toFixed(2)}</b><small>Durbin–Watson (≈ 2 is good)</small></div>` +
+      `<div class="${fr > 1.8 ? "bad" : "good"}"><b>${fr.toFixed(2)}×</b><small>funnel ratio: |residual| in the top half of ŷ vs bottom half</small></div>` +
+      `<div class="${curve > mae * 0.6 ? "bad" : "good"}"><b>${curve.toFixed(2)}</b><small>curvature: middle-third mean residual vs the ends</small></div>`;
+    const MSG = {
+      ok: "A shapeless band around zero: no curve, no funnel, DW near 2. Nothing to fix; the assumptions look fine.",
+      curve: fix ? "With an x² column the model bends with the data and the residuals become a flat, random band. Still linear regression: just one more column." : "A clear <b>U shape</b>: positive at both ends, negative in the middle. The line is systematically wrong in every range. Apply the fix (add x²).",
+      funnel: fix ? "On the log scale the spread is even across the range (funnel ratio near 1): multiplicative errors became additive. Remember to transform predictions back with exp." : "A <b>funnel</b>: residuals fan out as the prediction grows. Expensive flats dominate the fit and a single ± RMSE band is wrong. Apply the fix (log the target).",
+      time: fix ? "With seasonal sin/cos columns the waves are gone and Durbin–Watson is back near 2. The model now knows the cycle." : "Residuals in time order form slow <b>waves</b>, and Durbin–Watson is far below 2: each error predicts the next. The model is missing a repeating cycle. Apply the fix (seasonal columns), and evaluate with a time-based split."
+    };
+    $("asRead").innerHTML = MSG[kind];
+  }
+  ["asD", "asF"].forEach(id => $(id).addEventListener("input", draw));
+  draw();
+})();
+(() => {
+  const n = 60, names = ["size", "rooms", "city", "age", "noise1", "noise2", "noise3", "noise4"], truth = [3, 0, 2, -1.5, 0, 0, 0, 0];
+  const r = rngMake(2024), g = gaussOf(r), X = [], y = [];
+  for (let i = 0; i < n; i++) { const s = g(), row = [s, 0.95 * s + 0.31 * g(), g(), g(), g(), g(), g(), g()]; X.push(row); }
+  const p = names.length;
+  for (let j = 0; j < p; j++) { const m = X.reduce((a, r) => a + r[j], 0) / n, sd = Math.sqrt(X.reduce((a, r) => a + (r[j] - m) ** 2, 0) / n); X.forEach(r => r[j] = (r[j] - m) / sd); }
+  X.forEach(row => y.push(row.reduce((a, v, j) => a + v * truth[j], 0) + 2 * g()));
+  const ym = y.reduce((a, b) => a + b, 0) / n; for (let i = 0; i < n; i++) y[i] -= ym;
+  const XtX = [...Array(p)].map((_, i) => [...Array(p)].map((_, j) => X.reduce((a, r) => a + r[i] * r[j], 0)));
+  const Xty = [...Array(p)].map((_, j) => X.reduce((a, r, k) => a + r[j] * y[k], 0));
+  const ridge = a => solve(XtX.map((r, i) => r.map((v, j) => v + (i === j ? a : 0))), Xty);
+  const lasso = a => {
+    const w = Array(p).fill(0);
+    for (let it = 0; it < 300; it++) for (let j = 0; j < p; j++) {
+      let rho = Xty[j]; for (let k = 0; k < p; k++) if (k !== j) rho -= XtX[j][k] * w[k];
+      const t = a / 2; w[j] = rho > t ? (rho - t) / XtX[j][j] : rho < -t ? (rho + t) / XtX[j][j] : 0;
+    }
+    return w;
+  };
+  const wO = ridge(0);
+  function draw() {
+    const a = 10 ** +$("rgA").value; $("rgAv").textContent = a < 1 ? a.toFixed(3) : a.toFixed(1);
+    const wr = ridge(a), wl = lasso(a);
+    const W = 640, H = 240, L = 30, R = 10, T = 14, B = 40, gw = (W - L - R) / p, Y = v => T + (H - T - B) * (1 - (v + 2.5) / 6.5);
+    let s = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Coefficient bars for OLS, Ridge and Lasso">`;
+    [-2, 0, 2, 4].forEach(v => s += `<line class="grid" x1="${L}" x2="${W - R}" y1="${Y(v)}" y2="${Y(v)}"/><text x="${L - 4}" y="${Y(v) + 4}" font-size="10" text-anchor="end">${v}</text>`);
+    s += `<line x1="${L}" x2="${W - R}" y1="${Y(0)}" y2="${Y(0)}" stroke="var(--ink)"/>`;
+    names.forEach((nm, j) => {
+      const x0 = L + gw * j + gw * 0.12, bw = gw * 0.25;
+      const bar = (v, x, fill, stroke) => `<rect x="${x}" y="${Math.min(Y(v), Y(0))}" width="${bw}" height="${Math.max(1, Math.abs(Y(v) - Y(0)))}" fill="${fill}" stroke="${stroke}" stroke-width="1.5"/>`;
+      s += bar(wO[j], x0, "none", "var(--ink)") + bar(wr[j], x0 + bw, "var(--blue)", "none") + bar(wl[j], x0 + 2 * bw, "var(--y)", "var(--yi)");
+      if (Math.abs(wl[j]) < 1e-9) s += `<text x="${x0 + 2.5 * bw}" y="${Y(0) - 4}" font-size="9" text-anchor="middle" fill="var(--yi)">0</text>`;
+      s += `<text x="${L + gw * (j + .5)}" y="${H - 22}" font-size="11" text-anchor="middle">${nm}</text><text x="${L + gw * (j + .5)}" y="${H - 8}" font-size="9" text-anchor="middle" fill="var(--mut)">true ${truth[j]}</text>`;
+    });
+    $("rgSvg").innerHTML = s + "</svg>";
+    const zeros = wl.filter(v => Math.abs(v) < 1e-9).length;
+    $("rgRead").innerHTML = a < 0.05 ? `Tiny α: Ridge and Lasso match OLS (outlines). Look at <b>size</b> (${wO[0].toFixed(2)}) and <b>rooms</b> (${wO[1].toFixed(2)}): they copy each other, so OLS splits the credit unpredictably, and the four noise features get small non-zero weights.`
+      : `α = ${a.toFixed(a < 1 ? 3 : 1)}. Ridge has shrunk every weight a little (size ${wr[0].toFixed(2)}, rooms ${wr[1].toFixed(2)}: it shares credit between the twins). Lasso has set <b>${zeros} of 8</b> weights to exactly zero${zeros >= 4 ? ", including the noise features" : ""}. ${a > 100 ? "At this strength both are shrinking the real effects too much: that's underfitting, which cross-validation would catch." : ""}`;
+  }
+  $("rgA").addEventListener("input", draw);
+  draw();
+})();
+
+/* ---------- exercises: editor + Pyodide runner ---------- */
+const store = {
+  get(k){ try { return localStorage.getItem(k); } catch { return null; } },
+  set(k, v){ try { localStorage.setItem(k, v); } catch {} },
+  del(k){ try { localStorage.removeItem(k); } catch {} }
+};
+let pyPromise = null;
+function loadPy(){
+  if (!pyPromise) pyPromise = new Promise((res, rej) => {
+    const base = "https://cdn.jsdelivr.net/pyodide/v0.26.4/full/";
+    const s = document.createElement("script");
+    s.src = base + "pyodide.js";
+    s.onload = () => loadPyodide({ indexURL: base }).then(res, rej);
+    s.onerror = () => rej(new Error("Could not download Python. Run the code on your machine instead (copy it into a .py file)."));
+    document.head.appendChild(s);
+  }).catch(e => { pyPromise = null; throw e; });
+  return pyPromise;
+}
+let busy = false;
+async function runLab(lab){
+  if (busy) return;
+  const ed = lab.querySelector(".ed"), out = lab.querySelector(".out"), st = lab.querySelector(".status");
+  busy = true; out.className = "out show"; out.textContent = "";
+  st.textContent = pyPromise ? "running…" : "loading Python (about 10 MB, first time only)…";
+  let text = "", images = [];
+  let figs = lab.querySelector(".figs");
+  if (!figs) { figs = document.createElement("div"); figs.className = "figs"; out.after(figs); }
+  figs.innerHTML = "";
+  try {
+    const py = await loadPy();
+    st.textContent = "running…";
+    await new Promise(r => setTimeout(r, 20));
+    py.setStdout({ batched: s => { text += s + "\n"; } });
+    py.setStderr({ batched: s => { text += s + "\n"; } });
+    let code = ed.value;
+    const usesAsync = /asyncio\.run\(/.test(code);
+    if (usesAsync) code = code.replace(/^asyncio\.run\(/gm, "await (");
+    if (/^\s*(from|import)\s+(numpy|pandas|pydantic|matplotlib|scipy|sklearn)/m.test(code)) { st.textContent = "loading libraries (first time only)…"; await py.loadPackagesFromImports(code); st.textContent = "running…"; }
+    py.runPython("import warnings; warnings.filterwarnings('ignore', category=DeprecationWarning)");
+    const ns = py.globals.get("dict")();
+    py.runPython(`import os, sys
+os.environ.setdefault("MPLBACKEND", "Agg")
+if "matplotlib.pyplot" in sys.modules:
+    sys.modules["matplotlib.pyplot"].close("all")
+__images__ = []
+def show(fig):
+    import io, base64
+    buf = io.BytesIO()
+    fig.savefig(buf, format="png", dpi=100)
+    __images__.append(base64.b64encode(buf.getvalue()).decode())
+`, { globals: ns });
+    try {
+      if (usesAsync) await py.runPythonAsync(code, { globals: ns }); else py.runPython(code, { globals: ns });
+      out.classList.add(text.includes("✅") ? "ok" : "show");
+    } catch (e) {
+      const lines = String(e.message).split("\n").filter(l => !l.includes("/lib/python3") || l.includes("<exec>"));
+      const tb = lines.filter(l => !/_pyodide|pyodide\/|^\s+\^+$|\.run\(globals|coroutine = eval/.test(l)).slice(-14).join("\n");
+      text += "\n" + tb.replace(/File "<exec>"/g, "your code");
+      out.classList.add("err");
+    } finally {
+      const im = ns.get("__images__");
+      if (im) { images = im.toJs(); im.destroy(); }
+      ns.destroy();
+    }
+    st.textContent = out.classList.contains("err") ? "not yet: read the last line of the error" : (text.includes("✅") ? "passed" : "ran");
+  } catch (e) {
+    text = e.message; st.textContent = ""; out.classList.add("err");
+  }
+  out.textContent = text.trim() || "(no output)";
+  for (const b64 of images) { const img = new Image(); img.src = "data:image/png;base64," + b64; img.alt = "Figure drawn by your code"; figs.appendChild(img); }
+  busy = false;
+}
+async function copyText(btn, txt){
+  try { await navigator.clipboard.writeText(txt); btn.textContent = "Copied"; }
+  catch { btn.textContent = "Select and copy manually"; }
+  setTimeout(() => btn.textContent = btn.dataset.l, 1500);
+}
+for (const lab of document.querySelectorAll(".lab[data-id]")) {
+  const id = lab.dataset.id, ed = lab.querySelector(".ed"), key = KEYPREFIX + id;
+  const orig = ed.value;
+  const saved = store.get(key); if (saved) ed.value = saved;
+  const fit = () => { ed.style.height = "auto"; ed.style.height = Math.min(ed.scrollHeight + 4, 640) + "px"; };
+  fit();
+  ed.addEventListener("input", () => { store.set(key, ed.value); fit(); });
+  ed.addEventListener("keydown", e => {
+    if (e.key === "Tab" && !e.shiftKey) { e.preventDefault(); ed.setRangeText("    ", ed.selectionStart, ed.selectionEnd, "end"); store.set(key, ed.value); }
+    if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); runLab(lab); }
+  });
+  lab.querySelector(".run").addEventListener("click", () => runLab(lab));
+  lab.querySelector(".reset").addEventListener("click", () => { ed.value = orig; store.del(key); fit(); lab.querySelector(".out").className = "out"; lab.querySelector(".status").textContent = ""; });
+  const cb = lab.querySelector(".copy"); cb.addEventListener("click", () => copyText(cb, ed.value));
+  const sb = lab.querySelector(".copysol"); sb.addEventListener("click", () => copyText(sb, lab.querySelector(".sol code").textContent));
+}
+
+}
+</script>
+</body></html>
